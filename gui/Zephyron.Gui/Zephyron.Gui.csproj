@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <!--
     Оконный вид. Собирается своим решением, gui\Zephyron.Gui.sln, и в
@@ -131,6 +131,9 @@
   -->
   <ItemGroup>
     <Resource Include="Assets\logo.png" />
+    <Resource Include="Assets\wave.png" />
+    <!-- Onest (SIL OFL 1.1) вшит ресурсом: шрифт интерфейса, запасной — Segoe UI. Лицензия лежит рядом. -->
+    <Resource Include="Assets\Fonts\Onest.ttf" />
   </ItemGroup>
 
   <!--

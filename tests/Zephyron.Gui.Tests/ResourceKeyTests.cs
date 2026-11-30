@@ -53,7 +53,7 @@ public sealed class ResourceKeyTests
 
         Sta.Run(() =>
         {
-            foreach (var theme in new[] { "Tokens", "Palette", "Controls", "Light" })
+            foreach (var theme in new[] { "Tokens", "Icons", "Palette", "Controls", "Light" })
             {
                 var dictionary = new ResourceDictionary
                 {
@@ -86,6 +86,10 @@ public sealed class ResourceKeyTests
     public void Every_referenced_style_and_brush_exists()
     {
         var themed = Defined();
+
+        // Лежит не в теме, а в App.xaml: смена темы его не стирает (App.SetAdvanced).
+        themed.Add("AdvVisible");
+
         var missing = new List<string>();
 
         foreach (var file in Directory.GetFiles(Folder, "*.xaml"))

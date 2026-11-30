@@ -50,6 +50,9 @@
 `--wf-save` — как у прежнего, вживую поднялся с тем же журналом запуска.
 Прежний выпуск лежит в своей папке как `winws2-native.exe.bak`.
 
+С 30.11 — `v1.0.8-84-gdb5b734-native` (тот же файл, что в Zapret GUI 21.1.7.315, SHA-256 `b67efa7f…8b23d0d2`)
+в `tools\zapret2-native-v1.0.8-84-gdb5b734\`; прежний — `tools\winws2\winws2-native.exe.bak`.
+
 `winws2.exe` под `tools\` должен быть один: сборка берёт последний найденный.
 Прежний, `binaries\windows-x86_64\winws2.exe` из выпуска
 [bol-van/zapret2](https://github.com/bol-van/zapret2/releases), лежит

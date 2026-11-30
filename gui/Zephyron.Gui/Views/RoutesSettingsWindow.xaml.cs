@@ -19,6 +19,9 @@ namespace Zephyron.Gui.Views;
 /// </remarks>
 public partial class RoutesSettingsWindow : Window
 {
+    /// <summary>Страница маршрутов: выгрузка и загрузка файла работают через неё; <c>null</c> — окно без страницы (проверки).</summary>
+    internal RoutesView? View { get; init; }
+
     private readonly IReadOnlyList<PinSolution> _solutions = PinSolutions.Load();
 
     /// <summary>Есть ли IPv6; <c>null</c> — ещё не проверено.</summary>
@@ -154,19 +157,14 @@ public partial class RoutesSettingsWindow : Window
     private void Show(AppSettings settings)
     {
         Restart.IsChecked = settings.OfferDiscordRestart;
-        RestartWord.Text = settings.OfferDiscordRestart ? "включено" : "не включено";
 
         Learn.IsChecked = settings.LearnDiscordVoice;
-        LearnWord.Text = settings.LearnDiscordVoice ? "включено" : "не включено";
 
         Guard.IsChecked = settings.GuardVideoNodes;
-        GuardWord.Text = settings.GuardVideoNodes ? "включено" : "не включено";
 
         LearnRoblox.IsChecked = settings.LearnRobloxServers;
-        LearnRobloxWord.Text = settings.LearnRobloxServers ? "включено" : "не включено";
 
         LearnArc.IsChecked = settings.LearnArcRaidersServers;
-        LearnArcWord.Text = settings.LearnArcRaidersServers ? "включено" : "не включено";
     }
 
     private void OnLearnRoblox(object sender, RoutedEventArgs e)
@@ -256,6 +254,20 @@ public partial class RoutesSettingsWindow : Window
             Status.Text = "Не записалось: " + ex.GetBaseException().Message;
             Show(AppSettings.Load(AppSettings.DefaultPath));
         }
+    }
+
+    private void OnExport(object sender, RoutedEventArgs e) => RunOnView(v => v.SaveRoutes());
+
+    private void OnImport(object sender, RoutedEventArgs e) => RunOnView(v => v.LoadRoutes());
+
+    /// <summary>Действие страницы; итог, который она написала у себя, повторяется здесь: окно закрывает её.</summary>
+    private void RunOnView(Action<RoutesView> action)
+    {
+        if (View is not { } view)
+            return;
+
+        action(view);
+        Status.Text = view.Status.Text;
     }
 
     private void OnClose(object sender, RoutedEventArgs e) => Close();

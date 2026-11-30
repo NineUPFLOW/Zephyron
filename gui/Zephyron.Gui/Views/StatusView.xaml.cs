@@ -2,44 +2,31 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Zephyron.Core;
-using Zephyron.Core.Diagnostics;
 using Zephyron.Core.Rules;
-using Zephyron.Core.Themes;
 using Zephyron.Core.Updates;
 using Zephyron.Proxy;
+using Zephyron.Subscriptions;
 using Zephyron.Supervisor;
+using Zephyron.Zapret;
 
 namespace Zephyron.Gui.Views;
 
-/// <summary>Строка про один движок.</summary>
-/// <param name="Word">Отметка в карточке одним-двумя словами (EngineHealth.Word).</param>
-/// <param name="Detail">Строка под ней: причина надзора, когда движок не в порядке.</param>
-/// <param name="Mark">Состояние движка: знак в строке «Компоненты» и цвет его трассы.</param>
-public sealed record EngineRow(string Name, string Word, string Detail, HomeState Mark, int? ProcessId = null);
-
-/// <summary>Предупреждение, которое стоит прочитать до запуска.</summary>
-public sealed record WarningRow(string Title, string Body);
-
 /// <summary>
-/// Состояние настройки и движков, плюс запуск и остановка.
+/// «Обзор»: состояние обхода со схемой путей и карточки VPN, десинка и прокси Telegram.
 /// </summary>
 /// <remarks>
 /// <para>
-/// Читает то же, что читает консоль, и теми же библиотеками:
-/// <see cref="AppSettings"/>, <see cref="SupervisorState"/>,
-/// <see cref="HostsEditor"/>, <see cref="SecuritySoftware"/>. Ни одна строка
-/// в <c>src\</c> ради этого не тронута.
+/// Читает то же, что читает консоль, и теми же библиотеками: <see cref="AppSettings"/>,
+/// <see cref="SupervisorState"/>. Запуск, остановка и смена режима — только через
+/// <see cref="EngineControl"/>: тот же путь, что у кнопки обхода в меню и у трея, и поведение
+/// не расходится. Всё, чему нужен перезапуск движков, предлагает его окну (<c>Offer</c>).
 /// </para>
 /// <para>
-/// Запуск и остановка идут отдельным процессом — этой же программой
-/// с ключом супервизора. Это не лень:
-/// супервизор должен пережить закрытие окна, а значит быть отдельным
-/// процессом. Консоль поступает ровно так же, запуская саму себя с ключом
-/// <c>start</c>, — и раз путь один, у окна и меню не разойдётся поведение.
+/// Показаны только настоящие значения: нет замера — нет и числа.
 /// </para>
 /// </remarks>
 public partial class StatusView : UserControl
@@ -47,295 +34,148 @@ public partial class StatusView : UserControl
     /// <summary>Обычный период опроса.</summary>
     private static readonly TimeSpan CalmInterval = TimeSpan.FromSeconds(2);
 
-    /// <summary>
-    /// Период опроса во время запуска: подпись фазы и счётчик секунд должны
-    /// успевать за движками, иначе окно выглядит замершим ровно тогда, когда
-    /// на него и смотрят.
-    /// </summary>
+    /// <summary>Период опроса во время запуска: счётчик секунд должен успевать за движками.</summary>
     private static readonly TimeSpan StartingInterval = TimeSpan.FromSeconds(1);
 
     /// <summary>
-    /// Сколько показывать запуск, прежде чем показать состояние как есть.
+    /// Сколько показывать запуск, прежде чем показать состояние как есть. С запасом больше суммы
+    /// таймаутов готовности обоих движков и первых перезапусков.
     /// </summary>
-    /// <remarks>
-    /// С запасом больше суммы таймаутов готовности обоих движков и первых
-    /// перезапусков: объявить «не поднялось» раньше этого срока значило бы
-    /// соврать про ещё идущую работу.
-    /// </remarks>
     private static readonly TimeSpan StartupPatience = TimeSpan.FromSeconds(90);
+
+    /// <summary>Как часто замерять задержку выхода: замер — настоящий запрос к движку.</summary>
+    private static readonly TimeSpan PingEvery = TimeSpan.FromSeconds(20);
 
     private readonly DispatcherTimer _refresh = new() { Interval = CalmInterval };
 
+    /// <summary>Часы времени работы: секунды должны идти, а опрос состояния — раз в две.</summary>
+    private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromSeconds(1) };
+
     private DateTimeOffset? _startingSince;
 
-    private void OnTelegram(object sender, RoutedEventArgs e) => OpenLink(About.Telegram);
+    /// <summary>С какого момента обход работает; <c>null</c> — не работает.</summary>
+    private DateTimeOffset? _runningSince;
 
-    private void OnGitHub(object sender, RoutedEventArgs e) => OpenLink(About.Repository);
+    /// <summary>Идёт сборка конфига после включения: состояние — «Запуск», чтение с диска его не перебивает.</summary>
+    private bool _building;
 
-    /// <summary>Описание — README на GitHub: он и есть документация, другой нет.</summary>
-    private void OnDocs(object sender, RoutedEventArgs e) => OpenLink(About.Repository + "#readme");
+    private bool _updating;
+    private bool _updateAgain;
 
-    private static void OpenLink(string url) => Links.Open(url);
+    /// <summary>Идёт включение или выключение с карточки — опрос не перебивает положение кнопок.</summary>
+    private bool _powerBusy;
 
-    private void OnArtSize(object sender, SizeChangedEventArgs e) => PlaceArt();
+    /// <summary>Мастер только что пройден, движки ещё не включали (читает окно).</summary>
+    internal static bool AfterWizard;
 
-    /// <summary>Уже этой колонки персонажа в ней не ставим — картинка ляжет по центру страницы.</summary>
-    private const double ArtColumnMin = 220;
+    private HomeState _home;
+    private HomeState _desyncMark;
+    private HomeState _tunnelMark;
 
-    /// <summary>Затемнение над персонажем: текста там нет, читаемость беречь незачем.</summary>
-    private const double ArtDim = 0.12;
+    /// <summary>Окно, в котором раздел показан (с Loaded): им гасится слой при уходе.</summary>
+    private MainWindow? _host;
 
-    /// <summary>
-    /// Кладёт картинку темы так, чтобы её середина стояла посередине правой
-    /// колонки, и затемняет её под карточками так же, как тема.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// По высоте страницы, с сохранением пропорций: персонаж в картинках
-    /// стоит по центру, и при вписывании по высоте он целиком в колонке.
-    /// Слева картинка может не доставать до края — там сплошная подложка.
-    /// Край картинки растворяется в ней (маска прозрачности), и растворение
-    /// кончается до колонки с артом. Прежде я рассчитывал, что края у артов
-    /// тёмные и шва под затемнением не видно: у «Слойки» так, а у «Trident»
-    /// светлая картина обрывалась вертикальной чертой посреди карточек
-    /// (владелец, 30.09: «темы обрываются»).
-    /// </para>
-    /// <para>
-    /// Под карточками — затемнение темы (BackdropDim): с ним тема прошла
-    /// проверку читаемости, и текст на полупрозрачных карточках читается
-    /// так же, как на прочих вкладках. Переход к лёгкому затемнению —
-    /// у правого края содержимого, по ширине одной карточки.
-    /// </para>
-    /// <para>
-    /// Колонка уже 220 (окно по умолчанию, 1080): персонажу места нет,
-    /// картинка ложится по центру страницы под сплошным затемнением темы —
-    /// как на прочих вкладках. Прежде в такой колонке торчала полоска арта
-    /// в несколько точек и читалась ошибкой отрисовки (снимок 30.09).
-    /// </para>
-    /// </remarks>
-    private void PlaceArt()
+    private bool? _oneColumn;
+
+    /// <summary>В узком окне карточки VPN / Десинк / TG Proxy / События идут в один столбец.</summary>
+    private bool? _noticesInline;
+
+    /// <summary>Справа от страницы уведомлениям место с 1210 точек; уже — над карточками, чтобы ничего не перекрывали.</summary>
+    private void OnRootSize(object sender, SizeChangedEventArgs e)
     {
-        double width = ArtLayer.ActualWidth, height = ArtLayer.ActualHeight;
+        bool inline = e.NewSize.Width < 1210;
 
-        // Арт — картинка темы или её живой фон: видео в словаре ресурсов
-        // не лежит (BackdropVideo), его рисунок берётся оттуда, а пропорции —
-        // у кадра.
-        (Size Size, Func<TileBrush> Make)? art = TryFindResource("SideArt") is ImageBrush { ImageSource: { } image }
-            ? (new Size(image.Width, image.Height), () => new ImageBrush(image))
-            : BackdropVideo.Current is { } video
-                ? (video.Size, () => video.Brush())
-                : null;
-
-        if (art is not { } content || width <= 0 || height <= 0 || content.Size.Height <= 0 || content.Size.Width <= 0)
-        {
-            Art.Fill = null;
-            ArtGround.Fill = null;
-            ArtShade.Fill = null;
+        if (_noticesInline == inline)
             return;
+
+        _noticesInline = inline;
+        Root.Children.Remove(Notices);
+        NoticeInline.Child = null;
+
+        if (inline)
+        {
+            Notices.Width = double.NaN;
+            Notices.HorizontalAlignment = HorizontalAlignment.Stretch;
+            Notices.Margin = new Thickness(0, 0, 0, 12);
+            NoticeInline.Child = Notices;
         }
-
-        double aspect = content.Size.Width / content.Size.Height;
-
-        double column = (_artLeft ? ContentColumn : ArtColumn).ActualWidth;
-        bool side = column >= ArtColumnMin;
-        double centre = !side ? width / 2 : _artLeft ? column / 2 : width - column / 2;
-
-        // Уложенная руками на миниатюре в редакторе тем (владелец 15.10) —
-        // где положили, а под ней градиент; иначе как прежде: по высоте
-        // страницы, середина — посередине колонки.
-        var placement = TryFindResource(HomePlacement.Key) as HomePlacement;
-
-        var (left, top, w, h) = placement is { } placed
-            ? SideArtLayout.Place(width, height, aspect, placed.X, placed.Y, placed.Size)
-            : SideArtLayout.Fit(width, height, centre, aspect);
-
-        var fill = content.Make();
-        fill.Stretch = Stretch.Fill;
-        fill.TileMode = TileMode.None;
-        fill.ViewportUnits = BrushMappingMode.Absolute;
-        fill.Viewport = new Rect(left, top, w, h);
-        Art.Fill = fill;
-
-        if (placement is not null)
+        else
         {
-            ArtGround.Fill = TryFindResource(HomePlacement.GroundKey) as Brush;
-            Art.OpacityMask = HomePlacement.Feather(new Rect(left, top, w, h));
-            Shade(width, column, side);
-            return;
-        }
-
-        ArtGround.Fill = null;
-
-        // Левый край картинки — в подложку, без черты. Растворение кончается
-        // до колонки с артом (не позже 80 % пути от края картинки до неё),
-        // чтобы персонаж стоял целиком; без колонки — на четверти картинки.
-        // Картинка, начинающаяся левее страницы, края не показывает — маска
-        // не нужна.
-        double fade = side ? Math.Max(120, (width - column - left) * 0.8) : w * 0.25;
-
-        Art.OpacityMask = left <= 0
-            ? null
-            : new LinearGradientBrush
-            {
-                MappingMode = BrushMappingMode.Absolute,
-                StartPoint = new Point(left, 0),
-                EndPoint = new Point(left + fade, 0),
-                GradientStops =
-                {
-                    new GradientStop(Colors.Transparent, 0),
-                    new GradientStop(Colors.Black, 1),
-                },
-            };
-
-        Shade(width, column, side);
-    }
-
-    /// <summary>Колонка арта слева, карточки справа (HomeSide.Right).</summary>
-    private bool _artLeft;
-
-    /// <summary>Затемнение поверх арта: плотное под карточками, лёгкое в колонке.</summary>
-    private void Shade(double width, double column, bool side)
-    {
-        var backdrop = TryFindResource("BackdropColor") is Color c ? c : Colors.Black;
-        double dim = TryFindResource("BackdropDim") is double d ? d : 1.0;
-
-        var under = Color.FromArgb((byte)Math.Round(dim * 255), backdrop.R, backdrop.G, backdrop.B);
-
-        if (!side)
-        {
-            ArtShade.Fill = new SolidColorBrush(under);
-            return;
-        }
-
-        // Арт слева (HomeSide.Right) — тот же переход зеркально: от карточек влево.
-        double edge = _artLeft ? column : width - column;
-        double toward = _artLeft ? -1 : 1;
-        var over = Color.FromArgb((byte)Math.Round(ArtDim * 255), backdrop.R, backdrop.G, backdrop.B);
-
-        // Переход начинается под карточками и тянется на большую часть
-        // колонки. Прежде он шёл 300 точек от края карточек: затемнение
-        // менялось прямо по волосам персонажа, у края колонки стоит ещё
-        // и полоса прокрутки страницы, и картинка читалась обрубленной
-        // по вертикальной черте (владелец, 30.09). Середина — не прямая:
-        // промежуточная точка держит затемнение дольше у карточек и
-        // быстрее отпускает у персонажа.
-        var middle = Color.FromArgb((byte)Math.Round((dim * 0.45 + ArtDim * 0.55) * 255), backdrop.R, backdrop.G, backdrop.B);
-
-        ArtShade.Fill = new LinearGradientBrush
-        {
-            MappingMode = BrushMappingMode.Absolute,
-            StartPoint = new Point(edge - 160 * toward, 0),
-            EndPoint = new Point(edge + column * 0.7 * toward, 0),
-            GradientStops =
-            {
-                new GradientStop(under, 0),
-                new GradientStop(middle, 0.4),
-                new GradientStop(over, 1),
-            },
-        };
-    }
-
-    private void OnQuickCheck(object sender, RoutedEventArgs e) => Open("check");
-
-    private void OnQuickLog(object sender, RoutedEventArgs e) => LogWindow.Open();
-
-    private void OnQuickDoctor(object sender, RoutedEventArgs e) => Open("doctor");
-
-    private void OnDesyncSettings(object sender, RoutedEventArgs e) => Open("desync");
-
-    private void Open(string section) => (Window.GetWindow(this) as MainWindow)?.Open(section);
-
-    /// <summary>
-    /// Папка настроек в проводнике, с выделенным файлом.
-    /// </summary>
-    /// <remarks>
-    /// Папку, а не файл в блокноте: окно работает от администратора, и блокнот,
-    /// открытый им, тоже был бы администраторским — правка настроек мимо окна
-    /// с полными правами без нужды. Проводник открывается от человека.
-    /// </remarks>
-    private void OnQuickConfig(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            var file = Path.GetFullPath(AppSettings.DefaultPath);
-
-            Process.Start(new ProcessStartInfo
-            {
-                FileName = "explorer.exe",
-                ArgumentList = { File.Exists(file) ? "/select," + file : Path.GetDirectoryName(file)! },
-                UseShellExecute = false,
-            })?.Dispose();
-        }
-        catch (Exception ex)
-        {
-            ShowProblem("Не получилось открыть проводник: " + ex.GetBaseException().Message);
+            Notices.Width = 340;
+            Notices.HorizontalAlignment = HorizontalAlignment.Right;
+            Notices.Margin = new Thickness(0, 24, 30, 0);
+            Root.Children.Add(Notices);
         }
     }
 
-    /// <summary>То же окно, что у шестерёнки на вкладке VPN.</summary>
-    private void OnTunnelSettings(object sender, RoutedEventArgs e)
+    private void OnCardsSize(object sender, SizeChangedEventArgs e)
     {
-        var window = new TunnelSettingsWindow { Owner = Window.GetWindow(this) };
+        bool one = e.NewSize.Width < 640;
 
-        window.ShowDialog();
+        if (_oneColumn == one)
+            return;
 
-        if (window.Changed)
+        _oneColumn = one;
+        (UIElement Card, int Row, int Col)[] place = one
+            ? [(VpnCard, 0, 0), (DesyncCard, 2, 0), (TgCard, 4, 0), (EventsCard, 6, 0)]
+            : [(VpnCard, 0, 0), (DesyncCard, 0, 2), (TgCard, 2, 0), (EventsCard, 2, 2)];
+
+        foreach (var (card, row, col) in place)
         {
-            // И режим: «Игнорировать исключения» живёт в этом окне и меняет
-            // пояснение «Гибрида» и «Туннеля», а ShowModes зовётся не по времени.
-            ShowModes(AppSettings.Load(AppSettings.DefaultPath));
-            Update();
-            this.Offer("Параметры туннеля обновлены");
+            Grid.SetRow(card, row);
+            Grid.SetColumn(card, col);
+            Grid.SetColumnSpan(card, one ? 3 : 1);
         }
+
+        Cards.RowDefinitions[3].Height = new GridLength(one ? 11 : 0);
+        Cards.RowDefinitions[5].Height = new GridLength(one ? 11 : 0);
     }
 
     public StatusView()
     {
         InitializeComponent();
 
-        // Опрос по времени, а не подписка на события: супервизор — отдельный
-        // процесс и пишет своё состояние в файл. Две секунды достаточно,
-        // чтобы нажатие «Запустить» отозвалось раньше, чем человек усомнится.
-        // Тик ушедшего раздела гасит свой таймер: включённый таймер держит раздел целиком.
-        _refresh.Tick += (_, _) => { if (IsLoaded) Update(); else _refresh.Stop(); };
+        // Кнопки питания — правые места шапок карточек (ShowCards читает их из первого же тика).
+        VpnPower = Power("Питание VPN", "Включить или выключить VPN", OnVpnPower);
+        DesyncPower = Power("Питание десинка", "Включить или выключить десинк", OnDesyncPower);
+        TgPower = Power("Питание TG Proxy", "Включить или выключить TG Proxy", OnTgPower);
+        Slots.SetRight(VpnCard, VpnPower);
+        Slots.SetRight(DesyncCard, DesyncPower);
+        Slots.SetRight(TgCard, TgPower);
+
+        var allLog = new Button { Content = "Весь журнал" };
+        allLog.SetResourceReference(StyleProperty, "LinkButton");
+        allLog.Click += (_, _) => _host?.OpenLog();
+        Slots.SetRight(EventsCard, allLog);
+
+        // Опрос по времени, а не подписка на события: супервизор — отдельный процесс и пишет
+        // своё состояние в файл. Тик ушедшего раздела гасит свой таймер: включённый таймер держит раздел целиком.
+        _refresh.Tick += (_, _) => { if (IsLoaded) { Update(); ShowEvents(); } else _refresh.Stop(); };
         _clock.Tick += (_, _) => { if (IsLoaded) ShowUptime(); else _clock.Stop(); };
 
-        // Лента событий из журнала (StatusView.Events.cs) — пока раздел на экране.
-        Loaded += (_, _) => StartEvents();
-        Unloaded += (_, _) => StopEvents();
-
-        // Раскладка по ширине: компактная — на узком окне (880 и меньше).
-        SizeChanged += (_, e) => SetCompact(e.NewSize.Width < CompactBelow);
+        Lanes.Go += tag => Open(tag);
 
         Loaded += (_, _) =>
         {
             // В Unloaded раздел уже вне дерева и Window.GetWindow — null, поэтому окно запоминается здесь.
             _host = Window.GetWindow(this) as MainWindow;
-            Update();
-            _clock.Start();
 
-            // Не по времени, в отличие от прочего: режим меняется только
-            // отсюда, а автозапуск спрашивается у планировщика запуском
-            // schtasks — раз в две секунды это был бы процесс на ровном месте.
+            Update();
+            ShowEvents();
+            _clock.Start();
+            _refresh.Start();
+
             var settings = AppSettings.Load(AppSettings.DefaultPath);
-            ShowModes(settings);
-            ShowAutostart();
-            ShowWidth(settings);
             ShowSupport(settings);
 
-            // Проверка обновлений идёт при запуске окна и может закончиться
-            // уже после того, как «Главная» показана, — поэтому и подписка.
-            // Отписка обязательна: событие статическое, а раздел пересоздаётся
-            // при каждом возврате.
+            // Проверка обновлений идёт при запуске окна и может закончиться уже после того, как
+            // «Обзор» показан, — поэтому и подписка. Статическое событие: отписка обязательна.
             // -= перед +=: Loaded приходит повторно при переносе в дереве, подписка не должна удваиваться.
             UpdateNotice.Changed -= OnUpdateChanged;
             UpdateNotice.Changed += OnUpdateChanged;
-            ShowUpdate();
+            ShowUpdate(settings);
 
-            // Слой частиц узнаёт о запуске, если «Главную» открыли посреди него.
             Pulse();
-
-            _refresh.Start();
         };
 
         Unloaded += (_, _) =>
@@ -344,12 +184,33 @@ public partial class StatusView : UserControl
             _refresh.Stop();
             _clock.Stop();
 
-            // «Главная» ушла с экрана — частицам больше нечего показывать от неё.
+            // «Обзор» ушёл с экрана — слою и знаку больше нечего показывать от него.
             FieldPulse(null);
         };
     }
 
-    private void OnUpdateChanged() => Dispatcher.InvokeAsync(ShowUpdate);
+    private ToggleButton VpnPower = null!;
+    private ToggleButton DesyncPower = null!;
+    private ToggleButton TgPower = null!;
+
+    private ToggleButton Power(string name, string tip, RoutedEventHandler click)
+    {
+        var button = new ToggleButton { Style = (Style)FindResource("CardPower"), ToolTip = tip };
+        System.Windows.Automation.AutomationProperties.SetName(button, name);
+        button.Click += click;
+        return button;
+    }
+
+    private void Open(string section) => (Window.GetWindow(this) as MainWindow ?? _host)?.Open(section);
+
+    // ---- Уведомления справа ---------------------------------------------------------------------
+
+    private void OnUpdateChanged() => Dispatcher.InvokeAsync(() => ShowUpdate(AppSettings.Load(AppSettings.DefaultPath)));
+
+    private void ShowUpdate(AppSettings settings) => Updates.Offer(settings);
+
+    /// <summary>Перечитать карточку обновления — после «Пропустить версию» в окне.</summary>
+    internal void RefreshUpdate() => ShowUpdate(AppSettings.Load(AppSettings.DefaultPath));
 
     private void ShowSupport(AppSettings settings) =>
         SupportCard.Visibility = settings.OnboardingDone && !settings.SupportCardHidden
@@ -357,11 +218,14 @@ public partial class StatusView : UserControl
             : Visibility.Collapsed;
 
     /// <summary>Звезда ставится на странице репозитория — на неё и ведём.</summary>
-    private void OnStar(object sender, RoutedEventArgs e) => OpenLink(About.Repository);
+    private void OnStar(object sender, RoutedEventArgs e) => Links.Open(About.Repository);
+
+    private void OnTelegram(object sender, RoutedEventArgs e) => Links.Open(About.Telegram);
 
     /// <summary>«Поддержать» ведёт на страницу донатов владельца.</summary>
     private void OnSupport(object sender, RoutedEventArgs e) => DonateMenu.Show(sender);
 
+    /// <summary>Крестик: больше не показывать (<see cref="AppSettings.SupportCardHidden"/>).</summary>
     private void OnSupportHide(object sender, RoutedEventArgs e)
     {
         SupportCard.Visibility = Visibility.Collapsed;
@@ -377,81 +241,18 @@ public partial class StatusView : UserControl
         }
     }
 
-    /// <summary>Карточка «вышла новая версия» — если есть что и о нём не сказали «не сейчас».</summary>
-    private void ShowUpdate()
-    {
-        var release = UpdateNotice.Available;
+    // ---- Чтение состояния -----------------------------------------------------------------------
 
-        if (!UpdateNotice.ShouldOffer(release, AppSettings.Load(AppSettings.DefaultPath)))
-        {
-            UpdateCard.Visibility = Visibility.Collapsed;
-            return;
-        }
-
-        UpdateTitle.Text = $"Вышла {release!.Version}";
-
-        var highlights = UpdateNotice.Highlights(release.Notes);
-
-        UpdateWhat.Text = highlights.Count > 0
-            ? string.Join(" · ", highlights) + "."
-            : "Сейчас стоит " + UpdateCheck.Current + ".";
-
-        UpdateCard.Visibility = Visibility.Visible;
-    }
-
-    // Установка та же, что в блоке «Обновление» ниже, и на той же странице:
-    // прежде кнопка уводила в «Ещё» ради одного вопроса «обновить?».
-    private void OnUpdateNow(object sender, RoutedEventArgs e) => Updates.Install();
-
-    // «Что нового» — окно обновления (владелец, 06.10), а не страница выпуска:
-    // там примечания всех пропущенных версий, а браузер — одной кнопкой в нём.
-    private void OnUpdateNotes(object sender, RoutedEventArgs e)
-    {
-        if (UpdateNotice.Available is not { } release)
-            return;
-
-        (Window.GetWindow(this) as MainWindow)?.ShowUpdateWindow(release);
-    }
-
-    /// <summary>Перечитать карточку обновления — после «Пропустить версию» в окне.</summary>
-    internal void RefreshUpdate() => ShowUpdate();
-
-    /// <summary>
-    /// «Не сейчас»: об этой версии больше не напоминать. Точка у «Ещё»
-    /// остаётся — она тихая и уходит, только когда версия поставлена.
-    /// </summary>
-    private void OnUpdateLater(object sender, RoutedEventArgs e)
-    {
-        if (UpdateNotice.Available is not { } release)
-            return;
-
-        try
-        {
-            (AppSettings.Load(AppSettings.DefaultPath) with { DismissedUpdate = release.Version })
-                .Save(AppSettings.DefaultPath);
-        }
-        catch (Exception)
-        {
-            // Не сохранилось — напомним при следующем запуске, беды в том нет.
-        }
-
-        UpdateCard.Visibility = Visibility.Collapsed;
-    }
-
-    /// <summary>То, что «Главная» читает с диска и у системы на каждом тике.</summary>
+    /// <summary>То, что «Обзор» читает с диска и у системы на каждом тике.</summary>
     /// <param name="Problem">Настройки не прочитались — почему; тогда прочее пусто.</param>
     /// <param name="SingBoxUp">Есть ли процесс sing-box — для фазы запуска, только пока он идёт.</param>
-    /// <param name="ConfigBuilt">Когда собран конфиг туннеля; <c>null</c> — файла нет.</param>
     private sealed record Seen(
         AppSettings? Settings,
         string? Problem,
-        string Subscriptions,
         SupervisorState? State,
         bool Running,
         bool SingBoxUp,
-        DateTime? ConfigBuilt,
-        bool Coming = false,
-        string PresetNote = "");
+        bool Coming = false);
 
     private static Seen Read(bool starting)
     {
@@ -463,66 +264,21 @@ public partial class StatusView : UserControl
         }
         catch (Exception ex)
         {
-            return new Seen(null, $"Не удалось прочитать настройки: {ex.Message}", string.Empty, null, false, false, null);
-        }
-
-        // Ссылки на подписки — пароли, и в окне им не место. Показываем лишь
-        // счёт: его хватает, чтобы понять, почему нет серверов.
-        string subscriptions;
-
-        try
-        {
-            subscriptions = SubscriptionBook.Load().Describe(settings);
-        }
-        catch (Exception)
-        {
-            subscriptions = string.Empty;
+            return new Seen(null, $"Не удалось прочитать настройки: {ex.Message}", null, false, false);
         }
 
         var state = SupervisorState.Load(SupervisorState.DefaultPath);
         bool running = state is not null && state.IsSupervisorAlive();
 
-        DateTime? built = null;
-
-        try
-        {
-            // Конфиг собирается при каждом запуске, и серверы подписок берутся
-            // тогда же, — поэтому время файла и есть время, когда их взяли.
-            // Отдельного «подписки обновлены» программа не хранит.
-            var config = new FileInfo(Path.Combine("runtime", "singbox.json"));
-
-            if (config.Exists)
-                built = config.LastWriteTime;
-        }
-        catch (Exception)
-        {
-        }
-
-        return new Seen(settings, null, subscriptions, state, running, starting && !running && IsRunning("sing-box"), built,
-            !running && EngineControl.Coming, PresetNoteOf(settings.PresetName));
+        return new Seen(settings, null, state, running, starting && !running && IsRunning("sing-box"),
+            !running && EngineControl.Coming);
     }
 
-    private bool _updating;
-    private bool _updateAgain;
-
     /// <summary>
-    /// Перечитывает состояние в пуле и показывает его.
+    /// Перечитывает состояние в пуле и показывает его. Чтение — не в потоке окна: в нём есть ожидания
+    /// (занятый файл настроек, перебор процессов), и сторож подвисаний ловил на них окно (01.10).
+    /// Вызов посреди идущего чтения не теряется и не множит чтения: отмечается и повторяется по окончании.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Чтение — не в потоке окна. Сторож подвисаний 01.10 писал на «Главной»
-    /// при запуске движков 300–860 мс «занят» при 0–80 мс процессора: поток
-    /// окна ждал. В покое замер того же чтения — единицы миллисекунд, но
-    /// в нём есть ожидания: занятый файл настроек читается повтором через
-    /// 60 мс до пяти раз, процессы перебираются системой, а при запуске
-    /// файлы пишут сразу надзор и движки. Какое из ожиданий подвешивало
-    /// окно, не выяснено — уведены все.
-    /// </para>
-    /// <para>
-    /// Вызов посреди идущего чтения не теряется и не множит чтения:
-    /// отмечается, и чтение повторяется по окончании.
-    /// </para>
-    /// </remarks>
     private async void Update()
     {
         if (_updating)
@@ -542,10 +298,7 @@ public partial class StatusView : UserControl
                 bool starting = _startingSince is not null;
                 var seen = await Task.Run(() => Read(starting));
 
-                // Раздел ушли, пока читали: показывать некуда, а Show заводит замер сети.
-                // До 1.8.4 так и было: таймер замера ушедшей «Главной» оставался включённым и
-                // держал её навсегда, каждую секунду перебирая адаптеры и пингуя. С каждым
-                // уходом с «Главной» таких копий становилось больше — окно росло на сотни МБ.
+                // Раздел ушли, пока читали: показывать некуда.
                 if (!IsLoaded)
                     break;
 
@@ -555,7 +308,7 @@ public partial class StatusView : UserControl
         }
         catch (Exception ex)
         {
-            // async void: необработанное роняло бы процесс; строка в плашке, не окно.
+            // async void: необработанное роняло бы процесс; строка на странице, не окно.
             ShowProblem("Состояние прочитать не удалось: " + ex.GetBaseException().Message);
         }
         finally
@@ -574,24 +327,11 @@ public partial class StatusView : UserControl
 
         Problem.Visibility = Visibility.Collapsed;
 
-        PresetValue.Text = settings.DescribePreset();
-        PresetNote.Text = seen.PresetNote;
-        ServerValue.Text = TunnelStatus.ServerLine(settings, _exit);
-        DnsValue.Text = settings.UseRouterDns
-            ? RouterDnsConnection.ConfigWarning(settings) is not null
-                ? $"Запасной DoH · {settings.DnsServer} (DNS роутера недоступен)"
-                : $"Роутер · {settings.RouterDnsAddress}:53 · UDP"
-            // При DNSCrypt DnsServer не используется — карточка показывала 8.8.4.4 вместо того, что работает.
-            : settings.DnsCryptActive is { } crypt
-                ? DnsCrypt.Describe(crypt).Title
-                : settings.DnsServer;
-        SubscriptionValue.Text = seen.Subscriptions;
-
         var state = seen.State;
         bool running = seen.Running;
 
-        // Движки поднимает не эта кнопка — перезапуск из всплывающего
-        // сообщения, трей, автозапуск: запуск показывается и тогда.
+        // Движки поднимает не эта страница — перезапуск из всплывающего сообщения, трей, автозапуск:
+        // запуск показывается и тогда.
         if (_startingSince is null && seen.Coming)
         {
             _startingSince = DateTimeOffset.Now;
@@ -600,84 +340,26 @@ public partial class StatusView : UserControl
         }
 
         ShowState(settings, state, running, seen.SingBoxUp, seen.Coming);
-        ShowFooter(state, running, seen.ConfigBuilt);
-
-        ShowWarnings(settings);
+        ShowCards(settings, running || seen.Coming);
 
         bool tunnelUp = running && state!.Services.Any(s => s.Name == "sing-box");
         _ = ReadExitAsync(settings, tunnelUp);
         _ = ReadMetersAsync(state, running, tunnelUp);
     }
 
-    /// <summary>Выход, который держит движок; <c>null</c> — не знаем или туннеля нет.</summary>
-    private string? _exit;
-
-    private bool _readingExit;
-
-    /// <summary>
-    /// Спрашивает у движка, через какой сервер идёт трафик, — для строки «Сервер».
-    /// </summary>
-    /// <remarks>
-    /// Владелец 26.09: «нигде так и не написано, какой сервер активен». Строка
-    /// говорила «авто (по задержке)» — то, что в настройках, а не то, чем идёт
-    /// трафик. Спрашиваем движок, как zy status: 23.09 настройки говорили
-    /// «авто», а движок держался WARP из кэша. Прежний ответ держится до нового,
-    /// чтобы строка не мигала на каждом тике.
-    /// </remarks>
-    private async Task ReadExitAsync(AppSettings settings, bool tunnel)
-    {
-        if (!tunnel)
-        {
-            _exit = null;
-            return;
-        }
-
-        if (_readingExit)
-            return;
-
-        _readingExit = true;
-
-        try
-        {
-            // В пуле целиком: до первого ожидания запрос идёт синхронно
-            // (клиент, поиск прокси системы), а ответ пишется в журнал
-            // недавних выходов — файлом.
-            var (server, _) = await Task.Run(() => TunnelStatus.CurrentExitAsync(CancellationToken.None));
-
-            // Раздел могли закрыть, пока шёл запрос, — писать в него уже нельзя.
-            if (server is null || server == _exit || !IsLoaded)
-                return;
-
-            _exit = server;
-            ServerValue.Text = TunnelStatus.ServerLine(settings, server);
-        }
-        catch (Exception)
-        {
-            // Фоновое чтение: не вышло — прежняя строка остаётся до следующего тика.
-        }
-        finally
-        {
-            _readingExit = false;
-        }
-    }
-
-    /// <summary>Мастер только что пройден, движки ещё не включали: под словом состояния — «осталось нажать».</summary>
-    internal static bool AfterWizard;
+    // ---- Состояние обхода -----------------------------------------------------------------------
 
     private void ShowState(AppSettings settings, SupervisorState? state, bool running, bool singBoxUp, bool coming)
     {
-        // Сборка конфига кнопкой «Запустить» показывает свой запуск: чтение состояния
-        // посреди неё сказало бы «Выключен», а запуск уже идёт.
+        // Сборка конфига после включения показывает свой запуск: чтение состояния посреди неё сказало бы
+        // «Выключен», а запуск уже идёт.
         if (_building)
             return;
 
-        // Запуск показывается своим чередом: пока он идёт, «остановлено»
-        // означает не отказ, а то, что супервизор ещё не дописал состояние.
-        if (_startingSince is not null && ShowStarting(settings, state, running, singBoxUp, coming))
+        // Запуск показывается своим чередом: пока он идёт, «остановлено» означает не отказ,
+        // а то, что супервизор ещё не дописал состояние.
+        if (_startingSince is not null && ShowStarting(settings, state, running, coming))
             return;
-
-        StartButton.Visibility = running ? Visibility.Collapsed : Visibility.Visible;
-        StopButton.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
 
         _runningSince = running ? state!.StartedAt : null;
 
@@ -686,60 +368,62 @@ public partial class StatusView : UserControl
 
         if (!running)
         {
-            ShowHero(HomeState.Off, settings.NeedsProxy || settings.NeedsDesync
-                ? (AfterWizard
-                    ? "Осталось нажать «Включить»: до этого трафик идёт без изменений."
-                    : "Обход выключен: трафик идёт без изменений.")
-                : "Запускать нечего: VPN выключен и пресет десинка не выбран.");
-
-            StartButton.IsEnabled = settings.NeedsProxy || settings.NeedsDesync;
-
-            // Движки остаются на виду и выключенными, просто серыми. Пустое
-            // место на их месте читается как «их нет вовсе», тогда как раздел
-            // отвечает на другой вопрос: что должно работать и работает ли.
-            SetEngines(Planned(settings, "выключен", HomeState.Off));
-            SetDnsWarning(null);
-
+            SetState(HomeState.Off, HomeState.Off, HomeState.Off);
             return;
         }
 
         var services = state!.Services;
 
-        // Резолвер, который не отвечает, — не «Работает»: 25.10 у владельца умер
-        // Comss DNS, каждое имя ждало 11–12 с, «всё виснет», а «Главная» была зелёной.
+        // Резолвер, который не отвечает, — не «Работает»: 25.10 у владельца умер Comss DNS, каждое имя
+        // ждало 11–12 с, «всё виснет», а страница была зелёной.
         bool dnsDown = services.Any(s => s.DnsDown);
         bool healthy = services.All(s => s.Health == ServiceHealth.Healthy) && !dnsDown;
 
-        SetDnsWarning(services.FirstOrDefault(s => s.DnsNotice is { Length: > 0 }) is { } dns
-            ? DnsWarning(dns)
-            : null);
+        // Три состояния, а не два: движок, которому не удалась глубокая проверка, ещё несёт трафик,
+        // а умерший не несёт ничего.
+        bool broken = services.Any(s => s.Health is ServiceHealth.Dead or ServiceHealth.Faulted);
 
-        // Три состояния, а не два. «Оговорки» бывают разной тяжести: движок,
-        // которому не удалась глубокая проверка, ещё несёт трафик, а умерший
-        // не несёт ничего. Одним жёлтым это выглядело одинаково, и разницу
-        // приходилось искать в списке ниже.
-        bool broken = services.Any(s =>
-            s.Health is ServiceHealth.Dead or ServiceHealth.Faulted);
-
-        ShowHero(
+        SetState(
             healthy ? HomeState.Running : broken ? HomeState.Failed : HomeState.Degraded,
-            healthy
-                ? Carrying(settings, services)
-                : broken
-                    ? BrokenHint(services)
-                    : dnsDown
-                        ? "Резолвер движка молчит: сайты открываются с задержкой или совсем не открываются. Подробности ниже."
-                        : services.FirstOrDefault(s => s.Health == ServiceHealth.Degraded && s.LastError is { Length: > 0 }) is { } degraded
-                            ? $"{degraded.Name}: {degraded.LastError}."
-                            : "Часть движков работает с ошибками. Подробности ниже.");
+            MarkOf(services, "winws2"),
+            MarkOf(services, "sing-box"));
 
-        // Причина упавшего движка — целиком строкой ниже, а не только подсказкой
-        // его строки: та в одну строку и обрезается. 22.10 у знакомого владельца
-        // «кодом 433» с объяснением, что делать, было видно лишь при наведении.
+        // Причина упавшего движка — целиком строкой: подсказка в одну строку обрезается.
         if (broken && Failures(services) is { Length: > 0 } failures)
             ShowProblem(failures);
+        else if (dnsDown)
+            ShowProblem("Резолвер движка молчит: сайты открываются с задержкой или совсем не открываются. Выберите другой резолвер во вкладке DNS.");
+        else if (!healthy && services.FirstOrDefault(s => s.Health == ServiceHealth.Degraded && s.LastError is { Length: > 0 }) is { } degraded)
+            ShowProblem($"{EngineTitle(degraded.Name)}: {degraded.LastError}.");
+    }
 
-        SetEngines(services.Select(Row).ToList());
+    /// <summary>Состояние пути по службе движка; службы нет — путь выключен.</summary>
+    private HomeState MarkOf(IReadOnlyList<ServiceState> services, string name)
+    {
+        if (services.FirstOrDefault(s => s.Name == name) is not { } service)
+            return HomeState.Off;
+
+        // Пока идёт запуск, не поднявшийся ещё движок — «запуск», а не оговорка или сбой; «сдался» — сбой всегда.
+        bool starting = _startingSince is not null;
+
+        return service.Health switch
+        {
+            ServiceHealth.Healthy => HomeState.Running,
+            ServiceHealth.Degraded or ServiceHealth.Dead when starting => HomeState.Starting,
+            ServiceHealth.Degraded => HomeState.Degraded,
+            ServiceHealth.Dead or ServiceHealth.Faulted => HomeState.Failed,
+            _ => HomeState.Off,
+        };
+    }
+
+    private void SetState(HomeState home, HomeState desync, HomeState tunnel)
+    {
+        _home = home;
+        _desyncMark = desync;
+        _tunnelMark = tunnel;
+
+        Lanes.Show(home, desync, tunnel);
+        ShowUptime();
     }
 
     /// <summary>Пояснение под «Сбой»: какой движок упал.</summary>
@@ -753,43 +437,27 @@ public partial class StatusView : UserControl
             ? $" ({(broken.Count > 1 ? "супервизор перестал их поднимать" : "супервизор перестал его поднимать")})"
             : string.Empty;
 
-        return $"{(broken.Count > 1 ? "Движки" : "Движок")} {names} {verb}{faulted} — {(broken.Count > 1 ? "их части" : "его части")} обхода нет. Подробности ниже.";
+        return $"{(broken.Count > 1 ? "Движки" : "Движок")} {names} {verb}{faulted} — {(broken.Count > 1 ? "их части" : "его части")} обхода нет. Подробности — в «Диагностике».";
     }
 
-    /// <summary>Что несёт трафик при исправном обходе — по выбранному режиму.</summary>
-    private static string Carrying(AppSettings settings, IReadOnlyCollection<ServiceState> services)
+    /// <summary>Причины упавших движков, по строке на движок: «Десинк: …».</summary>
+    private static string Failures(IEnumerable<ServiceState> services) => string.Join("\n", services
+        .Where(s => s.Health is ServiceHealth.Dead or ServiceHealth.Faulted && s.LastError is { Length: > 0 })
+        .Select(s => $"{EngineTitle(s.Name)}: {s.LastError}"));
+
+    private static string EngineTitle(string name) => name switch
     {
-        // Выбор режима действует со следующего запуска: пока работают прежние
-        // движки, говорить «трафик идёт через десинк» при живом туннеле — неправда.
-        bool desync = services.Any(s => s.Name == "winws2");
-        bool tunnel = services.Any(s => s.Name == "sing-box");
-
-        if (WorkModes.Of(settings.Engines) is { } chosen && WorkModes.Of(new EngineChoice { Desync = desync, Tunnel = tunnel }) is { } running
-            && chosen != running)
-            return $"Работает прежний режим «{WorkModes.Name(running)}». «{WorkModes.Name(chosen)}» вступит после перезапуска движков.";
-
-        return Carrying(settings);
-    }
-
-    internal static string Carrying(AppSettings settings) => WorkModes.Of(settings.Engines) switch
-    {
-        WorkMode.Desync => "Трафик идёт через десинк.",
-        WorkMode.Tunnel => "Трафик идёт через туннель.",
-        WorkMode.Route => "Маршруты — через туннель, остальное — напрямую, закрытое чинит десинк.",
-        _ => "Движки работают.",
+        "winws2" => "Десинк",
+        "sing-box" => "Туннель",
+        _ => name,
     };
 
     /// <summary>
-    /// Показывает ход запуска. Возвращает <c>false</c>, когда показывать
-    /// больше нечего и состояние пора рисовать обычным путём.
+    /// Показывает ход запуска. Возвращает <c>false</c>, когда показывать больше нечего и состояние
+    /// пора рисовать обычным путём. Умерший движок здесь не конец: супервизор его перезапустит;
+    /// концом считается «сдался» либо исчерпанное терпение.
     /// </summary>
-    /// <remarks>
-    /// Умерший движок здесь не считается концом: супервизор его перезапустит,
-    /// и до тех пор запуск продолжается. Концом считается только «сдался»
-    /// либо исчерпанное терпение — иначе окно объявляло бы отказ, пока
-    /// внизу ещё идут попытки.
-    /// </remarks>
-    private bool ShowStarting(AppSettings settings, SupervisorState? state, bool running, bool singBoxUp, bool coming)
+    private bool ShowStarting(AppSettings settings, SupervisorState? state, bool running, bool coming)
     {
         var since = _startingSince!.Value;
         var services = running ? state!.Services : [];
@@ -797,8 +465,7 @@ public partial class StatusView : UserControl
         bool ready = services.Count > 0 && services.All(s => s.Health == ServiceHealth.Healthy);
         bool gaveUp = services.Any(s => s.Health == ServiceHealth.Faulted);
 
-        // Ни состояния, ни живого супервизора, ни запуска в очереди — значит,
-        // он ушёл, не подняв движков. Ждать тут все 90 с незачем.
+        // Ни состояния, ни живого супервизора, ни запуска в очереди — значит, он ушёл, не подняв движков.
         bool gone = !running && !coming && DateTimeOffset.Now - since > TimeSpan.FromSeconds(3);
 
         if (ready || gaveUp || gone || DateTimeOffset.Now - since > StartupPatience)
@@ -807,72 +474,23 @@ public partial class StatusView : UserControl
             return false;
         }
 
-        StartButton.Visibility = Visibility.Collapsed;
-        StopButton.Visibility = Visibility.Visible;
-        StopButton.IsEnabled = true;
-
-        var seconds = (int)(DateTimeOffset.Now - since).TotalSeconds;
-        ShowHero(HomeState.Starting, $"{DescribePhase(settings, running, singBoxUp, services)} — {seconds} с");
+        // Пока супервизор не дописал состояние, нужные движки показываются как «запускается».
+        SetState(
+            HomeState.Starting,
+            services.Count > 0 ? MarkOf(services, "winws2") : settings.NeedsDesync ? HomeState.Starting : HomeState.Off,
+            services.Count > 0 ? MarkOf(services, "sing-box") : settings.NeedsProxy ? HomeState.Starting : HomeState.Off);
 
         // Каждый тик продлевает навязанный окну «Запуск»: срок у него свой, а запуск идёт до 90 с.
         Pulse();
 
-        // Пока супервизор не дописал состояние, движки показываются как
-        // «запускается». Прежде список опустошался, и они пропадали ровно
-        // на те десятки секунд, когда на них и смотрят: раздел отвечал «их
-        // нет» на вопрос «поднимаются ли они».
-        SetEngines(services.Count > 0
-            ? services.Select(Row).ToList()
-            : Planned(settings, "запускается", HomeState.Starting));
-
         return true;
-    }
-
-    /// <summary>
-    /// Чем занят запуск прямо сейчас.
-    /// </summary>
-    /// <remarks>
-    /// До появления состояния фаза определяется по живым процессам, а не по
-    /// файлу: супервизор пишет состояние впервые лишь после того, как поднял
-    /// все службы, — то есть ровно после окончания промежутка, который здесь
-    /// и показывается. Файл в это время либо отсутствует, либо остался от
-    /// прошлого запуска.
-    /// </remarks>
-    private static string DescribePhase(
-        AppSettings settings,
-        bool running,
-        bool singBoxUp,
-        IReadOnlyList<ServiceState> services)
-    {
-        if (!running)
-        {
-            if (!singBoxUp)
-                return "Готовим конфиг и запускаем супервизор";
-
-            // Проверка прохода трафика уходит в сеть и занимает основную часть
-            // ожидания, поэтому названа отдельно: иначе эти секунды выглядят
-            // как необъяснённая пауза.
-            return settings.VerifyTraffic
-                ? "Туннель запускается, проверяем, идёт ли трафик"
-                : "Туннель запускается";
-        }
-
-        var singBox = services.FirstOrDefault(s => s.Name == "sing-box");
-
-        return singBox?.Health switch
-        {
-            ServiceHealth.Degraded => "Туннель запущен, проверка пока не пройдена",
-            ServiceHealth.Dead => "Туннель не запустился, пробуем ещё раз",
-            _ => "Движки запускаются",
-        };
     }
 
     private static bool IsRunning(string processName)
     {
         var found = Process.GetProcessesByName(processName);
 
-        // Каждый Process держит системный дескриптор, а опрос идёт раз
-        // в секунду: без освобождения они копятся всё время запуска.
+        // Каждый Process держит системный дескриптор, а опрос идёт раз в секунду: без освобождения они копятся.
         foreach (var process in found)
             process.Dispose();
 
@@ -896,13 +514,10 @@ public partial class StatusView : UserControl
         Pulse();
     }
 
-    /// <summary>
-    /// Слою частиц в окне — запуск идёт или кончился (успехом или ошибкой).
-    /// Скорости нет: карточку «Трафик» с замером убрали (владелец, 26.11).
-    /// </summary>
+    /// <summary>Слою и знаку в окне — запуск идёт или кончился (успехом или ошибкой).</summary>
     private void Pulse()
     {
-        // Ушедшая «Главная» (запуск или замер дошли после Unloaded) не пишет своё в живое окно.
+        // Ушедший «Обзор» (запуск дошёл после Unloaded) не пишет своё в живое окно.
         if (IsLoaded)
             FieldPulse(_startingSince is not null || _building ? FieldMode.Starting : null);
     }
@@ -910,193 +525,44 @@ public partial class StatusView : UserControl
     private void FieldPulse(FieldMode? mode) =>
         (Window.GetWindow(this) as MainWindow ?? _host)?.FieldPulse(mode);
 
-    /// <summary>Окно, в котором раздел показан (с Loaded): им гасится слой при уходе.</summary>
-    private MainWindow? _host;
-
-    /// <summary>Идёт сборка конфига после «Запустить»: состояние — «Запуск», чтение с диска его не перебивает.</summary>
-    private bool _building;
-
-    /// <summary>Ниже этой ширины раздела — компактная раскладка (880x560).</summary>
-    private const double CompactBelow = 980;
-
-    private bool _compact;
-
     /// <summary>
-    /// Состояние на плашке: слово, цвет, знак, тинт и дорожки — одним местом.
-    /// </summary>
-    /// <remarks>
-    /// Слово и знак меняются только при смене состояния (слово проявляется 200 мс,
-    /// знаки — кроссфейд 160, при «Работает» один раз расходится кольцо), а
-    /// пояснение и время обновляются на каждом тике. Движение — через Motion.Enabled.
-    /// </remarks>
-    private void ShowHero(HomeState state, string hint)
-    {
-        StateHint.Text = hint;
-
-        if (!_homeShown || state != _home)
-        {
-            bool animate = _homeShown && IsLoaded && Motion.Enabled;
-            var key = state switch
-            {
-                HomeState.Starting => "Accent",
-                HomeState.Running => "Success",
-                HomeState.Degraded => "Warn",
-                HomeState.Failed => "Danger",
-                _ => "Muted",
-            };
-
-            _home = state;
-            _homeShown = true;
-
-            StateLine.Text = state switch
-            {
-                HomeState.Starting => "Запуск",
-                HomeState.Running => "Работает",
-                HomeState.Degraded => "Работает частично",
-                HomeState.Failed => "Сбой",
-                _ => "Выключен",
-            };
-            StateLine.SetResourceReference(TextBlock.ForegroundProperty, key);
-            Fade(StateLine, 0, 1, 200, animate);
-
-            // Тонкий тинт цвета состояния; у «Выключен» его нет.
-            Tint.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, key);
-            Tint.Visibility = state == HomeState.Off ? Visibility.Collapsed : Visibility.Visible;
-
-            // Знак: приходящий проявляется, уходящий гаснет.
-            var (front, back) = _markFrontIsA ? (MarkA, MarkB) : (MarkB, MarkA);
-            back.Tag = state.ToString();
-            Fade(back, 0, 1, 160, animate);
-            Fade(front, 1, 0, 160, animate);
-            _markFrontIsA = !_markFrontIsA;
-
-            FooterMark.Tag = state.ToString();
-            ShowLanes();
-
-            if (state == HomeState.Running && animate)
-                Burst();
-        }
-
-        ShowUptime();
-    }
-
-    /// <summary>
-    /// Только для снимков экрана: показывает состояние плашки и трасс без поднятых
-    /// движков (тест называет его сам). Опрос гасится, чтобы настоящее не перебило.
+    /// Только для снимков экрана: показывает состояние схемы без поднятых движков (тест называет его сам).
+    /// Опрос гасится, чтобы настоящее не перебило.
     /// </summary>
     internal void Present(HomeState state, string hint, HomeState desync, HomeState tunnel)
     {
         _refresh.Stop();
         _clock.Stop();
 
-        bool on = state != HomeState.Off;
-        StartButton.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
-        StopButton.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         _runningSince = state is HomeState.Running or HomeState.Degraded or HomeState.Failed ? DateTimeOffset.Now.AddSeconds(-768) : null;
 
-        ShowHero(state, hint);
-        SetEngines([new("winws2", desync.ToString(), string.Empty, desync), new("sing-box", tunnel.ToString(), string.Empty, tunnel)]);
+        SetState(state, desync, tunnel);
+
+        if (state == HomeState.Failed)
+            ShowProblem(hint);
     }
 
-    private HomeState _home;
-    private bool _homeShown;
-    private bool _markFrontIsA = true;
-
-    /// <summary>Значение сразу в конечном виде; при <paramref name="animate"/> — с проявлением от <paramref name="from"/>.</summary>
-    private static void Fade(UIElement element, double from, double to, int ms, bool animate)
-    {
-        element.Opacity = to;
-
-        if (animate)
-        {
-            element.BeginAnimation(OpacityProperty, new DoubleAnimation(from, to, TimeSpan.FromMilliseconds(ms))
-            {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-                FillBehavior = FillBehavior.Stop,
-            });
-        }
-    }
-
-    /// <summary>Разовое кольцо у знака «Работает»: прозрачность .5 → 0, масштаб 1 → 1.8 за 600 мс.</summary>
-    private void Burst()
-    {
-        var time = TimeSpan.FromMilliseconds(600);
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-
-        Ring.BeginAnimation(OpacityProperty, new DoubleAnimation(0.5, 0, time) { FillBehavior = FillBehavior.Stop });
-
-        foreach (var axis in new[] { ScaleTransform.ScaleXProperty, ScaleTransform.ScaleYProperty })
-            RingScale.BeginAnimation(axis, new DoubleAnimation(1, 1.8, time) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
-    }
-
-    /// <summary>
-    /// Компактная раскладка: плашка на всю ширину, «Компоненты» двумя плитками
-    /// под ней, числа сети 2x2, графики друг под другом, слово 20, кнопки 36.
-    /// </summary>
-    private void SetCompact(bool compact)
-    {
-        if (compact == _compact)
-            return;
-
-        _compact = compact;
-
-        Grid.SetColumnSpan(HeroCell, compact ? 3 : 1);
-        Grid.SetRow(ComponentsCell, compact ? 1 : 0);
-        Grid.SetColumn(ComponentsCell, compact ? 0 : 2);
-        Grid.SetColumnSpan(ComponentsCell, compact ? 3 : 1);
-        ComponentsCell.Margin = new Thickness(0, compact ? 12 : 0, 0, 0);
-
-        Chips.Columns = compact ? 2 : 1;
-        DesyncChip.Margin = new Thickness(0, 0, compact ? 8 : 0, compact ? 0 : 8);
-
-
-        // Слово 20, кнопки 36 — свои значения, а не стилевые 24 / 40.
-        if (compact)
-            StateLine.FontSize = 20;
-        else
-            StateLine.ClearValue(TextBlock.FontSizeProperty);
-
-        foreach (var button in new Button[] { StartButton, StopButton, EngineMenuButton })
-            button.Height = compact ? 36 : 40;
-    }
-
-    /// <summary>
-    /// Время работы под словом: сколько работает обход, а при запуске — сколько
-    /// идёт запуск. Остановленный обход времени не показывает.
-    /// </summary>
-    /// <remarks>
-    /// Время начала — супервизора (SupervisorState.StartedAt), то есть то же,
-    /// что «Запущено N мин назад» и строка в подвале: окно, открытое через
-    /// час после запуска, покажет час, а не ноль.
-    /// </remarks>
+    /// <summary>Подпись справа в «Состоянии»: сколько работает обход, а при запуске — сколько он идёт.</summary>
     private void ShowUptime()
     {
         var now = DateTimeOffset.Now;
 
         if (_startingSince is { } starting)
         {
-            Uptime.Text = Clock(now - starting);
-            UptimeBox.ToolTip = "Сколько идёт запуск";
+            Uptime.Text = "Запуск: " + Clock(now - starting);
+            Uptime.ToolTip = "Сколько идёт запуск";
         }
         else if (_runningSince is { } since)
         {
-            Uptime.Text = Clock(now - since);
-            UptimeBox.ToolTip = "Обход работает с " + since.ToString("HH:mm") + (since.Date != now.Date ? since.ToString(" dd.MM") : string.Empty);
+            Uptime.Text = "Работает: " + Clock(now - since);
+            Uptime.ToolTip = "Обход работает с " + since.ToString("HH:mm") + (since.Date != now.Date ? since.ToString(" dd.MM") : string.Empty);
         }
         else
         {
-            UptimeBox.Visibility = Visibility.Collapsed;
-            return;
+            Uptime.Text = "Выключен";
+            Uptime.ToolTip = null;
         }
-
-        UptimeBox.Visibility = Visibility.Visible;
     }
-
-    /// <summary>С какого момента обход работает; <c>null</c> — не работает.</summary>
-    private DateTimeOffset? _runningSince;
-
-    /// <summary>Часы таймера: секунды должны идти, а опрос состояния — раз в две.</summary>
-    private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromSeconds(1) };
 
     /// <summary>«04:12:09», а больше суток — «2д 04:12:09».</summary>
     internal static string Clock(TimeSpan span)
@@ -1109,156 +575,384 @@ public partial class StatusView : UserControl
         return span.TotalDays >= 1 ? $"{(int)span.TotalDays}д {time}" : time;
     }
 
-    /// <summary>
-    /// Строка внизу: состояние с длительностью и время сборки конфига туннеля.
-    /// </summary>
-    private void ShowFooter(SupervisorState? state, bool running, DateTime? configBuilt)
+    private void ShowProblem(string text)
     {
-        FooterState.Text = running && _startingSince is null
-            ? $"{StateLine.Text} · {Span(DateTimeOffset.Now - state!.StartedAt)}"
-            : StateLine.Text;
-
-        FooterConfig.Text = configBuilt is { } at
-            ? $"Конфиг туннеля создан {at:dd.MM.yyyy} в {at:HH:mm}"
-            : string.Empty;
+        Problem.Text = text;
+        Problem.Visibility = Visibility.Visible;
     }
 
-    /// <summary>«23 дня, 4 часа», «4 ч 12 мин», «7 мин».</summary>
-    internal static string Span(TimeSpan span)
+    // ---- Карточки -------------------------------------------------------------------------------
+
+    private void ShowCards(AppSettings settings, bool up)
     {
-        if (span.TotalDays >= 1)
+        VpnHead.Text = settings.WarpEnabled ? "VPN (WARP)" : "VPN";
+
+        // Кнопки питания и пункты бокового меню говорят одно (MainWindow.ShowState): включено — когда
+        // движки идут и режим ведёт через этот движок.
+        if (!_powerBusy)
         {
-            int days = (int)span.TotalDays;
-            return $"{days} {Plural(days, "день", "дня", "дней")}, {span.Hours} {Plural(span.Hours, "час", "часа", "часов")}";
+            VpnPower.IsChecked = up && settings.NeedsProxy;
+            DesyncPower.IsChecked = up && settings.NeedsDesync;
         }
 
-        return span.TotalHours >= 1
-            ? $"{(int)span.TotalHours} ч {span.Minutes} мин"
-            : $"{Math.Max(0, span.Minutes)} мин";
+        TgPower.IsChecked = settings.TelegramProxy;
+
+        PresetDrop.Content = settings.PresetName ?? "не выбран";
+        GameFilter.IsChecked = settings.GameFilter;
+        CaptureDrop.Content = CaptureName(settings.Capture);
+
+        TgAlways.IsChecked = settings.TelegramProxyAlways;
+        TgAuto.IsChecked = settings.TelegramProxyAuto;
+        TgAddress.Content = $"127.0.0.1:{settings.TelegramProxyPort}";
+
+        var preferred = Warp.PreferredExit(settings);
+
+        ServerDrop.Content = settings.WarpEnabled ? "WARP" : preferred is null ? "Выберите сервер" : TunnelStatus.NameOf(preferred);
+
+        ShowExit(settings);
     }
 
-    private static string Plural(int count, string one, string few, string many)
+    private static string CaptureName(CaptureWidth width) => width switch
     {
-        int tail = count % 100;
+        CaptureWidth.Sites => "Лишь сайты",
+        CaptureWidth.All => "Всё",
+        _ => "Как в пресете",
+    };
 
-        if (tail is >= 11 and <= 14)
-            return many;
+    /// <summary>Имя группы вместо сервера: ни имени, ни страны у выхода ещё нет.</summary>
+    private static bool IsGroup(string tag) =>
+        tag.StartsWith("auto", StringComparison.OrdinalIgnoreCase) || tag.Equals("direct", StringComparison.OrdinalIgnoreCase);
 
-        return (tail % 10) switch
-        {
-            1 => one,
-            2 or 3 or 4 => few,
-            _ => many,
-        };
-    }
+    /// <summary>Выход, который держит движок; <c>null</c> — не знаем или туннеля нет.</summary>
+    private string? _exit;
 
-    /// <summary>Описание пресета, уже прочитанное: файл со временем записи и первая фраза.</summary>
-    private sealed record PresetNoteRead(string Key, string Note);
-
-    private static PresetNoteRead? _presetNote;
+    private double? _pingMs;
+    private DateTimeOffset _pingAt;
+    private (string From, string Type)? _exitInfo;
+    private bool _readingExit;
 
     /// <summary>
-    /// Первая фраза описания пресета — из его же файла; зовётся в пуле (<see cref="Read"/>).
-    /// </summary>
-    /// <remarks>
-    /// Разбор файла — сотни строк, а меняется выбор раз в неделю: файл читается
-    /// один раз, пока не изменится. Раздел создаётся заново на каждый заход, поэтому
-    /// память о прочитанном — в статическом поле, а не в разделе, и не в потоке окна.
-    /// </remarks>
-    private static string PresetNoteOf(string? preset)
-    {
-        if (preset is null)
-            return "Без пресета десинк не запустится.";
-
-        try
-        {
-            if (Zephyron.Zapret.ZapretPaths.FindPreset(preset) is not { } file)
-                return "В папке presets нет файла этого пресета.";
-
-            var key = $"{file}|{File.GetLastWriteTimeUtc(file).Ticks}";
-
-            if (_presetNote is { } known && known.Key == key)
-                return known.Note;
-
-            var description = new Zephyron.Zapret.PresetReader().Read([file]).FirstOrDefault()?.Description;
-            var note = FirstSentence(description) ?? "В файле пресета нет описания.";
-
-            _presetNote = new PresetNoteRead(key, note);
-            return note;
-        }
-        catch (Exception)
-        {
-            return string.Empty;
-        }
-    }
-
-    /// <summary>
-    /// До первой точки, двоеточия или тире с пробелом после — дальше в описаниях
-    /// пресетов начинаются подробности.
+    /// Спрашивает у движка, через какой сервер идёт трафик, и замеряет его задержку — для карточки VPN.
     /// </summary>
     /// <remarks>
-    /// С пробелом, а не любая точка: в описаниях стоят версии и имена
-    /// («v1.0.3», «www.facebook.com»), и по голой точке фраза рвалась бы на них.
+    /// Спрашиваем движок, а не настройки: в настройках «авто», а работает определённый сервер. Прежний
+    /// ответ держится до нового, чтобы строки не мигали на каждом тике. Замер — раз в
+    /// <see cref="PingEvery"/> и при смене сервера.
     /// </remarks>
-    internal static string? FirstSentence(string? text)
+    private async Task ReadExitAsync(AppSettings settings, bool tunnel)
     {
-        if (string.IsNullOrWhiteSpace(text))
-            return null;
-
-        text = text.Trim();
-
-        var end = System.Text.RegularExpressions.Regex.Match(text, @"[.:](\s|$)|\s—\s");
-
-        return end.Success && end.Index > 0 ? text[..end.Index].TrimEnd() + "." : text;
-    }
-
-    /// <summary>
-    /// Выпадающий список пресетов у «Изменить».
-    /// </summary>
-    /// <remarks>
-    /// Список тот же и в том же порядке, что в «Десинке» (PresetNewness), и запись
-    /// та же — PresetName. Последним пунктом — сам раздел: там видно, чем
-    /// пресеты отличаются, а здесь только имена.
-    /// </remarks>
-    private void OnPresetMenu(object sender, RoutedEventArgs e)
-    {
-        var menu = new ContextMenu { PlacementTarget = PresetMenu, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
-        string? chosen;
-
-        try
+        if (!tunnel)
         {
-            chosen = AppSettings.Load(AppSettings.DefaultPath).PresetName;
-
-            var presets = Zephyron.Zapret.PresetNewness.Order(
-                new Zephyron.Zapret.PresetReader().Read(Zephyron.Zapret.ZapretPaths.PresetFiles),
-                preset => Path.GetFileNameWithoutExtension(preset.FilePath),
-                preset => preset.BuiltinVersion);
-
-            foreach (var preset in presets)
-            {
-                var name = Path.GetFileNameWithoutExtension(preset.FilePath);
-                var item = new MenuItem { Header = name, Tag = name };
-
-                if (string.Equals(name, chosen, StringComparison.OrdinalIgnoreCase))
-                    item.Icon = new TextBlock { Text = "", FontFamily = (FontFamily)FindResource("IconFont"), Foreground = (Brush)FindResource("Accent") };
-
-                item.Click += (_, _) => ChoosePreset(name);
-                menu.Items.Add(item);
-            }
-        }
-        catch (Exception ex)
-        {
-            ShowProblem("Не удалось прочитать пресеты: " + ex.GetBaseException().Message);
+            _exit = null;
+            _pingMs = null;
+            _exitInfo = null;
+            ShowExit(settings);
             return;
         }
 
-        menu.Items.Add(new Separator { Style = (Style)FindResource("MenuLine") });
+        if (_readingExit)
+            return;
 
-        var all = new MenuItem { Header = "Все пресеты" };
-        all.Click += (_, _) => Open("desync");
-        menu.Items.Add(all);
+        _readingExit = true;
+
+        try
+        {
+            string? previous = _exit;
+            bool measure = DateTimeOffset.Now - _pingAt >= PingEvery;
+
+            var (server, ping, info) = await Task.Run(async () =>
+            {
+                var (tag, _) = await TunnelStatus.CurrentExitAsync(CancellationToken.None);
+                double? ms = null;
+
+                if (tag is not null && !IsGroup(tag) && (measure || tag != previous))
+                {
+                    using var api = new ClashApi();
+                    ms = (await api.MeasureAsync(tag, Ping.UrlOf(settings), TimeSpan.FromSeconds(3), CancellationToken.None))?.TotalMilliseconds;
+                }
+
+                return (tag, ms, tag is null || IsGroup(tag) ? null : Describe(settings, tag));
+            });
+
+            // Раздел могли закрыть, пока шёл запрос, — писать в него уже нельзя.
+            if (!IsLoaded)
+                return;
+
+            if (server is not null)
+            {
+                _exit = server;
+                _exitInfo = info;
+
+                if (server != previous || measure)
+                {
+                    _pingMs = ping;
+                    _pingAt = DateTimeOffset.Now;
+                }
+            }
+
+            ShowExit(settings);
+        }
+        catch (Exception)
+        {
+            // Фоновое чтение: не вышло — прежние строки остаются до следующего тика.
+        }
+        finally
+        {
+            _readingExit = false;
+        }
+    }
+
+    private (DateTime Written, bool Advanced) _eventsSeen;
+
+    /// <summary>Пять последних событий; журнал перечитывается, только когда он изменился или сменился режим.</summary>
+    private void ShowEvents()
+    {
+        var seen = (File.Exists(RecentEvents.Path) ? File.GetLastWriteTimeUtc(RecentEvents.Path) : default, App.Advanced);
+
+        if (seen == _eventsSeen && Events.ItemsSource is not null)
+            return;
+
+        _eventsSeen = seen;
+
+        var rows = RecentEvents.Read(5, App.Advanced);
+        Events.ItemsSource = rows;
+        EventsEmpty.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void ShowExit(AppSettings settings)
+    {
+        // Сторож увёл трафик мимо туннеля: имя выхода «direct» людям ничего не говорит.
+        bool bypass = _exit == "direct";
+
+        VpnFrom.Text = bypass ? "серверы не отвечают" : _exitInfo?.From ?? (settings.WarpEnabled ? "WARP" : "—");
+        VpnType.Text = _exitInfo?.Type ?? "—";
+        VpnExit.Text = bypass ? "мимо VPN" : _exit is { } live && !IsGroup(live) ? TunnelStatus.NameOf(live) : "—";
+        VpnExit.SetResourceReference(TextBlock.ForegroundProperty, bypass ? "Warn" : "Text");
+        VpnPing.Text = _pingMs is { } ms ? $"{ms:0} мс" : "—";
+
+        SpanPing.Visibility = _pingMs is null ? Visibility.Collapsed : Visibility.Visible;
+        StatPing.Text = _pingMs is { } p ? $"{p:0} мс" : string.Empty;
+    }
+
+    /// <summary>Откуда выход (подписка или WARP) и какого он типа — из запаса подписок, без сети.</summary>
+    private static (string From, string Type)? Describe(AppSettings settings, string tag)
+    {
+        try
+        {
+            if (tag == Warp.MasqueTag)
+                return ("WARP", Warp.Exits().FirstOrDefault()?.ProtocolName ?? "—");
+
+            foreach (var entry in SubscriptionBook.Load().Pool)
+            {
+                if (SubscriptionPool.Kept(entry.Url) is { } kept
+                    && kept.Info.Servers.FirstOrDefault(s => s.Tag == tag) is { } server)
+                    return (entry.Name, server.ProtocolName);
+            }
+        }
+        catch (Exception)
+        {
+            // Нет запаса или файл не читается — «—», а не выдуманное.
+        }
+
+        return null;
+    }
+
+    // ---- Питание карточек -----------------------------------------------------------------------
+
+    private async void OnVpnPower(object sender, RoutedEventArgs e)
+    {
+        var settings = AppSettings.Load(AppSettings.DefaultPath);
+        bool on = ((ToggleButton)sender).IsChecked == true;
+        var mode = WorkModes.Of(settings.Engines);
+
+        // Выключить VPN — остаться на десинке; включить — к десинку добавляется туннель (гибрид).
+        await SetModeAsync(sender, on
+            ? mode is WorkMode.Desync or WorkMode.Route ? WorkMode.Route : WorkMode.Tunnel
+            : WorkMode.Desync, "кнопка VPN на «Обзоре»");
+    }
+
+    private async void OnDesyncPower(object sender, RoutedEventArgs e)
+    {
+        var settings = AppSettings.Load(AppSettings.DefaultPath);
+        bool on = ((ToggleButton)sender).IsChecked == true;
+        var mode = WorkModes.Of(settings.Engines);
+
+        // Выключить десинк — остаться на туннеле; включить — к туннелю добавляется десинк (гибрид).
+        await SetModeAsync(sender, on
+            ? mode is WorkMode.Tunnel or WorkMode.Route ? WorkMode.Route : WorkMode.Desync
+            : WorkMode.Tunnel, "кнопка «Десинк» на «Обзоре»");
+    }
+
+    /// <summary>Режим работы кнопкой карточки: тот же путь, что у кнопки обхода в меню (EngineControl).</summary>
+    private async Task SetModeAsync(object sender, WorkMode target, string who)
+    {
+        var settings = AppSettings.Load(AppSettings.DefaultPath);
+
+        if (!WorkModes.CanChoose(settings, target))
+        {
+            ((ToggleButton)sender).IsChecked = !((ToggleButton)sender).IsChecked;
+            ShowProblem("Для VPN нужна подписка или WARP — вкладка VPN.");
+            return;
+        }
+
+        _powerBusy = true;
+        _building = true;
+        Pulse();
+
+        EngineOutcome outcome;
+
+        try
+        {
+            // Режим уже тот, а движки стоят — кнопка должна их запустить; смена режима сама перезапускает или запускает.
+            outcome = WorkModes.Of(settings.Engines) == target && !EngineControl.IsRunning
+                ? await EngineControl.StartAsync(who, CancellationToken.None)
+                : await EngineControl.ChooseModeAsync(target, who, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            outcome = new(false, "Переключить не удалось: " + ex.GetBaseException().Message);
+        }
+        finally
+        {
+            _building = false;
+            _powerBusy = false;
+        }
+
+        if (!outcome.Ok)
+        {
+            Pulse();
+            ShowProblem(outcome.Message);
+            Update();
+            return;
+        }
+
+        Problem.Visibility = Visibility.Collapsed;
+        BeginStarting();
+    }
+
+    private void OnTgPower(object sender, RoutedEventArgs e)
+    {
+        bool on = ((ToggleButton)sender).IsChecked == true;
+
+        try
+        {
+            TgWsProxy.Switch(AppSettings.Load(AppSettings.DefaultPath), on).Save(AppSettings.DefaultPath);
+
+            _ = EngineControl.ApplyTelegramProxyAsync("кнопка TG Proxy на «Обзоре»");
+        }
+        catch (Exception ex)
+        {
+            ((ToggleButton)sender).IsChecked = !on;
+            ShowProblem("Не записалось: " + ex.GetBaseException().Message);
+        }
+    }
+
+    private void OnTgAlways(object sender, RoutedEventArgs e) =>
+        SaveTg(((ToggleButton)sender).IsChecked == true, (s, on) => s with { TelegramProxyAlways = on }, sync: true);
+
+    private void OnTgAuto(object sender, RoutedEventArgs e) =>
+        SaveTg(((ToggleButton)sender).IsChecked == true, (s, on) => s with { TelegramProxyAuto = on }, sync: false);
+
+    private void SaveTg(bool on, Func<AppSettings, bool, AppSettings> change, bool sync)
+    {
+        try
+        {
+            change(AppSettings.Load(AppSettings.DefaultPath), on).Save(AppSettings.DefaultPath);
+
+            // Пока движки работают, прокси держат они при любой настройке; окно поднимает свой, только когда движков нет.
+            if (sync)
+                EngineControl.SyncTelegramProxy();
+        }
+        catch (Exception ex)
+        {
+            ShowProblem("Не записалось: " + ex.GetBaseException().Message);
+            Update();
+        }
+    }
+
+    /// <summary>Адрес прокси: клик копирует ссылку для Telegram (tg://).</summary>
+    private void OnTgAddress(object sender, RoutedEventArgs e)
+    {
+        var settings = AppSettings.Load(AppSettings.DefaultPath);
+
+        if (!TgWsProxy.IsSecret(settings.TelegramProxySecret))
+        {
+            (Window.GetWindow(this) as MainWindow ?? _host)?.Notify("Сначала включите TG Proxy");
+            return;
+        }
+
+        try
+        {
+            Clipboard.SetText(TgWsProxy.Link(settings.TelegramProxyPort, settings.TelegramProxySecret!));
+            (Window.GetWindow(this) as MainWindow ?? _host)?.Notify("Ссылка для Telegram скопирована");
+        }
+        catch (Exception)
+        {
+            ShowProblem("Буфер обмена занят — повторите.");
+        }
+    }
+
+    // ---- Десинк ---------------------------------------------------------------------------------
+
+    /// <summary>Game Filter: та же настройка, что на странице «Десинк».</summary>
+    private void OnGameFilter(object sender, RoutedEventArgs e)
+    {
+        bool on = ((ToggleButton)sender).IsChecked == true;
+
+        try
+        {
+            (AppSettings.Load(AppSettings.DefaultPath) with { GameFilter = on }).Save(AppSettings.DefaultPath);
+            this.Offer(on ? "Game filter включён" : "Game filter выключен");
+        }
+        catch (Exception ex)
+        {
+            ((ToggleButton)sender).IsChecked = !on;
+            ShowProblem("Выбор не записался: " + ex.GetBaseException().Message);
+        }
+    }
+
+    /// <summary>Перехват десинка: «Лишь сайты», «Как в пресете», «Всё» — настройка <see cref="AppSettings.Capture"/>.</summary>
+    private void OnCaptureMenu(object sender, RoutedEventArgs e)
+    {
+        var menu = MenuFor(CaptureDrop);
+        var chosen = AppSettings.Load(AppSettings.DefaultPath).Capture;
+
+        foreach (var width in new[] { CaptureWidth.Sites, CaptureWidth.Preset, CaptureWidth.All })
+        {
+            var item = Entry(CaptureName(width), width == chosen);
+            item.Click += (_, _) => ChooseCapture(width);
+            menu.Items.Add(item);
+        }
 
         menu.IsOpen = true;
+    }
+
+    private void ChooseCapture(CaptureWidth width)
+    {
+        try
+        {
+            var settings = AppSettings.Load(AppSettings.DefaultPath);
+
+            if (settings.Capture == width)
+                return;
+
+            (settings with { Capture = width }).Save(AppSettings.DefaultPath);
+            CaptureDrop.Content = CaptureName(width);
+            this.Offer($"Перехват: {PresetCapture.Word(width)}");
+        }
+        catch (Exception ex)
+        {
+            ShowProblem("Выбор не записался: " + ex.GetBaseException().Message);
+        }
+    }
+
+    /// <summary>«Пресет» — окно с поиском; порядок и запись те же, что в «Десинке» (PresetName).</summary>
+    private void OnPresetMenu(object sender, RoutedEventArgs e)
+    {
+        var window = new PresetPickerWindow { Owner = Window.GetWindow(this) };
+
+        if (window.ShowDialogDimmed() == true && window.Chosen is { } name)
+            ChoosePreset(name);
     }
 
     private void ChoosePreset(string name)
@@ -1271,9 +965,8 @@ public partial class StatusView : UserControl
                 return;
 
             (settings with { PresetName = name }).Save(AppSettings.DefaultPath);
-
-            Update();
-            this.Offer($"Выбран пресет «{name}»");
+            PresetDrop.Content = name;
+            this.Offer($"Пресет: {name}");
         }
         catch (Exception ex)
         {
@@ -1281,749 +974,126 @@ public partial class StatusView : UserControl
         }
     }
 
+    // ---- Сервер ---------------------------------------------------------------------------------
+
     /// <summary>
-    /// Движки, которые поднимутся при нынешней настройке.
+    /// Выбор сервера в окне с поиском: избранные и недавние выходы. Остальные — на странице VPN.
+    /// Смена идёт на ходу (<see cref="EngineControl.SwitchExitAsync"/>), а не получилось — предлагается перезапуск.
     /// </summary>
-    /// <remarks>
-    /// Список тот же, что собирает супервизор: туннель — когда режим ведёт
-    /// хоть что-то через VPN, десинк — когда выбран пресет. В режиме, где
-    /// не запускается ничего, список пуст, и это верно: запускать нечего.
-    /// </remarks>
-    private static IReadOnlyList<EngineRow> Planned(AppSettings settings, string detail, HomeState mark)
+    private async void OnServerMenu(object sender, RoutedEventArgs e)
     {
-        var rows = new List<EngineRow>();
+        var settings = AppSettings.Load(AppSettings.DefaultPath);
 
-        if (settings.NeedsProxy)
-            rows.Add(new EngineRow("sing-box", detail, string.Empty, mark));
-
-        if (settings.NeedsDesync)
-            rows.Add(new EngineRow("winws2", detail, string.Empty, mark));
-
-        return rows;
-    }
-
-    private EngineRow Row(ServiceState service)
-    {
-        // Слова те же, что в консоли. Degraded — это «процесс жив, а проверка
-        // не проходит»: самый коварный случай, и называть его «работает»
-        // нельзя, иначе окно будет уверять в исправности молчащей трубы.
-        // Слова — общие с треем и zy status (EngineHealth.Status): причина
-        // надзора и время начала, а не «запущен, но не отвечает» (26.09).
-        // Пока идёт запуск, не поднявшийся ещё движок — «запуск», а не оговорка или сбой;
-        // «сдался» (Faulted) — сбой всегда.
-        bool starting = _startingSince is not null;
-
-        var mark = service.Health switch
+        // При WARP выбирать нечего: выход — он; настройки — на странице VPN.
+        if (settings.WarpEnabled)
         {
-            ServiceHealth.Healthy => HomeState.Running,
-            ServiceHealth.Degraded or ServiceHealth.Dead when starting => HomeState.Starting,
-            ServiceHealth.Degraded => HomeState.Degraded,
-            ServiceHealth.Dead or ServiceHealth.Faulted => HomeState.Failed,
-            _ => HomeState.Off,
-        };
-
-        // Причина — только у того, что не работает: у работающего Status
-        // говорит «работает, процесс N», а номер и так стоит строкой ниже.
-        // У работающего — только примечание надзора («временная замена…»).
-        var detail = service.Health == ServiceHealth.Healthy
-            ? service.Remark ?? string.Empty
-            : EngineHealth.Status(service);
-
-        return new EngineRow(service.Name, EngineHealth.Word(service.Health), detail, mark, service.ProcessId);
-    }
-
-    /// <summary>
-    /// То, что стоит знать до запуска.
-    /// </summary>
-    /// <remarks>
-    /// Измерено на живых машинах и приходит молча: защитник со своим сетевым
-    /// фильтром обесценивает десинк, ничего об этом не сообщая. Что Kaspersky
-    /// вернул hosts к своему умолчанию, с 24.10 говорит только «Диагностика»
-    /// (а ещё «Файл hosts» и проверка блокировок), не «Главная» — владелец:
-    /// «предупреждение … прям на главной, а должно быть в диагностике».
-    /// </remarks>
-    private IReadOnlyList<EngineRow>? _engines;
-    private IReadOnlyList<WarningRow>? _warnings;
-    private DateTimeOffset _warningsAt = DateTimeOffset.MinValue;
-    private bool _warningsBusy;
-
-    /// <summary>Сколько держать проверку антивирусов, прежде чем повторить.</summary>
-    private static readonly TimeSpan WarningsInterval = TimeSpan.FromSeconds(30);
-
-    /// <summary>
-    /// Карточки движков — только если что-то в них изменилось.
-    /// </summary>
-    /// <remarks>
-    /// Прежде список собирался заново каждые две секунды: новый ItemsSource —
-    /// это новые элементы со всеми шаблонами, и окно дёргалось раз в два
-    /// тика даже на RTX 4060 (владелец, 24.09: «интерфейс подвисать может»).
-    /// Строки — записи, и сравниваются по значению: одинаковые не трогаем.
-    /// </remarks>
-    private void SetEngines(IReadOnlyList<EngineRow> rows)
-    {
-        // Те же строки — знаки не трогаем, но трассам общее состояние могло смениться.
-        if (_engines is not null && _engines.SequenceEqual(rows))
-        {
-            ShowLanes();
+            Open("vpn");
             return;
         }
 
-        _engines = rows;
-        ShowEngines(rows);
-    }
+        var faint = (Brush)FindResource("Faint");
+        var items = new List<PickItem>();
 
-    private void ShowEngines(IReadOnlyList<EngineRow> rows)
-    {
-        // Движки — в карточке «Режим» (04.10), оба при любом режиме (владелец:
-        // «пусть эти движки будут и в десинке, и в туннеле»): не нужный режиму
-        // скажет «выключен», как в трее, а высота карточки от режима не зависит.
-        var desync = rows.FirstOrDefault(r => r.Name == "winws2");
-        var tunnel = rows.FirstOrDefault(r => r.Name == "sing-box");
+        var tags = settings.FavoriteServers.ToList();
 
-        ShowEngine(desync, DesyncMark, DesyncState, DesyncPid, _desyncIdle);
-        ShowEngine(tunnel, TunnelMark, TunnelState, TunnelPid);
-
-        ShowLanes();
-    }
-
-    /// <summary>Трассы — тем же состоянием, что знаки движков; нет движка — «выключен».</summary>
-    private void ShowLanes() => Lanes.Show(
-        _home,
-        _engines?.FirstOrDefault(r => r.Name == "winws2")?.Mark ?? HomeState.Off,
-        _engines?.FirstOrDefault(r => r.Name == "sing-box")?.Mark ?? HomeState.Off);
-
-    /// <summary>
-    /// Десинк включён, а не поднимается: всё забрал туннель.
-    /// </summary>
-    /// <remarks>
-    /// Так при «Игнорировать исключения» (<see cref="EngineChoice.DesyncRuns"/>).
-    /// 19.10 в чате у XesSarix «Гибрид» был выбран, а десинк стоял «выключен»,
-    /// и он спросил почему: причина была только красной строкой под карточкой.
-    /// </remarks>
-    private string? _desyncIdle;
-
-    /// <summary>Строка состояния движка в его карточке.</summary>
-    /// <remarks>
-    /// Нет строки — движок в этот запуск не поднимали: выключен или нет
-    /// подписки. «Остановлен» здесь соврало бы, что он был.
-    /// </remarks>
-    /// <param name="idle">Почему не поднимали включённый; <c>null</c> — выключен.</param>
-    private void ShowEngine(EngineRow? row, Control mark, TextBlock state, TextBlock pid, string? idle = null)
-    {
-        if (row is null)
+        try
         {
-            mark.Tag = nameof(HomeState.Off);
-            state.Text = idle is null ? "выключен" : "не нужен";
-            pid.Text = idle is null ? string.Empty : "всё через туннель";
-            pid.ToolTip = idle;
-            return;
+            tags.AddRange(ExitHistory.Recent(ExitHistory.Keep).Select(seen => seen.Tag));
+        }
+        catch (Exception)
+        {
+            // Нет истории выходов — остаются избранные.
         }
 
-        mark.Tag = row.Mark.ToString();
-        state.Text = row.Word;
-
-        // Номер процесса — чтобы найти движок в диспетчере задач (владелец,
-        // 26.09). У движка не в порядке на его месте причина надзора: она
-        // важнее номера. В строке плитки места мало — целиком она в подсказке.
-        pid.Text = row.Detail.Length > 0
-            ? row.Detail
-            : row.ProcessId is { } id ? $"№{id}" : string.Empty;
-        pid.ToolTip = row.Detail.Length > 0
-            ? row.Detail
-            : row.ProcessId is { } shown ? $"Процесс {shown} — так его ищут в диспетчере задач" : null;
-    }
-
-    /// <summary>
-    /// Предупреждения — в фоне и раз в полминуты, а не в потоке окна каждые две секунды.
-    /// </summary>
-    /// <remarks>
-    /// Проверка антивирусов перебирает все процессы системы. За две секунды
-    /// это не меняется, а делалось в потоке окна на каждом тике.
-    /// </remarks>
-    private void ShowWarnings(AppSettings settings)
-    {
-        if (_warningsBusy || DateTimeOffset.Now - _warningsAt < WarningsInterval)
-            return;
-
-        _warningsBusy = true;
-        bool needsDesync = settings.NeedsDesync;
-        bool hybrid = WorkModes.Of(settings.Engines) == WorkMode.Route;
-
-        _ = Task.Run(() => CollectWarnings(needsDesync, hybrid)).ContinueWith(task =>
+        foreach (var tag in tags.Where(tag => !IsGroup(tag)).Distinct(StringComparer.Ordinal))
         {
-            _warningsBusy = false;
-            _warningsAt = DateTimeOffset.Now;
+            var name = TunnelStatus.NameOf(tag);
 
-            if (task.IsCompletedSuccessfully)
-                SetWarnings(task.Result);
-        }, TaskScheduler.FromCurrentSynchronizationContext());
-    }
-
-    /// <summary>Предупреждения о защитниках — из фоновой проверки раз в полминуты.</summary>
-    private IReadOnlyList<WarningRow> _guardWarnings = [];
-
-    /// <summary>Карточка о резолвере движка — из состояния надзора, каждые две секунды.</summary>
-    private WarningRow? _dnsWarning;
-
-    private void SetWarnings(IReadOnlyList<WarningRow> rows)
-    {
-        _guardWarnings = rows;
-        ShowAllWarnings();
-    }
-
-    private void SetDnsWarning(WarningRow? row)
-    {
-        if (row == _dnsWarning)
-            return;
-
-        _dnsWarning = row;
-        ShowAllWarnings();
-    }
-
-    /// <summary>Резолвер — первым: без имён не работает ничего, и это важнее защитника.</summary>
-    private void ShowAllWarnings()
-    {
-        IReadOnlyList<WarningRow> rows = _dnsWarning is { } dns ? [dns, .. _guardWarnings] : _guardWarnings;
-
-        if (_warnings is not null && _warnings.SequenceEqual(rows))
-            return;
-
-        _warnings = rows;
-        Warnings.ItemsSource = rows;
-    }
-
-    /// <summary>Карточка о резолвере (SingBoxService, DnsLadder): что с ним и что делать.</summary>
-    private static WarningRow DnsWarning(ServiceState service)
-    {
-        var notice = service.DnsNotice!;
-
-        return service.DnsDown
-            ? new WarningRow("Резолвер движка не отвечает",
-                char.ToUpper(notice[0]) + notice[1..] + ". Выберите другой резолвер во вкладке DNS и перезапустите движки.")
-            : new WarningRow("Резолвер движка молчит, включён запасной путь",
-                char.ToUpper(notice[0]) + notice[1..] + ". Сайты открываются, основной путь вернётся сам, когда резолвер заговорит. "
-                + "Чтобы не зависеть от него, выберите другой резолвер во вкладке DNS.");
-    }
-
-    private static IReadOnlyList<WarningRow> CollectWarnings(bool needsDesync, bool hybrid)
-    {
-        var rows = new List<WarningRow>();
-
-        // «Гибрид» решает, что через VPN, по именам. Браузер со своим
-        // шифрованным DNS спрашивает имена мимо системы — наш резолвер их
-        // не видит, правило не срабатывает, и сайт, которому нужен туннель,
-        // идёт напрямую и не открывается. Со стороны это неотличимо от
-        // «маршрут не работает», а лечится одной галочкой в браузере.
-        if (hybrid)
-        {
-            foreach (var browser in BrowserDns.Scan())
+            items.Add(new PickItem
             {
-                rows.Add(new WarningRow(
-                    $"{browser.Browser} спрашивает имена сам, мимо системы",
-                    "В «Гибриде» маршрут имени (через туннель или напрямую) решает наш резолвер, "
-                    + "а такой браузер его не спрашивает: сайт, которому нужен туннель, "
-                    + "пойдёт напрямую и не откроется. Выключите свой DNS в браузере: "
-                    + browser.Setting + "."));
-            }
+                Tag = tag,
+                Name = name,
+                Haystack = $"{name} {tag}",
+                Mark = name.Length > 0 ? name[..1].ToUpperInvariant() : string.Empty,
+                PingBrush = faint,
+                Favorite = settings.FavoriteServers.Contains(tag, StringComparer.Ordinal),
+            });
         }
 
-        var guards = SecuritySoftware.Running();
+        var window = new ServerPickerWindow(items, ToggleFavorite) { Owner = Window.GetWindow(this) };
 
-        if (guards.Count > 0 && needsDesync)
-        {
-            rows.Add(new WarningRow(
-                $"Работает {string.Join(", ", guards.Select(g => g.Name))}",
-                "Его сетевой фильтр занимает тот же слой, что и наш, а проверка защищённых "
-                + "соединений переустанавливает TLS своим клиентом, а WinDivert он помечает "
-                + "как RiskTool и может увезти в карантин. Мы этого отсюда не видим; если "
-                + "обход не помогает без внятной причины — отключите защиту на десять минут "
-                + "и повторите."));
-        }
-
-        return rows;
+        if (window.ShowDialogDimmed() == true)
+            await ChooseServerAsync(window.ChosenTag);
     }
 
-    /// <summary>Причины упавших движков, по строке на движок: «Десинк: …».</summary>
-    private static string Failures(IEnumerable<ServiceState> services) => string.Join("\n", services
-        .Where(s => s.Health is ServiceHealth.Dead or ServiceHealth.Faulted && s.LastError is { Length: > 0 })
-        .Select(s => $"{EngineTitle(s.Name)}: {s.LastError}"));
-
-    private static string EngineTitle(string name) => name switch
-    {
-        "winws2" => "Десинк",
-        "sing-box" => "Туннель",
-        _ => name,
-    };
-
-    private void ShowProblem(string text)
-    {
-        Problem.Text = text;
-        Problem.Visibility = Visibility.Visible;
-    }
-
-    private static string Ago(DateTimeOffset since)
-    {
-        var passed = DateTimeOffset.Now - since;
-
-        return passed switch
-        {
-            { TotalMinutes: < 1 } => "только что",
-            { TotalHours: < 1 } => $"{(int)passed.TotalMinutes} мин назад",
-            { TotalDays: < 1 } => $"{(int)passed.TotalHours} ч назад",
-            _ => $"{(int)passed.TotalDays} дн назад",
-        };
-    }
-
-    /// <summary>
-    /// Пять режимов с ценой каждого.
-    /// </summary>
-    /// <remarks>
-    /// Цена названа в самом описании, а не выясняется опытом: «всё через VPN
-    /// без исключений» ломает отечественные сервисы, и узнавать об этом
-    /// по неработающим госуслугам человек не должен.
-    /// </remarks>
-    private void ShowModes(AppSettings settings)
-    {
-        var engines = settings.Engines;
-        var mode = WorkModes.Of(engines);
-
-        ModeDesyncName.Text = WorkModes.Name(WorkMode.Desync);
-        ModeTunnelName.Text = WorkModes.Name(WorkMode.Tunnel);
-        ModeRouteName.Text = WorkModes.Name(WorkMode.Route);
-
-        // Пояснение — выбранного режима. «Без исключений» — настройка внутри
-        // «Туннеля»: включённая, она меняет смысл режима, и молчать о ней нельзя.
-        // У «Гибрида» она отменяет само пояснение: маршруты не решают ничего,
-        // всё уходит в VPN, а десинк не поднимается (EngineChoice.DesyncRuns).
-        ModeText.Text = mode is not { } chosen
-            ? "Режим не выбран, движки не запустятся."
-            : chosen == WorkMode.Route && engines.IgnoreExclusions
-                ? "Включено «Без исключений»: всё идёт через туннель, выбор по сайтам и десинк не действуют."
-                : WorkModes.Explain(chosen)
-                    + (chosen == WorkMode.Tunnel && engines.IgnoreExclusions
-                        ? " Включено «Без исключений»: в туннель уходит и то, что помечено «напрямую»."
-                        : string.Empty);
-        ModeText.ToolTip = ModeText.Text;
-
-        // Метка у заголовка: какие движки стоят за режимом — их имена,
-        // как в журнале и в диспетчере задач.
-        ModeTag.Text = mode switch
-        {
-            WorkMode.Desync => "desync · winws2",
-            WorkMode.Tunnel => engines.IgnoreExclusions ? "tunnel · sing-box · без исключений" : "tunnel · sing-box",
-            WorkMode.Route => engines.DesyncRuns ? "hybrid · winws2 + sing-box" : "hybrid · sing-box",
-            _ => "не выбран",
-        };
-
-        _desyncIdle = engines.Desync && !engines.DesyncRuns
-            ? "Включено «Без исключений» в параметрах туннеля: всё идёт через туннель, и десинку нечего чинить. "
-                + "Выключите его, и заработают десинк и выбор по сайтам."
-            : null;
-
-        if (_engines is { } shown)
-            ShowEngines(shown);
-
-        // «Ничего не поднято» режимом не считается — ни один сегмент не выбран.
-        ModeDesync.IsChecked = mode == WorkMode.Desync;
-        ModeTunnel.IsChecked = mode == WorkMode.Tunnel;
-        ModeRoute.IsChecked = mode == WorkMode.Route;
-
-        // Режиму с туннелем без выхода везти некуда: «Туннель» не поднимет
-        // ничего, «Гибрид» сработает как «Десинк». Сказать об этом здесь,
-        // у выбора, а не узнавать по неработающему VPN.
-        var complaint = engines.Complaint
-            ?? (engines.Tunnel && !settings.HasTunnelExit
-                ? (engines.Desync
-                    ? $"VPN не задан — «{WorkModes.RouteName}» работает как «{WorkModes.Name(WorkMode.Desync)}». Подписка или WARP — на вкладке VPN."
-                    : $"Для «{WorkModes.Name(WorkMode.Tunnel)}» нужна подписка или WARP — вкладка VPN.")
-                : null);
-
-        // «Без исключений» меняет смысл режима с туннелем — на виду, не только в окне параметров.
-        bool noExceptions = engines.Tunnel && engines.IgnoreExclusions;
-        string? stripText = noExceptions
-            ? string.Join("\n", new[] { "Включено «Без исключений»: в туннель уходит всё, российские сервисы увидят зарубежный адрес.", complaint }.OfType<string>())
-            : complaint;
-
-        EnginesLine.Text = stripText ?? string.Empty;
-        EnginesLine.Visibility = stripText is null ? Visibility.Collapsed : Visibility.Visible;
-        EnginesSettings.Visibility = noExceptions ? Visibility.Visible : Visibility.Collapsed;
-
-        // Автозапуск поднимает ровно это. Сказано здесь же, где задано:
-        // иначе про связь пришлось бы догадываться, а догадка — источник
-        // того самого «трей запускается, а движки нужно поднимать кнопкой».
-        AutostartRaises.Text = mode is { } raised
-            ? $"При входе в Windows поднимется режим «{WorkModes.Name(raised)}»."
-            : "При входе в Windows ничего не поднимется: режим не выбран.";
-    }
-
-    /// <summary>
-    /// Переключает движок.
-    /// </summary>
-    /// <remarks>
-    /// Через <see cref="AppSettings.With(EngineChoice)"/>: тот пишет заодно
-    /// и выведенный режим, на языке которого говорят конфиг движка, отчёты
-    /// и консоль. Оставленный отставшим, режим развёл бы показания.
-    /// </remarks>
-    private void Choose(Func<EngineChoice, EngineChoice> change)
+    /// <summary>Избранное «Быстрой смены»: не больше восьми; вернёт новое состояние, <c>null</c> — предел или сбой.</summary>
+    private bool? ToggleFavorite(string tag)
     {
         try
         {
             var settings = AppSettings.Load(AppSettings.DefaultPath);
-            var next = settings.With(change(settings.Engines));
+            var list = settings.FavoriteServers.ToList();
+            bool removed = list.Remove(tag);
 
-            next.Save(AppSettings.DefaultPath);
+            if (!removed)
+            {
+                if (list.Count >= 8)
+                {
+                    (Window.GetWindow(this) as MainWindow)?.Notify("В быстрой смене до 8 серверов");
+                    return null;
+                }
 
-            ShowModes(next);
-            Update();
+                list.Add(tag);
+            }
 
-            this.Offer("Выбран режим: " + next.Engines.Describe());
+            (settings with { FavoriteServers = list }).Save(AppSettings.DefaultPath);
+            return !removed;
         }
         catch (Exception ex)
         {
             ShowProblem("Не записалось: " + ex.GetBaseException().Message);
+            return null;
         }
     }
 
-    /// <summary>Выбран режим — выключатели под него (Rules.WorkModes) и предложение перезапустить.</summary>
-    private void OnMode(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { Tag: string tag } && Enum.TryParse<WorkMode>(tag, out var mode))
-            Choose(c => WorkModes.Apply(c, mode));
-    }
-
-    /// <summary>Что планировщик ответил в прошлый раз — на время работы окна.</summary>
-    private static (bool Installed, bool Stale)? _autostart;
-
-    /// <remarks>
-    /// Планировщик спрашивается в фоне, а до ответа показывается прошлый.
-    /// Замер 28.09: два запуска schtasks — «заведена ли» и «не устарела ли» —
-    /// 73–91 мс на главном потоке при каждом открытии «Главной», и это была
-    /// большая часть паузы, о которую спотыкалась анимация раздела.
-    /// </remarks>
-    private async void ShowAutostart()
-    {
-        if (_autostart is { } known)
-        {
-            ApplyAutostart(known);
-        }
-        else
-        {
-            AutostartValue.Text = "Задача планировщика: смотрю…";
-            AutostartValue.Visibility = Visibility.Visible;
-            AutostartSwitch.IsEnabled = false;
-        }
-
-        try
-        {
-            var fresh = await Task.Run(() =>
-            {
-                bool installed = AutostartTask.IsInstalled(AutostartTask.DefaultTaskName);
-                return (Installed: installed, Stale: installed && IsStale());
-            });
-
-            _autostart = fresh;
-            ApplyAutostart(fresh);
-        }
-        catch (Exception ex)
-        {
-            AutostartValue.Text = "Не удалось прочитать задачу планировщика.";
-            AutostartValue.Visibility = Visibility.Visible;
-            AutostartSwitch.IsEnabled = false;
-            ShowProblem("Планировщик не ответил: " + ex.GetBaseException().Message);
-        }
-    }
-
-    private void ApplyAutostart((bool Installed, bool Stale) state)
-    {
-        bool installed = state.Installed;
-
-        AutostartValue.Visibility = Visibility.Collapsed;
-        AutostartSwitch.IsChecked = installed;
-        AutostartSwitch.IsEnabled = true;
-
-        if (state.Stale)
-        {
-            AutostartValue.Text = "Задача старая: выключите автозапуск и включите снова.";
-            AutostartValue.Visibility = Visibility.Visible;
-
-            ShowProblem(
-                "Задача автозапуска осталась от старой версии и запускает не то: до 0.5.0 это была консольная программа, а в сборке её больше нет. "
-                + ""
-                + "Выключите автозапуск и включите снова: хватит двух щелчков.");
-        }
-    }
-
-    /// <summary>
-    /// Запускает ли задача не ту программу.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Задача переживает обновление, а её команда — нет: она записана внутрь
-    /// задачи целиком, путём и ключами. До 0.5.0 автозапуск поднимал
-    /// zephyron.exe, которого в поставке уже нет, и «заведена» при мёртвой
-    /// команде — худший из возможных ответов: обход при входе не поднимется,
-    /// а окно скажет, что всё в порядке.
-    /// </para>
-    /// <para>
-    /// Сверяется имя файла, а не путь целиком, и не ключи. Ключи менялись
-    /// и ещё будут меняться, а запуск исчезнувшей программы — беда другого
-    /// порядка. Путь целиком не годится: он может содержать кириллицу,
-    /// а schtasks при перенаправлении отвечает однобайтовой OEM — имя же
-    /// латинское и переживает любую из них.
-    /// </para>
-    /// </remarks>
-    private static bool IsStale()
+    private async Task ChooseServerAsync(string? tag)
     {
         try
         {
-            // Кодировка не задаётся намеренно. Заданная Unicode здесь уже
-            // стояла и всё ломала: schtasks пишет однобайтовый текст, а тот,
-            // прочитанный парами байт, превращался в кашу, не содержащую
-            // вообще ничего, — и всякая задача объявлялась устаревшей.
-            using var process = Process.Start(new ProcessStartInfo
-            {
-                FileName = "schtasks.exe",
-                ArgumentList = { "/query", "/tn", AutostartTask.DefaultTaskName, "/xml" },
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardOutput = true,
-            });
+            var settings = AppSettings.Load(AppSettings.DefaultPath);
 
-            if (process is null)
-                return false;
+            if (settings.PreferredServer == tag)
+                return;
 
-            var xml = process.StandardOutput.ReadToEnd();
-            process.WaitForExit(10_000);
+            (settings with { PreferredServer = tag }).Save(AppSettings.DefaultPath);
+            ServerDrop.Content = tag is null ? "Выберите сервер" : TunnelStatus.NameOf(tag);
 
-            if (xml.Length == 0)
-                return false;
+            // Движки идут — сервер меняется без перезапуска; нет — применится при запуске.
+            if (EngineControl.IsRunning && !await EngineControl.SwitchExitAsync(tag))
+                this.Offer($"Выбран сервер «{TunnelStatus.NameOf(tag)}»");
 
-            return Path.GetFileName(Environment.ProcessPath) is { Length: > 0 } name
-                && !xml.Contains(name, StringComparison.OrdinalIgnoreCase);
-        }
-        catch (Exception)
-        {
-            // Не прочиталось — молчим: пугать задачей, о которой мы ничего
-            // не выяснили, хуже, чем не сказать.
-            return false;
-        }
-    }
-
-    private async void OnAutostart(object sender, RoutedEventArgs e)
-    {
-        // Задача поднимает эту же программу в роли супервизора. Прежде она
-        // звала консольную рядом, и без неё автозапуск молча не работал.
-        var exe = Environment.ProcessPath;
-
-        if (exe is null)
-        {
-            ShowProblem("Путь к программе не определён, задача не создана.");
-            return;
-        }
-
-        var toggle = sender as UIElement;
-
-        // schtasks — внешний процесс: на потоке окна он вешал бы интерфейс.
-        if (toggle is not null)
-            toggle.IsEnabled = false;
-
-        try
-        {
-            if (await Task.Run(() => AutostartTask.IsInstalled(AutostartTask.DefaultTaskName)))
-            {
-                var (removed, output) = await Task.Run(Autostart.TurnOff);
-
-                if (!removed)
-                    ShowProblem("Автозапуск не убрался: " + output);
-            }
-            else
-            {
-                // Тот же код, что у мастера первого запуска: задача поднимает окно в трей,
-                // а движки оно заводит само.
-                var (ok, output) = await Task.Run(Autostart.TurnOn);
-
-                if (!ok)
-                    ShowProblem("Автозапуск не создался: " + output);
-            }
-        }
-        catch (Exception ex)
-        {
-            ShowProblem("Планировщик отклонил запрос: " + ex.GetBaseException().Message);
-        }
-        finally
-        {
-            if (toggle is not null)
-                toggle.IsEnabled = true;
-        }
-
-        // Задачу только что завели или убрали — запомненный ответ устарел.
-        _autostart = null;
-        ShowAutostart();
-    }
-
-    /// <summary>
-    /// Собирает конфиг и поднимает движки.
-    /// </summary>
-    /// <remarks>
-    /// Сборка идёт при каждом запуске, как в меню консоли. Без неё окно
-    /// поднимало движки с тем конфигом, что лежал на диске: смена сервера,
-    /// правки маршрутов и переключение режима показывались новыми, а до
-    /// туннеля не доходили, пока конфиг не соберут отдельно.
-    /// </remarks>
-    /// <summary>Ctrl+Enter: та кнопка, что сейчас на виду, — «Запустить» или «Остановить».</summary>
-    internal void Toggle()
-    {
-        if (StartButton is { IsVisible: true, IsEnabled: true })
-            OnStart(StartButton, new RoutedEventArgs());
-        else if (StopButton is { IsVisible: true, IsEnabled: true })
-            OnStop(StopButton, new RoutedEventArgs());
-    }
-
-    private async void OnStart(object sender, RoutedEventArgs e)
-    {
-        StartButton.IsEnabled = false;
-        _building = true;
-        ShowHero(HomeState.Starting, "Собираю конфиг: читаю подписку и правила.");
-        Pulse();
-
-        EngineOutcome outcome;
-
-        try
-        {
-            outcome = await EngineControl.StartAsync("кнопка «Запустить» на «Главной»", CancellationToken.None);
-        }
-        catch (Exception ex)
-        {
-            // Без этого кнопка оставалась бы погашенной, а «сборка» — идущей.
-            outcome = new(false, "Запустить не удалось: " + ex.GetBaseException().Message);
-        }
-        finally
-        {
-            _building = false;
-            StartButton.IsEnabled = true;
-        }
-
-        if (!outcome.Ok)
-        {
-            Pulse();
-            ShowProblem(outcome.Message);
-            Update();
-            return;
-        }
-
-        // Прежде кнопки просто гасли на три секунды. Этого хватало, пока
-        // запуск был мгновенным; с проверкой прохода трафика он занимает
-        // десятки секунд, и кнопки оживали посреди подъёма, показывая
-        // «остановлено» у ещё запускающегося движка.
-        BeginStarting();
-    }
-
-    private async void OnStop(object sender, RoutedEventArgs e)
-    {
-        EndStarting();
-
-        StopButton.IsEnabled = false;
-        StateHint.Text = "Останавливаю движки…";
-
-        try
-        {
-            var result = await EngineControl.StopAsync("кнопка «Остановить» на «Главной»", CancellationToken.None);
-
-            // Драйвер перехвата не выгрузился — файлы движка заняты, обновление и удаление упрутся в них.
-            if (result.Contains("не выгружен", StringComparison.Ordinal))
-                ShowProblem(result);
-        }
-        catch (Exception ex)
-        {
-            ShowProblem("Остановить не удалось: " + ex.GetBaseException().Message);
-        }
-        finally
-        {
-            StopButton.IsEnabled = true;
+            _pingAt = DateTimeOffset.MinValue;
             Update();
         }
+        catch (Exception ex)
+        {
+            ShowProblem("Выбор не записался: " + ex.GetBaseException().Message);
+        }
     }
 
+    // ---- Меню -----------------------------------------------------------------------------------
 
-    /// <summary>
-    /// «На всю ширину» (Оформление, 01.10): без предела у содержимого и без колонки под арт.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Фон тогда — как у прочих вкладок: своя картинка «Главной» прячется,
-    /// подложка становится прозрачной (Chrome), и видна картинка окна под
-    /// затемнением темы. Владелец 01.10: растянули — «обои темы не должны
-    /// сдвигаться вправо».
-    /// </para>
-    /// <para>
-    /// Своя картинка пересчитывается только по размеру своего слоя, а он
-    /// при смене колонок не меняется: стоило лишь обнулить колонку, и арт
-    /// оставался на месте, рассчитанном под неё, — сдвинутым вправо.
-    /// </para>
-    /// </remarks>
-    private void ShowWidth(AppSettings settings)
+    private static ContextMenu MenuFor(FrameworkElement target) =>
+        new() { PlacementTarget = target, Placement = PlacementMode.Bottom };
+
+    /// <summary>Пункт меню; выбранный отмечен галкой акцентом.</summary>
+    private MenuItem Entry(string header, bool chosen)
     {
-        // Тема тоже может попросить всю ширину — NyaView (08.10): её видео
-        // в узкой колонке справа — размытое пятно (Theme.HomeFullWidth).
-        if (settings.HomeFullWidth || Themes.WideHome)
-        {
-            Layout(column: double.PositiveInfinity, page: double.PositiveInfinity, art: false);
-            SetResourceReference(BackgroundProperty, "Chrome");
-        }
-        else if (HasSideArt() && TryFindResource(HomePlacement.Key) is HomePlacement placed)
-        {
-            // Уложенная руками картинка: карточки слева (арт справа, как до 0.20), по центру
-            // или справа (арт слева) — как выбрано в редакторе темы (HomeSide, 28.10).
-            if (placed.Side == HomeSide.Center)
-                Layout(column: double.PositiveInfinity, page: (double)FindResource("ContentMax"), art: true);
-            else
-                Layout(column: 940, page: double.PositiveInfinity, art: true, artLeft: placed.Side == HomeSide.Right);
+        var item = new MenuItem { Header = header };
 
-            SetResourceReference(BackgroundProperty, "Backdrop");
+        if (chosen)
+            item.Icon = new TextBlock { Text = "", FontFamily = (FontFamily)FindResource("IconFont"), Foreground = (Brush)FindResource("Accent") };
 
-            // Слой мог прятаться — разложить заново, когда станет известен размер.
-            Dispatcher.BeginInvoke(PlaceArt, System.Windows.Threading.DispatcherPriority.Loaded);
-        }
-        else
-        {
-            // Без арта (с 0.16, встроенные темы) — по центру окна, как в макете:
-            // колонке справа нечего показывать, и страница не жмётся влево.
-            // Подложка прозрачная — под ней сетка и свечения окна.
-            Layout(column: double.PositiveInfinity, page: (double)FindResource("ContentMax"), art: false);
-            SetResourceReference(BackgroundProperty, "Chrome");
-        }
+        return item;
     }
-
-    /// <summary>Раскладка страницы: предел колонки содержимого, предел самой страницы и колонка под арт.</summary>
-    private void Layout(double column, double page, bool art, bool artLeft = false)
-    {
-        // Колонка под арт — только при пределе карточек (сторона «слева» или «справа»);
-        // «справа» — колонки меняются местами: слева арт, справа страница.
-        bool side = art && !double.IsInfinity(column);
-        _artLeft = side && artLeft;
-
-        var content = _artLeft ? ArtColumn : ContentColumn;
-        var rest = _artLeft ? ContentColumn : ArtColumn;
-
-        content.Width = new GridLength(100, GridUnitType.Star);
-        content.MinWidth = 560;
-        content.MaxWidth = column;
-        rest.Width = side ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
-        rest.MinWidth = 0;
-        rest.MaxWidth = double.PositiveInfinity;
-
-        ArtLayer.Visibility = art ? Visibility.Visible : Visibility.Collapsed;
-        Grid.SetColumn(PageScroller, _artLeft ? 1 : 0);
-        Grid.SetColumnSpan(PageScroller, side ? 1 : 2);
-
-        // Только Stretch: с пределом WPF и так ставит страницу по центру, но во всю
-        // ширину предела. Center сжимал её до ширины содержимого, и «Главная»
-        // меняла ширину вместе с текстом состояния — прыгала при «Выключен» →
-        // «Запуск» → «Работает» и переносила карточки так, что низ уходил за край (26.10).
-        Page.MaxWidth = page;
-    }
-
-    /// <summary>Есть ли у темы картинка или живой фон для колонки справа.</summary>
-    private bool HasSideArt() =>
-        TryFindResource("SideArt") is ImageBrush { ImageSource: not null } || BackdropVideo.Current is not null;
 }

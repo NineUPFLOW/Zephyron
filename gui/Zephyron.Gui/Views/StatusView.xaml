@@ -3,783 +3,202 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:Zephyron.Gui"
              xmlns:views="clr-namespace:Zephyron.Gui.Views"
-             Background="{DynamicResource Chrome}">
-
-    <UserControl.Resources>
-        <!--
-            Сегмент режима: выбранный отмечен рамкой Accent и подложкой AccentSoft,
-            без свечения — как выбранный пункт меню.
-        -->
-        <Style x:Key="ModeSegment" TargetType="RadioButton">
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Foreground" Value="{DynamicResource Text}" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="Shape" Background="{DynamicResource Wash}"
-                                BorderBrush="{DynamicResource LineStrong}" BorderThickness="{StaticResource Stroke}"
-                                CornerRadius="{StaticResource RMd}" Padding="12,10">
-                            <ContentPresenter HorizontalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Shape" Property="Background" Value="{DynamicResource WashHover}" />
-                            </Trigger>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Shape" Property="BorderBrush" Value="{DynamicResource Accent}" />
-                                <Setter TargetName="Shape" Property="Background" Value="{DynamicResource AccentSoft}" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- Строка компонента: нейтральная, состояние говорит знак (StateMark) и слово. -->
-        <Style x:Key="EnginePill" TargetType="Border">
-            <Setter Property="Background" Value="{DynamicResource Wash}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
-            <Setter Property="BorderThickness" Value="{StaticResource Stroke}" />
-            <Setter Property="CornerRadius" Value="{StaticResource RMd}" />
-            <Setter Property="Padding" Value="14,10,6,10" />
-        </Style>
-
-        <!-- Заголовок блока «Главной»: «Компоненты», «Сеть», «События». -->
-        <Style x:Key="SectionHead" TargetType="TextBlock">
-            <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
-            <Setter Property="FontSize" Value="15" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="{DynamicResource Text}" />
-        </Style>
-
-        <!-- Время работы на плашке: табличные цифры, Muted. -->
-        <Style x:Key="HeroTime" TargetType="TextBlock">
-            <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
-            <Setter Property="Foreground" Value="{DynamicResource Muted}" />
-            <Setter Property="FontSize" Value="15" />
-            <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
-            <Setter Property="Typography.NumeralStyle" Value="Lining" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
-
-    </UserControl.Resources>
+             Background="Transparent">
 
     <!--
-        «Главная» в языке «Сигнал»: главная плашка состояния (знак, слово, цвет
-        и дорожки FlowLanes) и справа «Компоненты»; ниже режим, события, пресет,
-        подключение, автозапуск, обновление. Карточку «Трафик» (скорость и задержка)
-        владелец убрал 26.11. Все карточки, кроме плашки, нейтральные: без акцентных
-        обводок и срезов. Окно уже ~980 — компактная раскладка (Compact в коде):
-        плашка на всю ширину, «Компоненты» двумя плитками под ней.
-
-        Если у темы есть картинка, справа остаётся колонка под арт (SideArt,
-        Themes.cs), как прежде: веса 100 к 1, левая берёт всё до своего
-        предела, правой достаётся остаток — на узком окне ноль.
+        «Обзор» по прототипу (#p-main): одна колонка до 760 слева — «Состояние» со схемой путей,
+        ниже сетка карточек VPN / Десинк / TG Proxy. Справа сверху, поверх страницы, —
+        уведомления: «Вышла версия» и просьба о звезде.
     -->
-    <Grid>
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition x:Name="ContentColumn" Width="100*" MinWidth="560" />
-            <ColumnDefinition x:Name="ArtColumn" Width="*" />
-        </Grid.ColumnDefinitions>
+    <Grid x:Name="Root" SizeChanged="OnRootSize">
+        <ScrollViewer x:Name="PageScroller" Style="{StaticResource PageScroll}" Padding="0,24,0,24" HorizontalScrollBarVisibility="Disabled">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MaxWidth="760" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
 
-        <!--
-            Арт сбоку. Картинка одна на всю страницу, но сдвинута так, что её
-            середина стоит посередине правой колонки (PlaceArt). Не прокручивается —
-            это фон.
-        -->
-        <Grid x:Name="ArtLayer" Grid.ColumnSpan="2" IsHitTestVisible="False" SizeChanged="OnArtSize">
-            <!-- Градиент под картинкой, уложенной руками (HomePlacement, 15.10). -->
-            <Rectangle x:Name="ArtGround" />
-            <Rectangle x:Name="Art" />
-            <Rectangle x:Name="ArtShade" />
-        </Grid>
+                <StackPanel x:Name="Page">
+                    <ContentControl Style="{StaticResource PageHead}" local:PageHead.Title="Обзор" />
 
-        <!-- Низ 16, а не PagePad 24: «Главная» целиком влезает в развёрнутое окно 1920x1080 (26.10). -->
-        <ScrollViewer x:Name="PageScroller" Grid.Column="0" Style="{StaticResource PageScroll}" Padding="24,20,24,16">
-            <StackPanel x:Name="Page">
+                    <!-- Узкое окно: уведомления встают сюда, а не поверх карточек. -->
+                    <Border x:Name="NoticeInline" />
 
-                <!--
-                    Просьба о звезде и канале (владелец, 01.10) — первой на «Главной». Прячется навсегда:
-                    «Скрыть» пишет SupportCardHidden. Показывается после мастера
-                    первого запуска — до него человеку не до звёзд.
-                -->
-                <Border x:Name="SupportCard" Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,14"
-                        Visibility="Collapsed">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="Problem" Foreground="{DynamicResource Danger}" FontSize="13" Margin="0,0,0,10"
+                               TextWrapping="Wrap" Visibility="Collapsed" />
 
-                        <Border Grid.Column="0" Style="{StaticResource IconTile}" Width="32" Height="32" Margin="0,0,14,0"
-                                VerticalAlignment="Center">
-                            <TextBlock Style="{StaticResource TileGlyph}" Text="&#xE735;" FontSize="14" />
-                        </Border>
-
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
-                            <TextBlock FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap" Text="Нравится Zephyron?" />
-                            <TextBlock Style="{StaticResource Caption}" Margin="0,3,0,0" TextWrapping="Wrap"
-                                       Text="Поставьте звезду на GitHub, подпишитесь на канал или поддержите донатом: так о программе узнают другие, а вы — о новых версиях." />
-                        </StackPanel>
-
-                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button Style="{StaticResource Quiet}" Click="OnStar" Margin="0,0,4,0" Content="Звезда"
-                                    local:ButtonGlyph.Lead="&#xE734;"
-                                    ToolTip="Проект на GitHub: звезда в правом верхнем углу" />
-                            <Button Style="{StaticResource Quiet}" Click="OnTelegram" Margin="0,0,4,0" Content="Новости"
-                                    local:ButtonGlyph.Lead="&#xE724;" ToolTip="Что вышло и что изменилось, коротко в Telegram" />
-                            <Button Style="{StaticResource Ghost}" Click="OnSupport" Margin="0,0,6,0" Content="Поддержать"
-                                    local:ButtonGlyph.Lead="&#xEB51;" ToolTip="Поддержать разработку донатом" />
-                            <Button Style="{StaticResource IconGhost}" Click="OnSupportHide" Content="&#xE711;" FontSize="11"
-                                    Padding="7,6" MinWidth="0" Background="Transparent" BorderBrush="Transparent"
-                                    ToolTip="Скрыть и больше не показывать" />
-                        </StackPanel>
-                    </Grid>
-                </Border>
-
-                <!--
-                    Вышла новая версия (UpdateNotice). Сразу под просьбой о звезде: её видно при
-                    первом взгляде на окно. «Не сейчас» прячет её до следующей
-                    версии. Решение владельца 23.09: карточка и точка у пункта
-                    меню, без уведомлений Windows.
-                -->
-                <Border x:Name="UpdateCard" Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,14"
-                        Visibility="Collapsed">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-
-                        <Border Grid.Column="0" Style="{StaticResource IconTile}" Width="32" Height="32"
-                                Margin="0,0,14,0" VerticalAlignment="Center">
-                            <TextBlock Style="{StaticResource TileGlyph}" Text="&#xE896;" FontSize="14" />
-                        </Border>
-
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
-                            <TextBlock x:Name="UpdateTitle" FontWeight="SemiBold" FontSize="13" />
-                            <TextBlock x:Name="UpdateWhat" Style="{StaticResource Caption}"
-                                       Margin="0,3,0,0" TextWrapping="Wrap" />
-                        </StackPanel>
-
-                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                <Button Style="{StaticResource Quiet}" Content="Что изменилось"
-                                        Click="OnUpdateNotes" Margin="0,0,4,0" />
-                                <Button Style="{StaticResource Quiet}" Content="Не сейчас"
-                                        Click="OnUpdateLater" Margin="0,0,8,0" />
-                                <Button Style="{StaticResource Primary}" Content="Установить" Padding="16,8"
-                                        Click="OnUpdateNow" />
-                            </StackPanel>
-                            <TextBlock Style="{StaticResource Caption}" HorizontalAlignment="Right" Margin="0,6,0,0"
-                                       Text="Движки остановятся, соединения оборвутся на минуту." />
-                        </StackPanel>
-                    </Grid>
-                </Border>
-
-
-                <!--
-                    Ряд управления: слева главная плашка состояния, справа компоненты.
-                    В компактной раскладке (Compact) компоненты уходят строкой ниже.
-                -->
-                <Grid x:Name="TopRow" Margin="0,0,0,12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="1.75*" />
-                        <ColumnDefinition Width="12" />
-                        <ColumnDefinition Width="*" MinWidth="250" />
-                    </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-
-                <!--
-                    Главная плашка: идёт ли обход и что с ним — формой знака, словом
-                    и цветом (одно состояние на всё: HomeState). Единственная
-                    карточка со срезом угла и единственная с тинтом: радиальный
-                    цвет состояния @6 % из верхнего левого угла (у «Выключен» нет).
-                    Справа единственная кнопка: «Запустить» (Primary) или, пока
-                    обход идёт, «Остановить» (Ghost): акцент горит только на «входе».
-
-                    Время работы стоит под словом, а не вместо него: остановленный
-                    обход не показывает нулей. Цвет и слово ставит ShowHero.
-                -->
-                <views:FitWidth Grid.Column="0" x:Name="HeroCell">
-                    <Border x:Name="Hero" Style="{StaticResource Card}" Padding="0" local:Chamfer.Size="10">
-                        <Grid>
-                            <Rectangle x:Name="Tint" IsHitTestVisible="False" Opacity="0.06" Visibility="Collapsed">
-                                <Rectangle.OpacityMask>
-                                    <RadialGradientBrush Center="0,0" GradientOrigin="0,0" RadiusX="1" RadiusY="1.4">
-                                        <GradientStop Color="Black" Offset="0" />
-                                        <GradientStop Color="Transparent" Offset="1" />
-                                    </RadialGradientBrush>
-                                </Rectangle.OpacityMask>
-                            </Rectangle>
-
-                            <Grid Margin="24,20,24,18">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                </Grid.RowDefinitions>
-
-                                <!-- Два знака друг над другом: при смене состояния один гаснет, другой проявляется (160 мс). -->
-                                <Grid Grid.Column="0" Width="40" Height="40" VerticalAlignment="Top">
-                                    <Ellipse x:Name="Ring" Stroke="{DynamicResource Success}" StrokeThickness="2" Opacity="0"
-                                             IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5">
-                                        <Ellipse.RenderTransform>
-                                            <ScaleTransform x:Name="RingScale" />
-                                        </Ellipse.RenderTransform>
-                                    </Ellipse>
-                                    <Control x:Name="MarkA" Style="{StaticResource StateMark}" Width="40" Height="40" Tag="Off" />
-                                    <Control x:Name="MarkB" Style="{StaticResource StateMark}" Width="40" Height="40" Tag="Off" Opacity="0" />
-                                </Grid>
-
-                                <StackPanel Grid.Column="1" Margin="16,0,16,0" VerticalAlignment="Top">
-                                    <TextBlock x:Name="StateLine" Style="{StaticResource StateWord}" Foreground="{DynamicResource Muted}"
-                                               Text="Проверяю…" TextTrimming="CharacterEllipsis"
-                                               AutomationProperties.LiveSetting="Polite" />
-
-                                    <!--
-                                        Время, затем одна строка пояснения; не помещается — пояснение уходит строкой ниже.
-                                        Высота 52 — строка времени и две строки пояснения при любом состоянии: иначе
-                                        плашка росла при пуске и ряд под ней прыгал (видео владельца, 26.10).
-                                    -->
-                                    <WrapPanel Margin="0,2,0,0" Height="52">
-                                        <StackPanel x:Name="UptimeBox" Orientation="Horizontal" Visibility="Collapsed">
-                                            <TextBlock x:Name="Uptime" Style="{StaticResource HeroTime}" Margin="0,0,12,0" Text="00:00:00" />
-                                        </StackPanel>
-                                        <!-- Не больше двух строк: длиннее — плашка перерастала соседей, и ряд прыгал (26.10). Целиком — в подсказке. -->
-                                        <TextBlock x:Name="StateHint" Style="{StaticResource Caption}" TextWrapping="Wrap"
-                                                   VerticalAlignment="Center" MaxWidth="560" MaxHeight="32" TextTrimming="CharacterEllipsis"
-                                                   ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
-                                    </WrapPanel>
-                                </StackPanel>
-
-                                <!--
-                                    «Остановить ▾»: рядом с кнопкой — меню с перезапуском
-                                    и двумя выходами, как в трее. В колонке — только кнопки:
-                                    её ширина берётся по содержимому и отнимается у слова
-                                    и пояснения слева.
-                                -->
-                                <StackPanel Grid.Column="2" VerticalAlignment="Top" HorizontalAlignment="Right">
-                                    <Grid HorizontalAlignment="Right">
-                                        <Button x:Name="StartButton" Style="{StaticResource Primary}" Height="40" MinWidth="150" Padding="22,0"
-                                                Click="OnStart" Visibility="Collapsed"
-                                                local:ButtonGlyph.Lead="&#xE768;" Content="Включить" />
-                                        <StackPanel Orientation="Horizontal" Visibility="{Binding Visibility, ElementName=StopButton}">
-                                            <Button x:Name="StopButton" Style="{StaticResource Ghost}" Height="40" MinWidth="150" Padding="22,0"
-                                                    Click="OnStop" Visibility="Collapsed"
-                                                    local:ButtonGlyph.Lead="&#xE71A;" Content="Выключить" />
-                                            <Button x:Name="EngineMenuButton" Style="{StaticResource Ghost}" Height="40" Margin="6,0,0,0"
-                                                    Click="OnEngineMenu" Padding="14,0" MinWidth="0"
-                                                    ToolTip="Перезапустить движки или выйти из программы"
-                                                    AutomationProperties.Name="Перезапуск и выход из программы">
-                                                <Path Data="M 0 0 L 5 5 L 10 0" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                                      StrokeThickness="1.6" Margin="0,2,0,0" VerticalAlignment="Center" />
-                                            </Button>
-                                        </StackPanel>
-                                    </Grid>
-                                </StackPanel>
-
-                                <!--
-                                    Процессор в долях ядра, память и трафик туннеля с запуска. Только
-                                    пока обход идёт. Своей строкой на всю ширину, а не под кнопкой:
-                                    там строка в ~370 точек раздвигала колонку кнопок, и на средней
-                                    ширине окна слово «Работает» и пояснение сжимались в столбик (25.10).
-                                -->
-                                <TextBlock Grid.Row="1" Grid.ColumnSpan="3" x:Name="EngineMeters" Style="{StaticResource MonoTag}"
-                                           Margin="56,10,0,0" TextTrimming="CharacterEllipsis" Visibility="Hidden" Text=" " />
-
-                                <!--
-                                    Трассы (FlowLanes): какие пути от компьютера к сети открыты
-                                    сейчас и как бежит по ним трафик. Знак «Главной» Zephyron.
-                                -->
-                                <views:FlowLanes Grid.Row="2" Grid.ColumnSpan="3" x:Name="Lanes" Margin="0,10,0,0"
-                                                 AutomationProperties.Name="Пути трафика: десинк, напрямую, туннель" />
+                    <!-- Состояние: время работы, схема путей, числа. -->
+                    <Border Style="{StaticResource Card}" Padding="0">
+                        <StackPanel>
+                            <Grid Height="{StaticResource HCardHead}" Margin="20,0">
+                                <TextBlock Text="Состояние" FontSize="16" Foreground="{DynamicResource Accent}" VerticalAlignment="Center" />
+                                <TextBlock x:Name="Uptime" FontSize="16" Foreground="{DynamicResource Faint}" VerticalAlignment="Center"
+                                           HorizontalAlignment="Right" Typography.NumeralAlignment="Tabular" />
                             </Grid>
+
+                            <views:FlowLanes x:Name="Lanes" Margin="0,6,0,4"
+                                             AutomationProperties.Name="Пути трафика: десинк, напрямую, туннель" />
+
+                            <StackPanel Orientation="Horizontal" Margin="20,12,20,22">
+                                <StackPanel x:Name="SpanDown" Orientation="Horizontal" Margin="0,0,26,0" Visibility="Collapsed">
+                                    <Path Style="{StaticResource StatIcon}" Data="{StaticResource IcoArrowDownCircleLine}" />
+                                    <TextBlock x:Name="StatDown" Style="{StaticResource StatText}" ToolTip="Скорость приёма через туннель" />
+                                </StackPanel>
+                                <StackPanel x:Name="SpanUp" Orientation="Horizontal" Margin="0,0,26,0" Visibility="Collapsed">
+                                    <Path Style="{StaticResource StatIcon}" Data="{StaticResource IcoArrowUpCircleLine}" />
+                                    <TextBlock x:Name="StatUp" Style="{StaticResource StatText}" ToolTip="Скорость отдачи через туннель" />
+                                </StackPanel>
+                                <StackPanel x:Name="SpanPing" Orientation="Horizontal" Margin="0,0,26,0" Visibility="Collapsed">
+                                    <Path Style="{StaticResource StatIcon}" Data="{StaticResource IcoTimerLine}" />
+                                    <TextBlock x:Name="StatPing" Style="{StaticResource StatText}" ToolTip="Задержка выхода туннеля" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Visibility="{DynamicResource AdvVisible}">
+                                    <TextBlock x:Name="StatCpu" Style="{StaticResource StatText}" Margin="0,0,26,0" ToolTip="Нагрузка на процессор" />
+                                    <TextBlock x:Name="StatMem" Style="{StaticResource StatText}" ToolTip="Память программы и движков" />
+                                </StackPanel>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Grid x:Name="Cards" Margin="0,11,0,0" SizeChanged="OnCardsSize">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="11" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="11" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="0" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="0" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <!-- VPN: питание — режим «Десинк» без туннеля. -->
+                        <HeaderedContentControl x:Name="VpnCard" Grid.Column="0" Grid.Row="0" Style="{StaticResource CardBox}" Height="214"
+                                                VerticalAlignment="Top">
+                            <HeaderedContentControl.Header>
+                                <TextBlock x:Name="VpnHead" Text="VPN" Foreground="{DynamicResource Accent}" />
+                            </HeaderedContentControl.Header>
+                            <StackPanel>
+                                <HeaderedContentControl Style="{StaticResource Row}" Header="Сервер">
+                                    <Button x:Name="ServerDrop" Style="{StaticResource Drop}" Click="OnServerMenu" Content="—"
+                                            ToolTip="Выбрать сервер" />
+                                </HeaderedContentControl>
+                                <HeaderedContentControl Style="{StaticResource Row}" Header="Откуда">
+                                    <TextBlock x:Name="VpnFrom" Text="—" />
+                                </HeaderedContentControl>
+                                <HeaderedContentControl Style="{StaticResource Row}" Header="Задержка">
+                                    <TextBlock x:Name="VpnPing" Text="—" Foreground="{DynamicResource Accent}" />
+                                </HeaderedContentControl>
+                                <HeaderedContentControl Style="{StaticResource Row}" Header="Тип" Visibility="{DynamicResource AdvVisible}">
+                                    <TextBlock x:Name="VpnType" Text="—" />
+                                </HeaderedContentControl>
+                                <HeaderedContentControl Style="{StaticResource Row}" Header="Выход">
+                                    <TextBlock x:Name="VpnExit" Text="—" />
+                                </HeaderedContentControl>
+                            </StackPanel>
+                        </HeaderedContentControl>
+
+                        <!-- Десинк: питание — режим «VPN» без десинка. -->
+                        <HeaderedContentControl x:Name="DesyncCard" Grid.Column="2" Grid.Row="0" Style="{StaticResource CardBox}" Height="214"
+                                                VerticalAlignment="Top" Header="Десинк">
+                            <StackPanel>
+                                <HeaderedContentControl Style="{StaticResource Row}" Header="Пресет">
+                                    <Button x:Name="PresetDrop" Style="{StaticResource Drop}" Click="OnPresetMenu" Content="—"
+                                            ToolTip="Выбрать пресет" />
+                                </HeaderedContentControl>
+                                <HeaderedContentControl Style="{StaticResource Row}" Header="Game Filter">
+                                    <ToggleButton x:Name="GameFilter" Style="{StaticResource CardCheck}" Click="OnGameFilter"
+                                                  AutomationProperties.Name="Game Filter" />
+                                </HeaderedContentControl>
+                                <HeaderedContentControl Style="{StaticResource Row}" Header="Перехват" Visibility="{DynamicResource AdvVisible}">
+                                    <Button x:Name="CaptureDrop" Style="{StaticResource Drop}" Click="OnCaptureMenu" Content="—" />
+                                </HeaderedContentControl>
+                            </StackPanel>
+                        </HeaderedContentControl>
+
+                        <!-- TG Proxy: питание — настройка TelegramProxy. -->
+                        <HeaderedContentControl x:Name="TgCard" Grid.Column="0" Grid.Row="2" Style="{StaticResource CardBox}" Height="214"
+                                                VerticalAlignment="Top" Header="TG Proxy">
+                            <StackPanel>
+                                <HeaderedContentControl Style="{StaticResource Row}" Header="Держать включенным">
+                                    <ToggleButton x:Name="TgAlways" Style="{StaticResource CardCheck}" Click="OnTgAlways"
+                                                  AutomationProperties.Name="Держать включенным"
+                                                  ToolTip="Прокси работает и без движков, пока открыта программа" />
+                                </HeaderedContentControl>
+                                <HeaderedContentControl Style="{StaticResource Row}" Margin="0,2,0,0">
+                                    <HeaderedContentControl.Header>
+                                        <TextBlock Text="Подбирать мосты автоматически" TextWrapping="Wrap" />
+                                    </HeaderedContentControl.Header>
+                                    <ToggleButton x:Name="TgAuto" Style="{StaticResource CardCheck}" Click="OnTgAuto"
+                                                  AutomationProperties.Name="Подбирать мосты автоматически" />
+                                </HeaderedContentControl>
+                                <HeaderedContentControl Style="{StaticResource Row}" Header="Тип прокси" Visibility="{DynamicResource AdvVisible}">
+                                    <TextBlock Text="MTProto" />
+                                </HeaderedContentControl>
+                                <HeaderedContentControl Style="{StaticResource Row}" Header="Адрес" Visibility="{DynamicResource AdvVisible}">
+                                    <Button x:Name="TgAddress" Style="{StaticResource ValueLink}" Click="OnTgAddress"
+                                            ToolTip="Скопировать ссылку для Telegram" />
+                                </HeaderedContentControl>
+                            </StackPanel>
+                        </HeaderedContentControl>
+
+                        <!-- Последние события журнала; «Весь журнал» — вкладка в Диагностике. -->
+                        <HeaderedContentControl x:Name="EventsCard" Grid.Column="2" Grid.Row="2" Style="{StaticResource CardBox}" Height="214"
+                                                VerticalAlignment="Top" Header="Последние события">
+                            <Grid>
+                                <ItemsControl x:Name="Events" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Height="26">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="46" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Time}" FontSize="13" Foreground="{DynamicResource Faint}" VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Message}" FontSize="13" Foreground="{Binding Color}"
+                                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Message}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock x:Name="EventsEmpty" Style="{StaticResource Caption}" FontSize="13" Text="Событий пока нет." Visibility="Collapsed" />
+                            </Grid>
+                        </HeaderedContentControl>
+                    </Grid>
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+
+        <!-- Уведомления: справа сверху, поверх страницы. -->
+        <StackPanel x:Name="Notices" HorizontalAlignment="Right" VerticalAlignment="Top" Width="340" Margin="0,24,30,0"
+                    Panel.ZIndex="3">
+            <views:UpdatePanel x:Name="Updates" Visibility="Collapsed" Margin="0,0,0,10" />
+
+            <Border x:Name="SupportCard" Style="{StaticResource Card}" Padding="0" Visibility="Collapsed">
+                <StackPanel>
+                    <Border Height="40" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Divider}">
+                        <Grid Margin="14,0,6,0">
+                            <TextBlock Text="Нравится Zephyron?" FontSize="14" Foreground="{DynamicResource Accent}" VerticalAlignment="Center" />
+                            <Button Style="{StaticResource HideMark}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                    Click="OnSupportHide" ToolTip="Скрыть и больше не показывать"
+                                    AutomationProperties.Name="Скрыть и больше не показывать" />
                         </Grid>
                     </Border>
-                </views:FitWidth>
-
-                    <!--
-                        Компоненты этого запуска — каждый строкой: знак и слово его
-                        состояния, номер процесса и переход к настройкам (ShowEngine).
-                    -->
-                    <views:FitWidth Grid.Column="2" x:Name="ComponentsCell">
-                        <Border x:Name="ComponentsCard" Style="{StaticResource Card}">
-                            <DockPanel>
-                                <StackPanel DockPanel.Dock="Top">
-                                    <TextBlock Text="Компоненты" Style="{StaticResource SectionHead}" />
-                                    <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,8" TextWrapping="Wrap"
-                                               Text="Движки этого запуска: состояние и номер процесса." />
-                                </StackPanel>
-
-
-                                <UniformGrid x:Name="Chips" Columns="1" VerticalAlignment="Top">
-                                    <Border x:Name="DesyncChip" Style="{StaticResource EnginePill}" Margin="0,0,0,8">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <Control x:Name="DesyncMark" Style="{StaticResource StateMark}" Width="10" Height="10" Tag="Off"
-                                                     VerticalAlignment="Center" />
-                                            <StackPanel Grid.Column="1" Margin="12,0,8,0">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource Text}" Text="Десинк" />
-                                                    <TextBlock Margin="8,0,0,0" Style="{StaticResource MonoTag}" Text="winws2" VerticalAlignment="Center" />
-                                                </StackPanel>
-                                                <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
-                                                    <TextBlock x:Name="DesyncState" FontSize="12" Foreground="{DynamicResource Muted}" Text="—" />
-                                                    <TextBlock x:Name="DesyncPid" Margin="8,0,0,0" Style="{StaticResource MonoTag}"
-                                                               VerticalAlignment="Center" MaxWidth="200" TextTrimming="CharacterEllipsis" />
-                                                </StackPanel>
-                                            </StackPanel>
-                                            <Button Grid.Column="2" Style="{StaticResource IconGhost}" Content="&#xE713;"
-                                                    Padding="7,5" MinWidth="0" FontSize="12" Click="OnDesyncSettings"
-                                                    Background="Transparent" BorderBrush="Transparent"
-                                                    ToolTip="Пресеты и рецепты — раздел «Десинк»" AutomationProperties.Name="Настройки десинка" />
-                                        </Grid>
-                                    </Border>
-
-                                    <Border x:Name="TunnelChip" Style="{StaticResource EnginePill}">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <Control x:Name="TunnelMark" Style="{StaticResource StateMark}" Width="10" Height="10" Tag="Off"
-                                                     VerticalAlignment="Center" />
-                                            <StackPanel Grid.Column="1" Margin="12,0,8,0">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource Text}" Text="Туннель" />
-                                                    <TextBlock Margin="8,0,0,0" Style="{StaticResource MonoTag}" Text="sing-box" VerticalAlignment="Center" />
-                                                </StackPanel>
-                                                <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
-                                                    <TextBlock x:Name="TunnelState" FontSize="12" Foreground="{DynamicResource Muted}" Text="—" />
-                                                    <TextBlock x:Name="TunnelPid" Margin="8,0,0,0" Style="{StaticResource MonoTag}"
-                                                               VerticalAlignment="Center" MaxWidth="200" TextTrimming="CharacterEllipsis" />
-                                                </StackPanel>
-                                            </StackPanel>
-                                            <Button Grid.Column="2" Style="{StaticResource IconGhost}" Content="&#xE713;"
-                                                    Padding="7,5" MinWidth="0" FontSize="12" Click="OnTunnelSettings"
-                                                    Background="Transparent" BorderBrush="Transparent"
-                                                    ToolTip="Параметры туннеля" AutomationProperties.Name="Параметры туннеля" />
-                                        </Grid>
-                                    </Border>
-                                </UniformGrid>
-                            </DockPanel>
-                        </Border>
-                    </views:FitWidth>
-                </Grid>
-
-                <!-- Предупреждения: защитник в стеке, стёртый hosts. Пусто — не показываем. -->
-                <ItemsControl x:Name="Warnings">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <!--
-                                Одной строкой, полный текст — в подсказке: плашка не должна
-                                раздвигать «Главную» так, что низ уходит за край (жалоба 28.10).
-                            -->
-                            <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,10"
-                                    Background="{DynamicResource WarnSoft}" BorderBrush="{DynamicResource WarnLine}"
-                                    ToolTip="{Binding Body}">
-                                <TextBlock TextTrimming="CharacterEllipsis">
-                                    <Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource Warn}" />
-                                    <Run Text="  " />
-                                    <Run Text="{Binding Body, Mode=OneWay}" Foreground="{DynamicResource Muted}" FontSize="12" />
-                                </TextBlock>
-                            </Border>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-
-                <TextBlock x:Name="Problem" Style="{StaticResource Caption}" Foreground="{DynamicResource Danger}"
-                           Margin="4,0,0,12" TextWrapping="Wrap" Visibility="Collapsed" />
-
-
-                <!-- Режим работы и события — рядом. -->
-                <Grid Margin="0,0,0,12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="1.75*" />
-                        <ColumnDefinition Width="12" />
-                        <ColumnDefinition Width="*" MinWidth="250" />
-                    </Grid.ColumnDefinitions>
-
-                <!--
-                    Режим — выбором из трёх (владелец 04.10, docs/ideas.md №12):
-                    «Десинк», «Туннель», «Гибрид». Хранится выключателями движков
-                    (Rules.WorkModes): переносить настройки не нужно. Под
-                    сегментами — пояснение выбранного режима и его движки.
-                -->
-                <views:FitWidth Grid.Column="0">
-                    <Border Style="{StaticResource Card}">
-                        <StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
-                                <TextBlock Text="Режим работы" Style="{StaticResource Eyebrow}" VerticalAlignment="Bottom" />
-                                <TextBlock x:Name="ModeTag" Style="{StaticResource MonoTag}" Margin="12,0,0,0" VerticalAlignment="Bottom" />
-                            </StackPanel>
-
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="8" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="8" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-
-                                <RadioButton x:Name="ModeDesync" AutomationProperties.Name="Режим «Десинк»" Grid.Column="0" Style="{StaticResource ModeSegment}"
-                                             GroupName="WorkMode" Tag="Desync" Click="OnMode">
-                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                        <TextBlock Style="{StaticResource LineGlyph}" FontSize="14" Text="&#xE9E9;"
-                                                   Foreground="{DynamicResource Accent}" Margin="0,0,9,0" />
-                                        <TextBlock x:Name="ModeDesyncName" FontWeight="Medium" FontSize="12.5" VerticalAlignment="Center" />
-                                        <ContentControl Style="{StaticResource Info}" Margin="2,0,0,0"
-                                                        Content="winws2 меняет рукопожатие (TLS) так, что фильтр оператора не узнаёт имя сайта. Трафик идёт своим обычным путём, напрямую, адрес остаётся домашним.&#x0a;&#x0a;Помогает при блокировке по имени. Если сайт закрыт для вашей страны, не поможет: он увидит тот же адрес, что и раньше." />
-                                    </StackPanel>
-                                </RadioButton>
-
-                                <RadioButton x:Name="ModeTunnel" AutomationProperties.Name="Режим «Туннель»" Grid.Column="2" Style="{StaticResource ModeSegment}"
-                                             GroupName="WorkMode" Tag="Tunnel" Click="OnMode">
-                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                        <TextBlock Style="{StaticResource LineGlyph}" FontSize="14" Text="&#xE774;"
-                                                   Foreground="{DynamicResource Accent}" Margin="0,0,9,0" />
-                                        <TextBlock x:Name="ModeTunnelName" FontWeight="Medium" FontSize="12.5" VerticalAlignment="Center" />
-                                        <ContentControl Style="{StaticResource Info}" Margin="2,0,0,0"
-                                                        Content="sing-box создаёт сетевой адаптер и пускает трафик через него. Адрес становится зарубежным, поэтому открываются сайты, закрытые по стране.&#x0a;&#x0a;В этом режиме в туннель уходит всё, кроме сайтов с пометкой «напрямую», как в обычном VPN. С включённым «Без исключений» — вообще всё.&#x0a;&#x0a;Нужна подписка или WARP: без них туннелю нечего поднимать." />
-                                    </StackPanel>
-                                </RadioButton>
-
-                                <RadioButton x:Name="ModeRoute" AutomationProperties.Name="Режим «Гибрид»" Grid.Column="4" Style="{StaticResource ModeSegment}"
-                                             GroupName="WorkMode" Tag="Route" Click="OnMode">
-                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                        <TextBlock Style="{StaticResource LineGlyph}" FontSize="14" Text="&#xE8AB;"
-                                                   Foreground="{DynamicResource Accent}" Margin="0,0,9,0" />
-                                        <TextBlock x:Name="ModeRouteName" FontWeight="Medium" FontSize="12.5" VerticalAlignment="Center" />
-                                        <ContentControl Style="{StaticResource Info}" Margin="2,0,0,0"
-                                                        Content="Оба движка вместе. Сайты с маршрутом «через VPN» идут в туннель, остальные — без него, а блокировку по имени снимает десинк.&#x0a;&#x0a;У сайтов из списка маршрутов адрес зарубежный, у прочих домашний, поэтому российские сервисы не замечают VPN." />
-                                    </StackPanel>
-                                </RadioButton>
-                            </Grid>
-
-                            <!--
-                                Пояснение выбранного режима; его движки — в «Компонентах» (0.18).
-                                Место — под две строки всегда: ряд, растущий только
-                                у одного режима, дёргал бы страницу.
-                            -->
-                            <Grid Margin="2,16,0,0" MinHeight="36">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-
-                                <TextBlock x:Name="ModeText" Style="{StaticResource Caption}" FontSize="12.5" VerticalAlignment="Center"
-                                           TextWrapping="Wrap" TextTrimming="CharacterEllipsis" LineHeight="19"
-                                           LineStackingStrategy="BlockLineHeight" MaxHeight="38" Margin="0,0,20,0" />
-
-                            </Grid>
-
-                            <!-- Жалоба на сочетание движков; пусто — полосы нет вовсе. -->
-                            <Border Margin="0,14,0,0" Padding="12,9" CornerRadius="{StaticResource RSm}"
-                                    Background="{DynamicResource WarnSoft}" BorderBrush="{DynamicResource WarnLine}"
-                                    BorderThickness="{StaticResource Stroke}"
-                                    Visibility="{Binding Visibility, ElementName=EnginesLine}">
-                                <!-- DockPanel, а не горизонтальная стопка: в ней ширина бесконечна и текст не переносится. -->
-                                <DockPanel>
-                                    <TextBlock DockPanel.Dock="Left" Style="{StaticResource LineGlyph}" Text="&#xE7BA;" FontSize="13"
-                                               Foreground="{DynamicResource Warn}" Margin="0,0,10,0" VerticalAlignment="Top" />
-                                    <!-- «Без исключений» включено — в полосе об этом и кнопка к окну, где оно выключается. -->
-                                    <Button x:Name="EnginesSettings" DockPanel.Dock="Right" Style="{StaticResource Ghost}" Margin="12,-4,0,-4"
-                                            Padding="10,3" MinWidth="0" FontSize="12" Content="Параметры туннеля" Click="OnTunnelSettings"
-                                            AutomationProperties.Name="Параметры туннеля" Visibility="Collapsed" />
-                                    <TextBlock x:Name="EnginesLine" FontSize="11.5" Foreground="{DynamicResource Warn}"
-                                               TextWrapping="Wrap" Visibility="Collapsed" />
-                                </DockPanel>
-                            </Border>
-                        </StackPanel>
-                    </Border>
-                </views:FitWidth>
-
-                    <!--
-                        События — последние строки общего журнала (runtime\supervisor.log),
-                        который пишут надзор и окно: запуск, остановка, сбои, правки.
-                        Читаются в фоне раз в несколько секунд (StatusView.Events.cs).
-                    -->
-                    <views:FitWidth Grid.Column="2">
-                        <Border Style="{StaticResource Card}">
-                            <DockPanel>
-                                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-                                    <Button DockPanel.Dock="Right" Style="{StaticResource Quiet}" Click="OnQuickLog" Padding="8,4"
-                                            Content="Весь журнал" local:ButtonGlyph.Lead="&#xE8FD;" />
-                                    <TextBlock Text="События" Style="{StaticResource SectionHead}" VerticalAlignment="Center" />
-                                </DockPanel>
-
-                                <Grid>
-                                    <!--
-                                        Не выше четырёх строк: карточка не растёт от числа событий
-                                        и не раздвигает ряд «Режим работы» (жалоба 28.10). Остальное —
-                                        в «Весь журнал».
-                                    -->
-                                    <ItemsControl x:Name="Events" Focusable="False" ClipToBounds="True"
-                                                  VerticalAlignment="Top">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Grid Margin="0,0,0,7" ToolTip="{Binding Full}">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="Auto" />
-                                                        <ColumnDefinition Width="Auto" />
-                                                        <ColumnDefinition Width="*" />
-                                                    </Grid.ColumnDefinitions>
-                                                    <Rectangle Width="3" Margin="0,2,10,2" Fill="{Binding Tone}" />
-                                                    <TextBlock Grid.Column="1" Text="{Binding Time}" Style="{StaticResource MonoTag}"
-                                                               Margin="0,1,10,0" VerticalAlignment="Top" />
-                                                    <TextBlock Grid.Column="2" FontSize="12" TextTrimming="CharacterEllipsis"
-                                                               Foreground="{DynamicResource Muted}">
-                                                        <Run Text="{Binding Source, Mode=OneWay}" Foreground="{DynamicResource Text}" FontWeight="SemiBold" />
-                                                        <Run Text="{Binding Message, Mode=OneWay}" />
-                                                    </TextBlock>
-                                                </Grid>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-
-                                    <TextBlock x:Name="EventsEmpty" Style="{StaticResource Caption}" TextWrapping="Wrap"
-                                               Text="Событий пока нет: журнал пишется с первого запуска движков." />
-                                </Grid>
-                            </DockPanel>
-                        </Border>
-                    </views:FitWidth>
-                </Grid>
-
-                <!-- Пресет и параметры подключения — рядом. -->
-                <Grid Margin="0,0,0,12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="1.75*" />
-                        <ColumnDefinition Width="12" />
-                        <ColumnDefinition Width="*" MinWidth="250" />
-                    </Grid.ColumnDefinitions>
-
-                    <views:FitWidth Grid.Column="0">
-                        <Border Style="{StaticResource Card}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="*" />
-                                </Grid.RowDefinitions>
-
-                                <Border Grid.Column="0" Style="{StaticResource IconTile}" Margin="0,0,14,0">
-                                    <TextBlock Style="{StaticResource TileGlyph}" Text="&#xE9E9;" />
-                                </Border>
-
-                                <StackPanel Grid.Column="1">
-                                    <TextBlock Text="Выбранный пресет" Style="{StaticResource Eyebrow}" />
-                                    <TextBlock x:Name="PresetValue" FontSize="13.5" FontWeight="Medium" Text="—" Margin="0,5,0,0"
-                                               TextTrimming="CharacterEllipsis" />
-
-                                    <!--
-                                        Первая фраза описания из самого файла пресета
-                                        («# Description:»), в две строки. Своих описаний
-                                        не придумываем: пресеты меняются выпусками,
-                                        и придуманное разошлось бы с файлом.
-                                    -->
-                                    <TextBlock x:Name="PresetNote" Style="{StaticResource Caption}" Margin="0,5,0,0"
-                                               TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="34" />
-                                </StackPanel>
-
-                                <!--
-                                    Смена пресета — тем же, чем в «Десинке»: запись
-                                    PresetName и предложение перезапустить.
-                                -->
-                                <Button Grid.Row="1" Grid.Column="1" x:Name="PresetMenu" Style="{StaticResource Ghost}"
-                                        HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,14,0,0"
-                                        Content="Сменить" local:ButtonGlyph.Menu="True" Click="OnPresetMenu" />
-                            </Grid>
-                        </Border>
-                    </views:FitWidth>
-
-                    <!-- Настройка. Только показ: правка — в своих разделах. -->
-                    <views:FitWidth Grid.Column="2">
-                        <Border Style="{StaticResource Card}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-
-                                <Border Grid.Column="0" Style="{StaticResource IconTile}" Margin="0,0,14,0">
-                                    <TextBlock Style="{StaticResource TileGlyph}" Text="&#xE8CE;" />
-                                </Border>
-
-                                <StackPanel Grid.Column="1">
-                                    <TextBlock Text="Подключение" Style="{StaticResource Eyebrow}" />
-
-                                    <Grid Margin="0,10,0,0">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <Grid.RowDefinitions>
-                                            <RowDefinition Height="Auto" />
-                                            <RowDefinition Height="Auto" />
-                                            <RowDefinition Height="Auto" />
-                                        </Grid.RowDefinitions>
-
-                                        <TextBlock Grid.Row="0" Style="{StaticResource Caption}" Foreground="{DynamicResource Faint}" Text="Выход"
-                                                   Margin="0,0,20,8" VerticalAlignment="Center" />
-                                        <TextBlock Grid.Row="0" Grid.Column="1" x:Name="ServerValue" Text="—" Margin="0,0,0,8"
-                                                   FontFamily="{DynamicResource MonoFont}" FontSize="12"
-                                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
-                                                   ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
-
-                                        <TextBlock Grid.Row="1" Style="{StaticResource Caption}" Foreground="{DynamicResource Faint}" Text="DNS"
-                                                   Margin="0,0,20,8" VerticalAlignment="Center" />
-                                        <TextBlock Grid.Row="1" Grid.Column="1" x:Name="DnsValue" Text="—" Margin="0,0,0,8"
-                                                   FontFamily="{DynamicResource MonoFont}" FontSize="12"
-                                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
-                                                   ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
-
-                                        <TextBlock Grid.Row="2" Style="{StaticResource Caption}" Foreground="{DynamicResource Faint}" Text="Подписка"
-                                                   Margin="0,0,20,0" VerticalAlignment="Center" />
-                                        <TextBlock Grid.Row="2" Grid.Column="1" x:Name="SubscriptionValue" Text="—"
-                                                   FontFamily="{DynamicResource MonoFont}" FontSize="12"
-                                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
-                                                   ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
-                                    </Grid>
-                                </StackPanel>
-                            </Grid>
-                        </Border>
-                    </views:FitWidth>
-                </Grid>
-
-                <!-- Автозапуск и обновление — рядом. -->
-                <Grid Margin="0,0,0,12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="1.75*" />
-                        <ColumnDefinition Width="12" />
-                        <ColumnDefinition Width="*" MinWidth="250" />
-                    </Grid.ColumnDefinitions>
-
-                    <views:FitWidth Grid.Column="0">
-                        <Border Style="{StaticResource Card}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-
-                                <Border Grid.Column="0" Style="{StaticResource IconTile}" Margin="0,0,14,0">
-                                    <TextBlock Style="{StaticResource TileGlyph}" Text="&#xE945;" />
-                                </Border>
-
-                                <StackPanel Grid.Column="1" Margin="0,0,12,0">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="Запуск при входе" FontWeight="SemiBold" FontSize="13.5" VerticalAlignment="Center" />
-                                        <ContentControl Style="{StaticResource Info}" Margin="2,0,0,0"
-                                                        Content="Программа сама включится при входе в Windows — так же, как кнопкой «Включить», и без запроса прав." />
-                                    </StackPanel>
-
-                                    <!--
-                                        Что именно поднимется — теми же словами, какими
-                                        это задано выключателями движков. Своего выбора
-                                        у автозапуска нет намеренно: он был бы вторым
-                                        местом, где решают одно и то же.
-                                    -->
-                                    <TextBlock x:Name="AutostartRaises" Style="{StaticResource Caption}"
-                                               Margin="0,5,0,0" TextWrapping="Wrap" />
-
-                                    <!--
-                                        Слова о задаче — только когда с ней не всё
-                                        ясно: проверяется, не читается, устарела.
-                                    -->
-                                    <TextBlock x:Name="AutostartValue" Style="{StaticResource Caption}"
-                                               Margin="0,6,0,0" TextWrapping="Wrap" Visibility="Collapsed" />
-                                </StackPanel>
-
-                                <!--
-                                    Выключатель, а не кнопка «Завести/Убрать». Щелчок
-                                    заводит или убирает задачу, а положение затем ставится
-                                    по ответу планировщика: отказал — выключатель вернётся.
-                                -->
-                                <ToggleButton Grid.Column="2" x:Name="AutostartSwitch" AutomationProperties.Name="Запускать вместе с Windows" Style="{StaticResource Switch}"
-                                              Click="OnAutostart" VerticalAlignment="Top" />
-                            </Grid>
-                        </Border>
-                    </views:FitWidth>
-
-                    <views:FitWidth Grid.Column="2">
-                        <views:UpdatePanel x:Name="Updates" />
-                    </views:FitWidth>
-                </Grid>
-
-
-                <!--
-                    Быстрые действия: переходы в разделы разбора и папка настроек —
-                    то, за чем идут, когда что-то не так. Журнал — в карточке «События».
-                -->
-                <UniformGrid Columns="3" Margin="0,0,0,12">
-                    <Button Style="{StaticResource Ghost}" Padding="10,9" Margin="0,0,8,0" Click="OnQuickCheck"
-                            local:ButtonGlyph.Lead="&#xE721;" Content="Что заблокировано?" />
-                    <Button Style="{StaticResource Ghost}" Padding="10,9" Margin="0,0,8,0" Click="OnQuickDoctor"
-                            local:ButtonGlyph.Lead="&#xE756;" Content="Диагностика" />
-                    <Button Style="{StaticResource Ghost}" Padding="10,9" Click="OnQuickConfig"
-                            local:ButtonGlyph.Lead="&#xE8B7;" Content="Папка config"
-                            ToolTip="Откроет папку config, файл настроек будет выделен" />
-                </UniformGrid>
-
-                <!--
-                    Подвал: сколько работает обход и когда собран конфиг туннеля,
-                    справа — ссылки на описание, исходники и канал.
-                -->
-                <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="4,10,0,0">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-
-                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Control x:Name="FooterMark" Style="{StaticResource StateMark}" Width="10" Height="10" Tag="Off"
-                                     VerticalAlignment="Center" />
-                            <TextBlock x:Name="FooterState" Style="{StaticResource MonoTag}" FontSize="11"
-                                       Foreground="{DynamicResource Muted}" Margin="9,0,0,0" VerticalAlignment="Center" />
-                        </StackPanel>
-
-                        <TextBlock Grid.Column="1" x:Name="FooterConfig" Style="{StaticResource MonoTag}" FontSize="11"
-                                   Margin="18,0,12,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-
-                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button Style="{StaticResource Quiet}" Padding="9,5" FontSize="11.5" Click="OnDocs"
-                                    local:ButtonGlyph.Lead="&#xE82D;" Content="Описание" ToolTip="Описание программы на GitHub" />
-                            <Button Style="{StaticResource Quiet}" Padding="9,5" FontSize="11.5" Click="OnGitHub"
-                                    local:ButtonGlyph.Lead="&#xE943;" Content="GitHub" ToolTip="Код, выпуски, вопросы и обсуждения" />
-                            <Button Style="{StaticResource Quiet}" Padding="9,5" FontSize="11.5" Click="OnTelegram"
-                                    local:ButtonGlyph.Lead="&#xE724;" Content="Telegram"
-                                    ToolTip="Новости в Telegram: что вышло и зачем обновляться, в паре строк" />
-                            <Button Style="{StaticResource Quiet}" Padding="9,5" FontSize="11.5" Click="OnSupport"
-                                    local:ButtonGlyph.Lead="&#xEB51;" Content="Поддержать"
-                                    ToolTip="Поддержать разработку: Tribute или tips.tips" />
-                        </StackPanel>
-                    </Grid>
-                </Border>
-
-            </StackPanel>
-        </ScrollViewer>
+                    <StackPanel Margin="14,10,14,12">
+                        <TextBlock FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"
+                                   Text="Программа бесплатная. Звезда на GitHub и канал в Telegram помогают ей расти." />
+                        <WrapPanel Margin="0,12,0,0">
+                            <Button Style="{StaticResource SmallButton}" Content="★ Звезда" Margin="0,0,12,0" Click="OnStar" />
+                            <Button Style="{StaticResource SmallButton}" Content="Новости" Margin="0,0,12,0" Click="OnTelegram" />
+                            <Button Style="{StaticResource SmallPrimary}" Content="Поддержать" Click="OnSupport" />
+                        </WrapPanel>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
     </Grid>
 </UserControl>

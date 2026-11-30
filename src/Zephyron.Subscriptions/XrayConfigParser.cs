@@ -263,6 +263,7 @@ public static class XrayConfigParser
             ServiceName = serviceName,
             XhttpMode = XhttpSettings.Mode(Empty(Text(xhttp, "mode"))),
             XhttpOptions = XhttpSettings.FromXraySection(xhttp),
+            FragmentHello = FragmentMask.InXray(stream),
             Method = method,
         };
 

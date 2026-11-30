@@ -1,10 +1,6 @@
 using System.Diagnostics;
-using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
-using System.Windows.Media.Animation;
-using System.Windows.Shapes;
 using System.Windows.Threading;
 using Zephyron.Core;
 using Zephyron.Core.Updates;
@@ -13,7 +9,7 @@ namespace Zephyron.Gui.Views;
 
 /// <summary>Что подменщику передала программа перед своим закрытием.</summary>
 /// <param name="Downloaded">Подпись к шагу «Скачано»: «112 МБ через туннель».</param>
-/// <param name="NotesFile">Чейнджлог новой версии; <c>null</c> — карточка «Что нового» пустая.</param>
+/// <param name="NotesFile">Чейнджлог новой версии (окно «что нового» берёт его с GitHub, поле оставлено для совместимости запуска).</param>
 public sealed record ApplyOptions(
     int ProcessId,
     string Source,
@@ -43,7 +39,7 @@ public sealed record ApplyOptions(
 }
 
 /// <summary>
-/// Окно подмены файлов — вместо чёрного cmd (владелец 12.10).
+/// Окно подмены файлов — вместо чёрного cmd (прототип #w-updating, #w-upfail).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -51,12 +47,12 @@ public sealed record ApplyOptions(
 /// к этому времени закрывается, и её exe надо заменить. Работа — в
 /// <see cref="UpdateApplier"/>; окно только показывает шаги и даёт выбор,
 /// когда что-то не заменилось: повторить, вернуть прежнюю версию или
-/// запустить как есть.
+/// запустить как есть. «Отменить» из прототипа нет: скачивание кончилось ещё
+/// в программе, а замену на полпути не бросить — половина новых файлов хуже обеих версий.
 /// </para>
 /// <para>
-/// Шаги 1–2 сделала ещё программа — здесь они уже готовы. Тема — встроенная
-/// тёмная (<see cref="Themes.ApplyBuiltIn"/>): картинка или видео темы держали
-/// бы файлы той самой папки, которую подменяем.
+/// Тема — встроенная тёмная (<see cref="Themes.ApplyBuiltIn"/>): картинка или видео темы
+/// держали бы файлы той самой папки, которую подменяем.
 /// </para>
 /// </remarks>
 public partial class UpdateApplyWindow : Window
@@ -64,9 +60,14 @@ public partial class UpdateApplyWindow : Window
     /// <summary>Ключ роли подменщика.</summary>
     public const string Switch = UpdateInstaller.ApplierSwitch;
 
+    private static readonly string[] StepTitles =
+        ["Скачиваю обновление", "Проверяю, что файл целый", "Ставлю новую версию", "Перезапускаю Zephyron"];
+
+    private enum Mark { Pending, Running, Done, Failed }
+
     private readonly ApplyOptions _options;
     private readonly UpdateApplier _applier;
-    private readonly List<StepRow> _steps = [];
+    private readonly TextBlock[] _steps = new TextBlock[StepTitles.Length];
     private bool _busy;
     private DispatcherTimer? _closing;
 
@@ -74,23 +75,20 @@ public partial class UpdateApplyWindow : Window
     {
         InitializeComponent();
         // Не выше рабочей области: низ с кнопками не уходит под панель задач.
-        MaxHeight = Math.Min(MaxHeight, SystemParameters.WorkArea.Height - 40);
-        Height = Math.Min(Height, MaxHeight);
+        MaxHeight = SystemParameters.WorkArea.Height - 40;
 
         _options = options;
         _applier = new UpdateApplier(options.Source, options.Target,
             System.IO.Path.Combine(options.Target, UpdateInstaller.StagingDirectory, "backup"));
 
-        Heading.Text = $"Zephyron {options.From} → {options.To}";
-        NotesTitle.Text = $"Что нового в {options.To}";
-        RollBackButton.Content = $"Вернуть {options.From}";
+        Heading.Text = $"Ставлю версию {options.To}";
 
-        string[] titles = ["Загрузка завершена", "Движки остановлены", "Программа остановлена", "Копирование новых файлов", "Старт новой версии"];
-
-        for (int i = 0; i < titles.Length; i++)
-            _steps.Add(StepRow.Add(Steps, $"{i + 1}. {titles[i]}", withProgress: i == 3));
-
-        ShowNotes();
+        for (int i = 0; i < _steps.Length; i++)
+        {
+            _steps[i] = new TextBlock { FontSize = 14, Margin = new Thickness(0, 0, 0, 8) };
+            Steps.Children.Add(_steps[i]);
+            SetStep(i, Mark.Pending);
+        }
 
         // Посреди замены окно не закрывается: половина новых файлов
         // и половина прежних — хуже любой из двух версий.
@@ -103,29 +101,43 @@ public partial class UpdateApplyWindow : Window
         Loaded += async (_, _) => await RunAsync();
     }
 
+    /// <summary>● идёт, ○ ждёт, ✓ готово, ✗ сорвалось — признак не только цветом.</summary>
+    private void SetStep(int index, Mark mark)
+    {
+        var (glyph, brush) = mark switch
+        {
+            Mark.Done => ("✓", "Ok"),
+            Mark.Failed => ("✗", "Danger"),
+            Mark.Running => ("●", "Text"),
+            _ => ("○", "Faint"),
+        };
+
+        _steps[index].Text = $"{glyph} {StepTitles[index]}";
+        _steps[index].SetResourceReference(TextBlock.ForegroundProperty, brush);
+    }
+
     private async Task RunAsync()
     {
         _busy = true;
 
-        _steps[0].Show(StepState.Done, _options.Downloaded);
-        _steps[1].Show(StepState.Done, "sing-box, winws2");
-        _steps[2].Show(StepState.Running, "Жду, пока программа освободит свои файлы");
+        SetStep(0, Mark.Done);
+        SetStep(1, Mark.Done);
+        ShowProgress("Жду, пока программа освободит свои файлы");
 
         bool exited = await UpdateApplier.WaitForExitAsync(_options.ProcessId, TimeSpan.FromMinutes(1), CancellationToken.None);
 
         if (!exited)
         {
             _busy = false;
-            _steps[2].Show(StepState.Failed, "Не закрылась в течение минуты");
+            SetStep(2, Mark.Failed);
             ShowError("Программа не остановилась",
                 "Zephyron всё ещё работает — заменить его файлы нельзя.",
-                "Закройте его через трей («Выход») и нажмите «Повторить». Файлы ещё не тронуты.",
+                "Закройте его через трей («Выход») и нажмите «Попробовать снова». Файлы ещё не тронуты.",
                 retry: true, rollBack: false, asIs: false, retryWait: true);
             return;
         }
 
         await Task.Run(_applier.StopLeftovers);
-        _steps[2].Show(StepState.Done, "Файлы свободны");
 
         await CopyAsync();
     }
@@ -133,23 +145,20 @@ public partial class UpdateApplyWindow : Window
     private async Task CopyAsync()
     {
         _busy = true;
-        ShowInfo("Не закрывайте окно: это займёт несколько секунд.");
-        _steps[3].Show(StepState.Running, null);
-        _steps[3].Progress(_applier.Done, _applier.Total);
+        ShowProgress("Копирую новые файлы");
+        ShowCount(_applier.Done, _applier.Total);
 
         // В поток окна явно: Progress берёт контекст при создании, а он бывает
-        // пустым (снимок из теста 12.10 упал на этом), и тогда отчёт шёл бы
-        // в пул — мимо окна.
+        // пустым, и тогда отчёт шёл бы в пул — мимо окна.
         var progress = new Progress<ApplyProgress>(p =>
-            Dispatcher.BeginInvoke(() => _steps[3].Progress(p.Done, p.Total)));
+            Dispatcher.BeginInvoke(() => ShowCount(p.Done, p.Total)));
         var failure = await Task.Run(() => _applier.CopyAsync(progress, CancellationToken.None));
 
         _busy = false;
 
         if (failure is not null)
         {
-            _steps[3].Show(StepState.Failed, null);
-            _steps[3].Progress(_applier.Done, _applier.Total, failed: true);
+            SetStep(2, Mark.Failed);
 
             var who = failure.Lockers.Count > 0
                 ? "его держит другая программа: " + string.Join(", ", failure.Lockers.Select(FileLockers.Describe)) + "."
@@ -159,17 +168,17 @@ public partial class UpdateApplyWindow : Window
                 $"Не заменился файл {failure.File} — {who}",
                 $"Новые файлы уже на месте ({_applier.Done} из {_applier.Total}), этот остался прежним. "
                     + (failure.Lockers.Count > 0
-                        ? "Закройте эту программу и нажмите «Повторить»."
-                        : $"Нажмите «Повторить»; не поможет — «Вернуть {_options.From}»."),
+                        ? "Закройте эту программу и нажмите «Попробовать снова»."
+                        : $"Нажмите «Попробовать снова»; не поможет — «Вернуть старую версию» ({_options.From})."),
                 retry: true, rollBack: _applier.CanRollBack, asIs: true);
             return;
         }
 
-        _steps[3].Show(StepState.Done, null);
-        _steps[3].Progress(_applier.Total, _applier.Total);
-        _steps[4].Show(StepState.Done, "Всё подготовлено");
+        ShowCount(_applier.Total, _applier.Total);
+        SetStep(2, Mark.Done);
+        SetStep(3, Mark.Running);
 
-        ShowDone($"Обновлено до {_options.To}", "Открываю программу…", success: true);
+        ShowDone($"Обновлено до {_options.To}", "Открываю программу…");
     }
 
     private async void OnRetry(object sender, RoutedEventArgs e)
@@ -187,7 +196,7 @@ public partial class UpdateApplyWindow : Window
     private async void OnRollBack(object sender, RoutedEventArgs e)
     {
         _busy = true;
-        ShowInfo($"Возвращаю файлы {_options.From}…");
+        ShowProgress($"Возвращаю файлы {_options.From}…");
 
         int failed = await Task.Run(_applier.RollBack);
 
@@ -202,8 +211,7 @@ public partial class UpdateApplyWindow : Window
             return;
         }
 
-        _steps[3].Show(StepState.Failed, $"Возвращена {_options.From}");
-        ShowDone($"Возвращена {_options.From}", "Обновление отменено, файлы прежние. Запускаю программу…", success: false);
+        ShowDone($"Возвращена {_options.From}", "Обновление отменено, файлы прежние. Запускаю программу…");
     }
 
     private void OnAsIs(object sender, RoutedEventArgs e) => LaunchAndClose();
@@ -213,15 +221,25 @@ public partial class UpdateApplyWindow : Window
     private void OnJournal(object sender, RoutedEventArgs e) =>
         Open(System.IO.Path.Combine(_options.Target, UpdateInstaller.LogFile));
 
-    private void OnAllNotes(object sender, RoutedEventArgs e) =>
-        Open($"{About.Repository}/releases/tag/v{_options.To}");
-
-    private void ShowInfo(string text)
+    private void ShowPanel(UIElement shown)
     {
-        InfoText.Text = text;
-        InfoPanel.Visibility = Visibility.Visible;
-        ErrorPanel.Visibility = Visibility.Collapsed;
-        DonePanel.Visibility = Visibility.Collapsed;
+        ProgressPanel.Visibility = ProgressPanel == shown ? Visibility.Visible : Visibility.Collapsed;
+        ErrorPanel.Visibility = ErrorPanel == shown ? Visibility.Visible : Visibility.Collapsed;
+        DonePanel.Visibility = DonePanel == shown ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void ShowProgress(string info)
+    {
+        SetStep(2, Mark.Running);
+        InfoText.Text = info;
+        ShowPanel(ProgressPanel);
+    }
+
+    private void ShowCount(int done, int total)
+    {
+        Bar.Maximum = Math.Max(1, total);
+        Bar.Value = done;
+        CountText.Text = total > 0 ? $"{done} из {total} файлов" : string.Empty;
     }
 
     private void ShowError(string title, string text, string hint, bool retry, bool rollBack, bool asIs, bool retryWait = false)
@@ -235,21 +253,14 @@ public partial class UpdateApplyWindow : Window
         RollBackButton.Visibility = rollBack ? Visibility.Visible : Visibility.Collapsed;
         AsIsButton.Visibility = asIs ? Visibility.Visible : Visibility.Collapsed;
 
-        InfoPanel.Visibility = Visibility.Collapsed;
-        ErrorPanel.Visibility = Visibility.Visible;
-        DonePanel.Visibility = Visibility.Collapsed;
+        ShowPanel(ErrorPanel);
     }
 
-    private void ShowDone(string title, string text, bool success)
+    private void ShowDone(string title, string text)
     {
         DoneTitle.Text = title;
         DoneText.Text = text;
-        DoneMark.SetResourceReference(Border.BackgroundProperty, success ? "Success" : "Warn");
-        DoneGlyph.Text = success ? "" : "";
-
-        InfoPanel.Visibility = Visibility.Collapsed;
-        ErrorPanel.Visibility = Visibility.Collapsed;
-        DonePanel.Visibility = Visibility.Visible;
+        ShowPanel(DonePanel);
 
         // Секунды, чтобы глаз успел прочитать итог; «Открыть сейчас» — не ждать.
         _closing = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
@@ -289,212 +300,5 @@ public partial class UpdateApplyWindow : Window
         {
             // Нечем открыть — не повод ронять окно подмены.
         }
-    }
-
-    /// <summary>«Что нового»: разделы чейнджлога, у каждого — первая строка.</summary>
-    private void ShowNotes()
-    {
-        string? text = null;
-
-        try
-        {
-            if (_options.NotesFile is { } file && File.Exists(file))
-                text = File.ReadAllText(file);
-        }
-        catch (Exception)
-        {
-        }
-
-        var sections = ReleaseNotesText.Sections(text).Where(s => s.Category is not null).Take(4).ToList();
-
-        foreach (var section in sections)
-        {
-            var category = section.Category!;
-            var lead = section.Blocks.Select(b => b.Lead).FirstOrDefault(l => !string.IsNullOrWhiteSpace(l))
-                ?? section.Blocks.Select(b => b.Plain).FirstOrDefault(p => p.Length > 0 && !p.EndsWith(':'))
-                ?? string.Empty;
-
-            var row = new Grid { Margin = new Thickness(0, 0, 0, 12) };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.ColumnDefinitions.Add(new ColumnDefinition());
-
-            var glyph = new TextBlock
-            {
-                Text = UpdateWindow.Glyphs.TryGetValue(category.Key, out var known) ? known : UpdateWindow.Glyphs["general"],
-                FontSize = 18,
-                Margin = new Thickness(0, 1, 12, 0),
-                VerticalAlignment = VerticalAlignment.Top,
-            };
-            glyph.SetResourceReference(TextBlock.FontFamilyProperty, "IconFont");
-            glyph.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
-
-            var words = new StackPanel();
-            words.Children.Add(new TextBlock { Text = category.Name, FontWeight = FontWeights.SemiBold });
-
-            var body = new TextBlock
-            {
-                Text = lead.Trim().TrimEnd('.'),
-                TextWrapping = TextWrapping.Wrap,
-                MaxHeight = 38,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                Margin = new Thickness(0, 3, 0, 0),
-            };
-            body.SetResourceReference(StyleProperty, "Caption");
-            words.Children.Add(body);
-
-            Grid.SetColumn(words, 1);
-            row.Children.Add(glyph);
-            row.Children.Add(words);
-            Notes.Children.Add(row);
-        }
-
-        if (sections.Count == 0)
-        {
-            var none = new TextBlock { Text = "Список изменений доступен по ссылке ниже.", TextWrapping = TextWrapping.Wrap };
-            none.SetResourceReference(StyleProperty, "Caption");
-            Notes.Children.Add(none);
-        }
-    }
-}
-
-/// <summary>Состояние шага.</summary>
-internal enum StepState { Pending, Running, Done, Failed }
-
-/// <summary>Строка шага: кружок, название, подпись, у замены — счёт и полоса.</summary>
-internal sealed class StepRow
-{
-    private readonly Border _mark;
-    private readonly TextBlock _sub;
-    private readonly TextBlock? _count;
-    private readonly ProgressBar? _bar;
-
-    private StepRow(Border mark, TextBlock sub, TextBlock? count, ProgressBar? bar)
-    {
-        _mark = mark;
-        _sub = sub;
-        _count = count;
-        _bar = bar;
-    }
-
-    public static StepRow Add(Panel host, string title, bool withProgress)
-    {
-        var grid = new Grid { Margin = new Thickness(0, 0, 0, 16) };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition());
-
-        var mark = new Border { Width = 26, Height = 26, Margin = new Thickness(0, 0, 16, 0), VerticalAlignment = VerticalAlignment.Top };
-
-        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        var head = new Grid();
-        head.ColumnDefinitions.Add(new ColumnDefinition());
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        head.Children.Add(new TextBlock { Text = title, FontSize = 14.5, FontWeight = FontWeights.SemiBold });
-
-        TextBlock? count = null;
-        ProgressBar? bar = null;
-
-        if (withProgress)
-        {
-            count = new TextBlock { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(12, 0, 0, 0) };
-            count.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
-            Grid.SetColumn(count, 1);
-            head.Children.Add(count);
-        }
-
-        words.Children.Add(head);
-
-        var sub = new TextBlock { Margin = new Thickness(0, 3, 0, 0), TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
-        sub.SetResourceReference(FrameworkElement.StyleProperty, "Caption");
-        words.Children.Add(sub);
-
-        if (withProgress)
-        {
-            bar = new ProgressBar { Height = 6, Margin = new Thickness(0, 8, 0, 0), Minimum = 0, BorderThickness = new Thickness(0), Visibility = Visibility.Collapsed };
-            bar.SetResourceReference(Control.BackgroundProperty, "Border");
-            bar.SetResourceReference(Control.ForegroundProperty, "AccentFill");
-            words.Children.Add(bar);
-        }
-
-        Grid.SetColumn(words, 1);
-        grid.Children.Add(mark);
-        grid.Children.Add(words);
-        host.Children.Add(grid);
-
-        var row = new StepRow(mark, sub, count, bar);
-        row.Show(StepState.Pending, null);
-        return row;
-    }
-
-    public void Show(StepState state, string? sub)
-    {
-        _mark.Child = state switch
-        {
-            StepState.Done => Circle("Success", ""),
-            StepState.Failed => Circle("Danger", ""),
-            StepState.Running => Spinner(),
-            _ => Circle("Border", null),
-        };
-
-        if (sub is not null)
-        {
-            _sub.Text = sub;
-            _sub.Visibility = Visibility.Visible;
-        }
-    }
-
-    public void Progress(int done, int total, bool failed = false)
-    {
-        if (_bar is null || _count is null)
-            return;
-
-        _bar.Visibility = Visibility.Visible;
-        _bar.Maximum = Math.Max(1, total);
-        _bar.Value = done;
-        _bar.SetResourceReference(Control.ForegroundProperty, failed ? "Danger" : done >= total ? "Success" : "AccentFill");
-        _count.Text = $"{done} из {total}";
-    }
-
-    private static Border Circle(string fill, string? glyph)
-    {
-        var circle = new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(13) };
-        circle.SetResourceReference(Border.BackgroundProperty, fill);
-
-        if (glyph is not null)
-        {
-            var mark = new TextBlock
-            {
-                Text = glyph,
-                FontSize = 12,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            mark.SetResourceReference(TextBlock.ForegroundProperty, "OnAccent");
-            mark.SetResourceReference(TextBlock.FontFamilyProperty, "IconFont");
-            circle.Child = mark;
-        }
-
-        return circle;
-    }
-
-    /// <summary>Кольцо с разрывом, вращается — пока шаг идёт.</summary>
-    private static FrameworkElement Spinner()
-    {
-        var ring = new Ellipse
-        {
-            Width = 24,
-            Height = 24,
-            StrokeThickness = 3,
-            StrokeDashArray = new DoubleCollection([18, 7]),
-            StrokeDashCap = PenLineCap.Round,
-            RenderTransformOrigin = new Point(0.5, 0.5),
-        };
-        ring.SetResourceReference(Shape.StrokeProperty, "AccentFill");
-
-        var turn = new RotateTransform();
-        ring.RenderTransform = turn;
-        turn.BeginAnimation(RotateTransform.AngleProperty,
-            new DoubleAnimation(0, 360, TimeSpan.FromSeconds(1.1)) { RepeatBehavior = RepeatBehavior.Forever });
-
-        return ring;
     }
 }

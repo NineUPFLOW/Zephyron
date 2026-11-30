@@ -76,8 +76,7 @@
     <SolidColorBrush x:Key="LineStrong" Color="#3814171C" />
     <SolidColorBrush x:Key="FieldLine" Color="#B34A5260" />
     <SolidColorBrush x:Key="Scrim" Color="#B3EEF0F3" />
-    <!-- Мягкая тень под карточкой: на светлом фоне иначе теряется (Themes.Derive). -->
-    <DropShadowEffect x:Key="CardShadow" BlurRadius="14" ShadowDepth="2" Direction="270" Opacity="0.10" Color="#000000" RenderingBias="Performance" />
+    <SolidColorBrush x:Key="CardBase" Color="#99EEF0F3" />
 
     <LinearGradientBrush x:Key="CardRim" StartPoint="0,0" EndPoint="0,1">
         <GradientStop Color="#1F14171C" Offset="0" />
@@ -99,11 +98,38 @@
         <GradientStop Color="#FF0B6BCB" Offset="0" />
         <GradientStop Color="#FF6B10C6" Offset="1" />
     </LinearGradientBrush>
+
+    <!-- Ключи прототипа (см. Palette.xaml); линии и плашки — чёрным по белому. -->
+    <SolidColorBrush x:Key="Divider" Color="#1714171C" />
+    <SolidColorBrush x:Key="Chip" Color="#0D14171C" />
+    <SolidColorBrush x:Key="FieldFill" Color="#100B6BCB" />
+    <SolidColorBrush x:Key="FieldEdge" Color="#400B6BCB" />
+    <SolidColorBrush x:Key="AccentWash" Color="#140B6BCB" />
+    <SolidColorBrush x:Key="AccentSeg" Color="#330B6BCB" />
+    <SolidColorBrush x:Key="AccentEdge" Color="#990B6BCB" />
+    <SolidColorBrush x:Key="PrimaryEdge" Color="#660B6BCB" />
+    <LinearGradientBrush x:Key="PrimaryFill" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#590B6BCB" Offset="0" />
+        <GradientStop Color="#2E0B6BCB" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="PowerFill" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#400B6BCB" Offset="0" />
+        <GradientStop Color="#40737373" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="PowerEdge" Color="#330B6BCB" />
+    <SolidColorBrush x:Key="PowerOnEdge" Color="#590B6BCB" />
+    <SolidColorBrush x:Key="Ok" Color="#FF0A7A4F" />
+    <SolidColorBrush x:Key="OkSoft" Color="#140A7A4F" />
+    <SolidColorBrush x:Key="OkLine" Color="#660A7A4F" />
+    <RadialGradientBrush x:Key="CardGlow" GradientOrigin="0,0" Center="0,0" RadiusX="1.2" RadiusY="1.4">
+        <GradientStop Color="#1F0B6BCB" Offset="0" />
+        <GradientStop Color="#000B6BCB" Offset="0.45" />
+    </RadialGradientBrush>
     <sys:Double x:Key="Decor">0.6</sys:Double>
 
-    <FontFamily x:Key="UiFont">Segoe UI Variable Text, Segoe UI</FontFamily>
+    <FontFamily x:Key="UiFont">/Zephyron;component/Assets/Fonts/#Onest, Segoe UI</FontFamily>
     <FontFamily x:Key="MonoFont">Cascadia Mono, Consolas</FontFamily>
-    <FontFamily x:Key="DisplayFont">Segoe UI Variable Display, Segoe UI</FontFamily>
+    <FontFamily x:Key="DisplayFont">/Zephyron;component/Assets/Fonts/#Onest, Segoe UI</FontFamily>
 
     <!--
         Фон окна для тем с картинкой (Themes.cs). У встроенных картинки нет:

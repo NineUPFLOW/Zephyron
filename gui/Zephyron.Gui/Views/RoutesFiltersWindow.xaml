@@ -1,0 +1,36 @@
+<Window x:Class="Zephyron.Gui.Views.RoutesFiltersWindow" x:ClassModifier="internal"
+        Style="{StaticResource DialogWindow}"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Фильтры маршрутов" Width="600" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        AutomationProperties.Name="Фильтры маршрутов">
+    <StackPanel Margin="22,20,22,22">
+        <TextBlock Text="Путь" Style="{StaticResource Caption}" Margin="0,0,0,8" />
+        <Border Style="{StaticResource SegmentBar}">
+            <StackPanel Orientation="Horizontal">
+                <RadioButton x:Name="PathAll" Style="{StaticResource Segment}" GroupName="Path" Content="Все" Tag="" Click="OnPath" />
+                <RadioButton x:Name="PathDesync" Style="{StaticResource Segment}" GroupName="Path" Content="Десинк" Tag="1" Click="OnPath" />
+                <RadioButton x:Name="PathVpn" Style="{StaticResource Segment}" GroupName="Path" Content="Через VPN" Tag="2" Click="OnPath" />
+                <RadioButton x:Name="PathDirect" Style="{StaticResource Segment}" GroupName="Path" Content="Напрямую" Tag="0" Click="OnPath" />
+            </StackPanel>
+        </Border>
+
+        <TextBlock Text="Порядок" Style="{StaticResource Caption}" Margin="0,16,0,8" />
+        <Border Style="{StaticResource SegmentBar}">
+            <StackPanel Orientation="Horizontal">
+                <RadioButton x:Name="OrderCatalog" Style="{StaticResource Segment}" GroupName="Order" Content="Как в каталоге" Tag="0" Click="OnOrder" />
+                <RadioButton x:Name="OrderName" Style="{StaticResource Segment}" GroupName="Order" Content="По алфавиту" Tag="1" Click="OnOrder" />
+                <RadioButton x:Name="OrderOwn" Style="{StaticResource Segment}" GroupName="Order" Content="Мои сверху" Tag="2" Click="OnOrder" />
+            </StackPanel>
+        </Border>
+
+        <HeaderedContentControl Style="{StaticResource Row}" Header="Показывать выключенные" Margin="0,18,0,0" MinHeight="32">
+            <ToggleButton x:Name="Off" Style="{StaticResource Switch}" Click="OnOff"
+                          AutomationProperties.Name="Показывать выключенные" />
+        </HeaderedContentControl>
+
+        <Button Style="{StaticResource Primary}" Content="Готово" HorizontalAlignment="Right" Margin="0,18,0,0"
+                IsDefault="True" IsCancel="True" Click="OnDone" />
+    </StackPanel>
+</Window>

@@ -282,7 +282,7 @@ public partial class RoutesView
                 case (PartRow route, PartRow other) when drop == DropKind.Into && other.Folder is null:
                     var window = new FolderNameWindow($"Новая папка для «{route.Title}»", ProgramNames()) { Owner = Window.GetWindow(this) };
 
-                    if (window.ShowDialog() != true || window.Chosen is not { } name)
+                    if (window.ShowDialogDimmed() != true || window.Chosen is not { } name)
                         return;
 
                     folders = RouteFolders.Move(folders, other.Key, name, other.HomeFolder);

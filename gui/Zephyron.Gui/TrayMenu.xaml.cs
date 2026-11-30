@@ -1,4 +1,4 @@
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -6,7 +6,6 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
-using System.Windows.Shapes;
 using Zephyron.Core;
 using Zephyron.Core.Rules;
 using Zephyron.Supervisor;
@@ -79,7 +78,7 @@ internal sealed record TrayStatus(
         ServiceHealth.Stopped => "выключен",
 
         // Службы нет в состоянии — её и не поднимали: выключена выключателем
-        // на «Главной». «Остановлен» здесь соврал бы, что она была.
+        // на «Обзоре». «Остановлен» здесь соврал бы, что она была.
         _ => "выключен",
     };
 }
@@ -119,15 +118,6 @@ public partial class TrayMenu : Window
 
         InitializeComponent();
 
-        // В шапке «1.4.1», полный вид со сборкой — в подсказке.
-        var full = MainWindow.Version();
-        Version.Text = full.Split(' ')[0];
-        Version.ToolTip = full;
-
-        ModeDesyncName.Text = WorkModes.Name(WorkMode.Desync);
-        ModeTunnelName.Text = WorkModes.Name(WorkMode.Tunnel);
-        ModeRouteName.Text = WorkModes.Name(WorkMode.Route);
-
         _hold.Tick += (_, _) =>
         {
             _hold.Stop();
@@ -135,11 +125,38 @@ public partial class TrayMenu : Window
             Render(_last);
         };
 
+        // Время работы тикает раз в секунду, пока меню открыто; спрятано — таймер стоит.
+        _clock.Tick += (_, _) => ShowUptime();
+
         IsVisibleChanged += (_, _) =>
         {
-            if (!IsVisible)
+            if (IsVisible)
+                _clock.Start();
+            else
+            {
+                _clock.Stop();
                 Overflow.Visibility = Visibility.Collapsed;
+                ModeList.Visibility = Visibility.Collapsed;
+            }
         };
+    }
+
+    private readonly System.Windows.Threading.DispatcherTimer _clock = new() { Interval = TimeSpan.FromSeconds(1) };
+
+    private void ShowUptime()
+    {
+        if (!_last.Running || _last.Since is not { } at)
+        {
+            Uptime.Text = string.Empty;
+            return;
+        }
+
+        var span = DateTimeOffset.Now - at;
+
+        if (span < TimeSpan.Zero)
+            span = TimeSpan.Zero;
+
+        Uptime.Text = $"{(int)span.TotalHours:00}:{span.Minutes:00}:{span.Seconds:00}";
     }
 
     private TrayStatus _last = new(false, false, null, null, false);
@@ -151,140 +168,83 @@ public partial class TrayMenu : Window
         _last = status;
 
         var state = TrayIcon.StateOf(status);
-
-        Mark.Tag = state.ToString();
-        Ring.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, state switch
-        {
-            FieldMode.Running => "Success",
-            FieldMode.Starting or FieldMode.Degraded => "Warn",
-            FieldMode.Failed => "Danger",
-            _ => "Muted",
-        });
+        bool failed = state == FieldMode.Failed;
 
         State.Text =
             status.Stopping ? "Выключаю…"
             : status.Busy && status.Running ? "Перезапускаю…"
-            : status.Starting ? "Запускаю…"
+            : status.Starting ? "Проверяю…"
             : !status.Running ? "Обход выключен"
-            : state == FieldMode.Failed ? "Не запустился"
-            : status.AllHealthy ? "Обход включён"
+            : failed ? "Не запустился"
+            : status.AllHealthy ? "Обход работает"
             : "Работает частично";
 
-        // Строка под словом: аптайм или причина. Подсказке режима она уступает на 2.5 с (OnMode).
-        if (!_holding)
-            Uptime.Text =
-                status.Busy || status.Starting ? "Проверяю движки"
-                : !status.Running ? "Нажмите ⏻, чтобы включить"
-                : state == FieldMode.Failed ? "Нажмите ⏻, чтобы повторить"
-                : status.AllHealthy ? "Работает " + Span(status.Since)
-                : status.Tunnel is { } t && t != ServiceHealth.Healthy ? "Туннель: " + TrayStatus.Describe(t, tunnel: true)
-                : "Десинк: " + TrayStatus.Describe(status.Desync);
+        // Строка под словом: режим, пока всё открывается, или настоящая причина.
+        // Подсказке режима она уступает на 2.5 с (OnMode).
+        string? problem = failed || status.Running && !status.AllHealthy && !status.Busy && !status.Starting
+            ? status.Tunnel is { } t && t != ServiceHealth.Healthy ? "Туннель: " + TrayStatus.Describe(t, tunnel: true)
+              : "Десинк: " + TrayStatus.Describe(status.Desync)
+            : null;
 
-        Problem.Text = state == FieldMode.Failed
-            ? "Ошибка: " + (status.Tunnel is ServiceHealth.Dead or ServiceHealth.Faulted
-                ? "туннель — " + TrayStatus.Describe(status.Tunnel, tunnel: true)
-                : "десинк — " + TrayStatus.Describe(status.Desync))
-            : string.Empty;
-        Problem.ToolTip = Problem.Text.Length > 0 ? Problem.Text : null;
+        if (!_holding)
+        {
+            Sub.Text =
+                status.Busy || status.Starting ? "Проверяю движки"
+                : !status.Running ? "Нажмите, чтобы включить"
+                : problem ?? CurrentModeName() + " · всё открывается";
+
+            Sub.SetResourceReference(TextBlock.ForegroundProperty, problem is null ? "Faint" : failed ? "Danger" : "Warn");
+            Sub.ToolTip = problem;
+        }
 
         string name = status.Running || status.Starting ? "Выключить обход" : "Включить обход";
-        bool spinner = status.Busy || status.Starting && !status.Running;
 
-        // Запуск — спиннер E895 (без движения — статичный E712), кнопка занята.
-        Toggle.Content = spinner ? (Motion.Enabled ? "" : "") : state == FieldMode.Failed ? "" : "";
-        Toggle.Tag = state == FieldMode.Failed ? "Failed" : status.Running && state != FieldMode.Starting ? "On" : "Off";
+        // Кнопка занята — серая; Off бежит бликом, On ровное кольцо, Failed рамкой Danger.
+        Toggle.Tag = failed ? "Failed" : status.Running && state != FieldMode.Starting ? "On" : "Off";
         Toggle.IsEnabled = !status.Busy;
         System.Windows.Automation.AutomationProperties.SetName(Toggle, name);
         Toggle.ToolTip = name;
-        Spin(status.Busy && Motion.Enabled);
 
         Restart.IsEnabled = status.Running && !status.Busy;
 
-        ExitCard.Visibility = status.Running && !status.Busy ? Visibility.Visible : Visibility.Collapsed;
-
-        if (ExitCard.Visibility == Visibility.Visible)
-        {
-            ShowExitMode(status);
-
-            if (IsVisible)
-                _ = ReadExitAsync();
-        }
-
+        ShowUptime();
+        ShowExitMode(status);
         ShowModes(status);
     }
 
-    private static string Span(DateTimeOffset? since)
-    {
-        if (since is not { } at)
-            return "—";
-
-        var span = DateTimeOffset.Now - at;
-
-        return span.TotalDays >= 1 ? $"{(int)span.TotalDays} д {span.Hours} ч"
-            : span.TotalHours >= 1 ? $"{span.Hours} ч {span.Minutes} мин"
-            : span.TotalMinutes >= 1 ? $"{span.Minutes} мин"
-            : "меньше минуты";
-    }
-
-    /// <summary>Вращение значка запуска; без движения (Motion) — статичный значок.</summary>
-    private void Spin(bool on)
-    {
-        if (on)
-        {
-            if (Toggle.RenderTransform is not RotateTransform rotate || rotate.IsFrozen)
-                Toggle.RenderTransform = rotate = new RotateTransform();
-
-            if (!_spinning)
-            {
-                rotate.BeginAnimation(RotateTransform.AngleProperty,
-                    new System.Windows.Media.Animation.DoubleAnimation(0, 360, TimeSpan.FromSeconds(1.2))
-                    { RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever });
-                _spinning = true;
-            }
-        }
-        else if (_spinning && Toggle.RenderTransform is RotateTransform r)
-        {
-            r.BeginAnimation(RotateTransform.AngleProperty, null);
-            _spinning = false;
-        }
-    }
-
-    private bool _spinning;
-
-    /// <summary>Режим словами — по настройкам; движок упал — отдельной строкой Danger.</summary>
-    private void ShowExitMode(TrayStatus status)
+    private static string CurrentModeName()
     {
         try
         {
-            var engines = AppSettings.Load(AppSettings.DefaultPath).Engines;
-
-            ExitMode.Text = engines.Tunnel && engines.Desync ? "Гибрид: туннель и десинк"
-                : engines.Tunnel ? "Только туннель"
-                : "Только десинк";
-
-            bool down = engines.Tunnel && status.Tunnel is { } t && t != ServiceHealth.Healthy;
-
-            ExitWarn.Text = down ? "Туннель не отвечает" : string.Empty;
-            ExitWarn.Visibility = down ? Visibility.Visible : Visibility.Collapsed;
-
-            if (!engines.Tunnel)
-            {
-                // Туннеля нет — ни сервера, ни задержки выдумывать нечего.
-                ExitName.Text = "Без туннеля";
-                ExitPing.Text = string.Empty;
-                ExitFlag.Visibility = Visibility.Collapsed;
-            }
-            else if (_exitTag is null)
-            {
-                ExitName.Text = "—";
-                ExitPing.Text = "—";
-                ExitPing.SetResourceReference(TextBlock.ForegroundProperty, "Danger");
-            }
+            return WorkModes.Of(AppSettings.Load(AppSettings.DefaultPath).Engines) is { } mode ? WorkModes.Name(mode) : "—";
         }
         catch (Exception)
         {
-            ExitMode.Text = string.Empty;
+            return WorkModes.RouteName;
         }
+    }
+
+    /// <summary>Сервер и задержка — только у запущенного туннеля: без него выдумывать нечего.</summary>
+    private void ShowExitMode(TrayStatus status)
+    {
+        bool tunnel;
+
+        try
+        {
+            tunnel = AppSettings.Load(AppSettings.DefaultPath).Engines.Tunnel;
+        }
+        catch (Exception)
+        {
+            tunnel = false;
+        }
+
+        var shown = status.Running && !status.Busy && tunnel ? Visibility.Visible : Visibility.Collapsed;
+
+        ServerRow.Visibility = shown;
+        PingRow.Visibility = shown;
+
+        if (shown == Visibility.Visible && IsVisible)
+            _ = ReadExitAsync();
     }
 
     private string? _exitTag;
@@ -336,11 +296,7 @@ public partial class TrayMenu : Window
             ExitFlag.Source = flag;
             ExitFlag.Visibility = flag is null ? Visibility.Collapsed : Visibility.Visible;
 
-            // Меньше 80 мс — Success, до 200 — Warn, больше или без ответа — Danger.
-            double? ms = ping?.TotalMilliseconds;
-
-            ExitPing.Text = ms is { } m ? $"{m:0} мс" : "—";
-            ExitPing.SetResourceReference(TextBlock.ForegroundProperty, ms is not { } v ? "Danger" : v < 80 ? "Success" : v <= 200 ? "Warn" : "Danger");
+            ExitPing.Text = ping?.TotalMilliseconds is { } m ? $"{m:0} мс" : "—";
         }
         catch (Exception)
         {
@@ -352,7 +308,7 @@ public partial class TrayMenu : Window
         }
     }
 
-    /// <summary>Выбранный режим — по настройкам, как бы он ни был выбран: здесь, на «Главной» или руками в файле.</summary>
+    /// <summary>Выбранный режим — по настройкам, как бы он ни был выбран: здесь, на «Обзоре» или руками в файле.</summary>
     private void ShowModes(TrayStatus status)
     {
         AppSettings settings;
@@ -363,38 +319,54 @@ public partial class TrayMenu : Window
         }
         catch (Exception)
         {
-            Modes.IsEnabled = false;
-            Modes.ToolTip = "Не удалось прочитать настройки: режим выбирается в окне";
+            ModeDrop.IsEnabled = false;
+            ModeDrop.ToolTip = "Не удалось прочитать настройки: режим выбирается в окне";
             return;
         }
 
         var current = WorkModes.Of(settings.Engines);
 
+        ModeValue.Text = current is { } named ? WorkModes.Name(named) : "—";
+
         foreach (var (button, mode) in new[] { (ModeDesync, WorkMode.Desync), (ModeTunnel, WorkMode.Tunnel), (ModeRoute, WorkMode.Route) })
         {
-            button.IsChecked = current == mode;
+            // Выбранный — акцентом; недоступный (нет подписки) — серый.
+            button.SetResourceReference(Control.ForegroundProperty, current == mode ? "Accent" : "Muted");
             button.IsEnabled = current == mode || WorkModes.CanChoose(settings, mode);
         }
 
-        Modes.IsEnabled = !status.Busy;
+        ModeDrop.IsEnabled = !status.Busy;
 
         // Подсказка режима — в ToolTip, а не строкой: место в меню дорого.
-        Modes.ToolTip = !settings.HasTunnelExit
+        ModeDrop.ToolTip = !settings.HasTunnelExit
             ? "Для режима «Туннель» нужна подписка или WARP во вкладке VPN"
             : status.Running
                 ? "Выбор сразу перезапустит движки"
                 : "Выбор сразу запустит движки";
     }
 
+    private void OnModeDrop(object sender, RoutedEventArgs e)
+    {
+        bool show = ModeList.Visibility != Visibility.Visible;
+
+        Overflow.Visibility = Visibility.Collapsed;
+        ModeList.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+
+        if (show)
+            (Modes.Children.OfType<Button>().FirstOrDefault(b => b.IsEnabled) ?? ModeRoute).Focus();
+    }
+
     private void OnMode(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { Tag: string tag } && Enum.TryParse<WorkMode>(tag, out var mode))
         {
+            ModeList.Visibility = Visibility.Collapsed;
             _chooseMode(mode);
 
             // На 2.5 с строка под словом говорит, что идёт перезапуск.
             _holding = true;
-            Uptime.Text = "Перезапускаю движки…";
+            Sub.Text = "Перезапускаю движки…";
+            Sub.SetResourceReference(TextBlock.ForegroundProperty, "Faint");
             _hold.Stop();
             _hold.Start();
         }
@@ -568,8 +540,13 @@ public partial class TrayMenu : Window
         if (e.Key != Key.Escape)
             return;
 
-        // Esc сначала закрывает ⋯, потом само меню.
-        if (Overflow.Visibility == Visibility.Visible)
+        // Esc сначала закрывает выпавший слой, потом само меню.
+        if (ModeList.Visibility == Visibility.Visible)
+        {
+            ModeList.Visibility = Visibility.Collapsed;
+            ModeDrop.Focus();
+        }
+        else if (Overflow.Visibility == Visibility.Visible)
         {
             Overflow.Visibility = Visibility.Collapsed;
             More.Focus();
@@ -582,6 +559,7 @@ public partial class TrayMenu : Window
     {
         bool show = Overflow.Visibility != Visibility.Visible;
 
+        ModeList.Visibility = Visibility.Collapsed;
         Overflow.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
 
         if (show)

@@ -32,8 +32,10 @@ public partial class MainWindow : Window
         Height = Math.Min(Height, SystemParameters.WorkArea.Height - 40);
 
         // Горячие клавиши разделов (OnPreviewKeyDown) — в подсказке пункта, иначе о них не узнать.
-        foreach (var item in Items().Where(i => Array.IndexOf(Numbered, i.Tag as string) >= 0))
-            item.ToolTip = $"{item.Content} · Ctrl+{Array.IndexOf(Numbered, (string)item.Tag) + 1}";
+        RefreshNavTips();
+
+        // Форма окна по ширине и высоте: узкое — меню значками, низкое — теснее (ApplyShape).
+        Root.SizeChanged += (_, _) => ApplyShape();
 
         // Стекло карточек берёт кусок размытого фона по месту в этой сетке:
         // на ней лежит сам фон, и координаты у них общие.
@@ -45,26 +47,41 @@ public partial class MainWindow : Window
         Closed += (_, _) => BackdropVideo.Detach(BackdropLayer);
 
         VersionLabel.Text = Version();
+        FootVersion.Text = "Zephyron v" + Version();
         Motion.Mark(Mark);
+        ShowUpdateBadge();
         ShowOnboardingIfNeeded();
-        Loaded += (_, _) => ShowGreetingIfDue();
+        Loaded += (_, _) => ShowWhatsNewIfDue();
 
-        // Точка состояния в верхнем меню — видна из любого раздела.
+        // Состояние обхода и значения у пунктов меню — по таймеру состояния.
         _topDot.Tick += (_, _) => ShowTopDot();
         Loaded += (_, _) =>
         {
             ShowTopDot();
             _topDot.Start();
+            RefreshRouteCount();
         };
         Closed += (_, _) => _topDot.Stop();
 
-        DrawerLog.CloseRequested += (_, _) => ShowLog(false);
-
-        // Заголовок Windows — цветами темы, как у всех окон (TitleBar).
+        // Заголовок рисует само окно (WindowChrome); Windows — цвет рамки темой (TitleBar).
         TitleBar.SetThemed(this, true);
-        SourceInitialized += (_, _) => AllowDropFromExplorer();
+        SourceInitialized += (_, _) =>
+        {
+            AllowDropFromExplorer();
+            HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(OnWndProc);
+        };
+
+        // «Простой / Продвинутый»: переключатель в заголовке и пункты только для опытных.
+        ShowUiMode(App.Advanced);
+        App.AdvancedChanged += OnAdvancedChanged;
+        Closed += (_, _) => App.AdvancedChanged -= OnAdvancedChanged;
 
         _toastTimer.Tick += (_, _) => HideToast();
+        _noticeTimer.Tick += (_, _) =>
+        {
+            _noticeTimer.Stop();
+            Notice.Visibility = Visibility.Collapsed;
+        };
 
         // Развёрнутое окно запоминается (окно из трея создаётся заново — читаем при создании).
         try
@@ -88,7 +105,13 @@ public partial class MainWindow : Window
             // Настройки не прочитались — обычный размер.
         }
 
-        StateChanged += (_, _) => SaveMaximized();
+        StateChanged += (_, _) =>
+        {
+            SaveMaximized();
+            FitMaximized();
+        };
+        Loaded += (_, _) => FitMaximized();
+        MouseLeave += (_, _) => MaxButton.Tag = null;
 
         // Подписка на статическое событие держала бы закрытое окно живым:
         // с 15.10 окно в трее закрывается по-настоящему (Release).
@@ -115,33 +138,9 @@ public partial class MainWindow : Window
         IsVisibleChanged += (_, _) => BackdropVideo.Update();
         StateChanged += (_, _) => BackdropVideo.Update();
 
-        // Свернули или скрыли — ореол точки гаснет; вернули — ShowTopDot зажжёт его снова.
+        // Свернули или скрыли — таймер состояния не читает файл (ShowTopDot).
         IsVisibleChanged += (_, _) => ShowTopDot();
         StateChanged += (_, _) => ShowTopDot();
-        // Ореол дышит только у окна на переднем плане — как и слой частиц.
-        Activated += (_, _) => Breathe(IsLoaded && EffectiveMode() == FieldMode.Running);
-        Deactivated += (_, _) => Breathe(false);
-
-        // Слой «сеть»: курсор и клики — с корня окна, в том числе уже обработанные
-        // (кнопки и поля съедают нажатие, а слой должен его видеть). Обработчики
-        // стоят на элементах самого окна и держат только его; статическая
-        // подписка Motion.Changed снимается в Closed.
-        Root.AddHandler(PreviewMouseMoveEvent, new MouseEventHandler((_, e) => Field.Pointer(e.GetPosition(Field))), handledEventsToo: true);
-        Root.AddHandler(PreviewMouseLeftButtonDownEvent, new MouseButtonEventHandler((_, e) => Field.Burst(e.GetPosition(Field))), handledEventsToo: true);
-        MouseLeave += (_, _) => Field.Leave();
-
-        _onMotion = (_, _) =>
-        {
-            // Событие бывает с чужого потока (смена уровня отрисовки).
-            if (Dispatcher.CheckAccess())
-                OnMotionChanged();
-            else
-                Dispatcher.BeginInvoke(OnMotionChanged);
-        };
-        Motion.Changed += _onMotion;
-        Closed += (_, _) => Motion.Changed -= _onMotion;
-
-        Loaded += (_, _) => ApplyBackdropKind();
 
         _release.Tick += (_, _) => Release();
 
@@ -160,6 +159,7 @@ public partial class MainWindow : Window
             // Закрытое окно не держится таймерами: включённый таймер роняет его в корень Dispatcher.
             _release.Stop();
             _toastTimer.Stop();
+            _noticeTimer.Stop();
         };
         IsVisibleChanged += (_, _) =>
         {
@@ -178,7 +178,6 @@ public partial class MainWindow : Window
     }
 
     private readonly Action _onUpdate;
-    private readonly EventHandler _onMotion;
 
     /// <summary>Проверка обновления и прогрев «Маршрутов» уже запускались в этом процессе.</summary>
     private static bool _startedOnce;
@@ -316,9 +315,19 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>Точка у «Главной», пока новая версия не поставлена: обновление живёт там.</summary>
-    private void ShowUpdateBadge() =>
-        RailBadge.SetShown(RailStatus, UpdateNotice.Available is not null);
+    /// <summary>«Загрузить обновление» в заголовке и «NEW» внизу меню, пока новая версия не поставлена.</summary>
+    private void ShowUpdateBadge()
+    {
+        var shown = UpdateNotice.Available is not null ? Visibility.Visible : Visibility.Collapsed;
+        UpdateBar.Visibility = shown;
+        NewBadge.Visibility = shown;
+    }
+
+    private void OnUpdateBar(object sender, RoutedEventArgs e)
+    {
+        if (UpdateNotice.Available is { } release)
+            ShowUpdateWindow(release);
+    }
 
     /// <summary>Окно обновления уже предлагалось в этом запуске программы — не окна (окно пересоздаётся, Release).</summary>
     private static bool _updateOffered;
@@ -366,7 +375,7 @@ public partial class MainWindow : Window
     public void ShowUpdateWindow(ReleaseInfo release)
     {
         var window = new UpdateWindow(release) { Owner = this };
-        window.ShowDialog();
+        window.ShowDialogDimmed();
 
         switch (window.Choice)
         {
@@ -385,7 +394,7 @@ public partial class MainWindow : Window
                 break;
 
             case UpdateChoice.Install:
-                // Ставит карточка «Обновление» на «Главной»: там прогресс
+                // Ставит карточка «Обновление» на «Обзоре»: там прогресс
                 // закачки и ошибки, и путь установки один.
                 Open("status");
                 Dispatcher.BeginInvoke(new Action(() =>
@@ -396,7 +405,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Подменяет «Главную» мастером первого запуска, пока он не пройден.
+    /// Подменяет «Обзор» мастером первого запуска, пока он не пройден.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -443,32 +452,50 @@ public partial class MainWindow : Window
         ShowOnboarding();
     }
 
+    private OnboardingView? _onboarding;
+
+    /// <summary>Мастер на всю область под заголовком; меню и переключатель режима на это время убраны.</summary>
     private void ShowOnboarding()
     {
-        var onboarding = new OnboardingView();
+        if (_onboarding is not null)
+            return;
+
+        var onboarding = _onboarding = new OnboardingView();
         onboarding.Completed += (_, _) =>
         {
+            CloseOnboarding();
+            NavStatus.IsChecked = true;
             StatusView.AfterWizard = true;
             var status = new StatusView();
             ShowPage(status);
             Motion.Page(status);
         };
 
-        ShowPage(onboarding);
+        OnboardingHost.Content = onboarding;
+        OnboardingHost.Visibility = Visibility.Visible;
+        SideBar.Visibility = ModeSwitch.Visibility = Visibility.Collapsed;
+    }
+
+    private void CloseOnboarding()
+    {
+        _onboarding = null;
+        OnboardingHost.Content = null;
+        OnboardingHost.Visibility = Visibility.Collapsed;
+        SideBar.Visibility = ModeSwitch.Visibility = Visibility.Visible;
     }
 
     /// <summary>
     /// Открывает мастер первого запуска заново — по кнопке из «Ещё».
     /// </summary>
     /// <remarks>
-    /// Отмечает «Главную» выбранной в меню прежде, чем подменить содержимое
+    /// Отмечает «Обзор» выбранной в меню прежде, чем подменить содержимое
     /// мастером: без этого пункт меню продолжал бы показывать «Ещё»
     /// выбранным, хотя видно уже другое, — тот же разнобой, что был бы
     /// у любого раздела, подменённого в обход <c>OnSection</c>.
     /// </remarks>
     public void RestartOnboarding()
     {
-        RailStatus.IsChecked = true;
+        NavStatus.IsChecked = true;
         ShowOnboarding();
     }
 
@@ -577,28 +604,33 @@ public partial class MainWindow : Window
         // IsChecked="True" у первого пункта поднимает событие раньше времени.
         // С 0.16 меню стоит в разметке после раздела — значит, и «Ещё» к этому
         // мгновению может быть ещё не разобрано: «Главная» показана разметкой.
-        if (Section is null || MoreRail is null || sender is not RadioButton { Tag: string name })
+        if (Section is null || NavList is null || sender is not RadioButton { Tag: string name })
             return;
 
         // Для сторожа подвисаний: к разделу, который открывают, и привязывается
         // задержка — создание раздела и есть частая её причина.
         UiStallWatch.Section = (sender as RadioButton)?.Content as string ?? name;
 
-        // Пункты лежат в двух группах панели. Одно имя группы и так снимает
-        // соседей, но снимаем и здесь: выбор не должен зависеть от того,
-        // в одном ли дереве окажутся группы при следующей перекладке.
+        // Выбран ровно один пункт: RadioButton без общей группы сам соседей не снимает.
         foreach (var item in Items().Where(i => !ReferenceEquals(i, sender)))
             item.IsChecked = false;
 
-        // Черта едет после раскладки: в сжатой полосе пункт мог ещё не встать на место.
-        Dispatcher.InvokeAsync(() => MoveIndicator(), DispatcherPriority.Loaded);
+        // Ушли из «Маршрутов» — их могли править: пересчитать число у пункта меню.
+        if (_section == "routes" && name != "routes")
+            RefreshRouteCount();
+
+        _section = name;
 
         // Мусор ушедшего раздела — системе, когда человек остановится на новом.
         _settle.Stop();
         _settle.Start();
 
         // Ушли из мастера в другой раздел — он закрыт, как «Пропустить».
-        (Section.Content as OnboardingView)?.Leave();
+        if (_onboarding is { } wizard)
+        {
+            wizard.Leave();
+            CloseOnboarding();
+        }
 
         // «Маршруты» — своим местом: уход их прячет, а не отцепляет (21.10,
         // RoutesView.Shared). Без анимации (владелец, 28.09): список из сотни
@@ -629,7 +661,6 @@ public partial class MainWindow : Window
             "desync" => new DesyncView(),
             "tgproxy" => new TgProxyView(),
             "check" => new CheckView(),
-            "speed" => new SpeedView(),
             "dns" => new DnsView(),
             "hosts" => new HostsView(),
             "watch" => new WatchView(),
@@ -650,6 +681,9 @@ public partial class MainWindow : Window
     private static readonly HashSet<string> KeptSections = ["status", "vpn", "desync", "tgproxy"];
 
     private readonly Dictionary<string, FrameworkElement> _kept = new(StringComparer.Ordinal);
+
+    /// <summary>Tag открытого раздела.</summary>
+    private string _section = "status";
 
     /// <summary>Переходит в раздел по его имени (Tag пункта меню); неизвестное имя игнорируется.</summary>
     public void GoTo(string name)
@@ -697,7 +731,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>Разделы по Ctrl+1…5 — в порядке верхнего меню.</summary>
+    /// <summary>Разделы по Ctrl+1…5 — в порядке бокового меню.</summary>
     private static readonly string[] Numbered = ["status", "vpn", "desync", "routes", "tgproxy"];
 
     /// <summary>
@@ -719,8 +753,7 @@ public partial class MainWindow : Window
             Open(Numbered[e.Key - Key.D1]);
         else if (ctrl && e.Key == Key.Enter)
         {
-            Open("status");
-            Dispatcher.InvokeAsync(() => (Section.Content as StatusView)?.Toggle(), DispatcherPriority.Loaded);
+            _ = TogglePowerAsync("Ctrl+Enter");
         }
         else if (e.Key == Key.F5 && Keyboard.Modifiers == ModifierKeys.None && page is CheckView check)
             check.Rerun();
@@ -735,44 +768,30 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
-    /// <summary>Все пункты боковой панели: разделы на каждый день и инструменты.</summary>
-    private IEnumerable<RadioButton> Items() =>
-        Rail.Children.OfType<RadioButton>().Concat(MoreRail.Children.OfType<RadioButton>());
+    /// <summary>Все пункты бокового меню.</summary>
+    private IEnumerable<RadioButton> Items() => NavList.Children.OfType<RadioButton>();
 
-    private void OnLogToggle(object sender, RoutedEventArgs e) => ShowLog(LogButton.IsChecked == true);
-
-    /// <summary>Разворачивает и сворачивает журнал снизу; открытый перечитывается — он рос и свёрнутым.</summary>
-    private void ShowLog(bool open)
+    /// <summary>
+    /// Журнал — вкладка «Диагностики»: открывает её. Показать именно вкладку «Журнал»
+    /// сможет сам раздел, когда у него появится такая вкладка.
+    /// </summary>
+    public void OpenLog()
     {
-        LogDrawer.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-        LogButton.IsChecked = open;
-
-        if (!open)
-            return;
-
-        DrawerLog.Refresh();
-        Motion.Arrive(LogDrawer, dy: 24);
+        Open("doctor");
+        (Section.Content as DoctorView)?.ShowJournal();
     }
-
 
     private readonly DispatcherTimer _topDot = new() { Interval = TimeSpan.FromSeconds(3) };
 
     /// <summary>
-    /// Точка и знак в верхнем меню — тем же цветом, что состояние на «Главной».
+    /// Состояние обхода для кнопки и значений меню — по файлу состояния супервизора, как на «Обзоре»:
+    /// своего мнения о движках у меню нет. Раз в три секунды, и только у окна на виду.
     /// </summary>
-    /// <remarks>
-    /// Серая — обход стоит, акцент — работает, жёлтая — с оговорками, красная —
-    /// движок умер. Читается файл состояния супервизора, как на «Главной»:
-    /// своего мнения о движках у меню нет.
-    /// </remarks>
     private void ShowTopDot()
     {
         // Скрытому в трей и свёрнутому окну читать файл состояния каждые три секунды незачем.
         if (!IsVisible || WindowState == WindowState.Minimized)
-        {
-            Breathe(false);
             return;
-        }
 
         string key;
 
@@ -809,7 +828,6 @@ public partial class MainWindow : Window
             _restartPending = false;
 
         ShowState();
-        ApplyBackdropKind();
     }
 
     /// <summary>Режим слоя и знака по ключу цвета состояния (ShowTopDot).</summary>
@@ -856,60 +874,132 @@ public partial class MainWindow : Window
         return _fieldOverride ?? _dotMode;
     }
 
-    /// <summary>Слово, знак и слой — по действующему режиму; не только цветом.</summary>
+    /// <summary>Кнопка обхода и значения у пунктов меню — по действующему режиму.</summary>
     private void ShowState()
     {
         var mode = EffectiveMode();
-        Field.Mode = mode;
+        bool on = mode != FieldMode.Off;
 
-        TopMark.Tag = mode.ToString();
-        TopStatus.Text = mode switch
+        if (!_powerBusy)
         {
-            FieldMode.Starting => "Запуск",
-            FieldMode.Running => "Работает",
-            FieldMode.Degraded => "Работает частично",
-            FieldMode.Failed => "Сбой",
-            _ => "Выключен",
-        };
-
-        bool pending = _restartPending && mode != FieldMode.Off && mode != FieldMode.Starting;
-
-        if (pending)
-        {
-            TopStatus.Text = "Ждёт перезапуска ↻";
-            TopMark.Tag = nameof(FieldMode.Degraded);
+            PowerButton.IsChecked = on;
+            PowerButton.Content = on ? "Выключить обход" : "Включить обход";
+            PowerButton.ToolTip = $"{PowerButton.Content} · Ctrl+Enter";
         }
 
-        // Дыхание — только при «Работает» (и не в «Лёгком»: Breathe проверит).
-        Breathe(mode == FieldMode.Running);
+        bool pending = _restartPending && on && mode != FieldMode.Starting;
+        RestartButton.Content = pending ? "Перезапустить: есть изменения" : "Перезапустить обход";
 
-        // В сжатой полосе слова не видно — оно остаётся подсказкой.
-        StatusRow.ToolTip = pending ? "Движки работают по старой настройке — нажмите, чтобы перезапустить"
-            : TopStatus.Text + " — подробности на «Главной»";
+        AppSettings settings;
+
+        try
+        {
+            settings = AppSettings.Load(AppSettings.DefaultPath);
+        }
+        catch (Exception)
+        {
+            return;
+        }
+
+        bool up = on || EngineControl.Coming;
+
+        SetNavValue(NavVpn, up && settings.NeedsProxy ? "Вкл" : "Выкл", up && settings.NeedsProxy);
+        SetNavValue(NavDesync, up && settings.NeedsDesync ? "Вкл" : "Выкл", up && settings.NeedsDesync);
+        SetNavValue(NavTg, settings.TelegramProxy ? "Вкл" : "Выкл", settings.TelegramProxy);
+        SetNavValue(NavDns, up ? (settings.UseRouterDns ? "Роутер" : DnsView.ShortName(settings)) : null, true);
+        SetNavValue(NavRoutes, _routeCount is { } n and > 0 ? $"{n} {RouteWord(n)}" : null, true);
+        RefreshNavTips();
     }
+
+    private readonly Dictionary<RadioButton, (string? Text, bool On)> _navValues = [];
+
+    // ----- Форма окна -----------------------------------------------------------------------
+
+    /// <summary>Уже этой ширины заголовок теснит подписи: версия уходит, отступы меньше.</summary>
+    private const double NarrowBelow = 1100;
+
+    private bool? _narrow;
 
     /// <summary>
-    /// Слой частиц по виду фона темы: видео — слой прячется (две непрерывные
-    /// перерисовки), картинка — приглушён вдвое.
+    /// Под размер окна подстраивается только заголовок: боковое меню всегда как в эталоне —
+    /// 350 px со всеми подписями (владелец 01.12: меню при изменении окна не меняется).
+    /// Работает, только когда порог пройден.
     /// </summary>
-    /// <remarks>
-    /// Не .5·Decor, как в спеке: у тем с картинкой Decor = 0, и слой пропал бы.
-    /// Тема меняется без события — проверяется на каждом тике точки состояния.
-    /// </remarks>
-    private void ApplyBackdropKind()
+    private void ApplyShape()
     {
-        bool video = BackdropVideo.Current is not null;
-        bool image = !video && TryFindResource("BackdropImage") is not SolidColorBrush;
+        double w = Root.ActualWidth;
 
-        Field.Visibility = video ? Visibility.Collapsed : Visibility.Visible;
-        Field.Dim = image ? 0.5 : 1;
+        if (w <= 0)
+            return;
+
+        bool narrow = w < NarrowBelow;
+
+        if (narrow == _narrow)
+            return;
+
+        _narrow = narrow;
+
+        VersionLabel.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
+        ModeSwitch.Margin = new Thickness(0, 0, narrow ? 16 : 40, 0);
+        UpdateBar.Padding = new Thickness(narrow ? 18 : 36, 0, narrow ? 18 : 36, 0);
+        CloseButton.Margin = new Thickness(0, 0, narrow ? 8 : 25, 0);
     }
 
-    /// <summary>Выключатель или профиль сменились: движение гаснет или возвращается сразу.</summary>
-    private void OnMotionChanged()
+    /// <summary>Подсказки пунктов меню с горячей клавишей: «VPN · Ctrl+2».</summary>
+    private void RefreshNavTips()
     {
-        Breathe(IsLoaded && EffectiveMode() == FieldMode.Running);
-        MoveIndicator(animate: false);
+        foreach (var item in Items())
+        {
+            int key = Array.IndexOf(Numbered, item.Tag as string);
+            item.ToolTip = key >= 0 ? $"{item.Content} · Ctrl+{key + 1}" : null;
+        }
+    }
+
+    /// <summary>Значение справа у пункта: акцентом, если включено, слабо — если нет; <c>null</c> — без значения.</summary>
+    private void SetNavValue(RadioButton item, string? text, bool on)
+    {
+        if (_navValues.TryGetValue(item, out var seen) && seen == (text, on))
+            return;
+
+        _navValues[item] = (text, on);
+
+        if (text is null)
+        {
+            Slots.SetValue(item, null);
+            return;
+        }
+
+        var label = new TextBlock { Text = text, FontSize = 16 };
+        label.SetResourceReference(TextBlock.ForegroundProperty, on ? "Accent" : "Faint");
+        Slots.SetValue(item, label);
+    }
+
+    private static string RouteWord(int n) => (n % 100 is >= 11 and <= 14 ? 0 : n % 10) switch
+    {
+        1 => "маршрут",
+        2 or 3 or 4 => "маршрута",
+        _ => "маршрутов",
+    };
+
+    /// <summary>Сколько маршрутов у человека: считается при открытии окна и после правок, не по таймеру.</summary>
+    private int? _routeCount;
+
+    /// <summary>Пересчитывает число маршрутов для пункта меню (вне потока окна).</summary>
+    /// <summary>Значения у пунктов меню заново: сменили DNS.</summary>
+    internal void RefreshNav() => ShowState();
+
+    public async void RefreshRouteCount()
+    {
+        try
+        {
+            _routeCount = await Task.Run(() =>
+                Zephyron.Core.Services.ServiceCatalog.All.Count + UserRulesFile.Load().Entries.Count(e => e.Enabled));
+            ShowState();
+        }
+        catch (Exception)
+        {
+            // Число — подпись у пункта меню: не посчиталось — пункт остаётся без неё.
+        }
     }
 
     private void SaveMaximized()
@@ -933,168 +1023,6 @@ public partial class MainWindow : Window
             // Не записалось — окно запомнит размер в следующий раз.
         }
     }
-
-    private void OnStatusRow(object sender, RoutedEventArgs e)
-    {
-        if (_restartPending && EffectiveMode() is not (FieldMode.Off or FieldMode.Starting) && ToastAct.IsEnabled)
-        {
-            Toast.BeginAnimation(OpacityProperty, null);
-            Toast.Visibility = Visibility.Visible;
-            ToastAct.Visibility = Visibility.Visible;
-            ToastLater.Content = "Не сейчас";
-            OnToastRestart(sender, e);
-
-            return;
-        }
-
-        Open("status");
-    }
-
-    private bool _breathing;
-
-    /// <summary>
-    /// Ореол вокруг знака состояния, расходящийся раз в 2,4 с, — пока обход работает.
-    /// </summary>
-    /// <remarks>
-    /// Единственное движение в полосе без действия человека: работающий обход
-    /// должен быть заметен краем глаза. Гаснет вместе с обходом, со скрытым,
-    /// свёрнутым и неактивным окном, с выключенными анимациями и в профиле «Лёгкий»;
-    /// тридцать кадров в секунду. Motion.Changed останавливает его сразу.
-    /// </remarks>
-    private void Breathe(bool on)
-    {
-        on = on && Motion.Enabled && Motion.Profile != EffectsProfile.Lite && IsVisible && WindowState != WindowState.Minimized && IsActive;
-
-        if (on == _breathing)
-            return;
-
-        _breathing = on;
-        var scale = (ScaleTransform)TopHalo.RenderTransform;
-
-        if (!on)
-        {
-            TopHalo.BeginAnimation(OpacityProperty, null);
-            scale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
-            scale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
-            TopHalo.Opacity = 0;
-            return;
-        }
-
-        var time = TimeSpan.FromSeconds(2.4);
-        var grow = new DoubleAnimation(1, 2.6, time)
-        {
-            RepeatBehavior = RepeatBehavior.Forever,
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-        };
-        var fade = new DoubleAnimation(0.55, 0, time) { RepeatBehavior = RepeatBehavior.Forever };
-        Timeline.SetDesiredFrameRate(grow, 30);
-        Timeline.SetDesiredFrameRate(fade, 30);
-
-        scale.BeginAnimation(ScaleTransform.ScaleXProperty, grow);
-        scale.BeginAnimation(ScaleTransform.ScaleYProperty, grow);
-        TopHalo.BeginAnimation(OpacityProperty, fade);
-    }
-
-    private void OnRootSize(object sender, SizeChangedEventArgs e) => FitNav();
-
-    private void OnNavSize(object sender, SizeChangedEventArgs e)
-    {
-        FitNav();
-        MoveIndicator(animate: false);
-    }
-
-    /// <summary>Полоса сжата: вкладки — значками, без имени программы, версии и слова состояния.</summary>
-    private bool _navCompact;
-
-    /// <summary>Сколько занимает полоса с подписями — замерено, пока они были видны.</summary>
-    private double _navWide;
-
-    /// <summary>
-    /// Сжимает командную полосу, когда с подписями она не помещается в окно.
-    /// </summary>
-    /// <remarks>
-    /// Замер, а не порог ширины окна: ширина полосы зависит от масштаба
-    /// интерфейса и шрифта темы. Обратно — с запасом, чтобы на самой границе
-    /// полоса не мигала туда-сюда.
-    /// </remarks>
-    private void FitNav()
-    {
-        if (Nav is null || Nav.ActualWidth <= 0)
-            return;
-
-        double room = Nav.ActualWidth - Nav.Padding.Left - Nav.Padding.Right;
-        double used = Brand.ActualWidth + Brand.Margin.Right + Rail.ActualWidth + MoreRail.ActualWidth
-            + BarEnd.ActualWidth + BarEnd.Margin.Left;
-
-        if (!_navCompact)
-        {
-            _navWide = used;
-
-            if (used > room)
-                SetNavCompact(true);
-        }
-        else if (_navWide + 40 <= room)
-        {
-            SetNavCompact(false);
-        }
-    }
-
-    private void SetNavCompact(bool compact)
-    {
-        _navCompact = compact;
-
-        Resources["NavLabel"] = compact ? Visibility.Collapsed : Visibility.Visible;
-        Resources["NavIcon"] = compact ? Visibility.Visible : Visibility.Collapsed;
-        VersionLabel.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-        BrandName.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-
-        // Без подписи имя вкладки — подсказкой. У инструментов она своя, из стиля.
-        foreach (var item in Rail.Children.OfType<RadioButton>())
-            item.ToolTip = compact ? item.Content : null;
-    }
-
-    /// <summary>
-    /// Ставит черту под выбранный пункт полосы — переездом, если анимации включены.
-    /// </summary>
-    /// <remarks>
-    /// Одна черта на всю полосу вместо подложки у каждого пункта: переезд
-    /// показывает, откуда и куда вы перешли. Ширина прямоугольника постоянна,
-    /// двигаются только сдвиг и масштаб его RenderTransform — перекладки нет.
-    /// </remarks>
-    private void MoveIndicator(bool animate = true)
-    {
-        if (NavIndicator.Parent is not Canvas canvas || Items().FirstOrDefault(i => i.IsChecked == true) is not { } item
-            || !item.IsVisible || item.ActualWidth <= 0)
-        {
-            return;
-        }
-
-        // Вкладка — черта под подписью; инструмент — под его квадратом.
-        double inset = Rail.Children.Contains(item) ? 12 : 4;
-        double left = item.TranslatePoint(new Point(inset, 0), canvas).X;
-        double scale = Math.Max(8, item.ActualWidth - 2 * inset) / IndicatorBase;
-
-        // Текущие значения — с идущей анимацией, чтобы новый переезд начался с места, а не скачком.
-        double fromLeft = NavShift.X, fromScale = NavScale.ScaleX;
-        NavShift.BeginAnimation(TranslateTransform.XProperty, null);
-        NavScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
-        NavShift.X = left;
-        NavScale.ScaleX = scale;
-
-        if (!animate || !Motion.Enabled || fromScale == 0)
-            return;
-
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-        var time = TimeSpan.FromMilliseconds(260);
-
-        NavShift.BeginAnimation(TranslateTransform.XProperty,
-            new DoubleAnimation(fromLeft, left, time) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
-        NavScale.BeginAnimation(ScaleTransform.ScaleXProperty,
-            new DoubleAnimation(fromScale, scale, time) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
-    }
-
-    /// <summary>Постоянная ширина черты (NavIndicator.Width в разметке); длину даёт ScaleX.</summary>
-    internal const double IndicatorBase = 64;
 
     /// <summary>Сколько уведомление висит, прежде чем уйти само.</summary>
     private static readonly TimeSpan ToastLife = TimeSpan.FromSeconds(14);
@@ -1131,17 +1059,15 @@ public partial class MainWindow : Window
         if (!EngineInputs.Differs())
             return;
 
-        ToastTitle.Text = what;
-        ToastBody.Text = "Движки ещё работают по старой настройке. Перезапуск на пару секунд оборвёт соединения: то, что качается, придётся начать заново."
-            + "";
+        ToastTitle.Text = $"{what}. Изменения вступят в силу после перезапуска обхода";
 
         ToastAct.IsEnabled = true;
         ToastAct.Visibility = Visibility.Visible;
         ToastLater.Content = "Не сейчас";
-        ShowToastKind("Degraded", assertive: false);
+        AutomationProperties.SetLiveSetting(Toast, AutomationLiveSetting.Polite);
 
-        // Пока движки на старой настройке, плашка не уходит сама; после «Не сейчас»
-        // остаётся метка в полосе состояния (ShowState) до перезапуска или остановки.
+        // Пока движки на старой настройке, панель не уходит сама; после «Не сейчас»
+        // перезапуск остаётся в меню у кнопки обхода (ShowState) до перезапуска или остановки.
         _restartPending = true;
         ShowState();
 
@@ -1156,13 +1082,6 @@ public partial class MainWindow : Window
 
     /// <summary>Движки ещё работают по старой настройке: слово в полосе — «Ждёт перезапуска».</summary>
     private bool _restartPending;
-
-    /// <summary>Знак тоста (ромб — предложение, диск — готово, треугольник — не вышло) и как его читает скринридер.</summary>
-    private void ShowToastKind(string mark, bool assertive)
-    {
-        ToastMark.Tag = mark;
-        AutomationProperties.SetLiveSetting(Toast, assertive ? AutomationLiveSetting.Assertive : AutomationLiveSetting.Polite);
-    }
 
     /// <summary>Отсчёт до ухода тоста идёт (его останавливает «Перезапускаю…» и наведённая мышь).</summary>
     private bool _toastArmed;
@@ -1187,51 +1106,29 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Уведомление после обновления — звезда и канал, один раз на версию
-    /// и только тем, кто скрыл карточку на «Главной» (UpdateGreeting, 03.10).
+    /// и только тем, кто скрыл карточку на «Обзоре» (UpdateGreeting).
     /// </summary>
     /// <remarks>
     /// Версия запоминается при каждом запуске, где она сменилась, — и когда
     /// уведомление показано, и когда нет (после мастера первого запуска):
     /// иначе следующий запуск той же версии принял бы её за новую.
     /// </remarks>
-    private async void ShowGreetingIfDue()
+    private async void ShowWhatsNewIfDue()
     {
         try
         {
-            var settings = AppSettings.Load(AppSettings.DefaultPath);
-            var current = UpdateCheck.Current;
-            bool due = UpdateGreeting.Due(settings, current);
-
-            if (settings.LastRunVersion != current)
-                UpdateGreeting.Seen(settings, current).Save(AppSettings.DefaultPath);
-
-            if (!due)
-                return;
-
-            // Чуть погодя: при запуске окно и так двигается, и карточка,
-            // выехавшая вместе с ним, потерялась бы среди прочего.
+            // Чуть погодя: при запуске окно и так двигается, и диалог потерялся бы среди прочего.
             await Task.Delay(TimeSpan.FromSeconds(1.5));
 
-            GreetingTitle.Text = $"Zephyron обновлён до {current}";
-            GreetingToast.BeginAnimation(OpacityProperty, null);
-            GreetingToast.Visibility = Visibility.Visible;
-            Motion.Arrive(GreetingToast, dy: 8, ms: 180);
-
-            Journal.Write("окно", $"уведомление после обновления до {current}");
+            // Окно спрятано в трее (автозапуск) — диалог не всплывает сам: покажется при следующем открытии.
+            if (IsVisible)
+                WhatsNewWindow.ShowIfDue(this);
         }
         catch (Exception)
         {
             // Не прочиталось или не записалось — без уведомления: программе оно не нужно.
         }
     }
-
-    private void OnGreetingClose(object sender, RoutedEventArgs e) => Motion.Leave(GreetingToast);
-
-    private void OnGreetingStar(object sender, RoutedEventArgs e) => OpenLink(About.Repository);
-
-    private void OnGreetingTelegram(object sender, RoutedEventArgs e) => OpenLink(About.Telegram);
-
-    private void OnGreetingDonate(object sender, RoutedEventArgs e) => DonateMenu.Show(sender);
 
     private static void OpenLink(string url) => Links.Open(url);
 
@@ -1253,51 +1150,291 @@ public partial class MainWindow : Window
     private async void OnToastRestart(object sender, RoutedEventArgs e)
     {
         ToastAct.IsEnabled = false;
-        ToastTitle.Text = "Перезапускаю движки…";
+        ToastTitle.Text = "Перезапускаю обход…";
         _toastArmed = false;
         _toastTimer.Stop();
 
         EngineOutcome outcome;
         try
         {
-            outcome = await EngineControl.RestartAsync("«Перезапустить» во всплывающем сообщении", CancellationToken.None);
+            outcome = await EngineControl.RestartAsync("«Перезапустить» в нижней панели", CancellationToken.None);
         }
         catch (Exception ex)
         {
             // async void: необработанное исключение уронило бы приложение.
-            ToastTitle.Text = "Перезапуск не удался";
-            ToastBody.Text = "Перезапуск не удался: " + ex.GetBaseException().Message;
-            ToastAct.IsEnabled = true;
-            ShowToastKind("Failed", assertive: true);
-
-            return;
+            outcome = new(false, "Перезапуск не удался: " + ex.GetBaseException().Message);
         }
 
         if (!outcome.Ok)
         {
-            ToastTitle.Text = "Перезапуск не удался";
-            ToastBody.Text = outcome.Message;
+            ToastTitle.Text = outcome.Message;
             ToastAct.IsEnabled = true;
-            ShowToastKind("Failed", assertive: true);
+            AutomationProperties.SetLiveSetting(Toast, AutomationLiveSetting.Assertive);
 
             return;
         }
 
-        // Перезапуск применил настройку, но не к уже открытой вкладке:
-        // браузер держит прежние соединения (HTTP/2, QUIC) и прежние ответы
-        // DNS, и страница, открытая до перезапуска, ходит старой дорогой.
-        // Человек смотрит на неё и решает, что смена маршрута не сработала.
-        // Совет из вики Zapret GUI, 27.09.
-        ToastTitle.Text = "Движки перезапущены";
-        ToastBody.Text = "Открытые вкладки держат старые соединения. Чтобы увидеть перемену, обновите страницу через Ctrl+F5 или откройте её в окне инкогнито."
-            + "";
+        // Перезапуск применил настройку, но не к уже открытой вкладке: браузер держит прежние
+        // соединения (HTTP/2, QUIC) и ответы DNS (совет из вики Zapret GUI, 27.09).
+        ToastTitle.Text = "Обход перезапущен. Открытые вкладки браузера обновите через Ctrl+F5";
         _restartPending = false;
         ShowState();
         ToastAct.Visibility = Visibility.Collapsed;
         ToastLater.Content = "Хорошо";
-        ShowToastKind("Running", assertive: false);
+        AutomationProperties.SetLiveSetting(Toast, AutomationLiveSetting.Polite);
 
         ArmToast();
+    }
+
+    // ----- Заголовок окна -------------------------------------------------------------------
+
+    private void OnMinimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    private void OnMaximize(object sender, RoutedEventArgs e) =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+    /// <summary>Крестик прячет окно в трей (OnClosing), программа не закрывается.</summary>
+    private void OnCloseWindow(object sender, RoutedEventArgs e) => Close();
+
+    /// <summary>Развёрнутое окно выступает за экран на рамку изменения размера: отступ, чтобы заголовок не срезало.</summary>
+    private void FitMaximized() =>
+        Root.Margin = WindowState == WindowState.Maximized ? SystemParameters.WindowResizeBorderThickness : new Thickness(0);
+
+    private const int WmNcHitTest = 0x0084;
+    private const int WmNcLButtonDown = 0x00A1;
+    private const int WmNcLButtonUp = 0x00A2;
+    private const int HtMaxButton = 9;
+
+    /// <summary>
+    /// Кнопка «Развернуть» для Windows 11 — HTMAXBUTTON: по наведению на неё открываются раскладки привязки окна.
+    /// </summary>
+    /// <remarks>
+    /// Нажатие приходит не мышью WPF, а как неклиентское, поэтому разворачивает окно само (WM_NCLBUTTONUP).
+    /// </remarks>
+    private nint OnWndProc(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
+    {
+        switch (msg)
+        {
+            case WmNcHitTest when OverMaxButton(lParam):
+                MaxButton.Tag = "Hot";
+                handled = true;
+
+                return HtMaxButton;
+
+            case WmNcHitTest:
+                MaxButton.Tag = null;
+                break;
+
+            case WmNcLButtonDown when wParam == HtMaxButton:
+                handled = true;
+                break;
+
+            case WmNcLButtonUp when wParam == HtMaxButton:
+                handled = true;
+                OnMaximize(MaxButton, new RoutedEventArgs());
+                break;
+        }
+
+        return 0;
+    }
+
+    private bool OverMaxButton(nint lParam)
+    {
+        if (!MaxButton.IsVisible || MaxButton.ActualWidth <= 0)
+            return false;
+
+        // lParam — экранные координаты (пары знаковых 16 бит), как и PointToScreen.
+        int x = (short)(lParam.ToInt64() & 0xFFFF), y = (short)((lParam.ToInt64() >> 16) & 0xFFFF);
+
+        var a = MaxButton.PointToScreen(new Point(0, 0));
+        var b = MaxButton.PointToScreen(new Point(MaxButton.ActualWidth, MaxButton.ActualHeight));
+
+        return x >= Math.Min(a.X, b.X) && x < Math.Max(a.X, b.X) && y >= Math.Min(a.Y, b.Y) && y < Math.Max(a.Y, b.Y);
+    }
+
+    private void OnUiMode(object sender, RoutedEventArgs e) => App.SetAdvanced(ReferenceEquals(sender, UiAdvanced));
+
+    private void ShowUiMode(bool advanced)
+    {
+        UiSimple.IsChecked = !advanced;
+        UiAdvanced.IsChecked = advanced;
+    }
+
+    private void OnAdvancedChanged(bool advanced)
+    {
+        Dispatcher.InvokeAsync(() =>
+        {
+            ShowUiMode(advanced);
+            ApplyShape();
+
+            // Открыта страница только для опытных, а включили простой — на «Обзор».
+            if (!advanced && _section is "hosts" or "watch" or "dns")
+                GoTo("status");
+        });
+    }
+
+    // ----- Кнопка обхода и меню режима --------------------------------------------------------
+
+    private bool _powerBusy;
+
+    private async void OnPower(object sender, RoutedEventArgs e) => await TogglePowerAsync("кнопка в боковом меню");
+
+    /// <summary>Включить обход или выключить: та же логика, что в трее, и Ctrl+Enter.</summary>
+    private async Task TogglePowerAsync(string who)
+    {
+        if (_powerBusy)
+            return;
+
+        _powerBusy = true;
+        bool stopping = EffectiveMode() != FieldMode.Off || EngineControl.IsRunning;
+        PowerButton.IsEnabled = false;
+        PowerButton.IsChecked = stopping;
+        PowerButton.Content = stopping ? "Выключаю…" : "Запускаю…";
+
+        try
+        {
+            var outcome = await EngineControl.ToggleAsync(who, CancellationToken.None);
+
+            if (!outcome.Ok)
+                Notify(outcome.Message);
+        }
+        catch (Exception ex)
+        {
+            Notify((stopping ? "Остановить не удалось: " : "Запустить не удалось: ") + ex.GetBaseException().Message);
+        }
+        finally
+        {
+            _powerBusy = false;
+            PowerButton.IsEnabled = true;
+            ShowTopDot();
+        }
+    }
+
+    private void OnPowerMore(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var settings = AppSettings.Load(AppSettings.DefaultPath);
+            var current = Zephyron.Core.Rules.WorkModes.Of(settings.Engines);
+
+            foreach (var radio in new[] { ModeDesync, ModeTunnel, ModeRoute })
+            {
+                var mode = Enum.Parse<Zephyron.Core.Rules.WorkMode>((string)radio.Tag);
+                radio.IsChecked = current == mode;
+                radio.IsEnabled = current == mode || Zephyron.Core.Rules.WorkModes.CanChoose(settings, mode);
+            }
+        }
+        catch (Exception)
+        {
+            // Настройки не прочитались — меню покажет режимы как есть.
+        }
+
+        RestartButton.IsEnabled = EngineControl.IsRunning;
+        ModeMenu.IsOpen = !ModeMenu.IsOpen;
+    }
+
+    private async void OnMode(object sender, RoutedEventArgs e)
+    {
+        ModeMenu.IsOpen = false;
+
+        if (sender is not RadioButton { Tag: string tag } || _powerBusy)
+            return;
+
+        var mode = Enum.Parse<Zephyron.Core.Rules.WorkMode>(tag);
+        _powerBusy = true;
+        PowerButton.IsEnabled = false;
+
+        try
+        {
+            var outcome = await EngineControl.ChooseModeAsync(mode, "боковое меню", CancellationToken.None);
+
+            Notify(outcome.Ok ? $"Режим «{Zephyron.Core.Rules.WorkModes.Name(mode)}»" : outcome.Message);
+        }
+        catch (Exception ex)
+        {
+            Notify("Режим не сменился: " + ex.GetBaseException().Message);
+        }
+        finally
+        {
+            _powerBusy = false;
+            PowerButton.IsEnabled = true;
+            ShowTopDot();
+        }
+    }
+
+    private async void OnRestart(object sender, RoutedEventArgs e)
+    {
+        ModeMenu.IsOpen = false;
+
+        if (_powerBusy || !EngineControl.IsRunning)
+            return;
+
+        _powerBusy = true;
+        PowerButton.IsEnabled = false;
+
+        try
+        {
+            var outcome = await EngineControl.RestartAsync("боковое меню: перезапуск", CancellationToken.None);
+
+            if (outcome.Ok)
+                _restartPending = false;
+
+            Notify(outcome.Ok ? "Обход перезапущен — соединения обновятся за пару секунд" : outcome.Message);
+        }
+        catch (Exception ex)
+        {
+            Notify("Перезапустить не удалось: " + ex.GetBaseException().Message);
+        }
+        finally
+        {
+            _powerBusy = false;
+            PowerButton.IsEnabled = true;
+            ShowTopDot();
+        }
+    }
+
+    /// <summary>Выход с остановкой обхода — как «Выйти и выключить» в трее.</summary>
+    private void OnQuit(object sender, RoutedEventArgs e)
+    {
+        ModeMenu.IsOpen = false;
+        TrayIcon.Exit(stopEngines: true);
+    }
+
+    // ----- Низ меню ---------------------------------------------------------------------------
+
+    private void OnDonate(object sender, RoutedEventArgs e) => DonateMenu.Show(sender);
+
+    private void OnTelegram(object sender, RoutedEventArgs e) => OpenLink(About.Telegram);
+
+    /// <summary>«Нашли баг?» — страница ошибок проекта (отчёт для неё собирает «Диагностика»).</summary>
+    private void OnBug(object sender, RoutedEventArgs e) => BugWindow.Show(this);
+
+    // ----- Затемнение и короткие сообщения ----------------------------------------------------
+
+    private int _scrims;
+
+    /// <summary>
+    /// Затемняет окно, пока открыто модальное окно: <c>SetScrim(true)</c> перед <c>ShowDialog</c>,
+    /// <c>SetScrim(false)</c> после. Считает вложенные — слой уходит, когда закрыто последнее.
+    /// </summary>
+    public void SetScrim(bool on)
+    {
+        _scrims = Math.Max(0, _scrims + (on ? 1 : -1));
+        Scrim.Visibility = _scrims > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private readonly DispatcherTimer _noticeTimer = new() { Interval = TimeSpan.FromSeconds(4) };
+
+    /// <summary>Короткое сообщение внизу по центру; уходит само.</summary>
+    public void Notify(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return;
+
+        NoticeText.Text = text;
+        Notice.Visibility = Visibility.Visible;
+        _noticeTimer.Stop();
+        _noticeTimer.Start();
     }
 
     internal static string Version()

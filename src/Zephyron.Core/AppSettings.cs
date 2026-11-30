@@ -688,6 +688,12 @@ public sealed record AppSettings
     public IReadOnlyList<string> AutoPickExcluded { get; init; } = Array.Empty<string>();
 
     /// <summary>
+    /// Избранные серверы (звёздочка в списке подписок): только они, плюс «Авто», стоят в «Быстрой смене»
+    /// на вкладке VPN, до восьми. Теги те же, что у <see cref="PreferredServer"/>.
+    /// </summary>
+    public IReadOnlyList<string> FavoriteServers { get; init; } = Array.Empty<string>();
+
+    /// <summary>
     /// Пулы серверов, заведённые человеком (<see cref="Core.ServerPools"/>, 19.10).
     /// </summary>
     /// <remarks>
@@ -822,7 +828,7 @@ public sealed record AppSettings
     public bool CheckForUpdates { get; init; } = true;
 
     /// <summary>
-    /// Версия, о которой сказали «не сейчас»: карточка на «Главной» о ней
+    /// Версия, о которой сказали «не сейчас»: карточка на «Обзоре» о ней
     /// больше не напоминает, о следующей — напомнит.
     /// </summary>
     public string? DismissedUpdate { get; init; }
@@ -834,7 +840,7 @@ public sealed record AppSettings
     /// <para>
     /// Без этого поля программа не могла бы отличить человека, который
     /// впервые открыл окно, от того, кто уже всё настроил и просто зашёл
-    /// на «Главную». Файла настроек ещё нет — значение по умолчанию
+    /// на «Обзор». Файла настроек ещё нет — значение по умолчанию
     /// <c>false</c>, и мастер показывается.
     /// </para>
     /// <para>
@@ -845,7 +851,7 @@ public sealed record AppSettings
     /// </remarks>
     public bool OnboardingDone { get; init; }
 
-    /// <summary>Спрятана ли на «Главной» просьба о звезде на GitHub и канале (01.10).</summary>
+    /// <summary>Спрятана ли на «Обзоре» просьба о звезде на GitHub и канале (01.10).</summary>
     public bool SupportCardHidden { get; init; }
 
     /// <summary>Анимации окна: смена разделов, появление карточек, уведомления, схема мастера.</summary>
@@ -864,6 +870,9 @@ public sealed record AppSettings
     /// по макету 30.09 остаётся прежним.
     /// </remarks>
     public bool HomeFullWidth { get; init; }
+
+    /// <summary>Продвинутый вид окна: показывает служебные разделы и поля. По умолчанию — простой.</summary>
+    public bool AdvancedUi { get; init; }
 
     /// <summary>Профиль эффектов окна: частицы, искры, сияние, ореолы.</summary>
     /// <remarks>
@@ -1209,6 +1218,7 @@ public sealed record AppSettings
         {
             PreferredServer = Clean(read.PreferredServer),
             AutoPickExcluded = [.. read.AutoPickExcluded.Select(ServerDescription.Strip).Distinct()],
+            FavoriteServers = [.. read.FavoriteServers.Select(ServerDescription.Strip).Distinct()],
             Pools = [.. read.Pools.Select(p => p with
             {
                 Servers = [.. p.Servers.Select(ServerDescription.Strip).Distinct()],

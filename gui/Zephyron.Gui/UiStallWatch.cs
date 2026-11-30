@@ -31,7 +31,7 @@ internal static class UiStallWatch
     /// <summary>
     /// Какой раздел открыт — чтобы подвисание было к чему привязать.
     /// </summary>
-    public static string Section { get; set; } = "Главная";
+    public static string Section { get; set; } = "Обзор";
 
     private static Thread? _thread;
 

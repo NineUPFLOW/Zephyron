@@ -792,7 +792,7 @@ public sealed class SingBoxConfigCompiler
                 ? new JsonArray { new JsonObject { ["type"] = "direct", ["tag"] = "direct" } }
                 : new JsonArray
                 {
-                    Fragment(PinAddress(BuildOutbound(server, "probe-out"), server, resolvedAddress), fragment),
+                    Fragment(PinAddress(BuildOutbound(server, "probe-out"), server, resolvedAddress), fragment, server),
                     new JsonObject { ["type"] = "direct", ["tag"] = "direct" },
                 },
             ["route"] = new JsonObject
@@ -1566,7 +1566,7 @@ public sealed class SingBoxConfigCompiler
         // Endpoint'ы описаны отдельным разделом, но в группы входят наравне
         // с исходящими: для urltest и селектора это такой же тег.
         foreach (var server in servers.Where(s => !s.IsEndpoint))
-            outbounds.Add(Fragment(BuildOutbound(server, tags[server]), options.TlsFragment));
+            outbounds.Add(Fragment(BuildOutbound(server, tags[server]), options.TlsFragment, server));
 
         // Скрытый выход под регистрацию и страну WARP: только как detour у MASQUE.
         // Занятый тег уступает ему: в тегах подписки мог оказаться и такой.
@@ -1577,7 +1577,7 @@ public sealed class SingBoxConfigCompiler
             while (tags.Values.Contains(hidden, StringComparer.OrdinalIgnoreCase))
                 hidden += "'";
 
-            outbounds.Add(Fragment(BuildOutbound(via, hidden), options.TlsFragment));
+            outbounds.Add(Fragment(BuildOutbound(via, hidden), options.TlsFragment, via));
             var wrapped = (JsonObject)outbounds.First(o => (string?)o?["tag"] == tags[masque])!;
             wrapped["profile"] = new JsonObject { ["detour"] = hidden };
 
@@ -2088,8 +2088,13 @@ public sealed class SingBoxConfigCompiler
     /// который режут, — не проверено, с REALITY — тоже.
     /// </para>
     /// </remarks>
-    internal static JsonObject Fragment(JsonObject outbound, TlsFragment mode)
+    internal static JsonObject Fragment(JsonObject outbound, TlsFragment mode, ProxyServer? server = null)
     {
+        // Маска от поставщика (finalmask/fm) включает резку приветствия для этого сервера,
+        // даже когда в настройках она выключена: без неё такой сервер у оператора молчит.
+        if (mode == TlsFragment.Off && server?.FragmentHello == true)
+            mode = TlsFragment.Packets;
+
         if (mode == TlsFragment.Off
             || outbound["type"]?.GetValue<string>() is not ("vless" or "vmess" or "trojan" or "anytls")
             || outbound["tls"] is not JsonObject tls)

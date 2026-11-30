@@ -86,7 +86,7 @@ public static class SiteFixer
         {
             return new(host, steps, null, false,
                 "Движки не запущены — проверять нечего: путь «напрямую» меряется через десинк, "
-                + "путь через VPN — через туннель. Запустите движки на «Главной» и повторите.");
+                + "путь через VPN — через туннель. Запустите движки на «Обзоре» и повторите.");
         }
 
         var settings = AppSettings.Load(AppSettings.DefaultPath);

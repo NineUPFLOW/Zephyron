@@ -41,9 +41,6 @@ public sealed record ServerRow(
     /// <summary>Кнопка «убрать» — только у отдельных ключей.</summary>
     Visibility RemoveShown = Visibility.Collapsed,
 
-    /// <summary>Пункт меню строки: убрать из автоподбора или вернуть.</summary>
-    string AutoPickLabel = "Не брать в автоподбор",
-
     /// <summary>Надёжность справа: «90 %»; пусто — проверок мало (<see cref="ServerHealth.Reliability"/>).</summary>
     string Reliability = "",
 
@@ -74,24 +71,28 @@ public sealed record ServerRow(
     /// <summary>Прозрачность: при WARP подписки на паузе — бледнее.</summary>
     double Fade = 1,
 
-    /// <summary>Метка «вне подбора» у имени: в колонке задержки она не помещалась.</summary>
-    Visibility ExcludedShown = Visibility.Collapsed,
-
-    /// <summary>Подпись метки: «вне подбора» и коротко почему.</summary>
-    string SkipLabel = "исключён из выбора",
-
-    /// <summary>Почему автоподбор не берёт этот сервер — подсказкой к метке.</summary>
-    string? SkipWhy = null,
-
     /// <summary>Описание сервера от панели — строкой под именем; пусто — нет.</summary>
     string Description = "",
 
     /// <summary>Чью копию повторяет сервер под другим именем (<see cref="SubscriptionPool.Copies"/>); null — не копия.</summary>
     string? FakeOf = null)
 {
+    /// <summary>Имя строки для экранного диктора и UI Automation (иначе — служебная запись типа).</summary>
+    public override string ToString() => Name;
+
     public Visibility FakeShown => FakeOf is null ? Visibility.Collapsed : Visibility.Visible;
 
     public string? FakeTip => FakeOf is null ? null : $"копия {FakeOf}";
+
+    /// <summary>Мелко под именем: «VLESS · TCP · TLS».</summary>
+    public string Spec { get; init; } = string.Empty;
+
+    /// <summary>Подсказка к задержке; null — без подсказки.</summary>
+    public string? PingTip { get; init; }
+
+    public Visibility PingDotShown { get; init; } = Visibility.Collapsed;
+
+    public string? DescriptionTip => Description.Length > 0 ? Description : null;
 
     public Visibility DescriptionShown => Description.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
@@ -114,9 +115,33 @@ public sealed record ServerRow(
     /// В пуле «Выбрать» закрепляет сервер в этом пуле, а не в пуле по умолчанию.
     /// </remarks>
     public string? PoolId { get; init; }
+
+    /// <summary>Задержка в строке: «112 мс» либо «не отвечает»; пусто — не замерялся.</summary>
+    public string PingText { get; init; } = "—";
+
+    /// <summary>Цвет задержки: акцент; медленный — предупреждение; молчащий и незамеренный — бледный.</summary>
+    public Brush PingBrush { get; init; } = Brushes.Gray;
+
+    public bool IsFavorite { get; init; }
+
+    public string StarText => IsFavorite ? "★" : "☆";
+
+    public Brush StarBrush => IsFavorite ? PickItem.StarOn : (Brush)Application.Current.FindResource("Faint");
+
+    /// <summary>Идёт сейчас либо выбран — вместо «Выбрать» плашка.</summary>
+    public Visibility PillShown => NowShown == Visibility.Visible || !CanChoose ? Visibility.Visible : Visibility.Collapsed;
+
+    public string PillText => NowShown == Visibility.Visible ? "идёт сейчас" : "выбран";
+
+    public Visibility ChooseButtonShown => PillShown == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+
+    /// <summary>«убрать» — только у строки в группе.</summary>
+    public Visibility PoolRemoveShown => PoolId is null ? Visibility.Collapsed : Visibility.Visible;
+
+    public Visibility StarShown => PoolId is null ? Visibility.Visible : Visibility.Collapsed;
 }
 
-/// <summary>Плитка быстрой смены сервера (макет владельца 01.10); тег <c>null</c> — «Авто».</summary>
+/// <summary>Плитка быстрой смены сервера (макет владельца 01.10); тег <c>null</c> у «Все серверы».</summary>
 public sealed record QuickTile(
     string? Tag,
     string Title,
@@ -130,21 +155,16 @@ public sealed record QuickTile(
     Brush Edge,
     Brush Fill,
     string Tip,
-    bool Chosen = false);
+    bool Chosen = false,
 
-/// <summary>Строка «Недавних серверов»: флаг, а нет его — знак (буквы страны, у WARP — облачко).</summary>
-public sealed record RecentRow(
-    string Name,
-    string Mark,
-    FontFamily MarkFont,
-    double MarkSize,
-    Brush MarkBrush,
-    Visibility MarkShown,
-    BitmapImage? Flag,
-    Visibility FlagShown,
-    string Latency,
-    Brush Color,
-    FontWeight Weight);
+    /// <summary>Плитка «Все серверы»: открывает окно со списком и поиском.</summary>
+    bool All = false)
+{
+    /// <summary>Имя строки для экранного диктора и UI Automation (иначе — служебная запись типа).</summary>
+    public override string ToString() => Title;
+
+    public Visibility DashedShown => All ? Visibility.Visible : Visibility.Collapsed;
+}
 
 /// <summary>Папка одной подписки.</summary>
 public sealed class SubRow : System.ComponentModel.INotifyPropertyChanged
@@ -278,30 +298,62 @@ public sealed class SubRow : System.ComponentModel.INotifyPropertyChanged
     /// </summary>
     public bool CanCheck => !Busy && Servers.Count > 0;
 
-    public Visibility ServersShown => Open && Servers.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    /// <summary>Сколько серверов показано сразу; «Ещё N серверов» добавляет по пятьдесят.</summary>
+    public int Limit { get; set; } = 10;
+
+    /// <summary>Идёт поиск и в блоке есть совпадения — блок раскрыт, как бы ни стояла стрелка.</summary>
+    public bool Searching { get; set; }
+
+    /// <summary>Показанные серверы: совпавшие с поиском, не больше <see cref="Limit"/>.</summary>
+    public IReadOnlyList<ServerRow> Shown { get; set; } = [];
+
+    public int MoreCount { get; set; }
+
+    public bool IsExpanded => Open || Searching;
+
+    public double FoldAngle => IsExpanded ? 0 : -90;
+
+    public Visibility ServersShown => IsExpanded && Shown.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+    public Visibility MoreShown => MoreCount > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+    public string MoreText => $"Ещё {MoreCount} {VpnView.Plural(MoreCount, "сервер", "сервера", "серверов")}";
+
+    public Visibility RefreshShown => IsKeys ? Visibility.Collapsed : Visibility.Visible;
+
+    public Visibility BarShown => Usage is { Fraction: > 0 } ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>Строка под именем: расход, срок и число серверов; без квоты — как её назвало чтение.</summary>
+    public string Summary
+    {
+        get
+        {
+            if (Usage is not { } usage)
+                return Detail;
+
+            int n = Servers.Count;
+
+            return string.Join(" · ", new[] { usage.Label, usage.Expires, $"{n} {VpnView.Plural(n, "сервер", "сервера", "серверов")}" }
+                .Where(part => !string.IsNullOrWhiteSpace(part)));
+        }
+    }
+
+    /// <summary>Беда чтения словами (панель молчит, взят запас, не разобралось) — цветом предупреждения.</summary>
+    public string? Problem => Detail.Contains("не прочиталась") || Detail.Contains("из запаса") || Detail.Contains("не удалось разобрать")
+        ? Detail
+        : null;
+
+    public Visibility ProblemShown => Problem is null ? Visibility.Collapsed : Visibility.Visible;
 
     /// <summary>Прозрачность папки: при WARP подписки на паузе — бледнее.</summary>
     public double Fade { get; set; } = 1;
 
-    /// <summary>
-    /// Поворот значка раскрытия.
-    /// </summary>
-    /// <remarks>
-    /// Общий с маршрутами и хостами — см. <see cref="Chevrons"/>. Здесь до
-    /// 0.6.3 стояла своя пара знаков, «►/▼» вместо «▸/▾», и подписки
-    /// выбивались из остального окна.
-    /// </remarks>
-    public double ChevronAngle => Chevrons.Angle(Open);
-
-    public Brush Edge => (Brush)Application.Current.FindResource(Active ? "AccentLine" : "Border");
-
     public Visibility ActiveShown => Active ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>Выход не «VPN»: папка «в работе», но трафик через неё не идёт.</summary>
-    public string ActiveWord => Fade < 1 ? "Не используется" : "Используется";
+    public string ActiveWord => Fade < 1 ? "не используется" : "используется";
 
-    public Visibility ActivateShown => Active ? Visibility.Collapsed : Visibility.Visible;
-}
+    }
 
 /// <summary>
 /// Подписки, их серверы и выключатель туннеля.
@@ -343,9 +395,6 @@ public partial class VpnView : UserControl
     /// <summary>Чтение подписок.</summary>
     private CancellationTokenSource? _reading;
 
-    /// <summary>Сортировать по задержке, а не по порядку подписки.</summary>
-    private bool _byLatency;
-
     /// <summary>Открыть добавление подписки при ближайшем показе вкладки.</summary>
     internal static bool OpenAddOnShow { get; set; }
 
@@ -354,17 +403,17 @@ public partial class VpnView : UserControl
         InitializeComponent();
         StatusLook.Attach(StatusBox, Status, StatusMark);
 
-        // Верх вкладки и подпись внизу размечены в Holder, а живут первым
-        // и последним элементом виртуального списка (Page): иначе их
-        // пришлось бы описывать шаблонами, и имена элементов пропали бы.
-        Holder.Children.Clear();
+        Shelve(NowCard, NowPill);
+        Shelve(SubsCard, SubsRight);
+        Shelve(PoolsCard, PoolsRight);
+        Shelve(WarpHost, WarpRight);
 
-        // Заголовок пулов — с первого показа, а не с первой перерисовки:
-        // иначе он вставал бы над подписками скачком.
+        SubsList.ItemsSource = _subItems;
+        PoolsList.ItemsSource = _poolItems;
+
+        // Группы — с первого показа, а не с первой перерисовки: иначе карточка вставала бы скачком.
         _poolsOn = AppSettings.Load(AppSettings.DefaultPath).SelectiveRouting == true;
-        ShowPage();
-
-        SizeChanged += (_, e) => ShowWidth(e.NewSize.Width);
+        PoolsCard.Visibility = _poolsOn ? Visibility.Visible : Visibility.Collapsed;
 
         Loaded += async (_, _) =>
         {
@@ -383,7 +432,10 @@ public partial class VpnView : UserControl
             _exitTimer.Start();
             await load;
 
-            // «VPN» без подписок на «Главной»: пришли добавить (StatusView.OnExit).
+            // Быстрый замер до самих серверов (TCP, 3 с) — цифры в списке сразу, как в других клиентах.
+            _ = TcpSweepAsync();
+
+            // «VPN» без подписок на «Обзоре»: пришли добавить (StatusView.OnExit).
             if (OpenAddOnShow)
             {
                 OpenAddOnShow = false;
@@ -435,14 +487,21 @@ public partial class VpnView : UserControl
 
     private DateTime _settingsStamp;
 
+    /// <summary>Кладёт элемент с полки в правый слот шапки карточки.</summary>
+    private static void Shelve(DependencyObject card, FrameworkElement slot)
+    {
+        ((Panel)slot.Parent).Children.Remove(slot);
+        Slots.SetRight(card, slot);
+    }
+
     private static DateTime SettingsStamp()
     {
         try { return File.GetLastWriteTimeUtc(AppSettings.DefaultPath); }
         catch { return default; }
     }
 
-    /// <summary>Строка автоподбора без текущего выхода — к ней дописывается выход.</summary>
-    private string _pickBase = string.Empty;
+    /// <summary>Настройки выбора прочитаны хотя бы раз — движок можно спрашивать о выходе.</summary>
+    private bool _picked;
 
     /// <summary>
     /// Дописывает в строку автоподбора сервер, через который трафик идёт сейчас.
@@ -467,13 +526,11 @@ public partial class VpnView : UserControl
 
     private async Task ShowExitAsync()
     {
-        if (!IsLoaded || _pickBase.Length == 0)
+        if (!IsLoaded || !_picked)
             return;
 
         if (!EnginesRunning)
         {
-            // «Движки остановлены» говорит карточка выхода — здесь не повторяем.
-            ShowPickLine(_pickBase);
             bool wasRunning = _live.Running;
             _live = (false, null, false);
 
@@ -515,10 +572,6 @@ public partial class VpnView : UserControl
         else
             ShowCurrent();
 
-        // Сам выход и расхождение с выбором — в карточке выше (ShowCurrent):
-        // здесь одна короткая строка, чтобы карточка ленты не прыгала по высоте
-        // (владелец, 01.10).
-        ShowPickLine(_pickBase);
     }
 
     /// <summary>Живая проверка текущего выхода: тег, ответил ли, задержка и когда.</summary>
@@ -603,28 +656,23 @@ public partial class VpnView : UserControl
             .FirstOrDefault(s => s.Name == "sing-box")?.Remark;
 
     /// <summary>
-    /// Карточка текущего сервера: флаг, имя, откуда он и в каком состоянии.
+    /// Карточка «Сейчас»: флаг, имя выхода, откуда он и как выбран, плашка состояния.
     /// </summary>
     /// <remarks>
-    /// Имя — у движка, если он работает: показывать надо то, через что идёт
-    /// трафик, а не то, что выбрано в настройках, — они расходятся до
-    /// перезапуска. Движки стоят — показывается закреплённый сервер или
-    /// обещание автоподбора. Подписка, протокол и задержка — из пула
-    /// и замеров: по тегу пула сервер находится однозначно.
+    /// Имя — у движка, если он работает: показывать надо то, через что идёт трафик, а не то, что выбрано
+    /// в настройках, — они расходятся до перезапуска. Движки стоят — выбранный сервер или просьба выбратьа.
     /// </remarks>
     private void ShowCurrent()
     {
         var settings = AppSettings.Load(AppSettings.DefaultPath);
-        var (running, live, automatic) = _live;
+        var (running, live, _) = _live;
 
         // При включённом WARP закреплён он (Warp.PreferredExit).
         var preferred = Warp.PreferredExit(settings);
         bool pinned = !string.IsNullOrWhiteSpace(preferred);
         var tag = running ? live : preferred;
 
-        // Имя группы вместо сервера: автоподбор ещё не выбрал — до первого
-        // своего замера ему выбирать не из чего. Показывать «auto-latency»
-        // как имя сервера значило бы выдать служебное слово за выход.
+        // Автоподбор ещё не выбрал: «auto-latency» именем сервера не показываем.
         bool choosing = running && tag is not null && tag.StartsWith("auto", StringComparison.OrdinalIgnoreCase);
 
         if (choosing)
@@ -632,61 +680,62 @@ public partial class VpnView : UserControl
 
         bool desyncOnly = !running && DesyncOnly;
 
-        CurrentCaption.Text = running
-            ? "Сейчас трафик идёт через"
-            : desyncOnly
-                ? "В режиме «Десинк» туннель не запускается"
-                : pinned ? "Закреплён — поднимется вместе с движками" : "Движки не запущены";
-
-        // Где сервер лежит: подписка пула или выход WARP.
         var found = tag is null
             ? default
             : _rows.SelectMany(r => r.Pooled.Select(s => (Owner: r.Entry.Name, Server: s)))
                 .Concat(Warp.Exits().Select(s => (Owner: "WARP", Server: s)))
                 .FirstOrDefault(x => x.Server.Tag == tag);
 
+        var sub = new List<string>();
+
         if (tag is null)
         {
-            CurrentName.Text = choosing ? "Автоподбор выбирает…" : running ? "Выход без названия" : "Выберется автоматически";
-            CurrentDetail.Text = choosing
-                ? "Движок замеряет серверы пула и возьмёт самый быстрый из живых, обычно это секунды."
-                : running
-                    ? "Движок не сообщил, какой выход держит."
-                    : "При запуске движков берётся самый быстрый из живых серверов всех используемых подписок.";
+            CurrentName.Text = choosing || !running ? "Выберите сервер" : "Выход без названия";
+
+            if (running && !choosing)
+                sub.Add("движок не назвал выход");
+
             ShowFlag(string.Empty);
-            ShowStats(null, null, null);
         }
         else
         {
             var (country, name) = CountryTag.Split(tag);
-            CurrentName.Text = name.Length > 0 ? name : tag;
+            CurrentName.Text = tag == "direct" ? "Мимо VPN"
+                : tag == Warp.MasqueTag ? "Cloudflare WARP" : name.Length > 0 ? name : tag;
 
             if (tag == Warp.MasqueTag)
                 ShowCloud();
             else
                 ShowFlag(country);
 
-            // Флаг в имени — подпись; если замер выхода говорит другое страну, скажем это.
             CurrentFlag.ToolTip = ExitNote(tag, country);
 
-            // Только как выход выбран: подписка, протокол и задержка — цифрами
-            // ниже (макет 01.10), повторять их строкой незачем.
-            //
-            // Закреплён ли сервер, знают настройки, а не селектор: сторож ставит
-            // серверы прямо в него и при автоподборе (TunnelStatus.Standing).
-            // Замену выбранному серверу называет надзор: со стороны её
-            // не отличить от выбора, который ещё не применился.
-            CurrentDetail.Text = !running
-                ? string.Empty
-                : TunnelStatus.Standing(tag, preferred) switch
+            if (found.Owner is { } owner && owner != "WARP")
+                sub.Add(owner);
+            else if (tag == Warp.MasqueTag)
+                sub.Add("бесплатно, без подписки");
+
+            if (running)
+            {
+                var how = tag == "direct" ? "серверы не ответили — сайты идут напрямую, VPN вернётся сам" : TunnelStatus.Standing(tag, preferred) switch
                 {
-                    ExitStanding.Pinned => tag == Warp.MasqueTag ? "WARP включён." : "Закреплён вручную.",
-                    ExitStanding.Other => StandInRemark() is { } remark
-                        ? char.ToUpper(remark[0]) + remark[1..] + "."
-                        : "Выбор в параметрах ещё не вступил в силу: перезапустите движки.",
-                    _ => "Выбран автоматически.",
+                    ExitStanding.Pinned => "выбран вами",
+                    ExitStanding.Other => StandInRemark() ?? "выбор вступит в силу после перезапуска",
+                    _ => null,
                 };
+
+                if (how is not null)
+                    sub.Add(how);
+            }
         }
+
+        if (!running)
+            sub.Add(desyncOnly ? "в режиме «Десинк» туннель не запускается" : pinned ? "поднимется вместе с движками" : "движки не запущены");
+
+        if (tag is not null && ExitNote(tag, CountryTag.Split(tag).Country) is { } exit)
+            sub.Add(exit);
+
+        CurrentSub.Text = string.Join(" · ", sub);
 
         // Живая проверка этого выхода (ProbeExitAsync) — если есть и свежая.
         var probe = running && tag is not null && _probe is { } p && p.Tag == tag
@@ -694,45 +743,16 @@ public partial class VpnView : UserControl
             ? p
             : ((string Tag, bool Ok, double? Ms, DateTimeOffset At)?)null;
 
-        if (tag is not null && ExitNote(tag, CountryTag.Split(tag).Country) is { } exit)
-            CurrentDetail.Text = (CurrentDetail.Text + " " + exit + ".").Trim();
-
-        if (probe is { } checkedNow && CurrentDetail.Text.Length > 0)
-            CurrentDetail.Text += $" Проверен {SecondsAgo(checkedNow.At)} назад.";
-
-        // Метка состояния: зелёная, пока выход отвечает; красная — не ответил
-        // на последнюю проверку; без проверки — по тому, работают ли движки.
-        var key = probe is { Ok: false } ? "Danger" : running ? "Success" : "Faint";
-        CurrentDot.Tag = probe is { Ok: false } ? "Failed" : running ? "Running" : "Off";
-        CurrentState.SetResourceReference(TextBlock.ForegroundProperty, key);
-        CurrentState.Text = probe switch
+        NowPill.Style = (Style)FindResource(probe is { Ok: false } ? "PillBad" : running ? "PillOk" : "Pill");
+        NowPill.Content = probe switch
         {
-            { Ok: true, Ms: { } ms } => $"Отвечает · {ms:0} мс",
-            { Ok: true } => "Откликается",
-            { Ok: false } => "Не откликается",
-            _ => running ? "В работе" : desyncOnly ? "Туннель не включён" : "Движки остановлены",
+            { Ok: true, Ms: { } ms } => $"работает · {ms:0} мс",
+            { Ok: true } => "работает",
+            { Ok: false } => "не отвечает",
+            _ => running ? "работает" : desyncOnly ? "туннель не включён" : "выключен",
         };
 
-        ShowStats(tag, found.Owner, found.Server);
-        ShowRecent(running ? live : null);
-    }
-
-    /// <summary>
-    /// Цифры выхода под его именем: задержка, протокол, реализация, источник (макет 01.10).
-    /// </summary>
-    private void ShowStats(string? tag, string? owner, ProxyServer? server)
-    {
-        StatLatency.Text = tag is not null && Seen(tag) is { Success: true, LatencyMs: { } ms } ? $"{ms:0} мс" : "—";
-        StatProtocol.Text = server is null ? "—" : Transport(server);
-        StatKind.Text = server?.ProtocolName ?? "—";
-
-        bool warp = owner == "WARP";
-        var source = owner is null ? null : warp ? "WARP" : owner;
-        StatSource.Text = source ?? "—";
-
-        // У WARP значок повторил бы имя.
-        CurrentSource.Text = source ?? string.Empty;
-        CurrentSourcePill.Visibility = source is null || warp ? Visibility.Collapsed : Visibility.Visible;
+        CurrentTech.Text = found.Server is { } server ? $"{server.ProtocolName} · {Transport(server)}" : string.Empty;
     }
 
     /// <summary>Защита и транспорт словами, как их пишут продавцы: «TLS XHTTP», «Reality TCP».</summary>
@@ -764,19 +784,10 @@ public partial class VpnView : UserControl
         return text.Length > 0 ? text : "—";
     }
 
-    /// <summary>Цвет облачка Cloudflare — его знак.</summary>
-    private static readonly Brush Cloud = Frozen(new SolidColorBrush(Color.FromRgb(0xF3, 0x80, 0x20)));
-
-    private static Brush Frozen(Brush brush)
-    {
-        brush.Freeze();
-        return brush;
-    }
-
-    /// <summary>У WARP вместо флага облачко (владелец, 01.10: на месте флага стояла точка).</summary>
+    /// <summary>У WARP вместо флага облачко.</summary>
     private void ShowCloud()
     {
-        CurrentFlag.SetResourceReference(Border.BackgroundProperty, "Raised");
+        CurrentFlag.SetResourceReference(Border.BackgroundProperty, "Chip");
         CurrentCountry.Text = string.Empty;
         CurrentCloud.Visibility = Visibility.Visible;
     }
@@ -809,7 +820,7 @@ public partial class VpnView : UserControl
         }
         else
         {
-            CurrentFlag.SetResourceReference(Border.BackgroundProperty, "Raised");
+            CurrentFlag.SetResourceReference(Border.BackgroundProperty, "Chip");
             CurrentCountry.Text = country.Length == 2 ? country : "•";
         }
     }
@@ -882,8 +893,6 @@ public partial class VpnView : UserControl
 
         var token = _reading.Token;
 
-        RefreshButton.IsEnabled = false;
-
         try
         {
             // Разные панели — разом, одна панель — по очереди (SubscriptionPool.ByPanel):
@@ -925,7 +934,6 @@ public partial class VpnView : UserControl
         // Не блокирует выбор: только предупреждает, что последние проверки WARP молчали.
         WarpBlockedNote.Visibility = Zephyron.Proxy.WarpReach.LooksBlocked() ? Visibility.Visible : Visibility.Collapsed;
 
-
             // Замеры исчезнувших серверов — вон, иначе файл копит их вечно,
             // а по ним судят о свежести всего списка. Звала это только
             // консоль; окно не звало ни разу (найдено 23.09).
@@ -959,7 +967,6 @@ public partial class VpnView : UserControl
         }
         finally
         {
-            RefreshButton.IsEnabled = true;
             Redraw();
         }
     }
@@ -1116,8 +1123,7 @@ public partial class VpnView : UserControl
         row.TrustFake = verdict.Level == Zephyron.Subscriptions.TrustLevel.Fake;
         row.Trust = verdict.Level == Zephyron.Subscriptions.TrustLevel.Ok ? null
             : (row.TrustFake ? "Похоже на фальшивую" : "Подозрительная")
-              + (verdict.Reasons.Count > 0 ? ": " + string.Join("; ", verdict.Reasons) : string.Empty)
-              + (verdict.PseudoServers.Count > 0 ? $". Служебных записей скрыто: {verdict.PseudoServers.Count}" : string.Empty);
+              + (verdict.Reasons.Count > 0 ? ": " + string.Join("; ", verdict.Reasons) : string.Empty);
 
         return (usable.Count, info.Servers.Count - usable.Count);
     }
@@ -1202,11 +1208,6 @@ public partial class VpnView : UserControl
         string owner,
         AppSettings settings)
     {
-        foreach (var server in servers)
-            _servers[server.Tag] = server;
-
-        NoteSkips(settings);
-
         var rows = servers.Select(server =>
         {
             var (country, name) = CountryTag.Split(server.Tag);
@@ -1240,7 +1241,10 @@ public partial class VpnView : UserControl
                 true,
                 server.IsMeasurable,
                 Chip: chip,
-                Description: server.Description ?? string.Empty);
+                Description: server.Description ?? string.Empty)
+            {
+                Spec = Spec(server),
+            };
 
             return Decorate(row, settings);
         });
@@ -1263,10 +1267,6 @@ public partial class VpnView : UserControl
     private ServerRow Decorate(ServerRow server, AppSettings settings)
     {
         bool chosen = server.Tag == settings.PreferredServer;
-        bool excluded = settings.AutoPickExcluded.Contains(server.Tag, StringComparer.Ordinal);
-        (string? Label, string? Why) skip = excluded
-            ? ("исключён из выбора", "Убран из автоподбора руками. Выбрать его можно; вернуть — в «⋯».")
-            : _skips.TryGetValue(server.Tag, out var why) ? why : default;
         bool known = server.Measurable || Seen(server.Tag) is not null;
 
         // Незамеряемого пробником меряет сам движок — и тогда у него обычный
@@ -1275,6 +1275,7 @@ public partial class VpnView : UserControl
         var latency = known ? Latency(server.Tag) : "только если подписка используется";
 
         var (reliability, tip, color, bars) = ReliabilityOf(server.Tag);
+        var (pingText, pingBrush, pingTip, dot) = PingLook(server.Tag, known);
         var empty = (Brush)FindResource("Border");
         Brush Bar(int n) => n <= bars ? color : empty;
 
@@ -1283,10 +1284,14 @@ public partial class VpnView : UserControl
         return server with
         {
             Color = (Brush)FindResource(known ? Key(server.Tag) : "Faint"),
+            PingText = pingText,
+            PingBrush = pingBrush,
+            PingTip = pingTip,
+            PingDotShown = dot ? Visibility.Visible : Visibility.Collapsed,
+            IsFavorite = settings.FavoriteServers.Contains(server.Tag, StringComparer.Ordinal),
             Latency = latency,
             ChooseLabel = chosen ? "выбран" : "выбрать",
             CanChoose = !chosen,
-            AutoPickLabel = excluded ? "Вернуть в автоподбор" : "Не брать в автоподбор",
             Measured = Measured(server.Tag),
             Reliability = reliability,
             ReliabilityTip = tip,
@@ -1297,77 +1302,75 @@ public partial class VpnView : UserControl
             Bar4 = Bar(4),
             Bar5 = Bar(5),
             NowShown = running && live == server.Tag ? Visibility.Visible : Visibility.Collapsed,
-            Edge = (Brush)FindResource(chosen ? "AccentLine" : "Border"),
+            Edge = (Brush)FindResource(chosen ? "AccentEdge" : "Divider"),
             Fade = _paused ? 0.55 : 1,
-            ExcludedShown = skip.Label is null ? Visibility.Collapsed : Visibility.Visible,
-            SkipLabel = skip.Label ?? "исключён из выбора",
-            SkipWhy = skip.Why,
         };
     }
 
-    /// <summary>Почему автоподбор не берёт сервер: тег — (метка, подсказка). Нет тега — берёт.</summary>
-    private readonly Dictionary<string, (string? Label, string? Why)> _skips = new(StringComparer.Ordinal);
+    /// <summary>Задержка до самого сервера (TCP) по тегу — быстрый замер при открытии и по «Замерить все».</summary>
+    private readonly Dictionary<string, double?> _tcp = new(StringComparer.Ordinal);
 
-    /// <summary>Все серверы вкладки по тегу — отсев по входу, как у движка, идёт по всем подпискам разом.</summary>
-    private readonly Dictionary<string, ProxyServer> _servers = new(StringComparer.Ordinal);
+    private async Task TcpSweepAsync()
+    {
+        try
+        {
+            var servers = _rows.SelectMany(row => row.Pooled)
+                .Where(s => s.IsUsableOutbound)
+                .DistinctBy(s => s.Tag)
+                .ToList();
+
+            if (servers.Count == 0)
+                return;
+
+            var found = await TcpPing.MeasureManyAsync(servers, TimeSpan.FromSeconds(3), CancellationToken.None);
+
+            foreach (var (tag, ms) in found)
+                _tcp[tag] = ms;
+
+            if (IsLoaded)
+                Reshow();
+        }
+        catch (Exception)
+        {
+            // Быстрый замер — подсказка, не обязательство: не вышел — остаются замеры через туннель.
+        }
+    }
 
     /// <summary>
-    /// Отмечает серверы, которых автоподбор не возьмёт, — и почему.
+    /// Задержка для строки: «23 мс» с точкой цвета. Сначала замер через туннель; нет его —
+    /// время до самого сервера (TCP), бледнее и с подсказкой; молчит и то и другое — «—».
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Жалоба 22.10: «почему он подключает сервер с 200 пингом, а не с 100».
-    /// Задержка в ленте — лишь одно из условий. Автоподбор движка
-    /// (SingBoxConfigCompiler.BuildOutbounds) сперва отсеивает отечественные
-    /// выходы при «Только зарубежные», молчавших и — при «Сначала
-    /// стабильные» — отвечающих через раз, а с одного входа берёт не больше
-    /// двух быстрейших. Сервер со 100 мс, выпавший по любому из этих правил,
-    /// в выборе не участвует, и без метки это выглядело ошибкой.
-    /// </para>
-    /// <para>
-    /// Правила — те же, что у движка (LooksDomestic, KeepPerEntry), чтобы
-    /// метка не разошлась с конфигом. Выключатели при этом действуют на
-    /// движок только с перезапуска: метки показывают выбор новой сборки.
-    /// </para>
-    /// </remarks>
-    private void NoteSkips(AppSettings settings)
+    private (string Text, Brush Color, string? Tip, bool Dot) PingLook(string tag, bool known)
     {
-        var servers = _servers.Values.ToList();
-        _skips.Clear();
+        var faint = (Brush)FindResource("Faint");
+        double? tcp = _tcp.TryGetValue(tag, out var t) ? t : null;
 
-        var left = new List<ProxyServer>();
-
-        foreach (var server in servers)
+        return Seen(tag) switch
         {
-            var seen = Seen(server.Tag);
+            { Success: true, LatencyMs: { } ms } and var seen =>
+                ($"{ms:0} мс", (Brush)FindResource(ms > 250 || seen.Flaky ? "Warn" : "Ok"), null, true),
+            { Success: true } => ("откликается", (Brush)FindResource("Ok"), null, true),
+            { Success: false } when tcp is { } ms =>
+                ($"{ms:0} мс", (Brush)FindResource("Muted"), "Сервер на связи, но сайты через него не открылись на последней проверке.", false),
+            { Success: false } => ("—", faint, "не ответил на замер", false),
+            _ when tcp is { } ms => ($"{ms:0} мс", (Brush)FindResource("Ok"), "Время до сервера. Через VPN ещё не проверяли.", true),
+            _ => ("—", faint, known ? "ещё не замеряли" : "замерится, когда подписка используется", false),
+        };
+    }
 
-            (string, string)? why =
-                settings.ForeignExitsOnly && (server.IsSelfRegistering || ExitCountry.IsDomestic(server.Tag))
-                    ? ("вне подбора · РФ", "Отечественный выход: при «Только зарубежные» автоподбор его не берёт — через него не открыть закрытое по стране. Выбрать руками можно.")
-                : seen is { Success: false }
-                    ? ("вне подбора · не отвечает", "Не ответил при последнем замере: автоподбор на молчащих не садится, пока они не ответят.")
-                : settings.StableFirst && seen is { Success: true, Flaky: true }
-                    ? ("вне подбора · нестабилен", "Отвечает через раз: при «Сначала стабильные» автоподбор его не берёт, даже если задержка ниже — соединения через него рвались бы.")
-                : null;
-
-            if (why is { } reason)
-                _skips[server.Tag] = reason;
-            else if (!server.IsSelfRegistering)
-                left.Add(server);
-        }
-
-        var keep = SingBoxConfigCompiler.KeepPerEntry(
-            left,
-            s => SingBoxConfigCompiler.EntryOf(s.Host, s.Port),
-            s => Seen(s.Tag)?.LatencyMs ?? double.MaxValue,
-            Math.Max(0, settings.AutoPickPerEntry));
-
-        foreach (var server in left.Where(s => !keep.Contains(s)))
+    /// <summary>Мелко под именем: «VLESS · TCP · TLS».</summary>
+    internal static string Spec(ProxyServer server)
+    {
+        string? security = server.Security?.ToLowerInvariant() is null or "" or "none" ? null : server.Security!.ToUpperInvariant();
+        string? transport = server.Protocol switch
         {
-            _skips[server.Tag] = ("вне подбора · вход",
-                $"С одного входа ({server.Host}:{server.Port}) автоподбор берёт не больше {settings.AutoPickPerEntry} быстрейших, "
-                + "чтобы не бить продавца пачкой проверок. Этот сюда не попал; выбрать руками можно.");
-        }
+            ProxyProtocol.Masque => "HTTP/2",
+            ProxyProtocol.Hysteria2 or ProxyProtocol.Hysteria or ProxyProtocol.Tuic => "QUIC",
+            ProxyProtocol.Wireguard => "UDP",
+            _ => string.IsNullOrWhiteSpace(server.Transport) ? null : server.Transport.ToUpperInvariant(),
+        };
+
+        return string.Join(" · ", new[] { server.ProtocolName.ToUpperInvariant(), transport, security }.Where(p => !string.IsNullOrEmpty(p)));
     }
 
     /// <summary>
@@ -1392,16 +1395,8 @@ public partial class VpnView : UserControl
         return trimmed.Length > 0 && trimmed.Length < head.Length ? trimmed : name;
     }
 
-    /// <summary>
-    /// Раскладывает серверы в том порядке, который выбран кнопкой.
-    /// </summary>
-    /// <remarks>
-    /// Незамеренные идут после отвечающих, но раньше молчащих: про них мы
-    /// ничего не знаем, и ставить их в конец, к заведомо мёртвым, значило бы
-    /// приписать им приговор, которого не выносили.
-    /// </remarks>
-    private IReadOnlyList<ServerRow> InChosenOrder(IReadOnlyList<ServerRow> rows) =>
-        _byLatency ? rows.OrderBy(Rank).ThenBy(Ms).ToList() : rows;
+    /// <summary>Серверы идут в порядке подписки.</summary>
+    private static IReadOnlyList<ServerRow> InChosenOrder(IReadOnlyList<ServerRow> rows) => rows;
 
     /// <summary>
     /// Ранг для сортировки по задержке: живые, затем — при «Сначала стабильные» —
@@ -1420,143 +1415,104 @@ public partial class VpnView : UserControl
 
     private double Ms(ServerRow row) => Seen(row.Tag)?.LatencyMs ?? double.MaxValue;
 
-    /// <summary>
-    /// Плоский список вкладки: верх, папки, серверы раскрытых папок, подпись.
-    /// </summary>
+    /// <summary>Списки вкладки: подписки (с поиском и пределом строк) и группы — по месту, без замены источника.</summary>
     /// <remarks>
-    /// Список рисует только видимые строки (12.10: подписка на 403 сервера
-    /// вешала вкладку на минуты, а 455 карточек разом стоили 0,8 с на каждую
-    /// пересборку). Контейнеры не переиспользуются (VirtualizationMode
-    /// Standard): папки — те же объекты между пересборками, и
-    /// переиспользованный контейнер с тем же Content не перечитал бы их привязки.
+    /// Блоки — те же объекты между пересборками: замена коллекции сбрасывала бы прокрутку, а блок, чьи поля
+    /// поменялись на месте, извещает сам (<see cref="SubRow.Refresh"/>). Строки серверов — новые записи на каждой пересборке.
     /// </remarks>
     private void ShowPage()
     {
-        var items = new List<object> { TopBlock };
+        var q = _query;
+        var subs = new List<SubRow>();
 
-        // Подписки, пулы и подпись — блок «VPN»; при других выходах они свёрнуты в строку наверху.
-        if (_path == TunnelPath.Vpn)
+        foreach (var row in _rows)
         {
-            if (_poolsOn)
-                items.Add(PoolsBlock);
+            row.Fade = _paused ? 0.55 : 1;
 
-            foreach (var pool in _poolRows)
-            {
-                pool.Fade = _paused ? 0.55 : 1;
-                items.Add(pool);
+            var matched = q.Length == 0 ? row.Servers : [.. row.Servers.Where(s => Matches(s, q))];
 
-                if (pool.Open)
-                    items.AddRange(pool.Servers);
-            }
+            row.Searching = q.Length > 0 && matched.Count > 0;
+            row.Shown = [.. matched.Take(row.Limit)];
+            row.MoreCount = matched.Count - row.Shown.Count;
 
-            items.Add(SubsBlock);
-
-            foreach (var row in _rows)
-            {
-                row.Fade = _paused ? 0.55 : 1;
-                items.Add(row);
-
-                if (row.Open)
-                    items.AddRange(row.Servers);
-            }
-
-            items.Add(Footer);
+            if (q.Length == 0 || matched.Count > 0)
+                subs.Add(row);
         }
 
-        // По месту, а не новым списком: замена ItemsSource сбрасывала
-        // прокрутку наверх (снимок 12.10: 633 → 15 после каждой пересборки),
-        // а пересборка идёт и раз в девять секунд, и при смене выхода.
-        // Строки серверов — новые записи, их заменяем, и список заново рисует
-        // только видимые из них. Папки — те же объекты с новыми полями:
-        // замена тем же объектом их не перерисовывает, папка извещает сама
-        // (SubRow.Refresh). Верх и подпись — одни и те же элементы, не трогаем.
-        if (Page.ItemsSource != _items)
-            Page.ItemsSource = _items;
+        foreach (var pool in _poolRows)
+            pool.Fade = _paused ? 0.55 : 1;
 
-        for (int i = 0; i < items.Count; i++)
-        {
-            // Элемент окна (плашки пулов и подписок, подпись) в списке может
-            // стоять лишь в одном месте: два места — одно дитя у двух
-            // родителей, и список падает (19.10: свернул папку пула — плашка
-            // подписок встала выше, ещё не уйдя снизу). Сперва вынимаем его
-            // со старого места — оно всегда дальше: всё до i уже совпало.
-            if (items[i] is UIElement element
-                && (i >= _items.Count || !ReferenceEquals(_items[i], element))
-                && _items.IndexOf(element) is var old and >= 0)
-            {
-                _items.RemoveAt(old);
-            }
+        Sync(_subItems, subs, row => row.Refresh());
+        Sync(_poolItems, _poolRows, row => row.Refresh());
 
-            if (i >= _items.Count)
-                _items.Add(items[i]);
-            else if (!ReferenceEquals(_items[i], items[i]))
-                _items[i] = items[i];
-            else if (items[i] is SubRow folder)
-                folder.Refresh();
-            else if (items[i] is PoolRow pool)
-                pool.Refresh();
-        }
-
-        while (_items.Count > items.Count)
-            _items.RemoveAt(_items.Count - 1);
+        SubSearch.Visibility = _rows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        SubsEmpty.Text = _rows.Count == 0
+            ? "Подписок пока нет. Нажмите «Добавить» и вставьте ссылку из бота или сайта вашего VPN."
+            : "Ничего не нашлось.";
+        SubsEmpty.Visibility = _rows.Count == 0 || subs.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    /// <summary>Содержимое списка вкладки — постоянное, меняется по месту (ShowPage).</summary>
-    private readonly System.Collections.ObjectModel.ObservableCollection<object> _items = [];
+    private static bool Matches(ServerRow server, string query) =>
+        server.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase)
+        || server.Tag.Contains(query, StringComparison.CurrentCultureIgnoreCase)
+        || server.Description.Contains(query, StringComparison.CurrentCultureIgnoreCase);
+
+    /// <summary>Приводит коллекцию к списку на месте: те же объекты остаются и перечитывают привязки.</summary>
+    private static void Sync<T>(System.Collections.ObjectModel.ObservableCollection<T> target, IReadOnlyList<T> items, Action<T> refresh)
+        where T : class
+    {
+        for (int i = 0; i < items.Count; i++)
+        {
+            if (i >= target.Count)
+                target.Add(items[i]);
+            else if (!ReferenceEquals(target[i], items[i]))
+                target[i] = items[i];
+            else
+                refresh(items[i]);
+        }
+
+        while (target.Count > items.Count)
+            target.RemoveAt(target.Count - 1);
+    }
+
+    private readonly System.Collections.ObjectModel.ObservableCollection<SubRow> _subItems = [];
+    private readonly System.Collections.ObjectModel.ObservableCollection<PoolRow> _poolItems = [];
+
+    /// <summary>Строка поиска по серверам.</summary>
+    private string _query = string.Empty;
+
+    private void OnSubSearch(object sender, TextChangedEventArgs e)
+    {
+        _query = SubSearch.Text.Trim();
+        ShowPage();
+    }
+
+    /// <summary>«Ещё N серверов» — следующие пятьдесят.</summary>
+    private void OnMoreServers(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: SubRow row })
+            return;
+
+        row.Limit += 50;
+        ShowPage();
+    }
 
     /// <summary>Подписки на паузе — туннель идёт через WARP.</summary>
     private bool _paused;
-
-    /// <summary>Плашка и адрес колонками — на широком окне; на узком подпись уходит под имя.</summary>
-    public static readonly DependencyProperty WideShownProperty = DependencyProperty.Register(
-        nameof(WideShown), typeof(Visibility), typeof(VpnView), new PropertyMetadata(Visibility.Visible));
-
-    public Visibility WideShown
-    {
-        get => (Visibility)GetValue(WideShownProperty);
-        set => SetValue(WideShownProperty, value);
-    }
-
-    public static readonly DependencyProperty NarrowShownProperty = DependencyProperty.Register(
-        nameof(NarrowShown), typeof(Visibility), typeof(VpnView), new PropertyMetadata(Visibility.Collapsed));
-
-    public Visibility NarrowShown
-    {
-        get => (Visibility)GetValue(NarrowShownProperty);
-        set => SetValue(NarrowShownProperty, value);
-    }
-
-    /// <summary>
-    /// Ширина вкладки, с которой плашка протокола и адрес встают колонками.
-    /// </summary>
-    /// <remarks>
-    /// У владельца окно 1536 и меню слева — вкладка ~1240. Колонки строки
-    /// сервера вместе с отступами — ~800 точек, и имени нужно ещё ~250.
-    /// </remarks>
-    private const double WideFrom = 1100;
-
-    private void ShowWidth(double width)
-    {
-        bool wide = width >= WideFrom;
-        WideShown = wide ? Visibility.Visible : Visibility.Collapsed;
-        NarrowShown = wide ? Visibility.Collapsed : Visibility.Visible;
-    }
 
     private void Redraw()
     {
         var settings = AppSettings.Load(AppSettings.DefaultPath);
 
-        // Пулы — из тех же строк подписок, уже раскрашенных.
+        // Группы — из тех же строк подписок, уже раскрашенных.
         ShowPools(settings);
         ShowPage();
 
-        // Лента и сводка строятся из тех же строк — вместе с ними.
+        // Лента быстрой смены строится из тех же строк — вместе с ними.
         ShowQuick(settings);
-        ShowSummary();
 
-        // Надпись — по тому, что раскрыто, а не по прошлому нажатию: вкладка
-        // пересоздаётся при каждом заходе, а раскрытые папки хранятся в книге
-        // (владелец, 01.10: «багается при переходе между страницами»).
+        // Надпись — по тому, что раскрыто, а не по прошлому нажатию: вкладка пересоздаётся при каждом заходе,
+        // а раскрытые блоки хранятся в книге.
         ShowAllButton.Content = _rows.Count > 0 && _rows.All(r => r.Open) ? "Свернуть все" : "Раскрыть все";
     }
 
@@ -1620,9 +1576,6 @@ public partial class VpnView : UserControl
     {
         var settings = AppSettings.Load(AppSettings.DefaultPath);
         _stableFirst = settings.StableFirst;
-
-        // Замер или выключатель мог сменить, кого автоподбор возьмёт.
-        NoteSkips(settings);
 
         // Выходы WARP живут в карточке, а не в списке, и общий обход строк
         // их не касается — пересобираем отдельно, иначе замер по ним виден
@@ -1795,55 +1748,19 @@ public partial class VpnView : UserControl
         _ => "не замерялся",
     };
 
-    /// <summary>
-    /// Показывает, как выбирается выход, и обе ручки к этому выбору.
-    /// </summary>
-    /// <remarks>
-    /// Возврат к автоподбору был невозможен вовсе: закрепить сервер кнопка
-    /// «выбрать» умела, а снять закрепление — ничто, кроме удаления подписки
-    /// целиком. Настройка про отбор кандидатов при этом жила в «Ещё», среди
-    /// выключателей журнала и обновлений, где её находил только тот, кто знал,
-    /// что она есть.
-    /// </remarks>
+    /// <summary>Выход движка — сразу, не дожидаясь таймера.</summary>
     private void ShowPick(AppSettings settings)
     {
-        var pinned = settings.PreferredServer;
+        _picked = true;
 
-        bool auto = string.IsNullOrWhiteSpace(pinned);
-
-        // Коротко, одной строкой (владелец, 01.10: длинная подпись меняла
-        // высоту карточки). Имя закреплённого — без флага-букв из тега.
-        _pickBase = auto
-                ? "Автоподбор: самый быстрый из живых."
-                : $"Закреплён: {CountryTag.Split(pinned!).Name}. «Авто» вернёт автоподбор.";
-
-        // Сторож выключен настройкой — сказать здесь, а не только в окне настроек.
-        // 30.09 у владельца стояло «не проверять», заминки сервера никто
-        // не замечал, а вкладка обещала «быстрейший из живых».
-        if (settings.ExitCheckSeconds <= 0)
-            _pickBase += " Проверка сервера выключена.";
-
-        if (TunnelPaths.Of(settings) == TunnelPath.Warp)
-            _pickBase = WarpPickNote;
-
-        ShowPickLine(_pickBase);
-        ForeignSwitch.IsChecked = settings.ForeignExitsOnly;
-        StableSwitch.IsChecked = settings.StableFirst;
-        KillSwitchToggle.IsChecked = settings.KillSwitch;
-        // Только в режиме «Туннель» (весь трафик): в «Гибриде» он не действует.
-        KillSwitchRow.Visibility = settings.Engines.TunnelTakesAll ? Visibility.Visible : Visibility.Collapsed;
-
-        // Выход — следом, не дожидаясь таймера: иначе первые четверть минуты
-        // на вкладке строка была бы без него.
         _ = ShowExitAsync();
     }
 
     /// <summary>
-    /// Карточка WARP: выключатель пути и что он сейчас значит.
+    /// Карточка WARP: страна, задержка, ключ и кнопки.
     /// </summary>
     /// <remarks>
-    /// С 01.10 WARP — выбор пути, а не запасной выход (Warp.TunnelExits):
-    /// включён — подписки на паузе, лента серверов и список тускнеют.
+    /// С 01.10 WARP — выбор пути, а не запасной выход (Warp.TunnelExits): включён — подписки на паузе.
     /// </remarks>
     private void ShowWarp(AppSettings settings)
     {
@@ -1852,24 +1769,11 @@ public partial class VpnView : UserControl
         var file = Warp.FileName();
 
         var exitServer = Warp.Exits()[0];
-        var measured = Seen(exitServer.Tag) is { Success: true, LatencyMs: { } ms } ? $" · {ms:0} мс" : string.Empty;
-
-        // Страна — только у встроенного WARP: у своего файла её не выбрать, и строка её не называет.
-        var where = file is not null ? string.Empty
-            : string.IsNullOrWhiteSpace(settings.WarpCountryTag) ? ". Выход в Москве" : ". Выход в стране выбранного сервера";
-
-        WarpLine.Text = on
-            ? $"Трафик за границу идёт через WARP{where}{measured}."
-            : "Бесплатный выход через сеть Cloudflare.";
+        WarpMs.Text = Seen(exitServer.Tag) is { Success: true, LatencyMs: { } ms } ? $"{ms:0} мс" : "—";
+        WarpSource.Text = file is null ? "встроенный" : $"свой файл «{file}»";
+        WarpFileRemove.Visibility = file is null ? Visibility.Collapsed : Visibility.Visible;
 
         FillWarpCountry(settings);
-
-        WarpSourceLine.Text = file is null ? "Подключение: встроенное" : $"Подключение: ваш файл «{file}»";
-        WarpSourceHint.Text = file is null
-            ? "Не подключается? Скачайте файл WARP (AmneziaWG) на warp-generation.github.io и загрузите его сюда."
-            : "Свой файл используется вместо встроенного подключения. Страну у файла не выбрать.";
-        WarpFileButton.Content = file is null ? "Загрузить файл WARP" : "Заменить файл";
-        WarpFileRemove.Visibility = file is null ? Visibility.Collapsed : Visibility.Visible;
 
         // Замер — руками движка, а он знает WARP, только когда тот в конфиге.
         // Кнопка на месте всегда: пропадая, она не говорила, почему её нет.
@@ -1880,8 +1784,7 @@ public partial class VpnView : UserControl
                 ? "Проверить отклик WARP"
                 : "Замер пинга WARP доступен, когда движки работают";
 
-        // Подписки не используются, пока туннель не идёт через них — при WARP и в режиме «Десинк»:
-        // бейдж у папки говорит «Не используется».
+        // Подписки не используются, пока туннель не идёт через них — при WARP и в режиме «Десинк».
         _paused = !settings.Engines.Tunnel;
         _path = TunnelPaths.Of(settings);
 
@@ -1890,57 +1793,25 @@ public partial class VpnView : UserControl
 
     private TunnelPath _path;
 
-    /// <summary>
-    /// Выбор наверху и блок выбранного пути целиком; другой — одной строкой с кнопкой «Выбрать».
-    /// </summary>
+    /// <summary>Выбор пути наверху и блоки выбранного пути: при VPN — подписки, при WARP — только карточка WARP.</summary>
     private void ShowPathBlocks(AppSettings settings, bool hasVpn)
     {
         var path = _path;
-        bool tunnel = settings.Engines.Tunnel;
-        var file = Warp.FileName();
 
         PickVpn.IsChecked = path == TunnelPath.Vpn;
         PickWarp.IsChecked = path == TunnelPath.Warp;
 
-        ExitNow.Text = (path == TunnelPath.Warp
-                ? $"Туннель идёт через WARP ({(file is null ? "встроенный" : $"файл «{file}»")})."
-                : hasVpn ? "Туннель идёт через серверы ваших подписок и ключей" + (Warp.UsesFallback(settings) ? ". WARP — запасной, если серверы VPN не ответят." : ".") : "Туннель идёт через VPN, но подписок и ключей нет — добавьте их ниже.")
-            + (tunnel ? string.Empty : $" Сейчас режим «{WorkModes.Name(WorkMode.Desync)}»: туннель не запускается, режим меняется на «Главной».");
+        ExitNow.Text = path == TunnelPath.Warp
+            ? "WARP — замена, если VPN нет: бесплатно, но сайты, закрытые для России, не откроет."
+            : "Через выбранный путь идут только сайты из «Маршрутов»."
+                + (settings.Engines.Tunnel ? string.Empty : " Сейчас режим «Десинк»: туннель не запускается, режим меняется на «Обзоре».");
 
-        // Блок выбранного пути — целиком, невыбранный — строкой. Подписки, пулы и подпись живут в ShowPage.
         WarpHost.Visibility = path == TunnelPath.Warp ? Visibility.Visible : Visibility.Collapsed;
-        VpnColumns.Visibility = path == TunnelPath.Vpn && hasVpn ? Visibility.Visible : Visibility.Collapsed;
-        QuickCard.Opacity = 1;
-        QuickServers.IsEnabled = true;
+        VpnColumns.Visibility = path == TunnelPath.Vpn ? Visibility.Visible : Visibility.Collapsed;
 
-        // Кнопки подписок — только когда подписки на виду.
-        RefreshButton.Visibility = MeasureButton.Visibility = path == TunnelPath.Vpn ? Visibility.Visible : Visibility.Collapsed;
-
-        WarpSummary.Visibility = path == TunnelPath.Warp ? Visibility.Collapsed : Visibility.Visible;
-        VpnSummary.Visibility = path == TunnelPath.Vpn ? Visibility.Collapsed : Visibility.Visible;
-
-
-        WarpSummaryLine.Text = $"WARP: не используется — туннель идёт через VPN. {(file is null ? "Подключение встроенное." : $"Свой файл «{file}».")}";
-
-        var parts = new List<string>();
-
-        if (_book.Entries.Count > 0)
-            parts.Add($"Подписки: {_book.Entries.Count}");
-
-        if (_book.Keys.Count > 0)
-            parts.Add($"ключи: {_book.Keys.Count}");
-
-        VpnSummaryLine.Text = hasVpn
-            ? $"{string.Join(", ", parts)}, не используются — выбран WARP."
-            : "Подписок и ключей нет.";
-        // «Выбрать» повторяло переключатель выхода выше — остаётся только «Добавить».
-        VpnSummaryAction.Visibility = hasVpn ? Visibility.Collapsed : Visibility.Visible;
-        VpnSummaryAction.Content = "Добавить";
-        System.Windows.Automation.AutomationProperties.SetName(VpnSummaryAction,
-            hasVpn ? "Выбрать VPN для туннеля" : "Добавить подписку или ключ");
+        // Без подписок и ключей выбирать из ленты нечего.
+        QuickCard.Visibility = hasVpn ? Visibility.Visible : Visibility.Collapsed;
     }
-
-    private void OnSummaryVpn(object sender, RoutedEventArgs e) => PickPath(TunnelPath.Vpn);
 
     private void OnPickPath(object sender, RoutedEventArgs e)
     {
@@ -1986,8 +1857,16 @@ public partial class VpnView : UserControl
             Reshow();
             ShowPage();
 
-            Status.Text = $"Туннель идёт через {TunnelPaths.Name(path)}. Вступит в силу после следующего запуска движков.";
-            this.Offer("Путь туннеля изменён");
+            // Выбор пути не ждёт ручного перезапуска: иначе на экране висят оба пути сразу.
+            if (EngineControl.IsRunning)
+            {
+                Status.Text = $"Переключаю на {TunnelPaths.Name(path)}…";
+                _ = ApplyPathAsync(path);
+            }
+            else
+            {
+                Status.Text = $"Туннель пойдёт через {TunnelPaths.Name(path)}, когда обход включится.";
+            }
 
             if (path == TunnelPath.Warp)
                 _ = VerifyWarpAsync(next, TimeSpan.FromSeconds(90));
@@ -1998,19 +1877,27 @@ public partial class VpnView : UserControl
         }
     }
 
+    private async Task ApplyPathAsync(TunnelPath path)
+    {
+        var outcome = await EngineControl.RestartAsync("выбор пути на вкладке VPN", CancellationToken.None);
+
+        Status.Text = outcome.Ok
+            ? $"Туннель идёт через {TunnelPaths.Name(path)}."
+            : "Перезапустить не удалось: " + outcome.Message;
+        Reshow();
+    }
+
     /// <summary>Строка выбора «Страны выхода» WARP.</summary>
     public sealed record WarpCountryChoice(string? Tag, string Label, BitmapImage? Flag, Visibility FlagShown);
 
-    private string _warpChoicesKey = string.Empty;
     private CancellationTokenSource? _warpWatch;
 
     /// <summary>
-    /// Список «Страны выхода»: «Как есть» и серверы подписок в работе — те же, что в ленте быстрой смены.
+    /// Список «Страны выхода»: «ближайшая» и серверы подписок в работе — те же, что в ленте быстрой смены.
     /// </summary>
     /// <remarks>
     /// Выбранный сервер, которого в подписке уже нет, остаётся в списке с пометкой:
-    /// молча сбрасывать выбор на «Как есть» нельзя, человек решит сам.
-    /// Список не пересобирается, пока не изменился: иначе раскрытый список схлопывался бы по таймеру.
+    /// молча сбрасывать выбор нельзя, человек решит сам. У своего файла страну не выбрать.
     /// </remarks>
     private void FillWarpCountry(AppSettings settings)
     {
@@ -2022,29 +1909,18 @@ public partial class VpnView : UserControl
             .ToList();
 
         var saved = settings.WarpCountryTag;
-
-        // Выбирать страну есть из чего только с подпиской: без неё в списке одно «Как есть».
-        // Здесь, а не в ShowWarp: серверы подписки доходят позже, и список досоздаётся.
-        WarpCountryPanel.Visibility = TunnelPaths.Of(settings) == TunnelPath.Warp && Warp.FileServer() is null
-            && (servers.Count > 0 || !string.IsNullOrWhiteSpace(saved))
-            ? Visibility.Visible
-            : Visibility.Collapsed;
+        bool ownFile = Warp.FileServer() is not null;
 
         // Выбранный сервер страны исчез или мёртв — сказать, а не подменять молча.
-        WarpCountryWarn.Text = string.IsNullOrWhiteSpace(saved) ? string.Empty
+        WarpCountryWarn.Text = ownFile || string.IsNullOrWhiteSpace(saved) ? string.Empty
             : !servers.Any(s => s.Tag.Equals(saved, StringComparison.OrdinalIgnoreCase))
-                ? "Выбранного сервера нет в подписках: WARP пойдёт через другой выход. Выберите страну заново или «Как есть»."
+                ? "Выбранного сервера нет в подписках: WARP пойдёт через другой выход. Выберите страну заново или «ближайшая»."
                 : Seen(saved) is { Success: false }
-                    ? "Выбранный сервер не отвечает: WARP может выйти в другой стране. Выберите другой или «Как есть»."
+                    ? "Выбранный сервер не отвечает: WARP может выйти в другой стране. Выберите другой или «ближайшая»."
                     : string.Empty;
         WarpCountryWarn.Visibility = WarpCountryWarn.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
 
-        var key = string.Join('\n', servers.Select(s => s.Tag).Append(saved ?? string.Empty));
-
-        if (key == _warpChoicesKey)
-            return;
-
-        var choices = new List<WarpCountryChoice> { new(null, "Как есть (Россия)", null, Visibility.Collapsed) };
+        var choices = new List<WarpCountryChoice> { new(null, "ближайшая", null, Visibility.Collapsed) };
 
         foreach (var server in servers)
             choices.Add(ChoiceOf(server.Tag, null));
@@ -2052,20 +1928,13 @@ public partial class VpnView : UserControl
         if (!string.IsNullOrWhiteSpace(saved) && !servers.Any(s => s.Tag.Equals(saved, StringComparison.OrdinalIgnoreCase)))
             choices.Add(ChoiceOf(saved, " — сервера нет в подписке"));
 
-        _warpChoicesKey = key;
-        _fillingWarp = true;
+        _warpChoices = choices;
 
-        try
-        {
-            WarpCountry.ItemsSource = choices;
-            WarpCountry.SelectedItem = choices.FirstOrDefault(c => c.Tag is not null
-                    && c.Tag.Equals(saved, StringComparison.OrdinalIgnoreCase))
-                ?? choices[0];
-        }
-        finally
-        {
-            _fillingWarp = false;
-        }
+        var current = choices.FirstOrDefault(c => c.Tag is not null && c.Tag.Equals(saved, StringComparison.OrdinalIgnoreCase))
+            ?? choices[0];
+
+        WarpCountryButton.IsEnabled = !ownFile;
+        WarpCountryButton.Content = ownFile ? "недоступно для своего файла" : current.Label;
 
         static WarpCountryChoice ChoiceOf(string tag, string? note)
         {
@@ -2076,13 +1945,23 @@ public partial class VpnView : UserControl
         }
     }
 
-    private bool _fillingWarp;
+    private List<WarpCountryChoice> _warpChoices = [];
 
-    private void OnWarpCountry(object sender, SelectionChangedEventArgs e)
+    private void OnWarpCountryMenu(object sender, RoutedEventArgs e)
     {
-        if (_fillingWarp || WarpCountry.SelectedItem is not WarpCountryChoice choice)
-            return;
+        var menu = new ContextMenu { PlacementTarget = WarpCountryButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
 
+        foreach (var choice in _warpChoices)
+        {
+            var picked = choice;
+            menu.Items.Add(Item(string.Empty, choice.Label, () => SetWarpCountry(picked)));
+        }
+
+        menu.IsOpen = true;
+    }
+
+    private void SetWarpCountry(WarpCountryChoice choice)
+    {
         try
         {
             var settings = AppSettings.Load(AppSettings.DefaultPath);
@@ -2095,7 +1974,7 @@ public partial class VpnView : UserControl
             ShowWarp(settings);
 
             Status.Text = choice.Tag is null
-                ? "Страна выхода WARP: как есть. Вступит в силу после следующего запуска движков."
+                ? "Страна выхода WARP: ближайшая. Вступит в силу после следующего запуска движков."
                 : $"Выход WARP через «{choice.Label}». Вступит в силу после следующего запуска движков; "
                   + "страну проверю сам, когда туннель поднимется.";
 
@@ -2188,7 +2067,7 @@ public partial class VpnView : UserControl
         if (token.IsCancellationRequested)
             return;
 
-        var retry = " Выберите другой сервер в списке или «Как есть».";
+        var retry = " Выберите другой сервер в списке или «ближайшая».";
 
         WarpExitLine.Text = verdict switch
         {
@@ -2218,9 +2097,9 @@ public partial class VpnView : UserControl
     /// </remarks>
     private async void OnSettings(object sender, RoutedEventArgs e)
     {
-        var window = new TunnelSettingsWindow { Owner = Window.GetWindow(this) };
+        var window = new TunnelSettingsWindow();
 
-        window.ShowDialog();
+        window.ShowDialogDimmed();
 
         if (window.Changed)
         {
@@ -2265,77 +2144,21 @@ public partial class VpnView : UserControl
         }
     }
 
-    private async void ChooseAuto()
-    {
-        if (_switching)
-            return;
-
-        bool warp = TunnelPaths.Of(AppSettings.Load(AppSettings.DefaultPath)) == TunnelPath.Warp;
-
-        // Выключить автоподбор плиткой «Авто» нечем: чтобы закрепить сервер,
-        // надо знать какой. Говорим, где это делается.
-        if (string.IsNullOrWhiteSpace(AppSettings.Load(AppSettings.DefaultPath).PreferredServer))
-        {
-            Status.Text = warp
-                ? WarpPickNote
-                : "Автоподбор уже включён. Чтобы закрепить сервер, нажмите его плитку или «выбрать» в списке.";
-            return;
-        }
-
-        try
-        {
-            var settings = AppSettings.Load(AppSettings.DefaultPath) with { PreferredServer = null };
-            settings.Save(AppSettings.DefaultPath);
-
-            bool live = await TrySwitchLive(null);
-
-            Reshow();
-            ShowPick(settings);
-
-            Status.Text = warp
-                ? WarpPickNote
-                : live
-                    ? "Автоподбор включён без перезапуска — соединения не оборвались."
-                    : "Сервер откреплён: снова выбирается самый быстрый по задержке.";
-
-            if (!live)
-                this.Offer("Сервер выбран");
-        }
-        catch (Exception ex)
-        {
-            Status.Text = "Не удалось: " + ex.GetBaseException().Message;
-        }
-    }
-
-    private void OnForeign(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            var settings = AppSettings.Load(AppSettings.DefaultPath);
-            settings = settings with { ForeignExitsOnly = ForeignSwitch.IsChecked == true };
-            settings.Save(AppSettings.DefaultPath);
-
-            ShowPick(settings);
-            Reshow();
-
-            Status.Text = (settings.ForeignExitsOnly
-                ? "Автоподбор берёт только зарубежные выходы."
-                : "Автоподбор берёт любые выходы, в том числе российские.")
-                + (EngineControl.IsRunning ? " Подействует после перезапуска движков." : string.Empty);
-
-            this.Offer("Отбор серверов изменён");
-        }
-        catch (Exception ex)
-        {
-            Status.Text = "Не удалось: " + ex.GetBaseException().Message;
-        }
-    }
-
     private void OnFolder(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { DataContext: SubRow row })
-            return;
+        if (sender is FrameworkElement { DataContext: SubRow row })
+            ToggleFolder(row);
+    }
 
+    /// <summary>Щелчок по шапке блока (кроме кнопок в ней) раскрывает и сворачивает его.</summary>
+    private void OnFolderHead(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: SubRow row })
+            ToggleFolder(row);
+    }
+
+    private void ToggleFolder(SubRow row)
+    {
         row.Open = !row.Open;
         row.Entry.Open = row.Open;
 
@@ -2350,7 +2173,6 @@ public partial class VpnView : UserControl
 
         Redraw();
     }
-
 
     /// <summary>
     /// «Добавить подписку» — окно добавления (владелец 01.10: «как в Happ»).
@@ -2418,9 +2240,9 @@ public partial class VpnView : UserControl
     private void OpenAdd(bool pasteOnOpen, string? file = null, string? text = null)
     {
         var taken = _book.Entries.Select(entry => entry.Name).ToList();
-        var window = new SubscriptionAddWindow(taken, pasteOnOpen, file, text) { Owner = Window.GetWindow(this) };
+        var window = new SubscriptionAddWindow(taken, pasteOnOpen, file, text);
 
-        if (window.ShowDialog() != true || window.Request is not { } request)
+        if (window.ShowDialogDimmed() != true || window.Request is not { } request)
             return;
 
         if (request.Kind == AddKind.Keys)
@@ -2473,15 +2295,9 @@ public partial class VpnView : UserControl
         }
     }
 
-    private void OnActivate(object sender, RoutedEventArgs e)
+    /// <summary>Ставит подписку в работу или выводит из неё: «Использовать» в меню блока.</summary>
+    private void SetActive(string name)
     {
-        // Кнопка внутри кнопки-папки: без этого нажатие дойдёт до неё,
-        // и папка захлопнется на ровном месте.
-        e.Handled = true;
-
-        if (sender is not FrameworkElement { Tag: string name })
-            return;
-
         var row = _rows.FirstOrDefault(r => r.Entry.Name == name);
 
         if (row is null)
@@ -2514,7 +2330,7 @@ public partial class VpnView : UserControl
             int inPool = _rows.Count(r => r.Active);
 
             Status.Text = working
-                ? $"«{name}» в работе: её серверы идут в общий автоподбор. В работе подписок: {inPool}. "
+                ? $"«{name}» в работе: её серверы доступны для выбора. В работе подписок: {inPool}. "
                   + "Вступит в силу после следующего запуска движков."
                 : inPool == 0
                     ? $"«{name}» выведена из работы, и в работе не осталось ни одной — VPN будет "
@@ -2632,27 +2448,6 @@ public partial class VpnView : UserControl
         }
     }
 
-    /// <summary>
-    /// Ctrl+V на вкладке — окно добавления, сразу взявшее из буфера.
-    /// </summary>
-    /// <remarks>
-    /// Если курсор в поле ввода, Ctrl+V остаётся обычной вставкой: человек
-    /// вставляет в поле — значит, хочет видеть вставленное там.
-    /// </remarks>
-    /// <summary>
-    /// Вкладка не шире «Главной» (ContentMax): лишняя ширина окна уходит в поля по бокам.
-    /// </summary>
-    /// <remarks>
-    /// Полями, а не MaxWidth списка: обёртка вокруг панели сняла бы виртуализацию строк
-    /// (подписка на сотни серверов), а центровка сжала бы строки до их содержимого.
-    /// </remarks>
-    private void OnPageSize(object sender, SizeChangedEventArgs e)
-    {
-        var pad = (Thickness)FindResource("PagePad");
-        double side = Math.Max(0, (e.NewSize.Width - pad.Left - pad.Right - (double)FindResource("ContentMax")) / 2);
-        Page.Padding = new Thickness(pad.Left + side, pad.Top, pad.Right + side, pad.Bottom);
-    }
-
     private static readonly string[] DroppableFiles = [".conf", ".txt", ".png", ".jpg", ".jpeg"];
 
     /// <summary>Что принесли: первый подходящий файл либо текст.</summary>
@@ -2701,32 +2496,8 @@ public partial class VpnView : UserControl
         OpenAdd(pasteOnOpen: true);
     }
 
-    /// <summary>⟳ у подписки: перечитать только её.</summary>
-    /// <summary>Кнопка «Поддержка» у подписки — ссылка из её же заголовка (проверена: только http/https).</summary>
-    private void OnSupport(object sender, RoutedEventArgs e) =>
-        OpenProviderLink(sender, e, row => row.SupportUrl);
-
-    /// <summary>Кнопка «Сайт подписки»: продлить, сменить тариф.</summary>
-    private void OnWebPage(object sender, RoutedEventArgs e) =>
-        OpenProviderLink(sender, e, row => row.WebPageUrl);
-
-    private void OpenProviderLink(object sender, RoutedEventArgs e, Func<SubRow, string?> pick)
-    {
-        // Кнопка внутри кнопки папки — без этого щелчок раскрыл бы и папку.
-        e.Handled = true;
-
-        if (sender is not FrameworkElement { Tag: string name }
-            || _rows.FirstOrDefault(r => r.Entry.Name == name) is not { } row
-            || pick(row) is not { } url)
-            return;
-
-        Links.Open(url);
-    }
-
     private async void OnRefreshOne(object sender, RoutedEventArgs e)
     {
-        e.Handled = true;
-
         if (sender is FrameworkElement { Tag: string name })
             await RefreshOneAsync(name);
     }
@@ -2755,18 +2526,14 @@ public partial class VpnView : UserControl
     }
 
     /// <summary>
-    /// ⋯ у подписки: всё остальное — как в Happ (владелец, 28.09).
+    /// «⋯» у блока подписки: страница подписки, использовать, проверить отклик, наверх, ссылка, править, удалить.
     /// </summary>
     /// <remarks>
-    /// Из пунктов Happ здесь нет «Маршрутизации» и «Настроек» подписки:
-    /// маршруты у нас общие для всех подписок (вкладка «Маршруты»), а имя
-    /// клиента для панели программа подбирает сама — заглушку для нелюбимого
-    /// клиента она узнаёт и переспрашивает под Happ.
+    /// Маршруты у нас общие для всех подписок (вкладка «Маршруты»), а имя клиента для панели
+    /// программа подбирает сама — поэтому «Маршрутизации» и «Настроек» подписки здесь нет.
     /// </remarks>
     private void OnMore(object sender, RoutedEventArgs e)
     {
-        e.Handled = true;
-
         if (sender is not FrameworkElement { Tag: string name } anchor)
             return;
 
@@ -2775,68 +2542,43 @@ public partial class VpnView : UserControl
         if (row is null)
             return;
 
-        bool first = _rows.Count > 0 && ReferenceEquals(_rows[0], row);
+        var menu = new ContextMenu { PlacementTarget = anchor, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        var use = Item(string.Empty, row.Active ? "Не использовать" : "Использовать", () => SetActive(name));
 
         // У папки ключей — своё меню: ни ссылки, ни места в списке у неё нет.
         if (row.IsKeys)
         {
-            var keysMenu = new ContextMenu { PlacementTarget = anchor, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
-            keysMenu.Items.Add(Item("\uE72C", "Перечитать", async () => await RefreshOneAsync(name)));
-            keysMenu.Items.Add(Item("\uEC4A", "Проверить отклик", async () => await MeasureAsync([row]), row.CanCheck));
-            keysMenu.Items.Add(Item("", "Забыть результаты замеров", () => ForgetMeasures(row)));
-            keysMenu.Items.Add(new Separator { Style = (Style)FindResource("MenuLine") });
-            keysMenu.Items.Add(Item("\uE74D", "Стереть все ключи…", ConfirmRemoveKeys));
-            keysMenu.IsOpen = true;
+            menu.Items.Add(use);
+            menu.Items.Add(Item(string.Empty, "Проверить отклик", async () => await MeasureAsync([row]), row.CanCheck));
+            menu.Items.Add(new Separator { Style = (Style)FindResource("MenuLine") });
+            menu.Items.Add(Item(string.Empty, "Стереть все ключи…", ConfirmRemoveKeys));
+            menu.IsOpen = true;
             return;
         }
 
-        var menu = new ContextMenu { PlacementTarget = anchor, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        bool first = _rows.Count > 0 && ReferenceEquals(_rows[0], row);
 
-        menu.Items.Add(Item("", "Перечитать", async () => await RefreshOneAsync(name)));
-        menu.Items.Add(Item("", "Проверить отклик", async () => await MeasureAsync([row]), row.CanCheck));
-        menu.Items.Add(Item("", "Забыть результаты замеров", () => ForgetMeasures(row)));
+        menu.Items.Add(Item(string.Empty, "Страница подписки (продлить)", () => OpenLink(row.WebPageUrl), row.WebPageUrl is not null));
+        menu.Items.Add(use);
+        menu.Items.Add(Item(string.Empty, "Проверить отклик", async () => await MeasureAsync([row]), row.CanCheck));
+        menu.Items.Add(Item(string.Empty, first ? "Уже на первом месте" : "Поднять наверх", () => MoveToTop(name), !first));
+        menu.Items.Add(Item(string.Empty, "Скопировать ссылку", () => CopyUrl(row)));
+        menu.Items.Add(Item(string.Empty, "Править…", () => Edit(row)));
+
+        if (row.SupportUrl is { } support)
+            menu.Items.Add(Item(string.Empty, "Написать поставщику", () => OpenLink(support)));
+
         menu.Items.Add(new Separator { Style = (Style)FindResource("MenuLine") });
-        menu.Items.Add(Item("", first ? "Уже на первом месте" : "Поднять наверх", () => MoveToTop(name), !first));
-        menu.Items.Add(Item("", "Скопировать ссылку", () => CopyUrl(row)));
-        menu.Items.Add(Item("", "Править…", () => Edit(row)));
-        menu.Items.Add(new Separator { Style = (Style)FindResource("MenuLine") });
-        menu.Items.Add(Item("", "Удалить…", () => ConfirmRemove(name)));
+        menu.Items.Add(Item(string.Empty, "Удалить…", () => ConfirmRemove(name)));
 
         menu.IsOpen = true;
     }
 
-    /// <summary>
-    /// Забывает замеры серверов одной подписки — задержки, «через раз», «не отвечает».
-    /// </summary>
-    /// <remarks>
-    /// Владелец 07.10: кнопка в «Настройках туннеля» стирает память всех
-    /// подписок, а нужна и для одной. Теги — и пула, и исходные: замеры
-    /// подписки в работе лежат под первыми, выключенной — под вторыми.
-    /// </remarks>
-    private void ForgetMeasures(SubRow row)
+    /// <summary>Ссылка поставщика из заголовков подписки (проверена: только http/https).</summary>
+    private static void OpenLink(string? url)
     {
-        if (_sweeping)
-        {
-            Status.Text = "Идёт замер: дождитесь конца или остановите его.";
-            return;
-        }
-
-        try
-        {
-            int forgotten = ServerHealthCache.Forget(row.Pooled.Concat(row.Raw).Select(s => s.Tag));
-
-            _health.Reload();
-            Reshow();
-
-            Status.Text = forgotten > 0
-                ? $"Память замеров «{row.Entry.Name}» очищена: серверов {forgotten}. Задержки появятся со следующим замером, "
-                  + "нестабильные вернутся в автоподбор после следующего запуска движков."
-                : $"У «{row.Entry.Name}» в памяти замеров ничего нет.";
-        }
-        catch (Exception ex)
-        {
-            Status.Text = "Очистить не удалось: " + ex.GetBaseException().Message;
-        }
+        if (url is not null)
+            Links.Open(url);
     }
 
     private static MenuItem Item(string glyph, string text, Action act, bool enabled = true)
@@ -2905,9 +2647,9 @@ public partial class VpnView : UserControl
     private void Edit(SubRow row)
     {
         var taken = _rows.Where(r => !ReferenceEquals(r, row)).Select(r => r.Entry.Name).ToList();
-        var window = new SubscriptionEditWindow(row.Entry.Name, taken) { Owner = Window.GetWindow(this) };
+        var window = new SubscriptionEditWindow(row.Entry.Name, taken);
 
-        if (window.ShowDialog() != true || window.ChosenName is not { } name)
+        if (window.ShowDialogDimmed() != true || window.ChosenName is not { } name)
             return;
 
         try
@@ -3039,27 +2781,8 @@ public partial class VpnView : UserControl
         }
     }
 
-    /// <summary>Порядок серверов — выпадающим списком (макет владельца 12.10).</summary>
-    private void OnSort(object sender, RoutedEventArgs e)
-    {
-        var menu = new ContextMenu { PlacementTarget = SortButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
-
-        menu.Items.Add(Item(_byLatency ? "\uE73E" : string.Empty, "По отклику", () => Sort(byLatency: true)));
-        menu.Items.Add(Item(_byLatency ? string.Empty : "\uE73E", "В порядке подписки", () => Sort(byLatency: false)));
-
-        menu.IsOpen = true;
-    }
-
-    private void Sort(bool byLatency)
-    {
-        _byLatency = byLatency;
-        SortButton.Content = byLatency ? "По отклику" : "В порядке подписки";
-
-        Reshow();
-    }
-
     /// <summary>
-    /// «⋮» строки сервера: автоподбор, замер этого сервера, адрес, у ключа — убрать.
+    /// «⋮» строки сервера: замер этого сервера, адрес, у ключа — убрать.
     /// </summary>
     /// <remarks>
     /// Прежде «Не брать в автоподбор» жило в правом щелчке, о котором не знал
@@ -3080,11 +2803,6 @@ public partial class VpnView : UserControl
             return;
 
         var menu = new ContextMenu { PlacementTarget = anchor, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
-
-        var autoPick = Item("\uE8D0", server.AutoPickLabel, () => { });
-        autoPick.Tag = tag;
-        autoPick.Click += OnAutoPickToggle;
-        menu.Items.Add(autoPick);
 
         menu.Items.Add(Item("\uEC4A", "Замерить этот сервер", async () => await MeasureAsync([owner], onlyTag: tag),
             server.Measurable && !_sweeping));
@@ -3136,31 +2854,6 @@ public partial class VpnView : UserControl
             { TotalDays: < 1 } => $"{(int)passed.TotalHours} ч назад",
             _ => $"{(int)passed.TotalDays} дн назад",
         };
-    }
-
-    private async void OnRefresh(object sender, RoutedEventArgs e) => await LoadAsync(force: true);
-
-    /// <summary>
-    /// Гоняет пробу по всем серверам всех подписок.
-    /// </summary>
-    /// <remarks>
-    /// Через локальный вход, без TUN: работающий обход при этом не прерывается,
-    /// и права администратора не нужны — хотя у окна они и так есть.
-    /// </remarks>
-    /// <summary>Замеряет серверы одной подписки.</summary>
-    private async void OnCheckOne(object sender, RoutedEventArgs e)
-    {
-        // Кнопка внутри кнопки-папки: без этого нажатие дойдёт до неё,
-        // и папка захлопнется на ровном месте.
-        e.Handled = true;
-
-        if (sender is not Button { Tag: string name })
-            return;
-
-        var row = _rows.FirstOrDefault(r => r.Entry.Name == name);
-
-        if (row is not null)
-            await MeasureAsync([row]);
     }
 
     /// <summary>Идёт замер — кнопка «Замерить все» его останавливает.</summary>
@@ -3248,6 +2941,9 @@ public partial class VpnView : UserControl
             Status.Text = "Замерять нечего: серверов нет.";
             return;
         }
+
+        if (onlyTag is null)
+            _ = TcpSweepAsync();
 
         var singBox = FindSingBox();
 
@@ -3347,7 +3043,7 @@ public partial class VpnView : UserControl
             _stoppedByHand = false;
 
             MeasureButton.IsEnabled = true;
-            MeasureButton.Content = "Замерить все серверы";
+            MeasureButton.Content = "Замерить все";
 
             Progress.Visibility = Visibility.Collapsed;
 
@@ -3569,117 +3265,125 @@ public partial class VpnView : UserControl
         return File.Exists(beside) ? beside : null;
     }
 
-    /// <summary>
-    /// Убирает сервер из автоподбора или возвращает (правый щелчок по строке).
-    /// </summary>
-    /// <remarks>
-    /// Владелец 29.09: ОБС у SecureWay отвечают через раз на домашней сети
-    /// и сбивают автоподбор. Убранный остаётся в списке — выбрать его руками
-    /// можно; меняется с перезапуском движков, как всё, что уходит в конфиг.
-    /// </remarks>
-    private void OnAutoPickToggle(object sender, RoutedEventArgs e)
-    {
-        if (sender is not MenuItem { Tag: string tag })
-            return;
-
-        try
-        {
-            var settings = AppSettings.Load(AppSettings.DefaultPath);
-            var list = settings.AutoPickExcluded.ToList();
-            bool remove = list.Remove(tag);
-
-            if (!remove)
-                list.Add(tag);
-
-            settings = settings with { AutoPickExcluded = list };
-            settings.Save(AppSettings.DefaultPath);
-
-            Reshow();
-
-            Status.Text = remove
-                ? $"«{tag}» снова в автоподборе. Вступит в силу после следующего запуска движков."
-                : $"«{tag}» убран из автоподбора — выбрать его руками по-прежнему можно. Вступит в силу после следующего запуска движков.";
-
-            this.Offer("Автоподбор изменён");
-        }
-        catch (Exception ex)
-        {
-            Status.Text = "Не записалось: " + ex.GetBaseException().Message;
-        }
-    }
-
     /// <summary>Панель подвела, а запаса нет — причина уже словами.</summary>
     private sealed class SubscriptionUnreadException(string message) : Exception(message);
 
     /// <summary>
-    /// Лента быстрой смены: «Авто» и серверы подписок в работе, быстрые первыми.
+    /// Лента быстрой смены: избранные серверы и «Все серверы».
     /// </summary>
-    /// <summary>Порядок плиток с первого показа вкладки — держится, пока она открыта.</summary>
-    private List<string> _quickOrder = [];
-
     private void ShowQuick(AppSettings settings)
     {
-        bool auto = string.IsNullOrWhiteSpace(settings.PreferredServer);
-        var icons = (FontFamily)FindResource("IconFont");
         var text = (FontFamily)FindResource("UiFont");
+        var faint = (Brush)FindResource("Faint");
+        var tiles = new List<QuickTile>();
 
-        var tiles = new List<QuickTile>
+        // Только избранные (звёздочка у сервера в подписке), не больше восьми: серверов бывают сотни.
+        var known = _rows.SelectMany(r => r.Servers).DistinctBy(s => s.Tag).ToDictionary(s => s.Tag, StringComparer.Ordinal);
+
+        foreach (var tag in settings.FavoriteServers.Take(MaxFavorites))
         {
-            new(null, "Авто", "самый быстрый", (Brush)FindResource("Muted"),
-                null, Visibility.Collapsed, "", icons, Visibility.Visible,
-                Edge(auto), Fill(auto), "Автоподбор: быстрейший из живых", auto),
-        };
+            if (!known.TryGetValue(tag, out var server))
+                continue;
 
-        // Мёртвые и незамеренные — в конце: лента для быстрого выбора, а не перечень.
-        var servers = _rows
-            .Where(r => r.Active)
-            .SelectMany(r => r.Servers)
-            .DistinctBy(s => s.Tag)
-            .OrderBy(s => settings.StableFirst && Seen(s.Tag) is { Flaky: true } ? 1 : 0)
-            .ThenBy(s => Seen(s.Tag) is { Success: true, LatencyMs: { } ms } ? ms : double.MaxValue)
-            .Take(24)
-            .ToList();
-
-        // Порядок задаётся один раз при открытии вкладки и дальше не меняется: свежий
-        // замер переставлял плитки прямо под курсором, и щелчок по «Франции» выбирал
-        // соседнюю. Новые серверы встают в конец; пересортирует следующий заход на вкладку.
-        if (_quickOrder.Count > 0)
-        {
-            servers = servers
-                .OrderBy(s => _quickOrder.IndexOf(s.Tag) is var at && at >= 0 ? at : int.MaxValue)
-                .ToList();
-        }
-
-        _quickOrder = servers.Select(s => s.Tag).ToList();
-
-        foreach (var server in servers)
-        {
-            var (country, name) = CountryTag.Split(server.Tag);
-            var flag = country.Length == 2 ? FlagImages.For(country) : null;
-            bool chosen = server.Tag == settings.PreferredServer;
+            bool chosen = tag == settings.PreferredServer;
+            var (_, name) = CountryTag.Split(tag);
 
             tiles.Add(new QuickTile(
-                server.Tag,
-                Short(name.Length > 0 ? name : server.Tag),
-                Seen(server.Tag) is { Success: true, LatencyMs: { } ms } ? $"{ms:0} мс" : "—",
-                (Brush)FindResource(Key(server.Tag)),
-                flag,
-                flag is null ? Visibility.Collapsed : Visibility.Visible,
-                flag is null ? (country.Length == 2 ? country : "•") : string.Empty,
+                tag,
+                Short(name.Length > 0 ? name : tag),
+                server.PingText,
+                server.PingBrush,
+                server.Flag,
+                server.FlagShown,
+                string.Empty,
                 text,
-                flag is null ? Visibility.Visible : Visibility.Collapsed,
+                Visibility.Collapsed,
                 Edge(chosen),
                 Fill(chosen),
-                server.Tag,
+                tag,
                 chosen));
         }
 
+        tiles.Add(new QuickTile(null, "Все серверы", "с поиском", faint, null, Visibility.Collapsed, string.Empty, text,
+            Visibility.Collapsed, Edge(false), Brushes.Transparent, "Все серверы с поиском", All: true));
+
         QuickServers.ItemsSource = tiles;
 
-        Brush Edge(bool on) => (Brush)FindResource(on ? "AccentLine" : "Border");
-        // Выбранная плитка светится акцентом (0.16), а не заливается им:
-        // подпись на ней остаётся цветом текста и читается в любой теме.
-        Brush Fill(bool on) => (Brush)FindResource(on ? "AccentSoft" : "Wash");
+        Brush Edge(bool on) => (Brush)FindResource(on ? "AccentEdge" : "Divider");
+        Brush Fill(bool on) => (Brush)FindResource(on ? "AccentWash" : "Wash");
+    }
+
+    /// <summary>В «Быстрой смене» не больше восьми избранных.</summary>
+    private const int MaxFavorites = 8;
+
+    /// <summary>Кладёт сервер в избранное или убирает; вернёт новое состояние, <c>null</c> — предел.</summary>
+    private bool? ToggleFavorite(string tag)
+    {
+        try
+        {
+            var settings = AppSettings.Load(AppSettings.DefaultPath);
+            var list = settings.FavoriteServers.ToList();
+            bool removed = list.Remove(tag);
+
+            if (!removed)
+            {
+                if (list.Count >= MaxFavorites)
+                {
+                    (Window.GetWindow(this) as MainWindow)?.Notify("В быстрой смене до 8 серверов");
+                    return null;
+                }
+
+                list.Add(tag);
+            }
+
+            (settings with { FavoriteServers = list }).Save(AppSettings.DefaultPath);
+            Reshow();
+
+            return !removed;
+        }
+        catch (Exception ex)
+        {
+            Status.Text = "Не записалось: " + ex.GetBaseException().Message;
+            return null;
+        }
+    }
+
+    private void OnStar(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: ServerRow row })
+            ToggleFavorite(row.Tag);
+    }
+
+    /// <summary>«Все серверы с поиском»: окно со списком, выбор тем же кодом, что «Выбрать» в подписке.</summary>
+    private void OpenPicker()
+    {
+        var items = new List<PickItem>();
+
+        foreach (var server in _rows.SelectMany(r => r.Servers).DistinctBy(s => s.Tag))
+        {
+            items.Add(new PickItem
+            {
+                Tag = server.Tag,
+                Name = server.Name,
+                Haystack = $"{server.Name} {server.Tag} {server.Description}",
+                Flag = server.Flag,
+                Mark = server.Country,
+                Ping = server.PingText,
+                Spec = server.Spec,
+                PingTip = server.PingTip,
+                PingDotShown = server.PingDotShown,
+                PingBrush = server.PingBrush,
+                Favorite = server.IsFavorite,
+            });
+        }
+
+        var window = new ServerPickerWindow(items, ToggleFavorite);
+
+        if (window.ShowDialogDimmed() != true)
+            return;
+
+        if (window.ChosenTag is { } tag && _rows.SelectMany(r => r.Servers).FirstOrDefault(s => s.Tag == tag) is { } row)
+            Choose(row);
     }
 
     /// <summary>Короткое имя для плитки: «Эстония — TLS XHTTP» → «Эстония».</summary>
@@ -3698,56 +3402,22 @@ public partial class VpnView : UserControl
 
     private void OnQuick(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button button)
+        if (sender is not FrameworkElement { DataContext: QuickTile tile })
             return;
 
-        if (button.Tag is not string tag)
+        if (tile.All)
         {
-            ChooseAuto();
+            OpenPicker();
             return;
         }
 
-        var row = _rows.SelectMany(r => r.Servers).FirstOrDefault(s => s.Tag == tag);
+        var row = _rows.SelectMany(r => r.Servers).FirstOrDefault(s => s.Tag == tile.Tag);
 
         if (row is not null)
             Choose(row);
     }
 
-    /// <summary>Сдвиг ленты на три плитки.</summary>
-    private void OnQuickLeft(object sender, RoutedEventArgs e) =>
-        QuickScroll.ScrollToHorizontalOffset(Math.Max(0, QuickScroll.HorizontalOffset - 3 * 94));
-
-    private void OnQuickRight(object sender, RoutedEventArgs e) =>
-        QuickScroll.ScrollToHorizontalOffset(QuickScroll.HorizontalOffset + 3 * 94);
-
-    /// <summary>
-    /// Колесо над лентой листает страницу, а не ленту; с Shift — ленту.
-    /// </summary>
-    /// <remarks>
-    /// Вложенная прокрутка забирает колесо себе, даже когда ей листать
-    /// по вертикали нечего, — и страница вставала, стоило мыши оказаться над лентой.
-    /// </remarks>
-    private void OnQuickWheel(object sender, MouseWheelEventArgs e)
-    {
-        e.Handled = true;
-
-        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
-        {
-            QuickScroll.ScrollToHorizontalOffset(QuickScroll.HorizontalOffset - e.Delta);
-            return;
-        }
-
-        if (QuickScroll.Parent is UIElement parent)
-        {
-            parent.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta)
-            {
-                RoutedEvent = MouseWheelEvent,
-                Source = sender,
-            });
-        }
-    }
-
-    /// <summary>«Показать все» — раскрыть папки подписок и прокрутить к ним; раскрыты — «Скрыть все».</summary>
+    /// <summary>«Раскрыть все» — раскрыть блоки подписок; раскрыты — «Свернуть все».</summary>
     private void OnShowAll(object sender, RoutedEventArgs e)
     {
         bool open = !_rows.All(r => r.Open);
@@ -3768,70 +3438,9 @@ public partial class VpnView : UserControl
         }
 
         Redraw();
-
-        if (open)
-            SubsHeader.BringIntoView();
     }
 
-    // null, а не пусто: иначе пустая история не отличалась бы от «ещё не рисовали», и подсказка «пока нет» не появлялась.
-    private string? _recentShown;
-
-    /// <summary>«Недавние серверы»: последние разные выходы из журнала, свежие первыми.</summary>
-    private void ShowRecent(string? current)
-    {
-        var recent = ExitHistory.Recent(5);
-
-        // Перерисовка — только когда что-то поменялось: карточка выхода
-        // обновляется раз в три секунды, а список — редко.
-        var shown = string.Join("|", recent.Select(r => r.Tag + "·" + Latency(r.Tag) + "·" + (r.Tag == current)));
-
-        if (shown == _recentShown)
-            return;
-
-        _recentShown = shown;
-
-        var icons = (FontFamily)FindResource("IconFont");
-        var text = (FontFamily)FindResource("UiFont");
-        var muted = (Brush)FindResource("Muted");
-
-        RecentList.ItemsSource = recent.Select(seen =>
-        {
-            var (country, name) = CountryTag.Split(seen.Tag);
-
-            // У WARP флага нет — облачко (владелец, 01.10).
-            bool warp = seen.Tag == Warp.MasqueTag;
-            var flag = !warp && country.Length == 2 ? FlagImages.For(country) : null;
-
-            return new RecentRow(
-                Short(name.Length > 0 ? name : seen.Tag),
-                warp ? "\uE753" : country.Length == 2 ? country : "•",
-                warp ? icons : text,
-                warp ? 15 : 11,
-                warp ? Cloud : muted,
-                flag is null ? Visibility.Visible : Visibility.Collapsed,
-                flag,
-                flag is null ? Visibility.Collapsed : Visibility.Visible,
-                Seen(seen.Tag) is { Success: true, LatencyMs: { } ms } ? $"{ms:0} мс" : "—",
-                (Brush)FindResource(Key(seen.Tag)),
-                seen.Tag == current ? FontWeights.SemiBold : FontWeights.Normal);
-        }).ToList();
-
-        RecentEmpty.Visibility = recent.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        RecentEmptyBox.Visibility = RecentEmpty.Visibility;
-    }
-
-    /// <summary>Сводка у заголовка подписок: сколько в работе и серверов.</summary>
-    private void ShowSummary()
-    {
-        int working = _rows.Count(r => r.Active);
-        int servers = _rows.Sum(r => r.Servers.Count);
-
-        SubsSummary.Text = _rows.Count == 0
-            ? "подписок нет"
-            : $"{working} в работе · {servers} {Plural(servers, "сервер", "сервера", "серверов")}";
-    }
-
-    private static string Plural(int n, string one, string few, string many) =>
+    internal static string Plural(int n, string one, string few, string many) =>
         (n % 100) is >= 11 and <= 14 ? many : (n % 10) switch
         {
             1 => one,
@@ -3839,59 +3448,6 @@ public partial class VpnView : UserControl
             _ => many,
         };
 
-    private void OnStable(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            var settings = AppSettings.Load(AppSettings.DefaultPath);
-            settings = settings with { StableFirst = StableSwitch.IsChecked == true };
-            settings.Save(AppSettings.DefaultPath);
 
-            Reshow();
 
-            // Выключатель меняет конфиг движка: работающие движки узнают
-            // о нём только с перезапуска (жалоба 22.10: «что включено, что
-            // выключено» — разницы не было, пока не перезапустили).
-            Status.Text = (settings.StableFirst
-                ? "Сначала стабильные: мигающие серверы — мимо автоподбора и после стабильных в ленте."
-                : "Только по отклику: нестабильные серверы наравне с остальными.")
-                + (EngineControl.IsRunning ? " Подействует после перезапуска движков." : string.Empty);
-
-            this.Offer("Отбор серверов изменён");
-        }
-        catch (Exception ex)
-        {
-            Status.Text = "Не удалось: " + ex.GetBaseException().Message;
-        }
-    }
-
-    private void OnKillSwitch(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            var settings = AppSettings.Load(AppSettings.DefaultPath);
-            settings = settings with { KillSwitch = KillSwitchToggle.IsChecked == true };
-            settings.Save(AppSettings.DefaultPath);
-
-            // Фильтры ставит надзор при запуске — работающие движки о выключателе не знают.
-            Status.Text = (settings.KillSwitch
-                ? "Kill switch включён: пока выход не работает, мимо него не уйдёт ничего. "
-                    + "«Работа мимо туннеля» в параметрах туннеля не действует."
-                : "Kill switch выключен.")
-                + (EngineControl.IsRunning ? " Подействует после перезапуска движков." : string.Empty);
-
-            this.Offer("Kill switch изменён");
-        }
-        catch (Exception ex)
-        {
-            Status.Text = "Не удалось: " + ex.GetBaseException().Message;
-        }
-    }
-
-    /// <summary>Подпись ленты: одна строка; не влезла — целиком в подсказке.</summary>
-    private void ShowPickLine(string text)
-    {
-        PickLine.Text = text;
-        PickLine.ToolTip = text;
-    }
 }

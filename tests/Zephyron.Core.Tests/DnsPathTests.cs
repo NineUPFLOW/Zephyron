@@ -82,6 +82,26 @@ public sealed class DnsPathTests
         Assert.Contains("туннель не поднят", Last(steps));
     }
 
+    /// <summary>
+    /// Правило clash_mode (запасной резолвер) не про имена и обычно не действует:
+    /// прежде оно выдавалось за «правило для всех имён».
+    /// </summary>
+    [Fact]
+    public void The_spare_resolver_mode_rule_is_not_taken_for_a_catch_all()
+    {
+        var dns = JsonNode.Parse("""
+            {"servers":[{"tag":"remote","type":"udp","server":"127.0.0.1","server_port":53530},
+                        {"tag":"remote-spare","type":"https","server":"8.8.4.4"}],
+             "rules":[{"clash_mode":"dns-spare","server":"remote-spare"}],
+             "final":"remote"}
+            """);
+
+        var (tag, _) = DnsPath.Match(dns, "aternos.org");
+
+        Assert.Equal("remote", tag);
+        Assert.Contains("DNSCrypt", DnsPath.Describe(dns, tag, "aternos.org"));
+    }
+
     /// <summary>Имя, которое идёт в VPN, получает подставной адрес.</summary>
     [Fact]
     public void A_name_routed_to_the_tunnel_gets_a_fake_address()

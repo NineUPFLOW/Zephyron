@@ -1,257 +1,115 @@
 <Window x:Class="Zephyron.Gui.Views.RoutesSettingsWindow"
-        Style="{StaticResource Dialog}"
+        Style="{StaticResource DialogWindow}"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Настройки маршрутов"
-        Width="620" SizeToContent="Height" MaxHeight="820"
+        Title="Параметры маршрутов"
+        Width="600" SizeToContent="Height" MaxHeight="820"
         WindowStartupLocation="CenterOwner"
-        Background="{DynamicResource Backdrop}"
         ResizeMode="NoResize">
     <!--
-        По образцу «Настроек туннеля» (владелец, 05.10: «создай на вкладке
-        маршруты настройки по аналогии с вкладкой VPN»). Сюда переехали два
-        выключателя Discord из «Ещё → Прочее»: оба про его маршруты, и ищут
-        их, разбираясь с голосом на этой вкладке.
+        .dialog #w-routeset: Discord, видео и игры, маршруты файлом. Пины «напрямую» (PinSolutions) — для опытных,
+        там же живёт то, что в прототипе не нарисовано, но работает.
     -->
-    <Grid LayoutTransform="{DynamicResource UiScaleTransform}">
+    <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <ScrollViewer Grid.Row="0" Style="{StaticResource PageScroll}" Padding="22,20,22,0">
+        <ScrollViewer Grid.Row="0" Style="{StaticResource PageScroll}" Padding="22,16,22,0">
             <StackPanel>
-                <TextBlock Text="Настройки маршрутов" Style="{StaticResource Title}" />
-                <TextBlock Style="{StaticResource Caption}" Margin="0,6,0,0" TextWrapping="Wrap"
-                           Text="Маршруты сервисов и свои сайты находятся во вкладке «Маршруты». Здесь то, что настраивается один раз. Параметры Discord и игр действуют, только когда маршрут сервиса — «через VPN»." />
+                <TextBlock Text="Discord" Style="{StaticResource Caption}" Margin="0,0,0,4" />
 
-                <TextBlock Text="Discord" Style="{StaticResource GroupHead}" Margin="4,22,0,7" />
+                <HeaderedContentControl Style="{StaticResource Row}" MinHeight="40"
+                                        ToolTip="Discord запоминает голосовые серверы на сеанс и до перезапуска ходит по-старому. После смены его маршрутов программа предложит перезапустить его. Сама не перезапускает никогда: посреди звонка это хуже задержки.">
+                    <HeaderedContentControl.Header>
+                        <TextBlock Text="Предлагать перезапустить Discord, когда это нужно" Foreground="{DynamicResource Text}" TextWrapping="Wrap" />
+                    </HeaderedContentControl.Header>
+                    <ToggleButton x:Name="Restart" Style="{StaticResource Switch}" Click="OnRestart"
+                                  AutomationProperties.Name="Предлагать перезапустить Discord" />
+                </HeaderedContentControl>
 
-                <Border Style="{StaticResource SettingsGroup}">
-                    <StackPanel>
-                        <Grid Margin="16,13">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
+                <HeaderedContentControl Style="{StaticResource Row}" MinHeight="40"
+                                        ToolTip="Звук Discord идёт на голые адреса. Пока часть «Звук голоса (адреса)» стоит «через VPN», новые адреса серверов берутся из журнала Discord и дописываются в список сетью /20. Заработают после перезапуска движков.">
+                    <HeaderedContentControl.Header>
+                        <TextBlock Text="Запоминать адреса голосовых серверов" Foreground="{DynamicResource Text}" TextWrapping="Wrap" />
+                    </HeaderedContentControl.Header>
+                    <ToggleButton x:Name="Learn" Style="{StaticResource Switch}" Click="OnLearn"
+                                  AutomationProperties.Name="Запоминать адреса голосовых серверов" />
+                </HeaderedContentControl>
 
-                            <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="Предлагать перезапустить Discord" VerticalAlignment="Center" />
+                <HeaderedContentControl Style="{StaticResource Row}" MinHeight="40"
+                                        ToolTip="Поможет, если после смены маршрута Discord держится за старые соединения. Discord закроется; вход в аккаунт и настройки не затрагиваются.">
+                    <HeaderedContentControl.Header>
+                        <TextBlock Text="Кеш Discord" Foreground="{DynamicResource Text}" />
+                    </HeaderedContentControl.Header>
+                    <Button x:Name="ClearDiscord" Style="{StaticResource SmallButton}" Content="Очистить" Click="OnClearDiscord"
+                            ToolTip="Закрывает Discord и удаляет только папки Cache, Code Cache и GPUCache." />
+                </HeaderedContentControl>
 
-                                    <ContentControl Style="{StaticResource Info}" Margin="2,0,0,0"
-                                                    Content="Discord запоминает голосовые серверы на сеанс и до перезапуска ходит по-старому. После смены его маршруты программа предложит перезапустить его. Сама не перезапускает никогда: посреди звонка это хуже задержки." />
-                                </StackPanel>
+                <TextBlock Text="Видео и игры" Style="{StaticResource Caption}" Margin="0,12,0,4" />
 
-                                <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" TextWrapping="Wrap"
-                                           Text="Когда маршрут Discord меняется, программа предложит его перезапустить." />
-                            </StackPanel>
+                <HeaderedContentControl Style="{StaticResource Row}" MinHeight="40"
+                                        ToolTip="Часть узлов googlevideo фильтр режет по адресу, а кэш провайдера бывает сломан. Zephyron раз в 20 секунд проверяет узлы, к которым ходил браузер; нерабочий получает в hosts запись 0.0.0.0, и плеер берёт запасной — без VPN.">
+                    <HeaderedContentControl.Header>
+                        <TextBlock Text="YouTube: обходить узлы видео, которые не отвечают" Foreground="{DynamicResource Text}" TextWrapping="Wrap" />
+                    </HeaderedContentControl.Header>
+                    <ToggleButton x:Name="Guard" Style="{StaticResource Switch}" Click="OnGuard"
+                                  AutomationProperties.Name="Обходить узлы видео YouTube, которые не отвечают" />
+                </HeaderedContentControl>
 
-                            <TextBlock Grid.Column="1" x:Name="RestartWord" Style="{StaticResource Caption}"
-                                       VerticalAlignment="Center" Margin="0,0,10,0" />
+                <HeaderedContentControl Style="{StaticResource Row}" MinHeight="40"
+                                        ToolTip="Пока часть «Игровые серверы (адреса)» стоит «через VPN», адреса серверов берутся из журнала Roblox и дописываются в список сетью /20. Заработают после перезапуска движков.">
+                    <HeaderedContentControl.Header>
+                        <TextBlock Text="Roblox: запоминать адреса игровых серверов" Foreground="{DynamicResource Text}" TextWrapping="Wrap" />
+                    </HeaderedContentControl.Header>
+                    <ToggleButton x:Name="LearnRoblox" Style="{StaticResource Switch}" Click="OnLearnRoblox"
+                                  AutomationProperties.Name="Roblox: запоминать адреса игровых серверов" />
+                </HeaderedContentControl>
 
-                            <ToggleButton Grid.Column="2" x:Name="Restart" Style="{StaticResource Switch}"
-                                          Click="OnRestart" VerticalAlignment="Center" />
-                        </Grid>
+                <HeaderedContentControl Style="{StaticResource Row}" MinHeight="40"
+                                        ToolTip="Пока часть «Игровые серверы (адреса)» стоит «через VPN» и игра запущена, «Наблюдение» дописывает адреса без имени сетью /24. Заработают после перезапуска движков.">
+                    <HeaderedContentControl.Header>
+                        <TextBlock Text="ARC Raiders: запоминать адреса серверов" Foreground="{DynamicResource Text}" TextWrapping="Wrap" />
+                    </HeaderedContentControl.Header>
+                    <ToggleButton x:Name="LearnArc" Style="{StaticResource Switch}" Click="OnLearnArc"
+                                  AutomationProperties.Name="ARC Raiders: запоминать адреса серверов" />
+                </HeaderedContentControl>
 
-                        <Border Style="{StaticResource RowLine}" />
+                <TextBlock Text="Свои маршруты файлом" Style="{StaticResource Caption}" Margin="0,12,0,8" />
+                <StackPanel Orientation="Horizontal">
+                    <Button x:Name="ExportButton" Style="{StaticResource SmallButton}" Content="Выгрузить в файл" Click="OnExport"
+                            ToolTip="Ваши маршруты в файл, чтобы отдать другому человеку. Ссылок подписок и ключей в нём нет." />
+                    <Button x:Name="ImportButton" Style="{StaticResource SmallButton}" Content="Загрузить из файла…" Click="OnImport"
+                            Margin="12,0,0,0" />
+                </StackPanel>
+                <TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" TextWrapping="Wrap"
+                           Text="Перед загрузкой покажу, что изменится. Подходят и списки сайтов .txt — по одному на строку." />
 
-                        <Grid Margin="16,13">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
+                <TextBlock Text="Пины напрямую" Style="{StaticResource Caption}" Margin="0,16,0,4"
+                           ToolTip="Имя прибивается в hosts к адресу самого сервиса, а десинк продолжает работать: провайдер режет это имя и там." />
 
-                            <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="Добавлять адреса голоса Discord" VerticalAlignment="Center" />
-
-                                    <ContentControl Style="{StaticResource Info}" Margin="2,0,0,0"
-                                                    Content="Звук Discord идёт на голые адреса, и в туннель попадает только адресом из списка части «Звук голоса (адреса)». Пока эта часть стоит «через VPN», новые адреса его серверов берутся из журнала Discord и дописываются в список сетью /20. Заработают после перезапуска движков. Что дописалось бы, показывает zy voice." />
-                                </StackPanel>
-
-                                <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" TextWrapping="Wrap"
-                                           Text="Новые адреса голоса из журнала Discord попадают в список, пока голос идёт «через VPN»." />
-                            </StackPanel>
-
-                            <TextBlock Grid.Column="1" x:Name="LearnWord" Style="{StaticResource Caption}"
-                                       VerticalAlignment="Center" Margin="0,0,10,0" />
-
-                            <ToggleButton Grid.Column="2" x:Name="Learn" Style="{StaticResource Switch}"
-                                          Click="OnLearn" VerticalAlignment="Center" />
-                        </Grid>
-
-                        <Border Style="{StaticResource RowLine}" />
-
-                        <Grid Margin="16,13">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-
-                            <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
-                                <TextBlock Text="Кеш Discord" VerticalAlignment="Center" />
-
-                                <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" TextWrapping="Wrap"
-                                           Text="Поможет, если после смены маршрута или десинка Discord держится за старые соединения или не подключается. Discord закроется; вход в аккаунт и настройки не затрагиваются." />
-                            </StackPanel>
-
-                            <Button Grid.Column="1" x:Name="ClearDiscord" Style="{StaticResource Ghost}"
-                                    Content="Очистить кеш Discord" Click="OnClearDiscord" VerticalAlignment="Center"
-                                    ToolTip="Закрывает Discord и удаляет только папки Cache, Code Cache и GPUCache." />
-                        </Grid>
-                    </StackPanel>
-                </Border>
-
-                <TextBlock Text="YouTube" Style="{StaticResource GroupHead}" Margin="4,22,0,7" />
-
-                <Border Style="{StaticResource SettingsGroup}">
-                    <Grid Margin="16,13">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-
-                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="Обходить нерабочие узлы видео" VerticalAlignment="Center" />
-
-                                <ContentControl Style="{StaticResource Info}" Margin="2,0,0,0"
-                                                Content="Видео YouTube идёт с узлов googlevideo: серверов Google и кэшей Google внутри сети провайдера. Часть узлов фильтр режет по адресу, а кэш провайдера бывает сломан — десинк тут бессилен, и плеер застывает. Пока работают движки, Zephyron раз в 20 секунд проверяет узлы, к которым ходил браузер, тем же путём, что и браузер. Нерабочий узел получает в hosts запись 0.0.0.0, и плеер сразу берёт запасной — без VPN. Каждые полчаса узел проверяется снова, через 12 часов запись снимается. Браузер должен брать адреса у Windows: встроенный DNS-over-HTTPS в браузере обходит hosts." />
-                            </StackPanel>
-
-                            <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" TextWrapping="Wrap"
-                                       Text="Узел, который не отдаёт видео, отключается, и плеер сразу берёт другой." />
-                        </StackPanel>
-
-                        <TextBlock Grid.Column="1" x:Name="GuardWord" Style="{StaticResource Caption}"
-                                   VerticalAlignment="Center" Margin="0,0,10,0" />
-
-                        <ToggleButton Grid.Column="2" x:Name="Guard" Style="{StaticResource Switch}"
-                                      Click="OnGuard" VerticalAlignment="Center" />
-                    </Grid>
-                </Border>
-
-                <TextBlock Text="Roblox" Style="{StaticResource GroupHead}" Margin="4,22,0,7" />
-
-                <Border Style="{StaticResource SettingsGroup}">
-                    <StackPanel>
-                        <!-- Владелец 21.10: «по аналогии с дискордом … автопополнение адресов серверов роблокс». -->
-                        <Grid Margin="16,13">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-
-                            <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="Добавлять адреса серверов Roblox" VerticalAlignment="Center" />
-
-                                    <ContentControl Style="{StaticResource Info}" Margin="2,0,0,0"
-                                                    Content="Матч Roblox идёт на голый адрес сервера и в туннель попадает только адресом из списка части «Игровые серверы (адреса)». Там сети самой Roblox, а часть плейсов стоит на Amazon — мимо туннеля их выкидывает с ошибкой 277 или 279. Пока часть стоит «через VPN», адреса серверов берутся из журнала Roblox и дописываются в список сетью /20. Заработают после перезапуска движков." />
-                                </StackPanel>
-
-                                <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" TextWrapping="Wrap"
-                                           Text="Новые адреса игровых серверов из журнала Roblox попадают в список, пока его серверы идут «через VPN»." />
-                            </StackPanel>
-
-                            <TextBlock Grid.Column="1" x:Name="LearnRobloxWord" Style="{StaticResource Caption}"
-                                       VerticalAlignment="Center" Margin="0,0,10,0" />
-
-                            <ToggleButton Grid.Column="2" x:Name="LearnRoblox" Style="{StaticResource Switch}"
-                                          Click="OnLearnRoblox" VerticalAlignment="Center" />
-                        </Grid>
-                    </StackPanel>
-                </Border>
-
-                <TextBlock Text="ARC Raiders" Style="{StaticResource GroupHead}" Margin="4,22,0,7" />
-
-                <Border Style="{StaticResource SettingsGroup}">
-                    <StackPanel>
-                        <!-- Владелец 21.10, после обсуждения №32: папка ARC Raiders с маршрутами. -->
-                        <Grid Margin="16,13">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-
-                            <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="Добавлять адреса серверов ARC Raiders" VerticalAlignment="Center" />
-
-                                    <ContentControl Style="{StaticResource Info}" Margin="2,0,0,0"
-                                                    Content="Матч ARC Raiders идёт на голые адреса серверов в Google Cloud и в туннель попадает только адресом из списка части «Игровые серверы (адреса)». Заранее эти адреса не знает никто, поэтому список пополняется сам: пока часть стоит «через VPN» и игра запущена, «Наблюдение» видит её соединения и дописывает адреса без имени сетью /24. Заработают после перезапуска движков — первый матч ещё пойдёт напрямую." />
-                                </StackPanel>
-
-                                <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" TextWrapping="Wrap"
-                                           Text="Адреса серверов берутся из соединений игры и попадают в список, пока её серверы идут «через VPN»." />
-                            </StackPanel>
-
-                            <TextBlock Grid.Column="1" x:Name="LearnArcWord" Style="{StaticResource Caption}"
-                                       VerticalAlignment="Center" Margin="0,0,10,0" />
-
-                            <ToggleButton Grid.Column="2" x:Name="LearnArc" Style="{StaticResource Switch}"
-                                          Click="OnLearnArc" VerticalAlignment="Center" />
-                        </Grid>
-                    </StackPanel>
-                </Border>
-
-                <!--
-                    Владелец 06.10: «создадим раздел в настройках маршрутов с этими
-                    решениями» — раздел «Напрямую» каталога hosts Zapret GUI.
-                    Адрес прописывается как есть, десинк остаётся (PinSolutions).
-                -->
-                <TextBlock Text="Пины напрямую" Style="{StaticResource GroupHead}" Margin="4,22,0,7" />
-
-                <TextBlock Style="{StaticResource Caption}" Margin="4,0,0,9" TextWrapping="Wrap"
-                           Text="Имя прибивается в hosts к адресу самого сервиса, а десинк продолжает работать: провайдер режет это имя и там." />
-
-                <Border Style="{StaticResource SettingsGroup}">
-                    <ItemsControl x:Name="Solutions">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <StackPanel>
-                                    <Border Style="{StaticResource RowLine}" Visibility="{Binding LineShown}" />
-
-                                    <Grid Margin="16,13">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-
-                                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0"
-                                                    Opacity="{Binding Fade}">
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
-
-                                                <ContentControl Style="{StaticResource Info}" Margin="2,0,0,0"
-                                                                Content="{Binding Info}" />
-                                            </StackPanel>
-
-                                            <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" TextWrapping="Wrap"
-                                                       Text="{Binding Caption}" />
-                                        </StackPanel>
-
-                                        <TextBlock Grid.Column="1" Text="{Binding Word}" Style="{StaticResource Caption}"
-                                                   VerticalAlignment="Center" Margin="0,0,10,0" />
-
-                                        <ToggleButton Grid.Column="2" Style="{StaticResource Switch}"
-                                                      IsChecked="{Binding On, Mode=OneWay}"
-                                                      IsEnabled="{Binding Available}"
-                                                      Tag="{Binding Id}"
-                                                      Click="OnSolution" VerticalAlignment="Center" />
-                                    </Grid>
-                                </StackPanel>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </Border>
+                <ItemsControl x:Name="Solutions">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <HeaderedContentControl Style="{StaticResource Row}" MinHeight="40" Opacity="{Binding Fade}"
+                                                    ToolTip="{Binding Info}">
+                                <HeaderedContentControl.Header>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Title}" Foreground="{DynamicResource Text}" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding Caption}" Style="{StaticResource Caption}" Margin="0,2,0,0" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </HeaderedContentControl.Header>
+                                <ToggleButton Style="{StaticResource Switch}"
+                                              IsChecked="{Binding On, Mode=OneWay}"
+                                              IsEnabled="{Binding Available}"
+                                              Tag="{Binding Id}"
+                                              AutomationProperties.Name="{Binding Title}"
+                                              Click="OnSolution" />
+                            </HeaderedContentControl>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
             </StackPanel>
         </ScrollViewer>
 
@@ -268,8 +126,8 @@
                 </Grid>
             </Border>
 
-            <Button Style="{StaticResource Ghost}" Content="Закрыть окно" Click="OnClose"
-                    HorizontalAlignment="Right" Margin="0,12,0,0" MinWidth="110" />
+            <Button Style="{StaticResource Primary}" Content="Готово" Click="OnClose" IsDefault="True" IsCancel="True"
+                    HorizontalAlignment="Right" Margin="0,12,0,0" />
         </StackPanel>
     </Grid>
 </Window>

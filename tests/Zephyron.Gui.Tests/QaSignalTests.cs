@@ -42,20 +42,7 @@ public sealed class QaSignalTests
         return ((Delegate?)field.GetValue(null))?.GetInvocationList().Length ?? 0;
     }
 
-    private static int RunningClocks(FlowLanes lanes)
-    {
-        int n = 0;
-
-        foreach (var name in new[] { "_desync", "_direct", "_tunnel" })
-        {
-            var lane = typeof(FlowLanes).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(lanes)!;
-
-            if (lane.GetType().GetField("Clock")!.GetValue(lane) is not null)
-                n++;
-        }
-
-        return n;
-    }
+    private static int RunningClocks(FlowLanes lanes) => lanes.RunningLanes;
 
     // ---- а) Animations=false: бесконечные циклы стоят ---------------------------
 
@@ -67,11 +54,9 @@ public sealed class QaSignalTests
             Motion.Use(new AppSettings { Animations = true, Effects = EffectsProfile.Full });
             // Анимации Windows подставляет Motion.Use: на раннере сборки они выключены.
 
-            var field = new ParticleField(1) { ActiveOverride = true };
             var lanes = new FlowLanes { Width = 900 };
             var bar = new ProgressBar { IsIndeterminate = true };
             var panel = new StackPanel { Width = 900, Height = 400 };
-            panel.Children.Add(field);
             panel.Children.Add(lanes);
             panel.Children.Add(bar);
             var window = new Window { Content = panel, Width = 900, Height = 500, ShowActivated = false };
@@ -84,7 +69,6 @@ public sealed class QaSignalTests
                 Pump();
 
                 // Контроль: при включённом движении всё бежит, иначе тест ничего не доказывает.
-                Assert.True(field.IsRunning, "ParticleField должен идти при Animations=true");
                 Assert.Equal(3, RunningClocks(lanes));
                 Assert.False(Motion.GetStill(bar));
 
@@ -93,8 +77,6 @@ public sealed class QaSignalTests
                 Pump();
 
                 Assert.False(Motion.Enabled);
-                Assert.False(field.IsRunning, "ParticleField подписан на Rendering при Animations=false");
-                Assert.Equal(0, field.ActiveNodes);
                 Assert.Equal(0, RunningClocks(lanes));
                 Assert.True(Motion.GetStill(bar));
                 Assert.True(Motion.GetStill(window));
@@ -108,7 +90,6 @@ public sealed class QaSignalTests
                 Motion.Use(new AppSettings { Animations = true, Effects = EffectsProfile.Full });
                 Pump();
                 Pump();
-                Assert.True(field.IsRunning);
                 Assert.Equal(3, RunningClocks(lanes));
             }
             finally
@@ -129,8 +110,6 @@ public sealed class QaSignalTests
         {
             Motion.Use(new AppSettings { Animations = true, Effects = EffectsProfile.Full });
             var window = new MainWindow { ShowActivated = false };
-            var field = (ParticleField)window.FindName("Field");
-            field.ActiveOverride = true;
             window.Show();
             Pump();
 
@@ -139,8 +118,6 @@ public sealed class QaSignalTests
                 Motion.Use(new AppSettings { Animations = false, Effects = EffectsProfile.Full });
                 Pump();
                 Pump();
-
-                Assert.False(field.IsRunning);
 
                 foreach (var lanes in Descendants<FlowLanes>(window))
                     Assert.Equal(0, RunningClocks(lanes));
@@ -166,14 +143,16 @@ public sealed class QaSignalTests
         try
         {
             Motion.Use(new AppSettings { Effects = EffectsProfile.Full });
+
+            // Glow подписывается на Motion.Changed в статическом конструкторе, при первом обращении.
+            // Главная кнопка больше не светится и его не касается, поэтому касаемся здесь — до замера.
+            System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(Glow).TypeHandle);
             int baseline = ChangedSubscribers();
 
-            var field = new ParticleField(7) { ActiveOverride = true, Width = 400, Height = 200 };
             var glowing = new Button { Content = "x", Width = 80, Height = 30 };
             Glow.SetRadius(glowing, 10);
             Glow.SetStrength(glowing, .28);
             var panel = new StackPanel();
-            panel.Children.Add(field);
             panel.Children.Add(glowing);
             var window = new Window { Content = panel, Width = 400, Height = 300, ShowActivated = false };
             window.Show();
@@ -181,24 +160,16 @@ public sealed class QaSignalTests
 
             try
             {
-                Assert.Equal(110, field.ActiveNodes);
-                Assert.True(field.IsRunning);
                 Assert.Equal(10, Assert.IsType<DropShadowEffect>(glowing.Effect).BlurRadius);
-                int withField = ChangedSubscribers();
+                int withGlow = ChangedSubscribers();
 
                 Motion.Use(new AppSettings { Effects = EffectsProfile.Balanced });
-                Assert.Equal(50, field.ActiveNodes);
-                Assert.True(field.IsRunning);
                 Assert.Equal(10, Assert.IsType<DropShadowEffect>(glowing.Effect).BlurRadius);
 
                 Motion.Use(new AppSettings { Effects = EffectsProfile.Lite });
-                Assert.Equal(0, field.ActiveNodes);
-                Assert.False(field.IsRunning);
                 Assert.Null(glowing.Effect);
 
                 Motion.Use(new AppSettings { Effects = EffectsProfile.Full });
-                Assert.Equal(110, field.ActiveNodes);
-                Assert.True(field.IsRunning);
                 var back = Assert.IsType<DropShadowEffect>(glowing.Effect);
                 Assert.Equal(10, back.BlurRadius);
                 Assert.Equal(.28, back.Opacity, 3);
@@ -210,8 +181,7 @@ public sealed class QaSignalTests
                     Motion.Use(new AppSettings { Effects = EffectsProfile.Full });
                 }
 
-                Assert.Equal(withField, ChangedSubscribers());
-                Assert.Equal(110, field.ActiveNodes);
+                Assert.Equal(withGlow, ChangedSubscribers());
             }
             finally
             {
@@ -228,7 +198,7 @@ public sealed class QaSignalTests
     });
 
     [Fact]
-    public void Primary_button_glow_follows_the_profile() => Sta.Run(() =>
+    public void Primary_button_has_no_glow_in_any_profile() => Sta.Run(() =>
     {
         try
         {
@@ -240,11 +210,12 @@ public sealed class QaSignalTests
 
             try
             {
-                Assert.True(Assert.IsType<DropShadowEffect>(button.Effect).BlurRadius > 0);
+                // Прототип: главная кнопка без свечения (тень и размытие на живых кнопках — расход памяти).
+                Assert.Null(button.Effect);
                 Motion.Use(new AppSettings { Effects = EffectsProfile.Lite });
                 Assert.Null(button.Effect);
                 Motion.Use(new AppSettings { Effects = EffectsProfile.Full });
-                Assert.True(Assert.IsType<DropShadowEffect>(button.Effect).BlurRadius > 0);
+                Assert.Null(button.Effect);
             }
             finally
             {
@@ -309,7 +280,7 @@ public sealed class QaSignalTests
 
         for (int i = 0; i < n; i++)
         {
-            foreach (var tag in new[] { "status", "vpn", "desync", "routes", "tgproxy", "check", "speed", "dns", "hosts", "watch", "doctor", "look", "more" })
+            foreach (var tag in new[] { "status", "vpn", "desync", "routes", "tgproxy", "check", "dns", "hosts", "watch", "doctor", "look", "more" })
             {
                 Open(window, tag);
 
@@ -626,113 +597,6 @@ public sealed class QaSignalTests
         Assert.Equal(Visibility.Collapsed, mark.Visibility);
     });
 
-    // ---- ж) ParticleField на мусорных числах ----------------------------------------------------
-
-    private static readonly double[] Hostile =
-        [double.NaN, double.PositiveInfinity, double.NegativeInfinity, -1, -1e9, 0, double.MaxValue, double.Epsilon];
-
-    private static void Frames(ParticleField field)
-    {
-        var step = typeof(ParticleField).GetMethod("Step", BindingFlags.Instance | BindingFlags.NonPublic)!;
-
-        for (int i = 0; i < 5; i++)
-            step.Invoke(field, [0.05, 1.0, Motion.Profile]);
-
-        var bitmap = new RenderTargetBitmap(64, 64, 96, 96, PixelFormats.Pbgra32);
-        bitmap.Render(field);
-    }
-
-    [Fact]
-    public void ParticleField_survives_hostile_pointer_burst_and_resize() => Sta.Run(() =>
-    {
-        try
-        {
-            Motion.Use(new AppSettings { Effects = EffectsProfile.Full });
-            var field = new ParticleField(3) { ActiveOverride = true, Width = 400, Height = 300 };
-            var window = new Window { Content = field, Width = 400, Height = 300, ShowActivated = false };
-            window.Show();
-            Pump();
-
-            try
-            {
-                var resize = typeof(ParticleField).GetMethod("Resize", BindingFlags.Instance | BindingFlags.NonPublic)!;
-
-                foreach (var x in Hostile)
-                {
-                    foreach (var y in Hostile)
-                    {
-                        var ex = Record.Exception(() =>
-                        {
-                            field.Pointer(new Point(x, y));
-                            field.Burst(new Point(x, y));
-                            Frames(field);
-                            field.Leave();
-                            Frames(field);
-                            field.Mode = FieldMode.Failed;
-                            field.Mode = FieldMode.Running;
-                            Frames(field);
-                            resize.Invoke(field, [x, y]);
-                            Frames(field);
-                            resize.Invoke(field, [400.0, 300.0]);
-                        });
-
-                        Assert.True(ex is null, $"({x}; {y}): {ex}");
-                    }
-                }
-
-                field.Dim = double.NaN;
-                field.Dim = double.PositiveInfinity;
-                field.Dim = -5;
-                Frames(field);
-            }
-            finally
-            {
-                window.Close();
-            }
-        }
-        finally
-        {
-            Reset();
-        }
-    });
-
-    [Fact]
-    public void ParticleField_nodes_are_finite_after_a_hostile_resize_is_followed_by_a_normal_one() => Sta.Run(() =>
-    {
-        try
-        {
-            Motion.Use(new AppSettings { Effects = EffectsProfile.Full });
-            var field = new ParticleField(3) { ActiveOverride = true, Width = 400, Height = 300 };
-            var window = new Window { Content = field, Width = 400, Height = 300, ShowActivated = false };
-            window.Show();
-            Pump();
-
-            try
-            {
-                var resize = typeof(ParticleField).GetMethod("Resize", BindingFlags.Instance | BindingFlags.NonPublic)!;
-                var xs = (double[])typeof(ParticleField).GetField("_x", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(field)!;
-                var ys = (double[])typeof(ParticleField).GetField("_y", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(field)!;
-
-                foreach (var bad in new[] { double.NaN, double.PositiveInfinity, -50 })
-                {
-                    resize.Invoke(field, [bad, bad]);
-                    resize.Invoke(field, [400.0, 300.0]);
-
-                    for (int i = 0; i < field.ActiveNodes; i++)
-                        Assert.True(double.IsFinite(xs[i]) && double.IsFinite(ys[i]) && xs[i] >= 0 && ys[i] >= 0,
-                            $"после Resize({bad}) узел {i} = ({xs[i]}; {ys[i]})");
-                }
-            }
-            finally
-            {
-                window.Close();
-            }
-        }
-        finally
-        {
-            Reset();
-        }
-    });
     // ---- локализация утечки: какие разделы остаются жить после выгрузки --------------------
 
     public static TheoryData<string, Func<UserControl>> LeakViews => new()
@@ -744,7 +608,6 @@ public sealed class QaSignalTests
         { "Файл hosts", () => new HostsView() },
         { "TG Proxy", () => new TgProxyView() },
         { "Проверка", () => new CheckView() },
-        { "Замер скорости", () => new SpeedView() },
         { "Диагностика", () => new DoctorView() },
         { "Наблюдение", () => new WatchView() },
         { "Оформление", () => new AppearanceView() },

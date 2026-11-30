@@ -16,32 +16,32 @@
         WCAG (ThemeContrast): текст 4,5:1, третий план 3:1.
     -->
 
-    <Color x:Key="BackdropColor">#FF0B0C0E</Color>
-    <Color x:Key="SurfaceColor">#FF14161A</Color>
-    <Color x:Key="RaisedColor">#FF1C1F24</Color>
-    <Color x:Key="BorderColor">#FF2A2D33</Color>
+    <Color x:Key="BackdropColor">#FF171717</Color>
+    <Color x:Key="SurfaceColor">#FF1C1C1C</Color>
+    <Color x:Key="RaisedColor">#FF1F1F21</Color>
+    <Color x:Key="BorderColor">#FF2B2B2B</Color>
 
-    <Color x:Key="TextColor">#FFECEEF2</Color>
-    <Color x:Key="MutedColor">#FFA0A6B1</Color>
-    <Color x:Key="FaintColor">#FF858C99</Color>
+    <Color x:Key="TextColor">#FFFFFFFF</Color>
+    <Color x:Key="MutedColor">#FF949494</Color>
+    <Color x:Key="FaintColor">#FF6E6E6E</Color>
 
-    <Color x:Key="AccentColor">#FF4CB8FF</Color>
-    <Color x:Key="WindowColor">#FF4CB8FF</Color>
-    <Color x:Key="AccentDimColor">#FF12324A</Color>
-    <Color x:Key="DangerColor">#FFFF6B6B</Color>
-    <Color x:Key="WarnColor">#FFF5B14A</Color>
+    <Color x:Key="AccentColor">#FF3D91FF</Color>
+    <Color x:Key="WindowColor">#FF3D91FF</Color>
+    <Color x:Key="AccentDimColor">#FF14304F</Color>
+    <Color x:Key="DangerColor">#FFFF5C5C</Color>
+    <Color x:Key="WarnColor">#FFFFB23D</Color>
 
     <!--
         Заливка главной кнопки светлая, поэтому подпись на ней — тёмные чернила
         (7,3:1), а не белая. Тёмная подпись нужна и чужим темам на основе этой:
         у них заливки яркие (жёлтая у «Nirvana»), и белая на них не читалась бы.
     -->
-    <Color x:Key="AccentFillColor">#FF3AA8F5</Color>
+    <Color x:Key="AccentFillColor">#FF3D91FF</Color>
     <Color x:Key="OnAccentColor">#FF04131F</Color>
-    <Color x:Key="WarnFillColor">#FFF5B14A</Color>
+    <Color x:Key="WarnFillColor">#FFFFB23D</Color>
 
     <!-- Второй акцент — тон акцента +60° с зажимом (Themes.Derive). Сетевые данные. -->
-    <Color x:Key="Accent2Color">#FFB184F5</Color>
+    <Color x:Key="Accent2Color">#FFC484F5</Color>
 
     <SolidColorBrush x:Key="Backdrop" Color="{StaticResource BackdropColor}" />
     <SolidColorBrush x:Key="Surface" Color="{StaticResource SurfaceColor}" />
@@ -67,10 +67,10 @@
         (ThemeSlots.Default; жалоба 28.10: точки и дорожки «Главной» не шли
         за акцентом). Свой цвет задаётся в редакторе темы.
     -->
-    <Color x:Key="SuccessColor">#FF4CB8FF</Color>
+    <Color x:Key="SuccessColor">#FF3D91FF</Color>
     <SolidColorBrush x:Key="Success" Color="{StaticResource SuccessColor}" />
-    <SolidColorBrush x:Key="SuccessSoft" Color="#1A35E6A0" />
-    <SolidColorBrush x:Key="SuccessLine" Color="#5735E6A0" />
+    <SolidColorBrush x:Key="SuccessSoft" Color="#1A3D91FF" />
+    <SolidColorBrush x:Key="SuccessLine" Color="#573D91FF" />
 
     <!--
         Градиенты (Themes.Derive считает их так же): AccentGradient — заливка
@@ -78,12 +78,12 @@
         AccentFlow — от акцента ко второму, только для пакетов трасс и знака.
     -->
     <LinearGradientBrush x:Key="AccentGradient" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#FF52B3F6" Offset="0" />
-        <GradientStop Color="#FF3AA8F5" Offset="1" />
+        <GradientStop Color="#FF59A1FF" Offset="0" />
+        <GradientStop Color="#FF3D91FF" Offset="1" />
     </LinearGradientBrush>
     <LinearGradientBrush x:Key="AccentFlow" StartPoint="0,0" EndPoint="1,0">
-        <GradientStop Color="#FF4CB8FF" Offset="0" />
-        <GradientStop Color="#FFB184F5" Offset="1" />
+        <GradientStop Color="#FF3D91FF" Offset="0" />
+        <GradientStop Color="#FFC484F5" Offset="1" />
     </LinearGradientBrush>
 
     <!--
@@ -93,29 +93,62 @@
         поверх карточки: у кнопок и полей. FieldLine — рамка полей ввода
         (muted при 55 %, 3,1:1 к карточке); Scrim — затемнение под модальным слоем.
     -->
-    <SolidColorBrush x:Key="AccentSoft" Color="#1F4CB8FF" />
-    <SolidColorBrush x:Key="AccentLine" Color="#594CB8FF" />
-    <SolidColorBrush x:Key="DangerSoft" Color="#1AFF6B6B" />
-    <SolidColorBrush x:Key="DangerLine" Color="#57FF6B6B" />
-    <SolidColorBrush x:Key="WarnSoft" Color="#1AF5B14A" />
-    <SolidColorBrush x:Key="WarnLine" Color="#4DF5B14A" />
-    <SolidColorBrush x:Key="Wash" Color="#06ECEEF2" />
-    <SolidColorBrush x:Key="WashHover" Color="#0FECEEF2" />
-    <SolidColorBrush x:Key="LineStrong" Color="#2EECEEF2" />
-    <SolidColorBrush x:Key="FieldLine" Color="#8CA0A6B1" />
-    <SolidColorBrush x:Key="Scrim" Color="#B30B0C0E" />
+    <SolidColorBrush x:Key="AccentSoft" Color="#1F3D91FF" />
+    <SolidColorBrush x:Key="AccentLine" Color="#593D91FF" />
+    <SolidColorBrush x:Key="DangerSoft" Color="#1AFF5C5C" />
+    <SolidColorBrush x:Key="DangerLine" Color="#57FF5C5C" />
+    <SolidColorBrush x:Key="WarnSoft" Color="#1AFFB23D" />
+    <SolidColorBrush x:Key="WarnLine" Color="#4DFFB23D" />
+    <SolidColorBrush x:Key="Wash" Color="#06FFFFFF" />
+    <SolidColorBrush x:Key="WashHover" Color="#0FFFFFFF" />
+    <SolidColorBrush x:Key="LineStrong" Color="#2EFFFFFF" />
+    <SolidColorBrush x:Key="FieldLine" Color="#8C949494" />
+    <SolidColorBrush x:Key="Scrim" Color="#B3171717" />
+    <SolidColorBrush x:Key="CardBase" Color="#99171717" />
 
     <!--
         Рамка карточки (Themes.Rim): волосяная кромка цвета текста, ярче
         сверху и гаснет вниз. Ни акцента, ни диагонали.
     -->
-    <!-- Тени под карточками у тёмной темы нет (Themes.Derive). -->
-    <x:Null x:Key="CardShadow" />
 
     <LinearGradientBrush x:Key="CardRim" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#26ECEEF2" Offset="0" />
-        <GradientStop Color="#0DECEEF2" Offset="1" />
+        <GradientStop Color="#26FFFFFF" Offset="0" />
+        <GradientStop Color="#0DFFFFFF" Offset="1" />
     </LinearGradientBrush>
+
+
+    <!--
+        Прототип (docs/design/screens/style.css). Те же ключи считает Themes.Derive.
+        Line — рамка карточки и разделители (белый 5 %); Chip — плашки и пункты;
+        Field* — поле ввода (акцент 5 % / 15 %); Accent* — выбранное (8 / 20 / 60 %);
+        Primary* — главная кнопка (акцент 35 → 18 %, рамка 40 %); Power* — кнопка обхода;
+        Ok* — «в порядке»; CardGlow — отсвет акцента в левом верхнем углу карточки.
+    -->
+    <SolidColorBrush x:Key="Divider" Color="#0DFFFFFF" />
+    <SolidColorBrush x:Key="Chip" Color="#0DD9D9D9" />
+    <SolidColorBrush x:Key="FieldFill" Color="#0D3D91FF" />
+    <SolidColorBrush x:Key="FieldEdge" Color="#263D91FF" />
+    <SolidColorBrush x:Key="AccentWash" Color="#143D91FF" />
+    <SolidColorBrush x:Key="AccentSeg" Color="#333D91FF" />
+    <SolidColorBrush x:Key="AccentEdge" Color="#993D91FF" />
+    <SolidColorBrush x:Key="PrimaryEdge" Color="#663D91FF" />
+    <LinearGradientBrush x:Key="PrimaryFill" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#593D91FF" Offset="0" />
+        <GradientStop Color="#2E3D91FF" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="PowerFill" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#403D91FF" Offset="0" />
+        <GradientStop Color="#40737373" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="PowerEdge" Color="#263D91FF" />
+    <SolidColorBrush x:Key="PowerOnEdge" Color="#593D91FF" />
+    <SolidColorBrush x:Key="Ok" Color="#FF3CCF7A" />
+    <SolidColorBrush x:Key="OkSoft" Color="#143CCF7A" />
+    <SolidColorBrush x:Key="OkLine" Color="#4D3CCF7A" />
+    <RadialGradientBrush x:Key="CardGlow" GradientOrigin="0,0" Center="0,0" RadiusX="1.2" RadiusY="1.4">
+        <GradientStop Color="#263D91FF" Offset="0" />
+        <GradientStop Color="#003D91FF" Offset="0.45" />
+    </RadialGradientBrush>
 
     <!-- Сияние фона окна: видно, только пока у темы нет своей картинки. -->
     <sys:Double x:Key="Decor">0.6</sys:Double>
@@ -124,9 +157,9 @@
         Шрифт назван явно. Segoe UI Variable — системный в Windows 11; в Windows 10
         его нет, и тогда берётся Segoe UI. Цифры — табличные (Typography на метриках).
     -->
-    <FontFamily x:Key="UiFont">Segoe UI Variable Text, Segoe UI</FontFamily>
+    <FontFamily x:Key="UiFont">/Zephyron;component/Assets/Fonts/#Onest, Segoe UI</FontFamily>
     <FontFamily x:Key="MonoFont">Cascadia Mono, Consolas</FontFamily>
-    <FontFamily x:Key="DisplayFont">Segoe UI Variable Display, Segoe UI</FontFamily>
+    <FontFamily x:Key="DisplayFont">/Zephyron;component/Assets/Fonts/#Onest, Segoe UI</FontFamily>
 
     <!--
         Фон окна для тем с картинкой (Themes.cs). У встроенных картинки нет:
@@ -135,7 +168,7 @@
     <SolidColorBrush x:Key="BackdropImage" Color="Transparent" />
     <sys:Double x:Key="BackdropDim">1</sys:Double>
     <SolidColorBrush x:Key="Chrome" Color="Transparent" />
-    <SolidColorBrush x:Key="RailFill" Color="#E614161A" />
+    <SolidColorBrush x:Key="RailFill" Color="#E61C1C1C" />
     <!-- Арт сбоку на «Главной» (Themes.cs): у встроенных тем картинки нет, колонка пуста. -->
     <SolidColorBrush x:Key="SideArt" Color="Transparent" />
     <ScaleTransform x:Key="UiScaleTransform" ScaleX="1" ScaleY="1" />

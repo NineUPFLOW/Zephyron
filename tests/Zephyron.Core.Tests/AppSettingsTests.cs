@@ -366,6 +366,19 @@ public sealed class AppSettingsTests : IDisposable
         Assert.Equal(90, read.TrayDensity);
     }
 
+    /// <summary>Простой вид окна по умолчанию; выбор «Продвинутый» переживает сохранение.</summary>
+    [Fact]
+    public void AdvancedUiIsOffByDefaultAndSurvivesRoundTrip()
+    {
+        File.WriteAllText(_path, "{ \"DnsServer\": \"8.8.8.8\" }");
+
+        var old = AppSettings.Load(_path);
+        Assert.False(old.AdvancedUi);
+
+        (old with { AdvancedUi = true }).Save(_path);
+        Assert.True(AppSettings.Load(_path).AdvancedUi);
+    }
+
     /// <summary>
     /// Прежнее умолчание 8.8.8.8 переводится на 8.8.4.4 (27.09): у многих
     /// операторов первый закрыт по DoH. Прочий выбор человека не трогается.

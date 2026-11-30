@@ -24,11 +24,20 @@ public sealed class SubscriptionTrustTests
         Assert.Empty(v.Reasons);
     }
 
+    [Fact]
+    public void Panel_separators_are_hidden_but_not_suspicious()
+    {
+        var v = SubscriptionTrust.Assess(Info([Server("⬇️ Обычный VPN ⬇️", "wiseKeys"), Server("DE", "de.vpn.net")], Now.AddDays(30), 100, 5), Now);
+        Assert.Equal(TrustLevel.Ok, v.Level);
+        Assert.Single(v.PseudoServers);
+    }
+
     [Theory]
     [InlineData("Истекла подписка", "de.vpn.net")]
     [InlineData("Продлите на сайте", "de.vpn.net")]
     [InlineData("Telegram @vpnbot", "de.vpn.net")]
     [InlineData("DE", "node.invalid")]
+    [InlineData("⬇️ Обычный VPN | Безлимит ⬇️", "wiseKeys")]
     public void Placeholder_servers_are_pseudo_and_not_usable(string tag, string host)
     {
         var s = Server(tag, host);

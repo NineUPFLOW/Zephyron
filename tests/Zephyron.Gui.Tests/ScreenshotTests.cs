@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -22,10 +22,10 @@ namespace Zephyron.Gui.Tests;
 public sealed class ScreenshotTests
 {
     private static readonly string[] Sections =
-        ["vpn", "status", "desync", "routes", "tgproxy", "check", "speed", "dns", "hosts", "watch", "doctor", "look", "more"];
+        ["vpn", "status", "desync", "routes", "tgproxy", "check", "dns", "hosts", "watch", "doctor", "look", "more"];
 
     /// <summary>Обычный размер окна и нижний предел — одним окном: закрытое гасит тестовое приложение.</summary>
-    private static readonly (int Width, int Height)[] Sizes = [(1160, 760), (880, 560)];
+    private static readonly (int Width, int Height)[] Sizes = [(1920, 1080), (1000, 760)];
 
     [Fact]
     public void Sections_are_rendered_to_png()
@@ -49,6 +49,7 @@ public sealed class ScreenshotTests
             };
 
             window.Show();
+            window.WindowState = WindowState.Normal;
 
             foreach (var (width, height) in Sizes)
             {
@@ -126,11 +127,15 @@ public sealed class ScreenshotTests
                 Save((FrameworkElement)window.Content, Path.Combine(folder, $"{width}x{height}-status-lower.png"));
             }
 
-            window.Width = 1160;
-            window.Height = 760;
             window.RestartOnboarding();
-            Pump(TimeSpan.FromMilliseconds(700));
-            Save((FrameworkElement)window.Content, Path.Combine(folder, "onboarding.png"));
+
+            foreach (var (width, height) in Sizes)
+            {
+                window.Width = width;
+                window.Height = height;
+                Pump(TimeSpan.FromMilliseconds(700));
+                Save((FrameworkElement)window.Content, Path.Combine(folder, $"{width}x{height}-onboarding.png"));
+            }
 
             // Окна-диалоги: у них своя разметка поверх тех же стилей.
             var dialogs = new (string Name, Func<Window> Make)[]
@@ -153,7 +158,6 @@ public sealed class ScreenshotTests
                     ArchiveSize = 1_000_000,
                     Notes = "# Что нового\n\n## Главная\n\n### Новое:\n\n**Неон.** Новое оформление.",
                 })),
-                ("log", () => new Views.LogWindow()),
             };
 
             // Меню значка в трее — своё окно без рамки.
@@ -179,6 +183,251 @@ public sealed class ScreenshotTests
                 dialog.Close();
             }
         }, TimeSpan.FromMinutes(6));
+    }
+
+    /// <summary>
+    /// Продвинутый режим: все разделы в двух размерах окна, шаги мастера и остальные окна-диалоги.
+    /// Режим включается в памяти и в config рядом с тестом — настройки владельца не затрагиваются.
+    /// </summary>
+    [Fact]
+    public void Advanced_mode_and_dialogs_are_rendered_to_png()
+    {
+        string? folder = Environment.GetEnvironmentVariable("ZEPHYRON_SHOTS");
+
+        if (string.IsNullOrEmpty(folder))
+            return;
+
+        Directory.CreateDirectory(folder);
+
+        Sta.Run(() =>
+        {
+            var window = new MainWindow
+            {
+                WindowStartupLocation = WindowStartupLocation.Manual,
+                Left = -20000,
+                Top = 0,
+                ShowActivated = false,
+                ShowInTaskbar = false,
+            };
+
+            window.Show();
+            window.WindowState = WindowState.Normal;
+            App.SetAdvanced(true);
+
+            foreach (var (width, height) in Sizes)
+            {
+                window.Width = width;
+                window.Height = height;
+                Pump(TimeSpan.FromMilliseconds(800));
+
+                foreach (string section in Sections)
+                {
+                    window.Open(section);
+                    Pump(TimeSpan.FromMilliseconds(700));
+                    SaveFull(window, Path.Combine(folder, $"adv-{width}x{height}-{section}.png"));
+                }
+            }
+
+            // Шаги мастера: Show(step) закрыт, поэтому зовём его так же, как «Дальше».
+            window.RestartOnboarding();
+            Pump(TimeSpan.FromMilliseconds(500));
+
+            var wizard = FindChild<Views.OnboardingView>(window);
+
+            if (wizard is not null)
+            {
+                var show = typeof(Views.OnboardingView).GetMethod("Show", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+
+                foreach (var (width, height) in Sizes)
+                {
+                    window.Width = width;
+                    window.Height = height;
+
+                    for (int step = 0; step <= 6; step++)
+                    {
+                        show.Invoke(wizard, [step]);
+                        Pump(TimeSpan.FromMilliseconds(600));
+                        Save((FrameworkElement)window.Content, Path.Combine(folder, $"onboarding-{width}x{height}-step{step}.png"));
+                    }
+                }
+            }
+
+            App.SetAdvanced(false);
+
+            string? themes = null;
+
+            for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+            {
+                if (Directory.Exists(Path.Combine(dir.FullName, "themes")) && File.Exists(Path.Combine(dir.FullName, "Zephyron.sln")))
+                {
+                    themes = Path.Combine(dir.FullName, "themes");
+                    break;
+                }
+            }
+
+            var picks = new[]
+            {
+                new Views.PickItem { Tag = "a", Name = "Германия, Франкфурт", Haystack = "германия", Mark = "DE", Ping = "42 мс", Spec = "VLESS · TCP · TLS" },
+                new Views.PickItem { Tag = "b", Name = "Нидерланды", Haystack = "нидерланды", Mark = "NL", Ping = "—", Spec = "Hysteria2" },
+            };
+
+            var dialogs = new List<(string Name, Func<Window> Make)>
+            {
+                ("server-picker", () => new Views.ServerPickerWindow(picks, _ => true)),
+                ("preset-picker", () => new Views.PresetPickerWindow()),
+                ("bug", () => new Views.BugWindow()),
+                ("confirm", () => ConfirmFactory("Сбросить настройки?", "Все настройки вернутся к начальным. Подписки сохранятся.", "Сбросить", "Отмена", true)),
+                ("confirm-plain", () => ConfirmFactory("Подтвердите", "Перезапустить обход, чтобы применить изменения?", "Да", "Нет", false)),
+                ("update-progress", () => new Views.UpdateProgressWindow("9.9.9", 1_000_000)),
+                ("update-apply", () => new Views.UpdateApplyWindow(new Views.ApplyOptions(1, Path.GetTempPath(), Path.GetTempPath(), "1.8.4", "9.9.9", "112 МБ через туннель", null))),
+                ("whats-new", () => new Views.WhatsNewWindow("1.8.4")),
+                ("routes-filters", () => new Views.RoutesFiltersWindow(null, Views.RouteOrderBy.Name, true)),
+                ("preset-name", () => new Views.PresetNameWindow("Новая настройка", "Назовите её.", "Сохранить", "Моя", "config")),
+                ("subscription-add-paste", () => new Views.SubscriptionAddWindow([], pasteOnOpen: false)),
+                ("target-picker", () => new Views.TargetPicker()),
+            };
+
+            if (themes is not null)
+                dialogs.Add(("theme-editor", () => new Views.ThemeEditorWindow(Zephyron.Core.Themes.ThemeLoader.Load("dark", themes).Theme!, editing: null)));
+
+            foreach (var (name, make) in dialogs)
+            {
+                try
+                {
+                    var dialog = make();
+                    dialog.WindowStartupLocation = WindowStartupLocation.Manual;
+                    dialog.Left = -20000;
+                    dialog.ShowActivated = false;
+                    dialog.Show();
+                    Pump(TimeSpan.FromMilliseconds(500));
+                    Save(Chrome(dialog), Path.Combine(folder, $"dialog2-{name}.png"), dialog.Background);
+                    dialog.Close();
+                }
+                catch (Exception ex)
+                {
+                    File.WriteAllText(Path.Combine(folder, $"dialog2-{name}-FAILED.txt"), ex.ToString());
+                }
+            }
+        }, TimeSpan.FromMinutes(8));
+    }
+
+    /// <summary>Матрица размеров окна: от нижнего предела до «весь экран» и узкое-высокое.</summary>
+    private static readonly (int Width, int Height)[] Matrix =
+        [(1000, 700), (1100, 760), (1280, 720), (1366, 768), (1600, 900), (1920, 1080), (1000, 1040)];
+
+    private static string? Pick(string name) =>
+        Environment.GetEnvironmentVariable("ZEPHYRON_MATRIX") is { Length: > 0 } only && !only.Split(',').Contains(name) ? null : Environment.GetEnvironmentVariable("ZEPHYRON_SHOTS");
+
+    private static MainWindow OffscreenWindow()
+    {
+        var window = new MainWindow
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            Left = -20000,
+            Top = 0,
+            ShowActivated = false,
+            ShowInTaskbar = false,
+        };
+
+        window.Show();
+        window.WindowState = WindowState.Normal;
+        return window;
+    }
+
+    /// <summary>
+    /// Все разделы на каждом размере матрицы, в простом и продвинутом режиме: окно целиком (<c>m-режим-размер-раздел</c>).
+    /// ZEPHYRON_MATRIX=simple,advanced,onboarding,dialogs выбирает части, ZEPHYRON_SECTIONS — разделы через запятую.
+    /// </summary>
+    [Fact]
+    public void Matrix_pages_are_rendered_to_png()
+    {
+        var folder = Pick("simple") ?? Pick("advanced");
+
+        if (string.IsNullOrEmpty(folder))
+            return;
+
+        Directory.CreateDirectory(folder);
+        var only = Environment.GetEnvironmentVariable("ZEPHYRON_SECTIONS")?.Split(',');
+
+        Sta.Run(() =>
+        {
+            var window = OffscreenWindow();
+
+            foreach (var mode in new[] { "simple", "advanced" }.Where(m => Pick(m) is not null))
+            {
+                App.SetAdvanced(mode == "advanced");
+
+                foreach (var (width, height) in Matrix)
+                {
+                    window.Width = width;
+                    window.Height = height;
+                    Pump(TimeSpan.FromMilliseconds(500));
+
+                    foreach (string section in Sections.Where(s => only is null || only.Contains(s)))
+                    {
+                        window.Open(section);
+                        Pump(TimeSpan.FromMilliseconds(450));
+                        Save((FrameworkElement)window.Content, Path.Combine(folder, $"m-{mode}-{width}x{height}-{section}.png"));
+                    }
+                }
+            }
+
+            App.SetAdvanced(false);
+        }, TimeSpan.FromMinutes(8));
+    }
+
+    /// <summary>Шаги первого знакомства на каждом размере матрицы.</summary>
+    [Fact]
+    public void Matrix_onboarding_is_rendered_to_png()
+    {
+        if (Pick("onboarding") is not { Length: > 0 } folder)
+            return;
+
+        Directory.CreateDirectory(folder);
+
+        Sta.Run(() =>
+        {
+            var window = OffscreenWindow();
+            window.RestartOnboarding();
+            Pump(TimeSpan.FromMilliseconds(500));
+
+            var wizard = FindChild<Views.OnboardingView>(window);
+
+            if (wizard is null)
+                return;
+
+            var show = typeof(Views.OnboardingView).GetMethod("Show", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+
+            foreach (var (width, height) in Matrix)
+            {
+                window.Width = width;
+                window.Height = height;
+
+                for (int step = 0; step <= 6; step++)
+                {
+                    show.Invoke(wizard, [step]);
+                    Pump(TimeSpan.FromMilliseconds(450));
+                    Save((FrameworkElement)window.Content, Path.Combine(folder, $"m-onb-{width}x{height}-step{step}.png"));
+                }
+            }
+        }, TimeSpan.FromMinutes(8));
+    }
+
+    private static Window ConfirmFactory(string title, string text, string yes, string no, bool danger) =>
+        (Window)typeof(Views.ConfirmDialog).GetConstructors(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)[0]
+            .Invoke([title, text, yes, no, danger, true]);
+
+    private static T? FindChild<T>(DependencyObject root) where T : DependencyObject
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+
+            if (child is T hit || (hit = FindChild<T>(child)!) is not null)
+                return hit;
+        }
+
+        return null;
     }
 
     private const string WarpFile = """

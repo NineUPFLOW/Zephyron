@@ -1,100 +1,56 @@
 <Window x:Class="Zephyron.Gui.Views.SubscriptionAddWindow"
-        Style="{StaticResource Dialog}"
+        Style="{StaticResource DialogWindow}"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:gui="clr-namespace:Zephyron.Gui"
-        Title="Добавить подписку" Width="560" SizeToContent="Height"
+        Title="Добавить подписку" Width="600" SizeToContent="Height"
         WindowStartupLocation="CenterOwner"
-        Background="{DynamicResource Backdrop}"
         ResizeMode="NoResize">
 
     <!--
-        Отдельным окном, а не карточкой на вкладке (владелец, 01.10: «сделаем
-        добавление подписки отдельным окном, где всё красиво скомпонуем, как
-        в Happ»). Сверху — откуда взять, ниже — что это и как назвать, внизу —
-        добавить. Ссылка и ключи — паролем: они равносильны паролю.
+        Окно «Добавить подписку» (#w-addsub прототипа): «Из буфера обмена» и «Из файла или QR-картинки…»
+        сверху, ниже — «Подписка (ссылка) | Ключи», название, ссылка или ключи, «Сразу использовать».
+        Ссылка и ключи — паролем: они равносильны паролю и нигде не показываются.
     -->
-    <StackPanel LayoutTransform="{DynamicResource UiScaleTransform}" Margin="28,24,28,24">
-        <TextBlock Text="Добавить подписку" Style="{StaticResource Title}" FontSize="20" />
+    <StackPanel LayoutTransform="{DynamicResource UiScaleTransform}" Margin="22">
+        <StackPanel Orientation="Horizontal">
+            <Button Style="{StaticResource SmallButton}" Content="Из буфера обмена" Click="OnFromClipboard"
+                    ToolTip="Ключи, ссылка подписки или картинка с QR-кодом, например снимок экрана по Win+Shift+S." />
+            <Button Style="{StaticResource SmallButton}" Content="Из файла или QR-картинки…" Click="OnFromFile"
+                    Margin="12,0,0,0" ToolTip="Файл .conf для WireGuard или AmneziaWG либо картинка с QR-кодом." />
+        </StackPanel>
 
-        <Grid Margin="0,18,0,0">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="10" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
+        <Border Style="{StaticResource SegmentBar}" Margin="0,14,0,0">
+            <StackPanel Orientation="Horizontal">
+                <RadioButton x:Name="KindSub" Style="{StaticResource Segment}" GroupName="AddKind" IsChecked="True"
+                             Content="Подписка (ссылка)" Checked="OnKind" />
+                <RadioButton x:Name="KindKeys" Style="{StaticResource Segment}" GroupName="AddKind"
+                             Content="Ключи" Checked="OnKind" Margin="0" />
+            </StackPanel>
+        </Border>
 
-            <Button Grid.Column="0" Style="{StaticResource Ghost}" Click="OnFromClipboard"
-                    ToolTip="Ключи, ссылка подписки или картинка с QR-кодом, например снимок экрана по Win+Shift+S.">
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                    <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE77F;" FontSize="15"
-                               VerticalAlignment="Center" Margin="0,0,8,0" />
-                    <TextBlock Text="Из буфера обмена" VerticalAlignment="Center" />
-                </StackPanel>
-            </Button>
-
-            <Button Grid.Column="2" Style="{StaticResource Ghost}" Click="OnFromFile"
-                    ToolTip="Файл .conf для WireGuard или AmneziaWG либо картинка с QR-кодом.">
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                    <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE8E5;" FontSize="15"
-                               VerticalAlignment="Center" Margin="0,0,8,0" />
-                    <TextBlock Text="Из файла на диске" VerticalAlignment="Center" />
-                </StackPanel>
-            </Button>
-        </Grid>
-
-        <TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" TextWrapping="Wrap"
-                   Text="Ссылка, ключи, картинка с QR-кодом или файл .conf: поля ниже заполнятся сами." />
-
-        <TextBlock Text="Тип" FontWeight="SemiBold" Margin="0,18,0,6" />
-        <ComboBox x:Name="KindBox" SelectedIndex="0" SelectionChanged="OnKind">
-            <ComboBoxItem Content="Подписка: ссылка от поставщика" />
-            <ComboBoxItem Content="Ключи: vless://, trojan://, socks5://, wireguard:// и другие" />
-        </ComboBox>
-
-        <StackPanel x:Name="SubscriptionFields">
-            <TextBlock Text="Название подписки" FontWeight="SemiBold" Margin="0,16,0,6" />
-            <TextBox x:Name="NameBox" gui:Hint.Text="Оставьте пустым, и название подберётся само" />
-
-            <TextBlock Text="Адрес подписки" FontWeight="SemiBold" Margin="0,16,0,6" />
-            <PasswordBox x:Name="UrlBox" gui:Hint.Text="https://… либо happ://, clash://, sn://"
+        <StackPanel x:Name="SubscriptionFields" Margin="0,12,0,0">
+            <TextBox x:Name="NameBox" gui:Hint.Text="Название — например, Мой VPN" />
+            <PasswordBox x:Name="UrlBox" Margin="0,8,0,0"
+                         gui:Hint.Text="https://… — ссылка из бота или сайта вашего VPN"
                          LostKeyboardFocus="OnUrlLeft" />
         </StackPanel>
 
-        <StackPanel x:Name="KeyFields" Visibility="Collapsed">
-            <TextBlock Text="Ключи" FontWeight="SemiBold" Margin="0,16,0,6" />
-            <PasswordBox x:Name="KeysBox" gui:Hint.Text="Один ключ или несколько подряд" />
-
+        <StackPanel x:Name="KeyFields" Margin="0,12,0,0" Visibility="Collapsed">
+            <PasswordBox x:Name="KeysBox" gui:Hint.Text="vless://… — один ключ или несколько подряд" />
             <TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" TextWrapping="Wrap"
                        Text="Попадут в папку «Отдельные ключи»; имя каждого берётся из самого ключа." />
         </StackPanel>
 
-        <Border Style="{StaticResource SettingsGroup}" Margin="0,18,0,0">
-            <Grid Margin="16,13">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+        <HeaderedContentControl Style="{StaticResource Row}" Header="Сразу использовать" Margin="0,14,0,0">
+            <ToggleButton x:Name="InPool" Style="{StaticResource Switch}" IsChecked="True"
+                          AutomationProperties.Name="Сразу использовать" />
+        </HeaderedContentControl>
 
-                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
-                    <TextBlock Text="Использовать сразу" />
-                    <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" TextWrapping="Wrap"
-                               Text="Серверы сразу войдут в общий выбор. Если выключить, подписка добавится приостановленной, включить её можно позже во вкладке." />
-                </StackPanel>
+        <TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" TextWrapping="Wrap"
+                   Text="Ссылка и ключи как пароль: после добавления они нигде не показываются." />
 
-                <TextBlock Grid.Column="1" x:Name="InPoolWord" Style="{StaticResource Caption}"
-                           VerticalAlignment="Center" Margin="0,0,10,0" Text="включено" />
-
-                <ToggleButton Grid.Column="2" x:Name="InPool" Style="{StaticResource Switch}" IsChecked="True"
-                              Click="OnInPool" VerticalAlignment="Center" />
-            </Grid>
-        </Border>
-
-        <TextBlock Style="{StaticResource Caption}" Margin="0,14,0,0" TextWrapping="Wrap"
-                   Text="Ссылка и ключи равносильны паролю: после добавления они нигде не показываются." />
-
-        <TextBlock x:Name="Found" Style="{StaticResource Caption}" Margin="0,10,0,0"
+        <TextBlock x:Name="Found" Style="{StaticResource Caption}" Margin="0,8,0,0"
                    TextWrapping="Wrap" Foreground="{DynamicResource Accent}" Visibility="Collapsed" />
 
         <!-- Ошибка: панель DangerSoft/DangerLine с треугольником; Text и Visibility пишет код у Problem. -->
@@ -113,9 +69,9 @@
             </Grid>
         </Border>
 
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,22,0,0">
-            <Button Style="{StaticResource Ghost}" Content="Не добавлять" IsCancel="True"
-                    Margin="0,0,8,0" Click="OnCancel" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+            <Button Style="{StaticResource Ghost}" Content="Отмена" IsCancel="True"
+                    Margin="0,0,12,0" Click="OnCancel" />
             <Button Style="{StaticResource Primary}" Content="Добавить" IsDefault="True"
                     Click="OnAdd" />
         </StackPanel>

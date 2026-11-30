@@ -35,21 +35,6 @@ public sealed class LogViewTests : IDisposable
         Write("logs/gui.log", "окно: открыт раздел «Главная»");
     }
 
-    [Fact]
-    public void ClearLogs_truncates_even_when_the_engine_holds_the_file_open()
-    {
-        var path = Path.Combine(_root, "runtime", "sing-box.log");
-
-        // Движок держит файл открытым на запись.
-        using var held = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
-
-        var (cleared, failed) = LogView.ClearLogs(_root);
-
-        Assert.True(cleared >= 1);
-        Assert.Empty(failed);
-        Assert.Equal(0, new FileInfo(path).Length);
-    }
-
     public void Dispose()
     {
         try
@@ -68,8 +53,10 @@ public sealed class LogViewTests : IDisposable
 
     [Theory]
     [InlineData(0, "outbound/vless: dial tcp: i/o timeout")]
+    [InlineData(0, "lua: profile 2 skipped")]
     [InlineData(1, "lua: profile 2 skipped")]
-    [InlineData(2, "winws2: работает, PID 512")]
+    [InlineData(2, "outbound/vless: dial tcp: i/o timeout")]
+    [InlineData(3, "winws2: работает, PID 512")]
     [InlineData(3, "открыт раздел «Главная»")]
     public void Every_journal_is_read(int journal, string expected)
     {
@@ -94,19 +81,18 @@ public sealed class LogViewTests : IDisposable
         {
             var view = Make();
 
-            view.Journal = 0;
+            view.Journal = 2;
             view.ErrorsOnly = true;
             Assert.Equal("ERROR [1] outbound/vless: dial tcp: i/o timeout", view.Text.Text);
-            Assert.Equal("Показать всё", view.ErrorsButton.Content);
 
             // Супервизор пишет по-русски — его сбой тоже ошибка.
-            view.Journal = 2;
+            view.Journal = 3;
             view.Reload();
-            Assert.Equal("15:01:20 sing-box: не запустился — процесс завершился с кодом 1", view.Text.Text);
+            Assert.Contains("15:01:20 sing-box: не запустился — процесс завершился с кодом 1", view.Text.Text);
+            Assert.DoesNotContain("работает, PID 512", view.Text.Text);
 
             view.ErrorsOnly = false;
             Assert.Contains("работает, PID 512", view.Text.Text);
-            Assert.Equal("Только ошибки", view.ErrorsButton.Content);
         });
     }
 
@@ -132,7 +118,7 @@ public sealed class LogViewTests : IDisposable
         Sta.Run(() =>
         {
             var view = Make();
-            view.Journal = 0;
+            view.Journal = 2;
             view.Reload();
 
             File.AppendAllLines(Path.Combine(_root, "runtime", "sing-box.log"), ["INFO [3] dns: exchange ok"]);

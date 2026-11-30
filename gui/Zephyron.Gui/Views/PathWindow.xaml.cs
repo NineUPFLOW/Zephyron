@@ -84,7 +84,7 @@ public partial class PathWindow : Window
         _pools = pools ?? [];
         _poolsOn = pools is not null;
 
-        Head.Text = $"Маршрут: {title}";
+        Head.Text = title;
         Picked = current;
         Pool = ServerPools.Find(_pools, pool)?.Id;
         _defaultLabel = defaultLabel;
@@ -100,19 +100,19 @@ public partial class PathWindow : Window
 
         if (_defaultLabel is { } fallback)
         {
-            Options.Children.Add(Card(PathPick.Default, $"По умолчанию — {fallback}",
-                "Своего правила нет: маршрут идёт, как задано заводскими правилами."));
+            Options.Children.Add(Card(PathPick.Default, "Как задумано",
+                $"Своего правила нет: идёт заводским путём — {fallback}."));
         }
 
-        Options.Children.Add(Card(PathPick.Direct, "Напрямую", "Напрямую и без десинка — как будто программы нет."));
+        Options.Children.Add(Card(PathPick.Direct, "Напрямую", "Без обхода, как будто программы нет."));
 
         Options.Children.Add(Card(PathPick.Desync, "Десинк", _desyncNote,
             Picked == PathPick.Desync && _canRecipe ? RecipeButton() : null));
 
         Options.Children.Add(Card(PathPick.Proxy, "Через VPN", ProxyNote(),
-            Picked == PathPick.Proxy && _poolsOn ? PoolList() : null));
+            Picked == PathPick.Proxy && _poolsOn && App.Advanced ? PoolList() : null));
 
-        Options.Children.Add(Card(PathPick.Off, "Отключено",
+        Options.Children.Add(Card(PathPick.Off, "Выключено",
             "Не действует ни этот маршрут, ни заводское правило для того же списка: имена решаются другими правилами."));
     }
 
@@ -126,12 +126,10 @@ public partial class PathWindow : Window
             ? "Через серверы подписок: лучший по замеру или выбранный во вкладке VPN."
             : "Общий пул — все серверы.";
 
-    private Button Card(PathPick pick, string head, string note, UIElement? inside = null)
+    private RadioButton Card(PathPick pick, string head, string note, UIElement? inside = null)
     {
-        bool chosen = Picked == pick;
-
         var text = new StackPanel();
-        text.Children.Add(new TextBlock { Text = head, FontWeight = FontWeights.SemiBold, FontSize = 15 });
+        text.Children.Add(new TextBlock { Text = head, FontWeight = FontWeights.SemiBold });
 
         var caption = new TextBlock { Text = note, Margin = new Thickness(0, 4, 0, 0), TextWrapping = TextWrapping.Wrap };
         caption.SetResourceReference(StyleProperty, "Caption");
@@ -140,33 +138,12 @@ public partial class PathWindow : Window
         if (inside is not null)
             text.Children.Add(inside);
 
-        var mark = new TextBlock
+        var button = new RadioButton { Content = text, GroupName = "path", IsChecked = Picked == pick };
+        button.SetResourceReference(StyleProperty, "Option");
+
+        // Вложенные «Рецепт…» и пулы гасят свой Click (Handled) — до этой кнопки он не доходит.
+        button.Click += (_, _) =>
         {
-            Text = chosen ? "" : string.Empty,
-            FontSize = 16,
-            VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(12, 2, 0, 0),
-        };
-        mark.SetResourceReference(TextBlock.FontFamilyProperty, "IconFont");
-        mark.SetResourceReference(TextBlock.ForegroundProperty, "Accent");
-
-        var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.Children.Add(text);
-        Grid.SetColumn(mark, 1);
-        grid.Children.Add(mark);
-
-        var button = new Button { Content = grid };
-        button.SetResourceReference(StyleProperty, "Choice");
-        System.Windows.Controls.Primitives.Selector.SetIsSelected(button, chosen);
-
-        button.Click += (_, e) =>
-        {
-            // Нажатие внутри раскрытого (пул, «Рецепт…») — их дело.
-            if (e.OriginalSource != button)
-                return;
-
             Picked = pick;
             Rebuild();
         };
@@ -200,7 +177,7 @@ public partial class PathWindow : Window
         {
             var note = pool.Servers.Count == 0
                 ? "Пусто: пока в пуле нет серверов, маршрут пойдёт через общий пул."
-                : $"{Servers(pool.Servers.Count)} · " + (pool.Preferred is { } pinned ? $"закреплён «{pinned}»" : "автоподбор");
+                : $"{Servers(pool.Servers.Count)} · " + (pool.Preferred is { } pinned ? $"закреплён «{pinned}»" : "сервер не выбран");
 
             list.Children.Add(PoolCard(pool.Id, pool.Name, note));
         }
@@ -220,10 +197,8 @@ public partial class PathWindow : Window
         return list;
     }
 
-    private Button PoolCard(string? id, string head, string note)
+    private RadioButton PoolCard(string? id, string head, string note)
     {
-        bool chosen = Pool == id;
-
         var text = new StackPanel();
         text.Children.Add(new TextBlock { Text = head, FontWeight = FontWeights.SemiBold });
 
@@ -231,9 +206,12 @@ public partial class PathWindow : Window
         caption.SetResourceReference(StyleProperty, "Caption");
         text.Children.Add(caption);
 
-        var button = new Button { Content = text, Padding = new Thickness(14, 9, 14, 9), Margin = new Thickness(0, 0, 0, 6) };
-        button.SetResourceReference(StyleProperty, "Choice");
-        System.Windows.Controls.Primitives.Selector.SetIsSelected(button, chosen);
+        var button = new RadioButton
+        {
+            Content = text, GroupName = "pool", IsChecked = Pool == id,
+            Padding = new Thickness(14, 9, 14, 9), Margin = new Thickness(0, 0, 0, 6),
+        };
+        button.SetResourceReference(StyleProperty, "Option");
 
         button.Click += (_, e) =>
         {
@@ -245,7 +223,6 @@ public partial class PathWindow : Window
 
         return button;
     }
-
     private static string Servers(int count) => (count % 10, count % 100) switch
     {
         (1, not 11) => $"{count} сервер",

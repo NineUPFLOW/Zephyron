@@ -60,60 +60,20 @@ public sealed class RouteOrderTests
     }
 
     [Fact]
-    public void By_method_groups_and_then_sorts_inside()
+    public void Own_routes_go_first_and_the_rest_keep_catalogue_order()
     {
-        // Порядок методов тот же, что в списке выбора у каждой строки:
-        // напрямую, десинк, через VPN. Внутри группы — по алфавиту,
-        // иначе там остаётся порядок каталога и искать не легче.
-        var order = RouteOrder.Apply(Rows, RouteOrderBy.Method);
+        var mine = new ServiceRow("Моя", [Part(0) with { Own = true }]);
+        var order = RouteOrder.Apply([Rows[0], mine, Rows[1]], RouteOrderBy.Own);
 
-        Assert.Equal(["Банан", "Апельсин", "Вишня", "Ябло"], order.Select(r => r.Name));
+        Assert.Equal(["Моя", "Ябло", "Апельсин"], order.Select(r => r.Name));
     }
 
     [Fact]
-    public void A_service_goes_by_its_prevailing_method()
+    public void The_filter_dialog_and_the_enum_agree()
     {
-        // У Discord пять частей, и одна выбивающаяся не должна уводить
-        // его из своей группы.
-        var mixed = Service("Смешанный", 1, 1, 1, 2);
-
-        Assert.Equal(1, RouteOrder.MethodOf(mixed));
-    }
-
-    [Fact]
-    public void A_tie_goes_to_the_more_intervening()
-    {
-        // Поровну — значит сервис настроен наполовину, и видеть его
-        // уместнее среди настроенных, чем среди нетронутых.
-        Assert.Equal(2, RouteOrder.MethodOf(Service("Пополам", 0, 2)));
-        Assert.Equal(1, RouteOrder.MethodOf(Service("Тоже", 0, 1)));
-    }
-
-    [Fact]
-    public void A_service_without_parts_does_not_throw()
-    {
-        // Пустых быть не должно, но раскладка — не то место, где стоит
-        // падать из-за этого.
-        Assert.Equal(0, RouteOrder.MethodOf(new ServiceRow("Пустой", [])));
-    }
-
-    [Fact]
-    public void The_method_is_named_the_same_way_everywhere()
-    {
-        // Те же слова, что в списке выбора у строки. Свои слова здесь
-        // заставляли бы вспоминать, какое из них что значит.
-        Assert.Equal("напрямую", RouteOrder.Name(0));
-        Assert.Equal("десинк", RouteOrder.Name(1));
-        Assert.Equal("через VPN", RouteOrder.Name(2));
-    }
-
-    [Fact]
-    public void The_dropdown_and_the_enum_agree()
-    {
-        // Выбор берётся по номеру пункта списка, и разойдись они —
-        // «по методу» раскладывало бы по алфавиту, молча.
+        // Tag пунктов окна «Фильтры» — номера перечисления.
         Assert.Equal(0, (int)RouteOrderBy.Catalog);
         Assert.Equal(1, (int)RouteOrderBy.Name);
-        Assert.Equal(2, (int)RouteOrderBy.Method);
+        Assert.Equal(2, (int)RouteOrderBy.Own);
     }
 }

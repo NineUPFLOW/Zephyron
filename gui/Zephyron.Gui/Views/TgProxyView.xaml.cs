@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using Zephyron.Core;
 using Zephyron.Proxy;
 using Zephyron.Supervisor;
@@ -18,28 +19,30 @@ namespace Zephyron.Gui.Views;
 /// </remarks>
 public partial class TgProxyView : UserControl
 {
+    private readonly ToggleButton Enabled;
+    private readonly ContentControl StatePill;
+
     public TgProxyView()
     {
         InitializeComponent();
+
+        // Правый край шапки: плашка и переключатель. Из кода — свойство-элемент Slots.Right в XAML не собирается.
+        Enabled = new ToggleButton { Style = (Style)FindResource("Switch") };
+        Enabled.Click += OnEnabled;
+        System.Windows.Automation.AutomationProperties.SetName(Enabled, "Прокси Telegram");
+        StatePill = new ContentControl { Style = (Style)FindResource("Pill"), Margin = new Thickness(0, 0, 12, 0) };
+        Slots.SetRight(MainCard, new StackPanel { Orientation = Orientation.Horizontal, Children = { StatePill, Enabled } });
+
         StatusLook.Attach(StatusBox, Status, StatusMark);
         Loaded += (_, _) => ShowState();
-
-        // Вкладку сменили — мерцание незачем: окно перерисовывалось бы ради невидимой точки.
-        Unloaded += (_, _) => Pulse(false);
     }
 
     private void ShowState()
     {
         var settings = AppSettings.Load(AppSettings.DefaultPath);
-        var port = settings.TelegramProxyPort.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
         Enabled.IsChecked = settings.TelegramProxy;
-
-        PortText.Text = port;
-        AddressText.Text = "127.0.0.1:" + port;
-        var link = Link();
-        LinkText.Text = link ?? "появится после первого включения";
-        LinkText.ToolTip = link;
+        PortText.Text = settings.TelegramProxyPort.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
         bool ready = settings.TelegramProxy && TgWsProxy.IsSecret(settings.TelegramProxySecret);
         ConnectButton.IsEnabled = ready;
@@ -50,23 +53,16 @@ public partial class TgProxyView : UserControl
 
         AutoTune.IsChecked = settings.TelegramProxyAuto;
         if (!_tuning)
-            TuneText.Text = TgProxyTune.Describe(TgProxyTune.Load());
+            ShowBridges();
 
         Always.IsChecked = settings.TelegramProxyAlways;
         Always.IsEnabled = settings.TelegramProxy;
-        AlwaysWord.Text = settings.TelegramProxyAlways ? "включено" : "не включено";
 
         DirectMain.IsChecked = settings.TelegramProxyDirect;
-        DirectMainWord.Text = settings.TelegramProxyDirect ? "включено" : "не включено";
         DirectOther.IsChecked = settings.TelegramProxyDirectOther;
-        DirectOtherWord.Text = settings.TelegramProxyDirectOther ? "включено" : "не включено";
-
-        _showingRoutes = true;
-        var timeout = TgWsProxy.CfTimeout(settings.TelegramProxyCfTimeout).ToString(System.Globalization.CultureInfo.InvariantCulture);
-        var items = CfTimeoutChoice.Items.OfType<ComboBoxItem>().ToList();
-        CfTimeoutChoice.SelectedItem = items.FirstOrDefault(i => i.Tag as string == timeout) ?? items[^1];
-        WorkerBox.Text = settings.TelegramProxyWorker ?? string.Empty;
-        _showingRoutes = false;
+        CfWait.Content = Seconds(TgWsProxy.CfTimeout(settings.TelegramProxyCfTimeout));
+        if (!WorkerBox.IsKeyboardFocused)
+            WorkerBox.Text = settings.TelegramProxyWorker ?? string.Empty;
 
         // Без десинка прокси молча не работает: его соединения к Telegram
         // и доменам за Cloudflare режет DPI (жалоба пользователя 11.10).
@@ -80,216 +76,83 @@ public partial class TgProxyView : UserControl
             : Visibility.Collapsed;
     }
 
+    private static string Seconds(int n) => n switch { 3 => "3 секунды", 5 => "5 секунд", _ => $"{n} секунд" };
+
+    /// <summary>«Работают N из M» и «Проверено …» — по итогу последней проверки мостов.</summary>
+    private void ShowBridges()
+    {
+        var tuning = TgProxyTune.Load();
+
+        BridgesText.Text = tuning is null ? "—" : $"{tuning.Bridges.Count} из {tuning.Tried}";
+        BridgesTime.Text = tuning is null ? "ещё не проверялось" : When(tuning.At.ToLocalTime());
+    }
+
+    private static string When(DateTimeOffset at) =>
+        (at.Date == DateTime.Today ? "сегодня" : at.ToString("dd.MM")) + " в " + at.ToString("HH:mm");
+
     private enum Tone { Good, Wait, Bad, Off }
 
-    /// <summary>
-    /// Что с прокси: плашка (<paramref name="Word"/>), строка под заголовком
-    /// (<paramref name="Line"/>) и плитка «Статус подключения» (<paramref name="Health"/>,
-    /// <paramref name="Note"/>).
-    /// </summary>
-    private sealed record Look(Tone Tone, string Word, string Line, string Health, string Note);
+    /// <summary>Что с прокси: слово на плашке и фраза под заголовком.</summary>
+    private sealed record Look(Tone Tone, string Word, string Line);
 
     /// <summary>Что с прокси сейчас — по настройке, наличию файла и состоянию надзора.</summary>
     /// <remarks>
     /// «Работает» — когда прокси слушает порт (так его проверяет и надзор,
-    /// <see cref="TgWsProxyService"/>), а не «трафик проходит», как в макете:
-    /// доходит ли Telegram, отсюда не видно.
+    /// <see cref="TgWsProxyService"/>): доходит ли Telegram, отсюда не видно.
     /// </remarks>
     private static Look Describe(AppSettings settings)
     {
-        string address = $"127.0.0.1:{settings.TelegramProxyPort}";
+        const string Works = "Telegram открывается без VPN: прокси работает на этом компьютере.";
 
         if (!File.Exists(TgWsProxy.Executable()))
-        {
-            return new Look(Tone.Bad, "Файл отсутствует", $"Прокси нет в поставке: {TgWsProxy.Executable()}.",
-                "Файла прокси нет", "Его нет в папке программы, переустановите её.");
-        }
+            return new Look(Tone.Bad, "нет файла", "Файла прокси нет в папке программы — переустановите её.");
 
         if (!settings.TelegramProxy)
-        {
-            return new Look(Tone.Off, "Выключен", "Включите прокси, и он запустится вместе с движками.",
-                "Выключен", "Включите прокси переключателем выше.");
-        }
+            return new Look(Tone.Off, "выключен", "Включите прокси, и Telegram откроется без VPN.");
 
         // Держит окно само (TgWsProxyKeeper) — движков нет, а «всегда» включено.
         if (settings.TelegramProxyAlways && TgWsProxyKeeper.Running)
-        {
-            return new Look(Tone.Good, "Работает", $"{address} — работает без движков, пока открыта программа.",
-                "Готов к соединениям", "Держит программа — и без движков, пока она открыта.");
-        }
+            return new Look(Tone.Good, "работает", Works);
 
         var state = SupervisorState.Load(SupervisorState.DefaultPath);
 
         if (state is null || !state.IsSupervisorAlive())
         {
-            if (settings.TelegramProxyAlways)
-            {
-                return new Look(Tone.Wait, "Запускается", "Включён без движков; программа поднимает его — подождите несколько секунд.",
-                    "Запускается", "Поднимает программа, без движков.");
-            }
-
-            return new Look(Tone.Off, "Ждёт движки", "Включён; поднимется вместе с движками — сейчас они остановлены.",
-                "Ждёт движки", "Поднимется вместе с ними.");
+            return settings.TelegramProxyAlways
+                ? new Look(Tone.Wait, "запускается", "Прокси запускается — подождите несколько секунд.")
+                : new Look(Tone.Off, "ждёт обход", "Прокси включён и заработает, когда включится обход.");
         }
 
         var service = state.Services.FirstOrDefault(s => s.Name == TgWsProxyService.ServiceName);
 
         if (service is null)
-        {
-            return new Look(Tone.Wait, "Требуется перезапуск", "Включён, но движки запущены ещё без него — перезапустите их.",
-                "Ждёт перезапуска движков", "Они запущены без прокси.");
-        }
-
-        string status = EngineHealth.Status(service);
-        string line = $"{address} — {status}.";
+            return new Look(Tone.Wait, "нужен перезапуск", "Прокси включён, но обход запущен без него — перезапустите обход.");
 
         return service.Health switch
         {
-            ServiceHealth.Healthy => new Look(Tone.Good, "Работает", line, "Готов к соединениям", "Запущен вместе с движками."),
-            ServiceHealth.Degraded => new Look(Tone.Wait, "Не откликается", line, "Не откликается", "Процесс жив, но порт не слушает."),
-            ServiceHealth.Stopped => new Look(Tone.Off, "Выключен", line, "Выключен", "Супервизор его не держит."),
-            _ => new Look(Tone.Bad, "Неисправен", line, "Неисправен", "Надзор не смог его поднять — причина в строке выше."),
+            ServiceHealth.Healthy => new Look(Tone.Good, "работает", Works),
+            ServiceHealth.Degraded => new Look(Tone.Wait, "не отвечает", "Прокси запущен, но не отвечает."),
+            ServiceHealth.Stopped => new Look(Tone.Off, "выключен", "Прокси остановлен."),
+            _ => new Look(Tone.Bad, "не работает", "Прокси не удалось запустить."),
         };
     }
 
-    /// <summary>Плашка, строка состояния и плитка — цветами темы, чтобы смена темы их перекрашивала.</summary>
+    /// <summary>Плашка (стиль по тону) и фраза состояния.</summary>
     private void ShowLook(Look look)
     {
-        string brush = look.Tone switch
+        StatePill.SetResourceReference(StyleProperty, look.Tone switch
         {
-            Tone.Good => "Success",
-            Tone.Wait => "Warn",
-            Tone.Bad => "Danger",
-            _ => "Muted",
-        };
-
-        PillBack.SetResourceReference(Border.BackgroundProperty, brush);
-        PillFrame.SetResourceReference(Border.BorderBrushProperty, brush);
-        PillGlyph.SetResourceReference(TextBlock.ForegroundProperty, brush);
-        PillWord.SetResourceReference(TextBlock.ForegroundProperty, brush);
-        // Знак состояния: форма (кольцо, диск, ромб, треугольник) + цвет — StateMark по Tag.
-        HealthDot.Tag = look.Tone switch
-        {
-            Tone.Good => "Running",
-            Tone.Wait => "Degraded",
-            Tone.Bad => "Failed",
-            _ => "Off",
-        };
-        HealthText.SetResourceReference(TextBlock.ForegroundProperty, brush);
-
-        PillGlyph.Text = look.Tone switch
-        {
-            Tone.Good => "",
-            Tone.Wait => "",
-            Tone.Bad => "",
-            _ => string.Empty,
-        };
-        PillGlyph.Visibility = PillGlyph.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        PillWord.Text = look.Word;
-
+            Tone.Good => "PillOk",
+            Tone.Wait => "PillWarn",
+            Tone.Bad => "PillBad",
+            _ => "Pill",
+        });
+        StatePill.Content = look.Word;
         StateText.Text = look.Line;
-        HealthText.Text = look.Health;
-        HealthNote.Text = look.Note;
-
-        // Мерцает живое — работает или ждёт; выключенный и сломанный стоят.
-        Pulse(look.Tone is Tone.Good or Tone.Wait);
-    }
-
-    private bool _pulsing;
-
-    /// <summary>
-    /// Точка статуса мерцает, как точка хода запуска на «Главной» (09.09):
-    /// прозрачность от 1 до 0,2 и обратно за 0,8 с.
-    /// </summary>
-    /// <remarks>
-    /// Уже мерцающую не перезапускаем: состояние перечитывается после каждого
-    /// щелчка, и мерцание дёргалось бы. 30 кадров — как у движения на «Главной».
-    /// </remarks>
-    private void Pulse(bool on)
-    {
-        on &= Motion.Enabled;
-
-        if (on == _pulsing)
-            return;
-
-        _pulsing = on;
-
-        if (!on)
-        {
-            HealthDot.BeginAnimation(OpacityProperty, null);
-            HealthDot.Opacity = 1;
-            return;
-        }
-
-        var blink = new System.Windows.Media.Animation.DoubleAnimation(1, 0.2, TimeSpan.FromSeconds(0.8))
-        {
-            AutoReverse = true,
-            RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever,
-        };
-
-        System.Windows.Media.Animation.Timeline.SetDesiredFrameRate(blink, 30);
-        HealthDot.BeginAnimation(OpacityProperty, blink);
-    }
-
-    /// <summary>Пояснение «Когда он нужен» — по кнопке шапки.</summary>
-    private void OnHow(object sender, RoutedEventArgs e)
-    {
-        bool open = HowCard.Visibility != Visibility.Visible;
-
-        HowCard.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-        HowButton.Content = open ? "Свернуть пояснение" : "Как это устроено?";
-    }
-
-    private bool? _narrow;
-
-    /// <summary>
-    /// Узкое окно (~1000 точек вместе с меню, страница ~680): плитки в одну
-    /// колонку, подключение и ручная настройка — одна под другой. Втроём
-    /// в ряд подписи плиток ломались бы на каждом слове.
-    /// </summary>
-    private void OnPageSize(object sender, SizeChangedEventArgs e)
-    {
-        bool narrow = e.NewSize.Width < 820;
-
-        if (narrow == _narrow)
-            return;
-
-        _narrow = narrow;
-
-        Tiles.Rows = narrow ? 0 : 1;
-        Tiles.Columns = narrow ? 1 : 0;
-        HealthTile.Margin = narrow ? new Thickness(0) : new Thickness(0, 0, 7, 0);
-        AddressTile.Margin = narrow ? new Thickness(0, 12, 0, 0) : new Thickness(7, 0, 7, 0);
-        TypeTile.Margin = narrow ? new Thickness(0, 12, 0, 0) : new Thickness(7, 0, 0, 0);
-
-        Grid.SetColumn(ManualCard, narrow ? 0 : 1);
-        Grid.SetRow(ManualCard, narrow ? 1 : 0);
-        Grid.SetColumnSpan(ConnectCard, narrow ? 2 : 1);
-        Grid.SetColumnSpan(ManualCard, narrow ? 2 : 1);
-        ConnectCard.Margin = narrow ? new Thickness(0) : new Thickness(0, 0, 7, 0);
-        ManualCard.Margin = narrow ? new Thickness(0, 12, 0, 0) : new Thickness(7, 0, 0, 0);
-    }
-
-    /// <summary>Ширина ряда, ниже которой «Пути» и «Текущие настройки» встают друг под друга.</summary>
-    private const double InfoSideBySide = 860;
-
-    /// <summary>
-    /// «Пути к Telegram» и «Текущие настройки» — рядом или столбиком; по ширине самого ряда,
-    /// а не окна (как раскладка карточек).
-    /// </summary>
-    private void OnInfoSize(object sender, SizeChangedEventArgs e)
-    {
-        bool side = InfoRow.ActualWidth >= InfoSideBySide;
-
-        Grid.SetColumnSpan(PathsCell, side ? 1 : 3);
-        Grid.SetRow(SettingsCell, side ? 0 : 1);
-        Grid.SetColumn(SettingsCell, side ? 2 : 0);
-        Grid.SetColumnSpan(SettingsCell, side ? 1 : 3);
-        SettingsCell.Margin = new Thickness(0, side ? 0 : 12, 0, 0);
     }
 
     /// <summary>
-    /// «Держать включённым без движков»: прокси переезжает из надзора движков
+    /// «Держать включённым»: прокси переезжает из надзора движков
     /// в само окно (<see cref="TgWsProxyKeeper"/>) или обратно.
     /// </summary>
     private void OnAlways(object sender, RoutedEventArgs e)
@@ -305,8 +168,8 @@ public partial class TgProxyView : UserControl
             EngineControl.SyncTelegramProxy();
 
             Status.Text = on
-                ? "Прокси будет работать и без движков, пока открыта программа; с движками он работает и после выхода из окна."
-                : "Прокси поднимается только вместе с движками.";
+                ? "Прокси будет работать и без обхода, пока открыта программа."
+                : "Прокси работает только вместе с обходом.";
         }
         catch (Exception ex)
         {
@@ -325,17 +188,17 @@ public partial class TgProxyView : UserControl
 
     private bool _tuning;
 
+    /// <summary>«Проверить сейчас»: замер прямого пути и доменов Cloudflare, лучшие встают первыми.</summary>
     private async void OnTune(object sender, RoutedEventArgs e)
     {
         _tuning = true;
         TuneButton.IsEnabled = false;
-        TuneText.Text = "Проверяю прямой путь и домены Cloudflare, это до минуты…";
+        BridgesTime.Text = "проверяю…";
 
         try
         {
             var tuning = await Task.Run(() => TgProxyTune.RunAsync(CancellationToken.None));
             TgProxyTune.Save(tuning);
-            TuneText.Text = TgProxyTune.Describe(tuning);
 
             // Прокси окна читает итог при запуске: перезапускаем, чтобы он подействовал.
             if (AppSettings.Load(AppSettings.DefaultPath).TelegramProxyAuto)
@@ -343,12 +206,13 @@ public partial class TgProxyView : UserControl
         }
         catch (Exception ex)
         {
-            TuneText.Text = "Подобрать не удалось: " + ex.GetBaseException().Message;
+            Status.Text = "Проверить мосты не удалось: " + ex.GetBaseException().Message;
         }
         finally
         {
             _tuning = false;
             TuneButton.IsEnabled = true;
+            ShowBridges();
         }
     }
 
@@ -358,9 +222,6 @@ public partial class TgProxyView : UserControl
         SaveRoutes(s => s with { TelegramProxyAuto = on },
             on ? "Мосты подбираются перед каждым запуском прокси." : "Мосты — по ручным путям.");
     }
-
-    /// <summary>Выбор показывается, а не делается — события выбора тогда не в счёт.</summary>
-    private bool _showingRoutes;
 
     private void OnDirectMain(object sender, RoutedEventArgs e)
     {
@@ -376,18 +237,22 @@ public partial class TgProxyView : UserControl
             on ? "DC1, DC3 и DC5: напрямую, в пробном режиме." : "DC1, DC3 и DC5: через Cloudflare.");
     }
 
-    private void OnCfTimeout(object sender, SelectionChangedEventArgs e)
+    private void OnCfWait(object sender, RoutedEventArgs e)
     {
-        if (_showingRoutes || CfTimeoutChoice.SelectedItem is not ComboBoxItem { Tag: string tag }
-            || !int.TryParse(tag, out var seconds))
+        var menu = new ContextMenu { PlacementTarget = CfWait, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+
+        foreach (var seconds in new[] { 3, 5, 10 })
         {
-            return;
+            var item = new MenuItem { Header = Seconds(seconds) };
+            item.Click += (_, _) =>
+            {
+                if (TgWsProxy.CfTimeout(AppSettings.Load(AppSettings.DefaultPath).TelegramProxyCfTimeout) != seconds)
+                    SaveRoutes(s => s with { TelegramProxyCfTimeout = seconds }, $"Домен Cloudflare прокси ждёт {seconds} с.");
+            };
+            menu.Items.Add(item);
         }
 
-        if (TgWsProxy.CfTimeout(AppSettings.Load(AppSettings.DefaultPath).TelegramProxyCfTimeout) == seconds)
-            return;
-
-        SaveRoutes(s => s with { TelegramProxyCfTimeout = seconds }, $"Домен Cloudflare прокси ждёт {seconds} с.");
+        menu.IsOpen = true;
     }
 
     private void OnWorker(object sender, RoutedEventArgs e)
@@ -397,14 +262,14 @@ public partial class TgProxyView : UserControl
 
         if (text.Length > 0 && host is null)
         {
-            Status.Text = "Это не адрес воркера: нужен вид name.user.workers.dev.";
+            Status.Text = "Это не адрес моста: нужен вид имя.пользователь.workers.dev.";
             WorkerBox.Focus();
             return;
         }
 
         WorkerBox.Text = host ?? string.Empty;
         SaveRoutes(s => s with { TelegramProxyWorker = host },
-            host is null ? "Без своего воркера: только общие домены." : $"Воркер {host} — раньше общих доменов.");
+            host is null ? "Без своего моста: только общие домены." : $"Мост {host} — раньше общих доменов.");
     }
 
     private void OnWorkerClear(object sender, RoutedEventArgs e)
@@ -414,7 +279,7 @@ public partial class TgProxyView : UserControl
     }
 
     private void OnWorkerCode(object sender, RoutedEventArgs e) =>
-        Copy(TgWsProxy.WorkerScript, "Код воркера скопирован: вставьте его в редактор воркера Cloudflare.");
+        Copy(TgWsProxy.WorkerScript, "Код моста скопирован: вставьте его в Cloudflare Workers.");
 
     /// <summary>
     /// Пишет пути и применяет их: прокси окна перезапускается сразу, прокси
@@ -444,7 +309,7 @@ public partial class TgProxyView : UserControl
 
             Status.Text = done + (byWindow
                 ? " Прокси перезапущен."
-                : byEngines ? " Заработает после перезапуска движков." : string.Empty);
+                : byEngines ? " Заработает после перезапуска обхода." : string.Empty);
 
             if (byEngines)
                 (Window.GetWindow(this) as MainWindow)?.OfferRestart("Прокси Telegram — пути");
@@ -465,14 +330,13 @@ public partial class TgProxyView : UserControl
         {
             TgWsProxy.Switch(AppSettings.Load(AppSettings.DefaultPath), on).Save(AppSettings.DefaultPath);
 
-            // Прокси без движков держит окно — включается и гасится сразу.
-            EngineControl.SyncTelegramProxy();
+            // Применяется сразу: с работающими движками — их перезапуском.
+            _ = EngineControl.ApplyTelegramProxyAsync("выключатель на вкладке TG Proxy");
 
             Status.Text = on
-                ? "Прокси включён: запустится после перезапуска движков. Потом нажмите «Подключить Telegram»."
+                ? "Прокси включён. Когда он заработает, нажмите «Подключить в Telegram»."
                 : "Прокси выключен. Отключите его и в Telegram («Тип подключения» → «Без прокси»), иначе Telegram не подключится.";
 
-            (Window.GetWindow(this) as MainWindow)?.OfferRestart(on ? "Прокси Telegram включён" : "Прокси Telegram выключен");
         }
         catch (Exception ex)
         {
@@ -520,12 +384,8 @@ public partial class TgProxyView : UserControl
     private void OnCopy(object sender, RoutedEventArgs e)
     {
         if (Link() is { } link)
-            Copy(link, "Ссылка скопирована.");
+            Copy(link, "Ссылка скопирована — вставьте её в Telegram.");
     }
-
-    private void OnCopyServer(object sender, RoutedEventArgs e) => Copy("127.0.0.1", "Адрес сервера скопирован.");
-
-    private void OnCopyPort(object sender, RoutedEventArgs e) => Copy(PortText.Text, "Порт скопирован.");
 
     private void Copy(string text, string done)
     {

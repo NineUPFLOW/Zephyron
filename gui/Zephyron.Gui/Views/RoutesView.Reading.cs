@@ -1,3 +1,4 @@
+using System.Windows;
 using Zephyron.Core;
 using Zephyron.Core.Rules;
 using Zephyron.Core.Services;
@@ -146,6 +147,14 @@ public partial class RoutesView
     }
 
     private void Reload() => _ = ReloadAsync();
+
+    /// <summary>Маршрут изменён: предложение перезапуска и счёт «N маршрутов» в меню.</summary>
+    private void RouteChanged(string what)
+    {
+        this.Offer(what);
+        (Window.GetWindow(this) as MainWindow ?? Application.Current?.Windows.OfType<MainWindow>().FirstOrDefault())
+            ?.RefreshRouteCount();
+    }
 
     private async Task ReloadAsync()
     {

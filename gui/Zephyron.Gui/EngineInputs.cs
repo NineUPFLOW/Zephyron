@@ -36,7 +36,7 @@ internal static class EngineInputs
         "LearnRobloxServers", "LearnArcRaidersServers", "RouteFolders", "RouteOrder", "MadeFolders",
         "FolderLabels", "PreferredServer", "AutoPickExit", "ServerMemoryDays",
         "MeasureOnStart", "Theme", "ThemeBackgroundShown", "ThemeBlur", "ThemeDimSteps", "TrayBlur",
-        "TrayDensity", "UiFont", "UiScale", "CheckForUpdates", "DismissedUpdate", "OnboardingDone",
+        "TrayDensity", "UiFont", "UiScale", "AdvancedUi", "CheckForUpdates", "DismissedUpdate", "OnboardingDone",
         "SupportCardHidden", "Animations", "HomeFullWidth", "Effects", "HideOwnAddress", "LoadFailed",
         "VerifyTrafficReset", "GameFilterReset", "TelegramProxyAutoReset", "ProgramRulesRemoved",
         "RemovedProgramRules", "LastRunVersion",

@@ -7,56 +7,26 @@ using Zephyron.Proxy;
 namespace Zephyron.Gui.Views;
 
 /// <summary>
-/// Маршруты файлом на вкладке: сохранить, загрузить, противоречия.
+/// Маршруты файлом и противоречия. Кнопки — в окне «Параметры» (RoutesSettingsWindow), решения — в <see cref="RulesShare"/>.
 /// </summary>
 /// <remarks>
-/// <para>
-/// До 30.09 здесь была книга маршрутов — свой формат «имя: маршрут»,
-/// собиравшийся из правил при сохранении и переводившийся обратно при
-/// загрузке. Маршрутами книга не управляла, а перевод отстал: правила
-/// для программ при сохранении пропадали, свои списки при загрузке
-/// указывали на несуществующий файл. Владелец: делиться самим файлом
-/// правил — это одно и то же. Решения — в <see cref="RulesShare"/>,
-/// здесь только диалоги.
-/// </para>
+/// Делиться самим файлом правил (rules.user.yaml) — решение владельца 30.09: прежняя «книга» переводила
+/// правила туда и обратно и отставала от правил для программ и своих списков.
 /// </remarks>
 public partial class RoutesView
 {
     /// <summary>Сколько строк каждого вида перечислять в вопросе — дальше «и ещё N».</summary>
     private const int ListedInQuestion = 6;
 
-    /// <remarks>Правила, пины и противоречия прочитаны в фоне (<see cref="RoutesData"/>).</remarks>
+    /// <remarks>Противоречия прочитаны в фоне (<see cref="RoutesData"/>); блок виден только опытным и только когда они есть.</remarks>
     private void ShowShare(RoutesData data)
     {
-        try
-        {
-            var rules = data.Rules.Entries;
-            var pins = data.Pins;
-
-            var tip = $"Записать ваши маршруты ({rules.Count}) в файл, чтобы отдать другому человеку. "
-                + "Ссылок подписок и ключей в нём нет.";
-
-            if (RulesShare.OnOwnLists(rules) is > 0 and var own)
-                tip += $" Правил на свои списки: {own} — их домены в файл не входят.";
-
-            if (pins.Count > 0)
-                tip += $" Пины ({pins.Count}) остаются на этой машине.";
-
-            ExportButton.ToolTip = tip;
-
-            var clashes = data.Clashes;
-
-            Clashes.ItemsSource = clashes;
-            ClashesBox.Visibility = clashes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        }
-        catch (Exception ex)
-        {
-            ExportButton.ToolTip = "Не удалось прочитать маршруты: " + ex.GetBaseException().Message;
-            ClashesBox.Visibility = Visibility.Collapsed;
-        }
+        Clashes.ItemsSource = data.Clashes;
+        ClashesBox.Visibility = data.Clashes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void OnSaveRoutes(object sender, RoutedEventArgs e)
+    /// <summary>«Выгрузить в файл»: .zyroutes со своими списками, .yaml или список адресов .txt.</summary>
+    internal void SaveRoutes()
     {
         var source = UserRulesFile.DefaultPath;
 
@@ -72,11 +42,17 @@ public partial class RoutesView
             RestoreDirectory = true,
             Title = "Куда сохранить маршруты",
             FileName = "zephyron-routes" + RouteBundle.Extension,
-            Filter = "Маршруты со своими списками (*.zyroutes)|*.zyroutes|Только правила (*.yaml)|*.yaml|Все файлы|*.*",
+            Filter = "Маршруты со своими списками (*.zyroutes)|*.zyroutes|Только правила (*.yaml)|*.yaml|Список адресов (*.txt)|*.txt|Все файлы|*.*",
         };
 
         if (dialog.ShowDialog() != true)
             return;
+
+        if (dialog.FileName.EndsWith(".txt", StringComparison.OrdinalIgnoreCase))
+        {
+            ExportTxt(dialog.FileName);
+            return;
+        }
 
         try
         {
@@ -99,31 +75,29 @@ public partial class RoutesView
     }
 
     /// <summary>
-    /// Загружает чужие маршруты — со спросом и перечнем того, что изменится.
+    /// «Загрузить из файла»: чужие маршруты — со спросом и перечнем того, что изменится; список сайтов .txt — в окно добавления.
     /// </summary>
     /// <remarks>
-    /// <para>
-    /// Спрашивает, потому что загрузка заменяет работу месяцев: у владельца
-    /// сотня правил, подобранных по одному. Молчаливая замена такого — худшее,
-    /// что можно сделать с чужим трудом. Прежде вопрос говорил только
-    /// «будут заменены целиком»; теперь — что именно уйдёт и что сменится.
-    /// </para>
-    /// <para>
-    /// Прежний файл перед заменой копируется в runtime: передумал — вернул.
-    /// </para>
+    /// Спрашивает, потому что загрузка заменяет работу месяцев. Прежний файл перед заменой копируется в runtime.
     /// </remarks>
-    private void OnLoadRoutes(object sender, RoutedEventArgs e)
+    internal void LoadRoutes()
     {
         var dialog = new OpenFileDialog
         {
             // Иначе диалог меняет рабочую папку, и config/, runtime/, engines/ ищутся не там.
             RestoreDirectory = true,
             Title = "Откуда загрузить маршруты",
-            Filter = "Маршруты Zephyron (*.zyroutes;*.yaml)|*.zyroutes;*.yaml|Все файлы|*.*",
+            Filter = "Маршруты Zephyron (*.zyroutes;*.yaml)|*.zyroutes;*.yaml|Список сайтов (*.txt)|*.txt|Все файлы|*.*",
         };
 
         if (dialog.ShowDialog() != true)
             return;
+
+        if (dialog.FileName.EndsWith(".txt", StringComparison.OrdinalIgnoreCase))
+        {
+            ImportTxt(dialog.FileName);
+            return;
+        }
 
         IReadOnlyList<UserRuleEntry> incoming;
 
@@ -206,7 +180,7 @@ public partial class RoutesView
                 + (created + kept > 0 ? $" Списков заведено: {created}" + (kept > 0 ? $", оставлено ваших с тем же названием: {kept}." : ".") : string.Empty)
                 + (backup is null ? string.Empty : $" Прежние — в {backup}.");
 
-            this.Offer("Маршруты загружены");
+            RouteChanged("Маршруты загружены");
 
             Reload();
         }
@@ -216,40 +190,18 @@ public partial class RoutesView
         }
     }
 
-    private void OnTxtMenu(object sender, RoutedEventArgs e)
+    private void ImportTxt(string path)
     {
-        var import = new System.Windows.Controls.MenuItem { Header = "Импорт из .txt…" };
-        var export = new System.Windows.Controls.MenuItem { Header = "Экспорт в .txt…" };
-        import.Click += (_, _) => ImportTxt();
-        export.Click += (_, _) => ExportTxt();
-
-        var menu = new System.Windows.Controls.ContextMenu
-        {
-            PlacementTarget = (UIElement)sender,
-            Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
-        };
-        menu.Items.Add(import);
-        menu.Items.Add(export);
-        menu.IsOpen = true;
-    }
-
-    private void ImportTxt()
-    {
-        var dialog = new OpenFileDialog { RestoreDirectory = true, Title = "Список доменов", Filter = "Текст (*.txt)|*.txt|Все файлы|*.*" };
-
-        if (dialog.ShowDialog() != true)
-            return;
-
         try
         {
             // Список — килобайты; больше — не тот файл, и читать его в память незачем.
-            if (new FileInfo(dialog.FileName).Length > 1_000_000)
+            if (new FileInfo(path).Length > 1_000_000)
             {
                 Status.Text = "Файл слишком большой для списка.";
                 return;
             }
 
-            AddList(File.ReadAllText(dialog.FileName));
+            AddList(File.ReadAllText(path));
         }
         catch (Exception ex)
         {
@@ -257,7 +209,7 @@ public partial class RoutesView
         }
     }
 
-    private void ExportTxt()
+    private void ExportTxt(string path)
     {
         try
         {
@@ -269,24 +221,12 @@ public partial class RoutesView
                 return;
             }
 
-            var dialog = new SaveFileDialog
-            {
-                // Иначе диалог меняет рабочую папку, и config/, runtime/, engines/ ищутся не там.
-                RestoreDirectory = true,
-                Title = "Куда сохранить список",
-                FileName = "zephyron-domains.txt",
-                Filter = "Текст (*.txt)|*.txt|Все файлы|*.*",
-            };
-
-            if (dialog.ShowDialog() != true)
-                return;
-
             // Без BOM: списки читают и сторонние утилиты.
-            Zephyron.Core.AtomicFile.WriteAllText(dialog.FileName,
+            Zephyron.Core.AtomicFile.WriteAllText(path,
                 string.Join(Environment.NewLine, lines) + Environment.NewLine,
                 new System.Text.UTF8Encoding(false));
 
-            Status.Text = $"Сохранено: {lines.Count} строк в {dialog.FileName}.";
+            Status.Text = $"Сохранено: {lines.Count} строк в {path}.";
         }
         catch (Exception ex)
         {

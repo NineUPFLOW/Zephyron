@@ -31,7 +31,7 @@ public sealed record ThemeDraft
 
     public double Blur { get; init; } = 24;
 
-    /// <summary>Картинка на «Главной», уложенная руками (<see cref="ThemeBackground.HomeX"/>); <c>null</c> — как прежде.</summary>
+    /// <summary>Картинка на «Обзоре», уложенная руками (<see cref="ThemeBackground.HomeX"/>); <c>null</c> — как прежде.</summary>
     public double? HomeX { get; init; }
 
     public double? HomeY { get; init; }

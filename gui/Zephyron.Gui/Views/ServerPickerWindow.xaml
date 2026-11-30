@@ -1,0 +1,98 @@
+<Window x:Class="Zephyron.Gui.Views.ServerPickerWindow"
+        Style="{StaticResource DialogWindow}"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:gui="clr-namespace:Zephyron.Gui"
+        xmlns:views="clr-namespace:Zephyron.Gui.Views"
+        Title="Сервер для VPN" Width="600" Height="680"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize">
+
+    <!--
+        «Сервер для VPN» (#w-server прототипа): поиск и список всех серверов с задержкой.
+        Щелчок по строке выбирает сервер (тем же кодом, что «Выбрать» в подписке), звёздочка кладёт
+        сервер в «Быструю смену» или убирает. Все серверы бывают сотнями — список виртуализуется.
+    -->
+    <Window.Resources>
+        <ResourceDictionary>
+        </ResourceDictionary>
+    </Window.Resources>
+
+    <Grid LayoutTransform="{DynamicResource UiScaleTransform}" Margin="22,16,12,18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <TextBox x:Name="Search" Margin="0,0,10,0" gui:Hint.Text="найти сервер или страну"
+                 AutomationProperties.Name="Найти сервер или страну" TextChanged="OnSearch" />
+
+        <ItemsControl x:Name="List" Grid.Row="1" Margin="0,12,0,0" Focusable="False"
+                      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel"
+                      ScrollViewer.CanContentScroll="True">
+            <ItemsControl.Template>
+                <ControlTemplate TargetType="ItemsControl">
+                    <ScrollViewer Style="{StaticResource PageScroll}" Padding="0,0,10,0" CanContentScroll="True" Focusable="False">
+                        <ItemsPresenter />
+                    </ScrollViewer>
+                </ControlTemplate>
+            </ItemsControl.Template>
+
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <VirtualizingStackPanel />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+
+            <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type views:PickItem}">
+                    <Grid Margin="0,0,0,6" Height="44">
+                        <Button Style="{StaticResource RowButton}" Padding="12,0,44,0" Click="OnPick"
+                                AutomationProperties.Name="{Binding Name}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <Grid Width="24" Margin="0,0,12,0" VerticalAlignment="Center">
+                                    <Border CornerRadius="{StaticResource RSm}" ClipToBounds="True" Visibility="{Binding FlagShown}">
+                                        <Image Source="{Binding Flag}" Width="24" Height="16" Stretch="UniformToFill"
+                                               RenderOptions.BitmapScalingMode="HighQuality" />
+                                    </Border>
+                                    <TextBlock Text="{Binding Mark}" FontSize="11" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource Muted}" HorizontalAlignment="Center"
+                                               Visibility="{Binding MarkShown}" />
+                                </Grid>
+
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Name}" FontSize="14" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Spec}" Style="{StaticResource Caption}" FontSize="11"
+                                               Foreground="{DynamicResource Faint}" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="12,0,0,0"
+                                            VerticalAlignment="Center" ToolTip="{Binding PingTip}">
+                                    <Ellipse Width="8" Height="8" Fill="{Binding PingBrush}" Margin="0,0,7,0"
+                                             VerticalAlignment="Center" Visibility="{Binding PingDotShown}" />
+                                    <TextBlock Text="{Binding Ping}" FontSize="13" Foreground="{Binding PingBrush}"
+                                               VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+
+                        <!-- Рядом, а не внутри кнопки-строки: кнопка в кнопке не получает ни щелчка, ни фокуса. -->
+                        <Button Style="{StaticResource StarButton}" HorizontalAlignment="Right" Margin="0,0,10,0"
+                                Content="{Binding StarText}" Foreground="{Binding StarBrush}"
+                                Visibility="{Binding StarShown}" Click="OnStar"
+                                ToolTip="В быструю смену" AutomationProperties.Name="В быструю смену" />
+                    </Grid>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <TextBlock x:Name="Empty" Grid.Row="1" Style="{StaticResource Caption}" Margin="0,22,0,0"
+                   Text="Ничего не нашлось." Visibility="Collapsed" />
+    </Grid>
+</Window>

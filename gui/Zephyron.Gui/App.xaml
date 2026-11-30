@@ -11,9 +11,18 @@
                     стилей: цветам токены не нужны, а стилям нужны оба.
                 -->
                 <ResourceDictionary Source="Theme/Tokens.xaml" />
+                <ResourceDictionary Source="Theme/Icons.xaml" />
                 <ResourceDictionary Source="Theme/Palette.xaml" />
                 <ResourceDictionary Source="Theme/Controls.xaml" />
             </ResourceDictionary.MergedDictionaries>
+
+            <!--
+                «Простой / Продвинутый» (AppSettings.AdvancedUi): служебные элементы берут
+                Visibility="{DynamicResource AdvVisible}". Ключ — здесь, на верхнем уровне,
+                а не в словаре темы: смена темы подменяет словарь палитры целиком, и ключ
+                из него пропал бы. Значение при запуске выставляет App.SetAdvanced.
+            -->
+            <Visibility x:Key="AdvVisible">Collapsed</Visibility>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

@@ -1422,6 +1422,8 @@ public partial class AutoPickWindow : Window
 
         if (written > 0)
         {
+            (Owner as MainWindow)?.RefreshRouteCount();
+
             try
             {
                 await ApplyEnginesAsync(check: true);
@@ -1429,6 +1431,7 @@ public partial class AutoPickWindow : Window
             catch (Exception ex)
             {
                 Say("Записано, но движки не перезапустились: " + ex.GetBaseException().Message, "Danger");
+                (Owner as MainWindow)?.OfferRestart("Маршруты записаны автоподбором");
             }
         }
     }

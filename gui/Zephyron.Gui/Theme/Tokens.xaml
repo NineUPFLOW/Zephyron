@@ -29,40 +29,30 @@
          разбор шаблона, как раньше дробная толщина (см. Stroke). -->
     <!-- С 0.18 скругления вдвое мельче: 4/6/8 — мера Windows 11. Крупные
          радиусы при плотном окне превращали каждую строку в «таблетку». -->
-    <CornerRadius x:Key="RSm">4</CornerRadius>
-    <CornerRadius x:Key="RMd">6</CornerRadius>
-    <CornerRadius x:Key="RLg">8</CornerRadius>
-    <CornerRadius x:Key="RXL">12</CornerRadius>
-    <!-- С 0.16 «таблетка» — не овал, а метка с малым скруглением:
-         овальные плашки владелец 22.10 назвал «бредом». -->
-    <CornerRadius x:Key="RPill">2</CornerRadius>
+    <CornerRadius x:Key="RSm">6</CornerRadius>
+    <CornerRadius x:Key="RMd">8</CornerRadius>
+    <CornerRadius x:Key="RLg">10</CornerRadius>
+    <CornerRadius x:Key="RXL">15</CornerRadius>
+    <!-- Вариант выбора (.opt) и меню (.menu) в прототипе — 12. -->
+    <CornerRadius x:Key="ROpt">12</CornerRadius>
 
-    <!-- Шаг отступов: 4 → 32. Рядом стоящие значения берутся из одной шкалы,
-         чтобы у соседних карточек и строк был один ритм. -->
-    <sys:Double x:Key="S1">4</sys:Double>
-    <sys:Double x:Key="S2">8</sys:Double>
-    <sys:Double x:Key="S3">12</sys:Double>
-    <sys:Double x:Key="S4">16</sys:Double>
-    <sys:Double x:Key="S5">24</sys:Double>
-    <sys:Double x:Key="S6">32</sys:Double>
-
-    <!-- Размеры оболочки окна: предел ширины содержимого «Главной»
-         и знак программы в командной полосе. -->
-    <sys:Double x:Key="ContentMax">1120</sys:Double>
+    <!-- Знак программы в заголовке окна. -->
     <sys:Double x:Key="MarkSize">22</sys:Double>
 
     <!-- Высоты: элемент управления (кнопки, поля, списки), мелкая строка
          (таблицы, пункты меню; для касания не ниже 24) и командная полоса. -->
-    <sys:Double x:Key="HControl">32</sys:Double>
-    <sys:Double x:Key="HControlSm">28</sys:Double>
-    <sys:Double x:Key="NavHeight">52</sys:Double>
+    <sys:Double x:Key="HControl">38</sys:Double>
+    <sys:Double x:Key="HControlSm">30</sys:Double>
+    <sys:Double x:Key="NavHeight">50</sys:Double>
+    <!-- Прототип: шапка карточки 49, шапка диалога 46, пункт меню 310×50. -->
+    <sys:Double x:Key="HCardHead">49</sys:Double>
+    <sys:Double x:Key="HDialogHead">46</sys:Double>
+    <sys:Double x:Key="WNavItem">310</sys:Double>
 
     <!-- Поля страницы раздела. Плотнее прежних: окно рассчитано на 880 точек. -->
-    <Thickness x:Key="PagePad">24,20,24,24</Thickness>
-    <Thickness x:Key="CardPad">16,14,16,14</Thickness>
+    <Thickness x:Key="CardPad">20,16,20,18</Thickness>
 
     <!-- Поля командной полосы по краям окна. -->
-    <Thickness x:Key="NavInset">14,0,14,0</Thickness>
 
     <!-- Толщина линий и рамок. Тонкая для разделителей, обычная для границ.
          Ровно Thickness, а не Double: WPF подставляет число в BorderThickness,

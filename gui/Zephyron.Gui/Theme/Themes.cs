@@ -38,7 +38,7 @@ public static class Themes
     /// <summary>Применённая сейчас тема.</summary>
     public static string Current { get; private set; } = DefaultId;
 
-    /// <summary>Применённая тема просит «Главную» на всю ширину (<see cref="Theme.HomeFullWidth"/>).</summary>
+    /// <summary>Применённая тема просит «Обзор» на всю ширину (<see cref="Theme.HomeFullWidth"/>).</summary>
     public static bool WideHome { get; private set; }
 
     /// <summary>
@@ -190,7 +190,7 @@ public static class Themes
         // заголовки и данные. «Как в теме» — шрифты темы, как задумано.
         if (look.Font is { } font)
         {
-            var family = new FontFamily(font);
+            var family = Bundled(font);
             dictionary["UiFont"] = family;
             dictionary["MonoFont"] = family;
             dictionary["DisplayFont"] = family;
@@ -258,7 +258,7 @@ public static class Themes
             {
                 dictionary["BackdropImage"] = Frozen(Stretch(new ImageBrush(image), background.Fit, new Size(image.Width, image.Height)));
 
-                // Та же картинка для колонки справа на «Главной» (макет владельца
+                // Та же картинка для колонки справа на «Обзоре» (макет владельца
                 // 30.09: «арт сбоку»). Во всё окно персонаж, стоящий по центру
                 // картинки, оказывался под карточками; в своей колонке он стоит
                 // по центру её. Заполнением, а не вписыванием: колонка узкая
@@ -279,7 +279,7 @@ public static class Themes
 
             dictionary["BackdropDim"] = dim;
 
-            // Картинка на «Главной», уложенная руками, и градиент под ней
+            // Картинка на «Обзоре», уложенная руками, и градиент под ней
             // (SideArtLayout, владелец 15.10: «всё остальное заливается градиентом»).
             if (background.HomePlaced)
             {
@@ -295,7 +295,7 @@ public static class Themes
 
             if (image is not null && look.Blur && background.Blur > 0)
             {
-                var (glass, alpha, reads) = RenderGlass(image, theme, dim, background.Blur);
+                var (glass, alpha, reads) = RenderGlass(image, theme, dim, background.Blur * GlassBlur / LegacyBlur);
 
                 // Уплотнение помогает, только когда оттенок стекла тёмный
                 // под светлый текст (или наоборот). Светлое стекло под светлый
@@ -354,10 +354,17 @@ public static class Themes
     /// рамку, чем на графите, и светлой теме нужны более плотные линии.
     /// </remarks>
     private readonly record struct Alphas(byte Soft, byte Line, byte StateSoft, byte DangerLine, byte WarnLine, byte Wash, byte WashHover, byte LineStrong,
-        byte Field, byte RimTop, byte RimBottom);
+        byte Field, byte RimTop, byte RimBottom, byte Divider, byte Chip, byte FieldFill, byte FieldEdge, byte Glow, byte PowerEdge);
 
-    private static readonly Alphas DarkAlphas = new(0x1F, 0x59, 0x1A, 0x57, 0x4D, 0x06, 0x0F, 0x2E, 0x8C, 0x26, 0x0D);
-    private static readonly Alphas LightAlphas = new(0x1A, 0x59, 0x14, 0x66, 0x66, 0x08, 0x10, 0x38, 0xB3, 0x1F, 0x14);
+    private static readonly Alphas DarkAlphas = new(0x1F, 0x59, 0x1A, 0x57, 0x4D, 0x06, 0x0F, 0x2E, 0x8C, 0x26, 0x0D, 0x0D, 0x0D, 0x0D, 0x26, 0x26, 0x26);
+    private static readonly Alphas LightAlphas = new(0x1A, 0x59, 0x14, 0x66, 0x66, 0x08, 0x10, 0x38, 0xB3, 0x1F, 0x14, 0x17, 0x0D, 0x10, 0x40, 0x1F, 0x33);
+
+    /// <summary>
+    /// Размытие стекла в CSS прототипа — blur(12.5px). Радиус из темы (по умолчанию 24)
+    /// приводится к нему пропорционально: 24 → 12.5, остальное — в той же доле.
+    /// </summary>
+    internal const double GlassBlur = 12.5;
+    private const double LegacyBlur = 24;
 
     /// <summary>Затемнение под модальным слоем: подложка темы при 70 %.</summary>
     private const byte ScrimAlpha = 0xB3;
@@ -389,14 +396,34 @@ public static class Themes
         dictionary["LineStrong"] = Tint(ThemeSlots.Text, alpha.LineStrong);
         dictionary["CardRim"] = Rim(theme[ThemeSlots.Text], alpha.RimTop, alpha.RimBottom);
 
-        // Светлая карточка на светлом фоне теряется: мягкая тень снизу. У тёмных
-        // тем тени нет — на тёмном её не видно, а рендер она дорожает.
-        dictionary.Add("CardShadow", light ? CardShadow() : null);
+        // Ключи прототипа (Palette.xaml, «Прототип»): линии, плашки, поля, выбранное, кнопки, отсвет карточки.
+        dictionary["Divider"] = Tint(ThemeSlots.Text, alpha.Divider);
+        dictionary["Chip"] = Tint(ThemeSlots.Text, alpha.Chip);
+        dictionary["FieldFill"] = Tint(ThemeSlots.Accent, alpha.FieldFill);
+        dictionary["FieldEdge"] = Tint(ThemeSlots.Accent, alpha.FieldEdge);
+        dictionary["AccentWash"] = Tint(ThemeSlots.Accent, 0x14);
+        dictionary["AccentSeg"] = Tint(ThemeSlots.Accent, 0x33);
+        dictionary["AccentEdge"] = Tint(ThemeSlots.Accent, 0x99);
+        dictionary["PrimaryEdge"] = Tint(ThemeSlots.Accent, 0x66);
+        dictionary["PrimaryFill"] = Shared(theme[ThemeSlots.Accent], 0x59, theme[ThemeSlots.Accent], 0x2E);
+        dictionary["PowerFill"] = Shared(theme[ThemeSlots.Accent], 0x40, new ThemeColor(255, 115, 115, 115), 0x40);
+        dictionary["PowerEdge"] = Tint(ThemeSlots.Accent, alpha.PowerEdge);
+        dictionary["PowerOnEdge"] = Tint(ThemeSlots.Accent, 0x59);
+
+        var ok = light ? new ThemeColor(255, 0x0A, 0x7A, 0x4F) : new ThemeColor(255, 0x3C, 0xCF, 0x7A);
+        dictionary["Ok"] = Frozen(new SolidColorBrush(ToColor(ok)));
+        dictionary["OkSoft"] = Frozen(new SolidColorBrush(ToColor(ok with { A = alpha.StateSoft })));
+        dictionary["OkLine"] = Frozen(new SolidColorBrush(ToColor(ok with { A = light ? (byte)0x66 : (byte)0x4D })));
+
+        // Отсвет карточки: акцент от левого верхнего угла, гаснет к 45 %. Один замороженный
+        // экземпляр на тему — все карточки берут его из ресурсов, а не плодят свои кисти.
+        dictionary["CardGlow"] = CardGlow(theme[ThemeSlots.Accent], alpha.Glow);
 
         // Рамка поля — приглушённым, плотнее остальных линий: граница ввода
         // должна отличаться от фона не меньше чем втрое (WCAG 1.4.11).
         dictionary["FieldLine"] = Tint(ThemeSlots.Muted, alpha.Field);
         dictionary["Scrim"] = Tint(ThemeSlots.Backdrop, ScrimAlpha);
+        dictionary["CardBase"] = Tint(ThemeSlots.Backdrop, 0x99);
 
         // Второй акцент — для сетевых данных, чтобы «приём» не путался
         // с «выбрано». Тон +60° от акцента; насыщенность и светлота зажаты,
@@ -431,15 +458,33 @@ public static class Themes
         dictionary["SuccessLine"] = Frozen(new SolidColorBrush(ToColor(success with { A = alpha.DangerLine })));
     }
 
-    private static System.Windows.Media.Effects.DropShadowEffect CardShadow()
+    /// <summary>Горизонтальный градиент из двух цветов с прозрачностью — заливки кнопок.</summary>
+    private static Brush Shared(ThemeColor start, byte startAlpha, ThemeColor end, byte endAlpha)
     {
-        var shadow = new System.Windows.Media.Effects.DropShadowEffect
+        var brush = new LinearGradientBrush(ToColor(start with { A = startAlpha }), ToColor(end with { A = endAlpha }), new Point(0, 0), new Point(1, 0));
+        brush.Freeze();
+        return brush;
+    }
+
+    /// <summary>
+    /// Радиальный отсвет карточки (.card в прототипе): центр и начало в левом верхнем углу,
+    /// радиусы 1.2 × 1.4 от размера карточки, акцент до 45 %, дальше — прозрачно.
+    /// </summary>
+    internal static RadialGradientBrush CardGlow(ThemeColor accent, byte alpha)
+    {
+        var glow = new RadialGradientBrush
         {
-            BlurRadius = 14, ShadowDepth = 2, Direction = 270, Opacity = 0.10, Color = Colors.Black,
-            RenderingBias = System.Windows.Media.Effects.RenderingBias.Performance,
+            GradientOrigin = new Point(0, 0),
+            Center = new Point(0, 0),
+            RadiusX = 1.2,
+            RadiusY = 1.4,
         };
-        shadow.Freeze();
-        return shadow;
+
+        glow.GradientStops.Add(new GradientStop(ToColor(accent with { A = alpha }), 0));
+        glow.GradientStops.Add(new GradientStop(ToColor(accent with { A = 0 }), 0.45));
+        glow.Freeze();
+
+        return glow;
     }
 
     private static Brush Gradient(ThemeColor from, ThemeColor to, Point end)
@@ -606,7 +651,7 @@ public static class Themes
     private static FontFamily Font(Theme theme, string names)
     {
         if (theme.Fonts.Files.Count == 0)
-            return new FontFamily(names);
+            return Bundled(names);
 
         var folder = new Uri(theme.Folder.TrimEnd('\\') + "\\");
 
@@ -616,6 +661,24 @@ public static class Themes
             .SelectMany(dir => names.Split(',').Select(n => $"./{(dir == "." ? string.Empty : dir + "/")}#{n.Trim()}"));
 
         return new FontFamily(folder, string.Join(", ", local.Append(names).Append("Segoe UI")));
+    }
+
+    /// <summary>Каталог с вшитым шрифтом Onest (OFL); у него одно семейство — «Onest».</summary>
+    private static readonly Uri FontsFolder = new("pack://application:,,,/Zephyron;component/Assets/Fonts/");
+
+    /// <summary>
+    /// Список шрифтов, в котором «Onest» означает вшитый файл, а не установленный в системе.
+    /// </summary>
+    /// <remarks>Остальные имена — системные, как есть: они и есть запасные (Segoe UI).</remarks>
+    internal static FontFamily Bundled(string names)
+    {
+        var list = names.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+
+        if (!list.Any(n => n.Equals("Onest", StringComparison.OrdinalIgnoreCase)))
+            return new FontFamily(names);
+
+        return new FontFamily(FontsFolder, string.Join(", ",
+            list.Select(n => n.Equals("Onest", StringComparison.OrdinalIgnoreCase) ? "./#Onest" : n)));
     }
 
     private static BitmapImage Load(string path, int decodeWidth)

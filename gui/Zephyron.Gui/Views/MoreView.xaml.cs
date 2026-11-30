@@ -2,62 +2,155 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
 using Zephyron.Core;
 using Zephyron.Core.Rules;
-using Zephyron.Core.Themes;
 using Zephyron.Core.Updates;
 using Zephyron.Supervisor;
 
 namespace Zephyron.Gui.Views;
 
 /// <summary>
-/// Всё, что не заслужило своего раздела, но нужно.
+/// «Настройки»: режим окна, обновления, общие действия, каталоги и сведения о программе.
 /// </summary>
 /// <remarks>
-/// Режим и автозапуск отсюда ушли на «Главную», а подписки — в «VPN».
-/// Здесь они и правда лежали по остаточному принципу: режим задаёт рамку,
-/// внутри которой имеют смысл маршруты, и место ему рядом с кнопкой запуска,
-/// а подписке — там, где видно, что она приносит.
+/// Класс и тег раздела («more») остались от «Ещё». Ответы действий — коротким сообщением
+/// внизу окна (<see cref="MainWindow.Notify"/>), а не строкой на странице.
 /// </remarks>
 public partial class MoreView : UserControl
 {
+    private readonly List<(HeaderedContentControl Section, List<HeaderedContentControl> Rows)> _index = [];
+
     public MoreView()
     {
         InitializeComponent();
 
         ShowAbout();
 
-        Loaded += (_, _) => Reload();
+        Loaded += (_, _) =>
+        {
+            App.AdvancedChanged += OnAdvancedChanged;
+            Reload();
+        };
+
+        // Событие статическое: ушедший раздел отписывается, иначе окно держало бы его вечно.
+        Unloaded += (_, _) => App.AdvancedChanged -= OnAdvancedChanged;
     }
+
+    private void Say(string text)
+    {
+        if (text.Length > 0)
+            (Window.GetWindow(this) as MainWindow)?.Notify(text);
+    }
+
+    private static bool Confirm(Window? owner, string title, string note, string yes) =>
+        ConfirmDialog.Ask(owner, title, note, yes, "Отмена", danger: true, defaultNo: true);
+
+    private bool Confirm(string title, string note, string yes) => Confirm(Window.GetWindow(this), title, note, yes);
+
+    // ---------- режим окна ----------
+
+    private void OnUiMode(object sender, RoutedEventArgs e) => App.SetAdvanced(ReferenceEquals(sender, UiAdvanced));
+
+    // Событие приходит из потока того окна, что переключило режим; вью другого окна (или уже закрытого) зовём через её поток.
+    private void OnAdvancedChanged(bool advanced)
+    {
+        if (Dispatcher.CheckAccess())
+            ShowMode(advanced);
+        else
+            Dispatcher.BeginInvoke(() => ShowMode(advanced));
+    }
+
+    private void ShowMode(bool advanced)
+    {
+        UiSimple.IsChecked = !advanced;
+        UiAdvanced.IsChecked = advanced;
+
+        UiNote.Text = advanced
+            ? "Видны все настройки, служебные папки и подробности для опытных."
+            : "Видно только то, что нужно каждый день. Тонкие настройки — в продвинутом режиме.";
+    }
+
+    // ---------- поиск ----------
+
+    private void BuildIndex()
+    {
+        _index.Clear();
+
+        foreach (var section in Sections.Children.OfType<HeaderedContentControl>())
+            _index.Add((section, Rows(section).ToList()));
+    }
+
+    private static IEnumerable<HeaderedContentControl> Rows(DependencyObject parent)
+    {
+        foreach (var child in LogicalTreeHelper.GetChildren(parent).OfType<DependencyObject>())
+        {
+            if (child is HeaderedContentControl { Header: string } row)
+                yield return row;
+
+            foreach (var inner in Rows(child))
+                yield return inner;
+        }
+    }
+
+    private void OnSearch(object sender, TextChangedEventArgs e)
+    {
+        if (_index.Count == 0)
+            BuildIndex();
+
+        var query = Search.Text.Trim();
+
+        foreach (var (section, rows) in _index)
+        {
+            bool titleHit = query.Length > 0 && Has(section.Header as string, query);
+            int shown = 0;
+
+            foreach (var row in rows)
+            {
+                bool show = query.Length == 0 || titleHit || Has(row.Header as string, query);
+
+                row.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+
+                if (!show)
+                    continue;
+
+                shown++;
+
+                // Найденное внутри свёрнутого раздела раскрываем, иначе поиск «не находит».
+                if (query.Length > 0)
+                {
+                    for (var up = LogicalTreeHelper.GetParent(row); up is not null; up = LogicalTreeHelper.GetParent(up))
+                    {
+                        if (up is Expander expander)
+                            expander.IsExpanded = true;
+                    }
+                }
+            }
+
+            section.Visibility = query.Length == 0 || shown > 0 || titleHit ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        static bool Has(string? text, string query) =>
+            text?.Contains(query, StringComparison.CurrentCultureIgnoreCase) == true;
+    }
+
+    // ---------- первое знакомство ----------
 
     /// <summary>
     /// Открывает мастер первого запуска заново.
     /// </summary>
     /// <remarks>
-    /// <para>
-    /// Только просит окно показать мастер — ничего из уже настроенного
-    /// (подписку, режим, пресет) не трогает.
-    /// </para>
-    /// <para>
-    /// Отметку «пройден» (<see cref="AppSettings.OnboardingDone"/>) не снимает.
-    /// До 07.10 снимала, а ставилась она обратно только «Готово» или
-    /// «Пропустить»: открыл мастер посмотреть, ушёл в другой раздел — и он
-    /// встречал при каждом следующем запуске. Владелец 07.10: «почему опять
-    /// запускается мастер первого запуска при билде» — три сборки подряд.
-    /// </para>
+    /// Только просит окно показать мастер — ничего из настроенного не трогает и отметку «пройден»
+    /// не снимает: иначе мастер встречал бы при каждом следующем запуске (07.10).
     /// </remarks>
     private void OnRestartOnboarding(object sender, RoutedEventArgs e)
     {
         try
         {
             (Window.GetWindow(this) as MainWindow)?.RestartOnboarding();
-
-            Status.Text = "Мастер открыт на «Главной».";
         }
         catch (Exception ex)
         {
-            Status.Text = "Мастер открыть не удалось: " + ex.GetBaseException().Message;
+            Say("Мастер открыть не удалось: " + ex.GetBaseException().Message);
         }
     }
 
@@ -65,27 +158,20 @@ public partial class MoreView : UserControl
     {
         var settings = AppSettings.Load(AppSettings.DefaultPath);
 
-        ShowRoutes();
-
+        ShowMode(settings.AdvancedUi);
         ShowUpdates(settings);
-
-        RootValue.Text = Path.GetFullPath(".");
-
-        Status.Text = "Изменения сохраняются сразу, а вступают в силу после следующего запуска движков.";
-
+        ShowRoutes();
+        ShowAutostart();
         StartDefenderCheck();
+        ShowVersion();
     }
 
-    /// <summary>
-    /// Спрашивает Defender, исключена ли наша папка.
-    /// </summary>
-    /// <remarks>
-    /// В стороне от показа: <c>Get-MpPreference</c> поднимает PowerShell
-    /// и отвечает секунду-полторы, а раздел должен открыться сразу.
-    /// </remarks>
+    // ---------- антивирус ----------
+
+    /// <summary>Спрашивает Defender в стороне: <c>Get-MpPreference</c> поднимает PowerShell и отвечает секунду-полторы.</summary>
     private void StartDefenderCheck()
     {
-        DefenderValue.Text = "идёт проверка…";
+        DefenderButton.Content = "Проверяю…";
         DefenderButton.IsEnabled = false;
 
         var path = Path.GetFullPath(".");
@@ -100,13 +186,16 @@ public partial class MoreView : UserControl
 
             dispatcher.Invoke(() =>
             {
-                if (!weak.TryGetTarget(out var view))
-                    return;
-
-                view.DefenderValue.Text = excluded ? "добавлена" : "нет";
-                view.DefenderButton.IsEnabled = !excluded;
+                if (weak.TryGetTarget(out var view))
+                    view.ShowDefender(excluded);
             });
         });
+    }
+
+    private void ShowDefender(bool excluded)
+    {
+        DefenderButton.Content = excluded ? "Исключена" : "Исключить";
+        DefenderButton.IsEnabled = !excluded;
     }
 
     private void OnExclude(object sender, RoutedEventArgs e)
@@ -114,7 +203,7 @@ public partial class MoreView : UserControl
         var path = Path.GetFullPath(".");
 
         DefenderButton.IsEnabled = false;
-        Status.Text = "Прошу Defender об исключении…";
+        DefenderButton.Content = "Прошу Defender…";
 
         _ = Task.Run(() =>
         {
@@ -128,16 +217,14 @@ public partial class MoreView : UserControl
 
             Dispatcher.Invoke(() =>
             {
-                DefenderValue.Text = excluded ? "добавлена" : "нет";
-                DefenderButton.IsEnabled = !excluded;
+                ShowDefender(excluded);
 
-                Status.Text = excluded
-                    ? $"В исключениях: {path}"
+                Say(excluded
+                    ? "Папка программы добавлена в исключения Защитника"
                     : code == 0
-                        ? "Команда прошла, а исключение не появилось — включена защита от "
-                          + "изменений. Добавьте вручную: Безопасность Windows → Защита от "
-                          + "вирусов → Исключения."
-                        : $"Не получилось, код {code}.";
+                        ? "Команда прошла, а исключение не появилось — включена защита от изменений. "
+                          + "Добавьте вручную: Безопасность Windows → Защита от вирусов → Исключения."
+                        : $"Не получилось, код {code}.");
             });
         });
     }
@@ -172,22 +259,63 @@ public partial class MoreView : UserControl
         }
     }
 
+    // ---------- автозапуск ----------
+
+    private async void ShowAutostart()
+    {
+        try
+        {
+            AutostartCheck.IsChecked = await Task.Run(() => AutostartTask.IsInstalled(AutostartTask.DefaultTaskName));
+        }
+        catch (Exception ex)
+        {
+            AutostartCheck.IsEnabled = false;
+            Say("Планировщик не ответил: " + ex.GetBaseException().Message);
+        }
+    }
+
+    /// <summary>Задача поднимает эту же программу в трей (тот же код, что у мастера первого запуска).</summary>
+    private async void OnAutostart(object sender, RoutedEventArgs e)
+    {
+        bool want = AutostartCheck.IsChecked == true;
+
+        // schtasks — внешний процесс: на потоке окна он вешал бы интерфейс.
+        AutostartCheck.IsEnabled = false;
+
+        try
+        {
+            var (ok, output) = await Task.Run(() => want ? Autostart.TurnOn() : Autostart.TurnOff());
+
+            if (!ok)
+                Say((want ? "Автозапуск не создался: " : "Автозапуск не убрался: ") + output);
+
+            AutostartCheck.IsChecked = await Task.Run(() => AutostartTask.IsInstalled(AutostartTask.DefaultTaskName));
+        }
+        catch (Exception ex)
+        {
+            Say("Планировщик отклонил запрос: " + ex.GetBaseException().Message);
+            AutostartCheck.IsChecked = !want;
+        }
+        finally
+        {
+            AutostartCheck.IsEnabled = true;
+        }
+    }
+
+    // ---------- маршруты, копия настроек ----------
+
     private void ShowRoutes()
     {
         try
         {
             var count = UserRulesFile.Load(UserRulesFile.DefaultPath).Entries.Count;
 
-            RoutesValue.Text = count == 0
-                ? "Своих маршрутов нет: соединения идут по общим правилам."
-                : $"Своих маршрутов: {count}. Это выборы «напрямую», «десинк» и «через VPN», "
-                  + "сделанные руками поверх общих правил.";
-
             ForgetRoutesButton.IsEnabled = count > 0;
+            ForgetRoutesButton.ToolTip = count == 0 ? "Своих маршрутов нет" : $"Своих маршрутов: {count}";
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            RoutesValue.Text = "Не удалось прочитать файл своих маршрутов: " + ex.GetBaseException().Message;
+            // Файл не читается — забывать нечего: кнопка остаётся недоступной.
             ForgetRoutesButton.IsEnabled = false;
         }
     }
@@ -231,24 +359,24 @@ public partial class MoreView : UserControl
             return;
         }
 
-        var password = PasswordDialog.Ask(Window.GetWindow(this), "Пароль копии",
-            $"Без него копию не открыть, восстановить пароль нельзя. Не короче {SettingsBackup.MinPassword} знаков.",
+        var password = PasswordDialog.Ask(Window.GetWindow(this), "Копия настроек",
+            $"В копию войдут подписки, маршруты, тема и настройки. Файл закрыт паролем — без него копию не открыть. Не короче {SettingsBackup.MinPassword} знаков.",
             confirm: true, SettingsBackup.MinPassword);
 
         if (password is null)
             return;
 
         BackupSave.IsEnabled = BackupLoad.IsEnabled = false;
-        Status.Text = "Шифрую копию…";
+        Say("Шифрую копию…");
 
         try
         {
             await Task.Run(() => SettingsBackup.Export(dialog.FileName, password));
-            Status.Text = $"Копия сохранена: {dialog.FileName}.";
+            Say($"Копия сохранена: {Path.GetFileName(dialog.FileName)}");
         }
         catch (Exception ex)
         {
-            Status.Text = "Сохранить копию не удалось: " + ex.GetBaseException().Message;
+            Say("Сохранить копию не удалось: " + ex.GetBaseException().Message);
         }
         finally
         {
@@ -287,7 +415,7 @@ public partial class MoreView : UserControl
             return;
 
         BackupSave.IsEnabled = BackupLoad.IsEnabled = false;
-        Status.Text = "Открываю копию…";
+        Say("Открываю копию…");
         bool stopped = false;
 
         try
@@ -336,7 +464,7 @@ public partial class MoreView : UserControl
 
                 if (!started.Ok)
                 {
-                    Status.Text = "Копия восстановлена, но движки не запустились: " + started.Message;
+                    Say("Копия восстановлена, но движки не запустились: " + started.Message);
                     return;
                 }
             }
@@ -345,11 +473,11 @@ public partial class MoreView : UserControl
         }
         catch (SettingsBackup.BadBackupException ex)
         {
-            Status.Text = ex.Message;
+            Say(ex.Message);
         }
         catch (Exception ex)
         {
-            Status.Text = "Восстановить не удалось: " + ex.GetBaseException().Message
+            var text = "Восстановить не удалось: " + ex.GetBaseException().Message
                 + (stopped ? " Часть файлов могла замениться, прежние — в runtime/backups. Движки запускаю снова." : string.Empty);
 
             // Остановили ради записи — не оставляем человека без обхода.
@@ -360,27 +488,21 @@ public partial class MoreView : UserControl
                     var started = await EngineControl.StartAsync("восстановление копии не удалось", CancellationToken.None);
 
                     if (!started.Ok)
-                        Status.Text += " Запустить не удалось: " + started.Message;
+                        text += " Запустить не удалось: " + started.Message;
                 }
                 catch (Exception restartEx)
                 {
-                    Status.Text += " Запустить не удалось: " + restartEx.GetBaseException().Message;
+                    text += " Запустить не удалось: " + restartEx.GetBaseException().Message;
                 }
             }
+
+            Say(text);
         }
         finally
         {
             BackupSave.IsEnabled = BackupLoad.IsEnabled = true;
         }
     }
-
-    private static bool Confirm(string question) =>
-        ConfirmDialog.Show(
-            question,
-            "Zephyron",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning,
-            MessageBoxResult.No) == MessageBoxResult.Yes;
 
     /// <summary>
     /// Отодвигает файл в сторону вместо удаления.
@@ -405,73 +527,74 @@ public partial class MoreView : UserControl
         File.Move(path, backup);
     }
 
-    /// <summary>«Искать обновления при запуске» — тумблер и слово рядом.</summary>
+    // ---------- обновления, журнал ----------
+
     private void ShowUpdates(AppSettings settings)
     {
-        UpdatesSwitch.IsChecked = settings.CheckForUpdates;
-        UpdatesWord.Text = settings.CheckForUpdates ? "включено" : "не включено";
-        AutoUpdateSwitch.IsChecked = settings.AutoInstallUpdates;
-        AutoUpdateWord.Text = settings.AutoInstallUpdates ? "включено" : "не включено";
+        UpdatesCheck.IsChecked = settings.CheckForUpdates;
+        AutoUpdateCheck.IsChecked = settings.AutoInstallUpdates;
+        LogsCheck.IsChecked = settings.LogsEnabled;
     }
 
-    private void OnAutoUpdateSwitch(object sender, RoutedEventArgs e)
+    private void Change(Func<AppSettings, AppSettings> change, string saved)
     {
         try
         {
-            var next = AppSettings.Load(AppSettings.DefaultPath) with { AutoInstallUpdates = AutoUpdateSwitch.IsChecked == true };
+            var next = change(AppSettings.Load(AppSettings.DefaultPath));
 
             next.Save(AppSettings.DefaultPath);
             ShowUpdates(next);
-
-            Status.Text = next.AutoInstallUpdates
-                ? (next.CheckForUpdates
-                    ? "Сохранено: найденное при запуске обновление поставится само."
-                    : "Сохранено, но поиск обновлений при запуске выключен — включите его выше.")
-                : "Сохранено: обновление будет предлагаться окном, как раньше.";
+            Say(saved);
         }
         catch (Exception ex)
         {
-            Status.Text = "Не записалось: " + ex.GetBaseException().Message;
+            Say("Не записалось: " + ex.GetBaseException().Message);
             ShowUpdates(AppSettings.Load(AppSettings.DefaultPath));
         }
     }
 
-    private void OnUpdatesSwitch(object sender, RoutedEventArgs e)
+    private void OnUpdatesCheck(object sender, RoutedEventArgs e)
     {
-        try
-        {
-            var next = AppSettings.Load(AppSettings.DefaultPath) with { CheckForUpdates = UpdatesSwitch.IsChecked == true };
+        bool on = UpdatesCheck.IsChecked == true;
 
-            next.Save(AppSettings.DefaultPath);
-            ShowUpdates(next);
-
-            // Движкам безразлично: читается окном при его запуске.
-            Status.Text = next.CheckForUpdates
-                ? "Сохранено: обновления будут проверяться при запуске программы."
-                : "Сохранено: при запуске обновления не проверяются, это можно сделать кнопкой на «Главной».";
-        }
-        catch (Exception ex)
-        {
-            Status.Text = "Не записалось: " + ex.GetBaseException().Message;
-            ShowUpdates(AppSettings.Load(AppSettings.DefaultPath));
-        }
+        // Движкам безразлично: читается окном при его запуске.
+        Change(s => s with { CheckForUpdates = on },
+            on ? "Обновления будут проверяться при запуске" : "При запуске обновления не проверяются");
     }
+
+    private void OnAutoUpdateCheck(object sender, RoutedEventArgs e)
+    {
+        bool on = AutoUpdateCheck.IsChecked == true;
+
+        Change(s => s with { AutoInstallUpdates = on },
+            on ? "Найденное при запуске обновление поставится само" : "Обновление будет предлагаться окном");
+    }
+
+    /// <summary>«Записывать журнал»: движки читают настройку при запуске — отсюда и предложение перезапустить.</summary>
+    private void OnLogsCheck(object sender, RoutedEventArgs e)
+    {
+        bool on = LogsCheck.IsChecked == true;
+
+        Change(s => s with { LogsEnabled = on }, string.Empty);
+        this.Offer(on ? "Запись журнала включена" : "Запись журнала выключена");
+    }
+
+    // ---------- сброс и уборка ----------
 
     private void OnResetSettings(object sender, RoutedEventArgs e)
     {
         if (EnginesRunning())
         {
-            Status.Text = "Сначала выключите движки: под ними лежит состояние супервизора, и без него их будет нечем остановить.";
+            Say("Сначала выключите обход: под ним лежит состояние, и без него его будет нечем остановить.");
 
             return;
         }
 
-        if (!Confirm(
-            "Сбросить настройки до заводских?\n\n"
-            + "Режим, пресет, выбранный сервер и свои маршруты будут забыты, рабочие файлы "
-            + "удалены. Ссылка подписки останется: её выдаёт поставщик, и восстановить её "
-            + "программа не может.\n\n"
-            + "Прежние настройки и маршруты лягут рядом с расширением .bak."))
+        if (!Confirm("Вернуть заводские настройки?",
+            "Режим, пресет, выбранный сервер и свои маршруты будут забыты, рабочие файлы удалены. "
+            + "Ссылка подписки останется: её выдаёт поставщик, и восстановить её программа не может. "
+            + "Прежние настройки и маршруты лягут рядом с расширением .bak.",
+            "Сбросить"))
         {
             return;
         }
@@ -483,7 +606,7 @@ public partial class MoreView : UserControl
             // Не прочитались — Fresh вместо них стёр бы ссылку подписки.
             if (old.LoadFailed)
             {
-                Status.Text = "Настройки не читаются (файл занят?) — сброс отменён.";
+                Say("Настройки не читаются (файл занят?) — сброс отменён.");
 
                 return;
             }
@@ -543,24 +666,24 @@ public partial class MoreView : UserControl
             // Как при запуске: тема, масштаб и шрифт — заводские, движение пересчитано, мастер — заново.
             Themes.Apply(fresh.Theme, fresh);
             Motion.Refresh();
+            App.SetAdvanced(fresh.AdvancedUi);
 
             Reload();
-            Status.Text = "Настройки сброшены, подписка осталась. Прежние сохранены рядом с расширением .bak.";
+            Say("Настройки сброшены, подписка осталась. Прежние сохранены рядом с расширением .bak.");
             (Window.GetWindow(this) as MainWindow)?.RestartOnboarding();
         }
         catch (Exception ex)
         {
-            Status.Text = "Не получилось: " + ex.GetBaseException().Message;
+            Say("Не получилось: " + ex.GetBaseException().Message);
         }
     }
 
     private void OnForgetRoutes(object sender, RoutedEventArgs e)
     {
-        if (!Confirm(
-            "Забыть все свои маршруты?\n\n"
-            + "Выборы «напрямую», «десинк» и «через VPN», сделанные руками, будут сняты — "
-            + "решать станут общие правила.\n\n"
-            + "Прежний файл ляжет рядом с расширением .bak."))
+        if (!Confirm("Забыть свои маршруты?",
+            "Выборы «напрямую», «десинк» и «через VPN», сделанные руками, будут сняты — решать станут общие правила. "
+            + "Прежний файл ляжет рядом с расширением .bak.",
+            "Забыть"))
         {
             return;
         }
@@ -570,7 +693,7 @@ public partial class MoreView : UserControl
             SetAside(UserRulesFile.DefaultPath);
 
             ShowRoutes();
-            Status.Text = "Выбор по сайтам сброшен. Прежний файл лежит рядом с расширением .bak.";
+            Say("Свои маршруты забыты. Прежний файл лежит рядом с расширением .bak.");
 
             // В отличие от сброса настроек, здесь движки могли остаться
             // работать — и работают они по прежним маршрутам, пока их
@@ -579,7 +702,7 @@ public partial class MoreView : UserControl
         }
         catch (Exception ex)
         {
-            Status.Text = "Не получилось: " + ex.GetBaseException().Message;
+            Say("Не получилось: " + ex.GetBaseException().Message);
         }
     }
 
@@ -595,7 +718,15 @@ public partial class MoreView : UserControl
     {
         if (EnginesRunning())
         {
-            Status.Text = "Супервизор работает и держит эти файлы. Сначала выключите движки.";
+            Say("Обход работает и держит эти файлы. Сначала выключите его.");
+            return;
+        }
+
+        if (!Confirm("Удалить рабочие файлы?",
+            "Журналы и конфиги от прошлых запусков. В собранных конфигах лежат пароли серверов открытым текстом — "
+            + "держать прошлогодние незачем. Действующий конфиг остаётся.",
+            "Удалить"))
+        {
             return;
         }
 
@@ -605,7 +736,7 @@ public partial class MoreView : UserControl
 
             if (!Directory.Exists(runtime))
             {
-                Status.Text = "Каталог runtime пуст или не существует — убирать нечего.";
+                Say("Убирать нечего: рабочих файлов пока нет.");
                 return;
             }
 
@@ -643,29 +774,27 @@ public partial class MoreView : UserControl
                 }
             }
 
-            Status.Text = $"Удалено файлов: {removed}, освобождено {freed / 1024.0:0.#} КБ"
-                + (busy > 0 ? $", не удалось убрать: {busy} (заняты). " : ". ")
-                + "Действующий конфиг сохранён.";
+            Say($"Удалено файлов: {removed}, освобождено {freed / 1024.0:0.#} КБ"
+                + (busy > 0 ? $", не удалось убрать: {busy} (заняты)." : "."));
         }
         catch (Exception ex)
         {
-            Status.Text = "Не получилось: " + ex.GetBaseException().Message;
+            Say("Не получилось: " + ex.GetBaseException().Message);
         }
     }
 
     private void OnResetNetwork(object sender, RoutedEventArgs e)
     {
-        if (!Confirm(
-            "Сбросить сетевой стек Windows?\n\n"
-            + "winsock и TCP/IP вернутся к исходным настройкам. Потребуется перезагрузка "
-            + "компьютера: без неё сеть останется в переходном состоянии, то есть хуже "
-            + "исходного."))
+        if (!Confirm("Сбросить сетевые настройки Windows?",
+            "Поможет, если интернет пропал после другого VPN или экспериментов с DNS. "
+            + "Потребуется перезагрузка компьютера: без неё сеть останется в переходном состоянии.",
+            "Сбросить"))
         {
             return;
         }
 
         ResetNetworkButton.IsEnabled = false;
-        Status.Text = "Сбрасываю сетевой стек…";
+        Say("Сбрасываю сетевые настройки…");
 
         _ = Task.Run(() =>
         {
@@ -690,9 +819,7 @@ public partial class MoreView : UserControl
             {
                 ResetNetworkButton.IsEnabled = true;
 
-                Status.Text = failed
-                    ?? "Сетевой стек сброшен. Перезагрузите компьютер: без этого сеть "
-                       + "останется в переходном состоянии.";
+                Say(failed ?? "Сетевые настройки сброшены — перезагрузите компьютер");
             });
         });
     }
@@ -722,55 +849,80 @@ public partial class MoreView : UserControl
         }
     }
 
-    /// <summary>Карточка «О программе»: неизменна, заполняется один раз.</summary>
+    // ---------- о программе ----------
+
     private void ShowAbout()
     {
-        AuthorValue.Text = $"Zephyron {UpdateCheck.Current}. Автор — {About.Author}; идеи и отчёты об ошибках "
-            + "приносят участники обсуждений и issues на GitHub. Лицензия MIT, программа бесплатна.";
-
         RepositoryLink.Tag = About.Repository;
-        IssuesLink.Tag = About.Issues;
         DiscussionsLink.Tag = About.Discussions;
         TelegramLink.Tag = About.Telegram;
 
+        // Список приходит из About в библиотеке: его сверяет с THIRD-PARTY.md тест.
         Components.ItemsSource = About.Components;
 
-        ShowDownloads();
+        ShowVersion();
     }
 
-    /// <summary>Скачиваний на GitHub — спрашиваем один раз за запуск окна.</summary>
-    private static long? _downloads;
-
-    /// <remarks>Ответ ждём по слабой ссылке: GitHub думает до 10 с, и раздел, из которого ушли, не должен ждать его в памяти.</remarks>
-    private void ShowDownloads()
+    private void ShowVersion()
     {
-        if (_downloads is { } known)
+        VersionName.Text = $"Zephyron {UpdateCheck.Current}";
+
+        if (UpdateNotice.Available is { } release && UpdateCheck.IsNewer(release.Version, UpdateCheck.Current))
         {
-            ShowDownloads(known);
-            return;
+            VersionState.Text = $"Есть новая версия {release.Version}";
+            VersionButton.Content = "Обновить";
         }
-
-        var dispatcher = Dispatcher;
-        var weak = new WeakReference<MoreView>(this);
-
-        DownloadStats.TotalAsync(CancellationToken.None).ContinueWith(work => dispatcher.InvokeAsync(() =>
+        else
         {
-            _downloads ??= work.Result;
-
-            if (_downloads is { } total && weak.TryGetTarget(out var view))
-                view.ShowDownloads(total);
-        }));
+            VersionState.Text = "Последняя версия";
+            VersionButton.Content = "Что нового";
+        }
     }
 
-    private void ShowDownloads(long total)
+    private void OnVersionAction(object sender, RoutedEventArgs e)
     {
-        DownloadsValue.Text = $"Скачано с GitHub: {total:N0} раз. Это скачивания, а не установки: "
-            + "обновление из программы тоже засчитывается. Своего счётчика у программы нет — "
-            + "она не сообщает о вас никуда.";
-        DownloadsValue.Visibility = Visibility.Visible;
+        if (UpdateNotice.Available is { } release && UpdateCheck.IsNewer(release.Version, UpdateCheck.Current))
+            (Window.GetWindow(this) as MainWindow)?.ShowUpdateWindow(release);
+        else
+            Links.Open(UpdateNotice.Available is { } known ? UpdateNotice.PageOf(known) : About.Repository + "/releases");
+    }
+
+    /// <summary>Спрашивает GitHub (даже когда проверка при запуске выключена: человек спросил сам) и запоминает ответ.</summary>
+    private async void OnCheckUpdates(object sender, RoutedEventArgs e)
+    {
+        CheckButton.IsEnabled = false;
+        CheckButton.Content = "Проверяю…";
+
+        try
+        {
+            var release = await UpdateCheck.LatestAsync(CancellationToken.None);
+
+            UpdateNotice.Remember(release);
+            ShowVersion();
+
+            Say(release is null
+                ? "Узнать не удалось: GitHub не ответил"
+                : UpdateCheck.IsNewer(release.Version, UpdateCheck.Current)
+                    ? $"Есть новая версия {release.Version}"
+                    : "У вас последняя версия");
+        }
+        catch (Exception ex)
+        {
+            Say("Узнать не удалось: " + ex.GetBaseException().Message);
+        }
+        finally
+        {
+            CheckButton.Content = "Проверить";
+            CheckButton.IsEnabled = true;
+        }
     }
 
     private void OnDonate(object sender, RoutedEventArgs e) => DonateMenu.Show(sender);
+
+    private void OnBug(object sender, RoutedEventArgs e) => BugWindow.Show(Window.GetWindow(this));
+
+    private void OnOpenDoctor(object sender, RoutedEventArgs e) =>
+        (Window.GetWindow(this) as MainWindow)?.GoTo("doctor");
 
     private void OnLink(object sender, RoutedEventArgs e)
     {
@@ -789,7 +941,7 @@ public partial class MoreView : UserControl
 
         if (!Directory.Exists(target))
         {
-            Status.Text = $"Папки пока нет: {target}. Она появится вместе с первым файлом.";
+            Say("Папки пока нет — она появится вместе с первым файлом.");
             return;
         }
 
@@ -799,10 +951,7 @@ public partial class MoreView : UserControl
         }
         catch (Exception ex)
         {
-            Status.Text = "Открыть не удалось: " + ex.GetBaseException().Message;
+            Say("Открыть не удалось: " + ex.GetBaseException().Message);
         }
     }
-
-    private void OnOpenCheck(object sender, RoutedEventArgs e) =>
-        (Window.GetWindow(this) as MainWindow)?.Open("check");
 }

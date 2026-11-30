@@ -73,9 +73,9 @@ public sealed class ThemesTests
     /// которого окно не рисовало.
     /// </para>
     /// <para>
-    /// С 0.18 главная кнопка снова залита: подложка AccentFill, подпись —
-    /// OnAccent, та самая пара, что сверяет проверка читаемости. Сверяется
-    /// то, что кнопка задаёт сама.
+    /// С прототипа главная кнопка — полупрозрачный синий градиент (PrimaryFill)
+    /// с подписью цвета текста темы: на светлой теме подпись тёмная, на тёмной
+    /// белая. Сверяется то, что кнопка задаёт сама, — её Foreground.
     /// </para>
     /// </remarks>
     [Fact]
@@ -98,10 +98,11 @@ public sealed class ThemesTests
                 () => { }, System.Windows.Threading.DispatcherPriority.ContextIdle);
 
             var caption = Find<System.Windows.Controls.TextBlock>(button);
-            var onAccent = (SolidColorBrush)Application.Current.FindResource("OnAccent");
+            var text = (SolidColorBrush)Application.Current.FindResource("Text");
 
             Assert.NotNull(caption);
-            Assert.Equal(onAccent.Color, ((SolidColorBrush)caption!.Foreground).Color);
+            Assert.Equal(((SolidColorBrush)button.Foreground).Color, ((SolidColorBrush)caption!.Foreground).Color);
+            Assert.Equal(text.Color, ((SolidColorBrush)caption.Foreground).Color);
         });
     }
 
@@ -172,7 +173,7 @@ public sealed class ThemesTests
             Assert.Equal("#A01EEC", picker.Chosen.ToString());
 
             var editor = new Zephyron.Gui.Views.ThemeEditorWindow(ThemeLoader.Load("dark", root).Theme!, editing: null);
-            Assert.Null(editor.SavedId);
+            Assert.Null(editor.Result);
 
             picker.Close();
             editor.Close();

@@ -1,14 +1,12 @@
 namespace Zephyron.Core.Updates;
 
 /// <summary>
-/// Уведомление после обновления: звезда на GitHub и канал в Telegram.
+/// Окно «Zephyron обновлён до X» — один раз на каждую новую версию, всем.
 /// </summary>
 /// <remarks>
 /// <para>
-/// Владелец 03.10: всплывать после каждого обновления — но только у тех, кто
-/// скрыл карточку с той же просьбой на «Главной» (01.10). Пока карточка
-/// стоит, просьба и так перед глазами, и уведомление рядом было бы ею же
-/// дважды. Скрывшему — напоминание один раз на каждую новую версию.
+/// Прежде (03.10) оно показывалось только скрывшим карточку с просьбой на «Обзоре»;
+/// в новом окне такой карточки нет, и «что нового» нужно каждому.
 /// </para>
 /// <para>
 /// Сравниваются три числа версии (<see cref="UpdateCheck.Current"/>), без
@@ -24,8 +22,7 @@ public static class UpdateGreeting
     /// <param name="current">Версия, запущенная сейчас.</param>
     public static bool Due(AppSettings settings, string current) =>
         settings.OnboardingDone
-        && settings.SupportCardHidden
-        && !string.Equals(settings.LastRunVersion, current, StringComparison.Ordinal);
+        &&!string.Equals(settings.LastRunVersion, current, StringComparison.Ordinal);
 
     /// <summary>Настройки с запомненной версией — после показа или его пропуска.</summary>
     public static AppSettings Seen(AppSettings settings, string current) =>

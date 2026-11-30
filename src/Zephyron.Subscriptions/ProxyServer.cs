@@ -173,6 +173,12 @@ public sealed record ProxyServer
     public bool AllowInsecure { get; init; }
 
     /// <summary>
+    /// Поставщик просит резать приветствие TLS этого сервера (маска <c>fragment</c>
+    /// с пакетами <c>tlshello</c> в <c>fm</c> ссылки или <c>finalmask</c> конфига Xray).
+    /// </summary>
+    public bool FragmentHello { get; init; }
+
+    /// <summary>
     /// Обфускация Hysteria2: <c>salamander</c> либо ничего.
     /// </summary>
     /// <remarks>

@@ -1,5 +1,5 @@
-using System.IO;
-using System.Net;
+﻿using System.IO;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -15,143 +15,121 @@ namespace Zephyron.Gui.Views;
 /// <summary>Одна строка отчёта диагностики.</summary>
 /// <remarks>
 /// Цвет — именем ресурса, а кисть берётся при отрисовке: проверки идут
-/// в фоне (замер 28.09: 0,4 с), а ресурс окна из фона не прочитать.
+/// в фоне, а ресурс окна из фона не прочитать.
 /// </remarks>
-public sealed record DoctorLine(string Text, string Kind, DoctorLevel Level, string Section,
+public sealed partial record DoctorLine(string Text, string Kind, DoctorLevel Level, string Section,
     string? ActionLabel = null, Action? Act = null)
 {
+    /// <summary>Имя строки для экранного диктора и UI Automation (иначе — служебная запись типа).</summary>
+    public override string ToString() => Text;
+
     public Brush Color => (Brush)Application.Current.FindResource(Kind);
 
-    /// <summary>Состояние для знака StateMark: форма, а не только цвет.</summary>
-    public string Mark => DoctorView.MarkOf(Level);
+    /// <summary>Строка как её видит человек: в простом режиме — без путей, PID, имён движков и файлов.</summary>
+    public bool IsPlain => !Internals().IsMatch(Text);
 
-    /// <summary>Имя раздела в строке — только в общем списке; в раскрытой плитке он и так виден.</summary>
-    public bool ShowSection { get; init; }
+    public string Shown => App.Advanced || IsPlain ? Text
+        : Level == DoctorLevel.Bad ? "недоступно — подробнее в продвинутом режиме" : "есть замечание — подробнее в продвинутом режиме";
 
-    public Visibility SectionShown => ShowSection ? Visibility.Visible : Visibility.Collapsed;
+    [GeneratedRegex(@"[A-Za-z]:\\|\\|/[\w.-]+/|\.(exe|dll|sys|yaml|json|txt|lst|conf|log)\b|\bPID\b|\b\d{4,}\b|winws2?|sing-box|tg-ws|mihomo|windivert|mtproto|zapret|dnscrypt|\bwarp\b",
+        RegexOptions.IgnoreCase)]
+    internal static partial Regex Internals();
 }
 
-/// <summary>Плитка раздела проверок.</summary>
-public sealed record DoctorTile(string Title, string Glyph, DoctorLevel Level, IReadOnlyList<DoctorLine> Lines)
+/// <summary>Раздел проверок: точка худшего уровня, первая жалоба и замечания ниже.</summary>
+public sealed record DoctorTile(string Title, DoctorLevel Level, IReadOnlyList<DoctorLine> Lines)
 {
-    public bool Open { get; init; }
-
-    /// <summary>Фигура вместо знака <see cref="Glyph"/>; null — знак.</summary>
-    public Geometry? Shape { get; init; }
-
-    public double Angle => Chevrons.Angle(Open);
+    /// <summary>Имя строки для экранного диктора и UI Automation (иначе — служебная запись типа).</summary>
+    public override string ToString() => Title;
 
     public Brush Color => (Brush)Application.Current.FindResource(DoctorView.KindOf(Level));
 
-    public string Mark => DoctorView.MarkOf(Level);
-
-    /// <summary>Значок — цветом только при замечании: десять зелёных значков шумят.</summary>
-    public Brush GlyphColor => Level == DoctorLevel.Ok
-        ? (Brush)Application.Current.FindResource("Muted")
-        : Color;
-
-    public string State
-    {
-        get
-        {
-            int count = Lines.Count(l => l.Level == Level);
-
-            return Level switch
-            {
-                DoctorLevel.Bad => count > 1 ? $"Поломок: {count}" : "Ошибка",
-                DoctorLevel.Warn => count > 1 ? $"Оговорок: {count}" : "Предупреждение",
-                _ => "Всё хорошо",
-            };
-        }
-    }
-
     /// <summary>
-    /// Первая строка худшего уровня — так, как её пишет <see cref="Doctor"/>.
-    /// Своих коротких слов окно не выдумывает: плитка и отчёт говорили бы разное.
+    /// Справа в строке раздела: у благополучного — его первая строка как её пишет <see cref="Doctor"/>,
+    /// у проблемного — только вердикт: сами строки с подробностями идут ниже, и в продвинутом режиме
+    /// усечённая копия первой из них справа повторяла бы её же.
     /// </summary>
-    public string Detail => Lines.FirstOrDefault(l => l.Level == Level)?.Text ?? string.Empty;
+    public string Detail => Level == DoctorLevel.Ok
+        ? (App.Advanced ? Lines.FirstOrDefault(l => l.Level == Level)?.Text ?? string.Empty : "в порядке")
+        : App.Advanced ? (Level == DoctorLevel.Bad ? "неисправно" : "есть замечания")
+        : (Lines.FirstOrDefault(l => l.Level == Level && l.IsPlain) ?? Lines.First(l => l.Level == Level)).Shown;
+
+    /// <summary>Замечания и поломки — ниже строки раздела, с кнопкой, если её можно нажать отсюда.</summary>
+    public IReadOnlyList<DoctorLine> Problems => Lines.Where(l => l.Level != DoctorLevel.Ok && (App.Advanced || l.ActionLabel is not null)).ToList();
 }
 
-/// <summary>Звено цепочки ответа «куда пойдёт соединение».</summary>
-public sealed record RouteLink(string Glyph, string Label, string Value, string? Note, string Kind, bool Empty = false)
+/// <summary>Служба под присмотром — для «Как работают компоненты».</summary>
+public sealed record ComponentRow(string Name, string State, string Kind)
 {
+    /// <summary>Имя строки для экранного диктора и UI Automation (иначе — служебная запись типа).</summary>
+    public override string ToString() => $"{Name}: {State}";
+
     public Brush Color => (Brush)Application.Current.FindResource(Kind);
-
-    public Brush ValueColor => (Brush)Application.Current.FindResource(Empty ? "Faint" : Kind == "Muted" ? "Text" : Kind);
-
-    public Visibility NoteShown => string.IsNullOrEmpty(Note) ? Visibility.Collapsed : Visibility.Visible;
 }
 
 /// <summary>
-/// Диагностика: всё, от чего зависит работа, разом.
+/// Диагностика: вкладки «Проверки» и «Журнал».
 /// </summary>
 /// <remarks>
 /// <para>
 /// Сами проверки — в <see cref="Doctor"/>: те же уходят в отчёт для разбора
-/// и в <c>zy doctor</c>. Здесь только сводка, плитки, цвета и кнопка у строки.
+/// и в <c>zy doctor</c>. Здесь только сводка, список, цвета и кнопка у строки.
 /// </para>
 /// <para>
-/// Здесь же вопрос «куда пойдёт это имя». Он задаётся ровно тогда, когда
-/// сервис уходит не туда, то есть в ту же минуту, когда открывают этот
-/// раздел, — и разносить их по разным местам значило бы заставлять человека
-/// с одной бедой ходить по двум.
-/// </para>
-/// <para>
-/// Вид — по макету владельца 19.10 (сводка, цепочка, плитки, подробности
-/// с отбором), с правками: десинк в цепочке — цветом оговорки, а не поломки;
-/// плитка «Проверок» без галочки; ни страны выхода, ни версий движков,
-/// которых проверки не знают.
+/// Здесь же вопрос «куда пойдёт этот сайт» (для опытных): он задаётся ровно тогда, когда
+/// сервис уходит не туда, то есть в ту же минуту, когда открывают этот раздел.
 /// </para>
 /// </remarks>
 public partial class DoctorView : UserControl
 {
-    private IReadOnlyList<DoctorTile> _tiles = [];
-
-    private string? _open;
-
-    private bool _problemsOnly;
-
-    private bool _detailsOpen;
-
-    private int _columns = 2;
-
     public DoctorView()
     {
         InitializeComponent();
 
-        Loaded += (_, _) => Run();
+        Loaded += (_, _) =>
+        {
+            Run();
+        };
     }
-
-    /// <summary>Значение Tag для StateMark: диск, ромб или треугольник.</summary>
-    internal static string MarkOf(DoctorLevel level) => level switch
-    {
-        DoctorLevel.Bad => "Failed",
-        DoctorLevel.Warn => "Degraded",
-        _ => "Running",
-    };
 
     internal static string KindOf(DoctorLevel level) => level switch
     {
         DoctorLevel.Bad => "Danger",
         DoctorLevel.Warn => "Warn",
-        _ => "Success",
+        _ => "Ok",
     };
 
-    private void OnRun(object sender, RoutedEventArgs e) => Run();
+    /// <summary>Открывает вкладку «Журнал»: туда ведут «Весь журнал» и кнопка журнала в окне.</summary>
+    public void ShowJournal()
+    {
+        TabLog.IsChecked = true;
+        OnTab(TabLog, new RoutedEventArgs());
+    }
+
+    private void OnTab(object sender, RoutedEventArgs e)
+    {
+        bool log = TabLog.IsChecked == true;
+
+        ChecksPanel.Visibility = log ? Visibility.Collapsed : Visibility.Visible;
+        Journal.Visibility = log ? Visibility.Visible : Visibility.Collapsed;
+
+        if (log)
+            Journal.Refresh();
+    }
+
+    private void OnRun(object sender, RoutedEventArgs e)
+    {
+        Run();
+    }
 
     /// <remarks>
-    /// Проверки — в фоне. Замер 28.09: все вместе 0,4 с, и прежде раздел
-    /// всё это время стоял пустым, а окно не отзывалось (владелец: «диагностика
-    /// долго является пустой»). Теперь раздел открывается сразу с многоточием
-    /// в сводке, а плитки приходят следом.
-    /// Раздел ждёт итог по слабой ссылке: ушли из него раньше — проверки
-    /// не держат его (и окно через Parent) в памяти, итог просто некуда показать.
+    /// Проверки — в фоне (все вместе 0,4 с): раздел открывается сразу, итог приходит следом.
+    /// Раздел ждёт итог по слабой ссылке: ушли из него раньше — проверки не держат его в памяти.
     /// </remarks>
     private void Run()
     {
         RunButton.IsEnabled = false;
-        TotalCount.Text = BadCount.Text = WarnCount.Text = "…";
-        Status.Visibility = Visibility.Collapsed;
+        SumTitle.Text = "Проверяю…";
 
         var dispatcher = Dispatcher;
         var weak = new WeakReference<DoctorView>(this);
@@ -169,13 +147,11 @@ public partial class DoctorView : UserControl
         try
         {
             Show(work.Result);
-
-            Motion.Arrive(Components, dy: 0, ms: 200);
         }
         catch (Exception ex)
         {
-            Status.Visibility = Visibility.Visible;
-            Status.Text = "Диагностика оборвалась: " + ex.GetBaseException().Message;
+            SumTitle.Text = "Проверка оборвалась";
+            SumNote.Text = ex.GetBaseException().Message;
         }
         finally
         {
@@ -183,70 +159,60 @@ public partial class DoctorView : UserControl
         }
     }
 
-    /// <summary>Раскладывает итог проверок: сводка, плитки, подробности.</summary>
+    /// <summary>Раскладывает итог проверок: сводка, список, компоненты.</summary>
     internal void Show(IReadOnlyList<DoctorSection> sections)
     {
-        _tiles = sections
+        var tiles = sections
             .Select(s =>
             {
                 var lines = s.Lines.Select(c => Line(c, s.Title)).ToList();
-                var worst = lines.Count == 0 ? DoctorLevel.Ok : lines.Max(l => l.Level);
 
-                return new DoctorTile(s.Title, GlyphOf(s.Title), worst, lines) { Shape = ShapeOf(s.Title) };
+                return new DoctorTile(s.Title, lines.Count == 0 ? DoctorLevel.Ok : lines.Max(l => l.Level), lines);
             })
             .ToList();
 
-        var all = _tiles.SelectMany(t => t.Lines).ToList();
+        var all = tiles.SelectMany(t => t.Lines).ToList();
         int bad = all.Count(l => l.Level == DoctorLevel.Bad);
         int warn = all.Count(l => l.Level == DoctorLevel.Warn);
 
-        TotalCount.Text = all.Count.ToString();
-        BadCount.Text = bad.ToString();
-        WarnCount.Text = warn.ToString();
+        bool fine = bad == 0 && warn == 0;
 
-        Badge(BadBadge, BadGlyph, bad > 0 ? "Danger" : null);
-        Badge(WarnBadge, WarnGlyph, warn > 0 ? "Warn" : null);
+        SumTitle.Text = fine ? "Всё в порядке" : bad > 0 ? "Есть неисправности" : "Есть замечания";
+        SumGlyph.Text = fine ? "✓" : "!";
+        SumNote.Text = fine
+            ? $"Проверок: {all.Count}, проблем нет"
+            : $"Проверок: {all.Count}, ошибок: {bad}, предупреждений: {warn}";
 
-        // Подсказка Verdict нужна только при красном: «чинить первым».
-        Status.Visibility = bad > 0 ? Visibility.Visible : Visibility.Collapsed;
-        Status.Text = Doctor.Verdict(sections);
+        SumBadge.SetResourceReference(Border.BackgroundProperty, bad > 0 ? "DangerSoft" : fine ? "OkSoft" : "WarnSoft");
+        SumGlyph.SetResourceReference(TextBlock.ForegroundProperty, bad > 0 ? "Danger" : fine ? "Ok" : "Warn");
 
-        if (_fixNote is { } note)
-        {
-            Status.Visibility = Visibility.Visible;
-            Status.Text = note;
-            _fixNote = null;
-        }
-
-        AllFilter.Content = $"Все ({all.Count})";
-        ProblemFilter.Content = $"Только замечания ({bad + warn})";
-        DetailsCount.Text = $"{all.Count} проверок · поломок {bad} · оговорок {warn}";
-
-        // Плитка, раскрытая до повтора, остаётся раскрытой, если раздел ещё есть.
-        if (_open is not null && _tiles.All(t => t.Title != _open))
-            _open = null;
-
-        _problemsOnly = bad + warn > 0;
-        _detailsOpen = bad + warn > 0;
-
-        LayTiles();
-        FillDetails();
+        Tiles.ItemsSource = tiles;
+        ShowServices();
     }
 
-    private void Badge(Border badge, TextBlock glyph, string? kind)
+    private void ShowServices()
     {
-        if (kind is null)
-        {
-            badge.SetResourceReference(Border.BackgroundProperty, "Wash");
-            badge.SetResourceReference(Border.BorderBrushProperty, "Border");
-            glyph.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
-        }
-        else
-        {
-            badge.SetResourceReference(Border.BackgroundProperty, kind + "Soft");
-            badge.SetResourceReference(Border.BorderBrushProperty, kind + "Line");
-            glyph.SetResourceReference(TextBlock.ForegroundProperty, kind);
-        }
+        var state = SupervisorState.Load(SupervisorState.DefaultPath);
+
+        var rows = state is not null && state.IsSupervisorAlive()
+            ? state.Services.Select(s => new ComponentRow(s.Name, s.Health switch
+            {
+                ServiceHealth.Healthy => "работает",
+                ServiceHealth.Degraded => "работает с перебоями",
+                ServiceHealth.Dead => "не работает",
+                ServiceHealth.Faulted => "сдался после перезапусков",
+                _ => "остановлен",
+            }, s.Health switch
+            {
+                ServiceHealth.Healthy => "Ok",
+                ServiceHealth.Degraded => "Warn",
+                ServiceHealth.Dead or ServiceHealth.Faulted => "Danger",
+                _ => "Muted",
+            })).ToList()
+            : [];
+
+        Services.ItemsSource = rows;
+        ServicesEmpty.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private DoctorLine Line(DoctorCheck check, string section) => new(
@@ -262,6 +228,8 @@ public partial class DoctorView : UserControl
             null => null,
         });
 
+    private void Say(string text) => (Window.GetWindow(this) as MainWindow)?.Notify(text);
+
     /// <summary>Закрывает браузеры, правит их и открывает заново; потом проверяет ещё раз.</summary>
     private async void FixBrowsers()
     {
@@ -275,233 +243,36 @@ public partial class DoctorView : UserControl
         {
             var open = Zephyron.Core.Diagnostics.BrowserSetup.OpenToFix();
 
-            if (open.Count > 0 && ConfirmDialog.Show(
+            if (open.Count > 0 && !ConfirmDialog.Ask(
                     Window.GetWindow(this),
-                    $"Закрою {string.Join(", ", open)}, поправлю настройки и открою снова с теми же вкладками.\n\n"
+                    "Исправить браузеры?",
+                    $"Закрою {string.Join(", ", open)}, поправлю настройки и открою снова с теми же вкладками. "
                     + "Если на какой-то странице не сохранено (письмо, форма) — сохраните сначала.",
-                    "Исправить браузеры",
-                    MessageBoxButton.OKCancel,
-                    MessageBoxImage.Question,
-                    MessageBoxResult.OK) != MessageBoxResult.OK)
+                    "Исправить", "Отмена"))
             {
                 return;
             }
 
-            Status.Visibility = Visibility.Visible;
-            Status.Text = "Исправляю браузеры…";
+            Say("Исправляю браузеры…");
 
             var (done, stuck) = await Task.Run(Zephyron.Core.Diagnostics.BrowserSetup.Fix);
 
-            Status.Text = (done.Count > 0 ? $"Исправлено: {string.Join(", ", done)}. " : string.Empty)
-                + (stuck.Count > 0 ? $"Не закрылся: {string.Join(", ", stuck)} — закройте его сами и нажмите ещё раз." : string.Empty);
+            Say((done.Count > 0 ? $"Исправлено: {string.Join(", ", done)}. " : string.Empty)
+                + (stuck.Count > 0 ? $"Не закрылся: {string.Join(", ", stuck)} — закройте его сами и нажмите ещё раз." : string.Empty));
         }
         catch (Exception ex)
         {
-            Status.Visibility = Visibility.Visible;
-            Status.Text = "Настройки браузеров не поправились: " + ex.GetBaseException().Message;
+            Say("Настройки браузеров не поправились: " + ex.GetBaseException().Message);
         }
         finally
         {
             _fixing = false;
         }
 
-        // Проверка идёт заново в фоне, и её итог перепишет строку состояния — ответ кнопки сохраняем.
-        _fixNote = Status.Text;
         Run();
     }
 
-    /// <summary>Что сказала кнопка «Исправить» — показать поверх итога следующей проверки.</summary>
-    private string? _fixNote;
-
     private bool _fixing;
-
-    /// <summary>Знак раздела — по его имени из <see cref="Doctor.Run"/>.</summary>
-    private static string GlyphOf(string title) => title switch
-    {
-        "Права" => "\uEA18",
-        "Папка программы" => "\uE8B7",
-        "Движки" => "\uE950",
-        "Десинк" => "\uE9E9",
-        "Правила" => "\uE816",
-        "Конфиг туннеля" => "\uE774",
-        "Другие VPN-клиенты" => "\uE8AB",
-        "Имена и hosts" => "\uE8A5",
-        "Браузеры и сертификаты" => "\uEB95",
-        "Супервизор" => "\uE7E8",
-        "Прокси Telegram" => string.Empty,
-        _ => "\uE9D9",
-    };
-
-    /// <summary>Фигура вместо знака — у Telegram свой самолётик (владелец 22.10: «везде»).</summary>
-    private static Geometry? ShapeOf(string title) =>
-        title == "Прокси Telegram" ? (Geometry)Application.Current.FindResource("TelegramPlane") : null;
-
-    private void OnPageSize(object sender, SizeChangedEventArgs e)
-    {
-        // Узкое окно (~1000 точек вместе с меню, страница ~680) — плитки
-        // в одну колонку, цепочка в два ряда: в две колонки и в один ряд
-        // подписи обрезались на втором слове (снимок 19.10).
-        int columns = e.NewSize.Width < 760 ? 1 : 2;
-
-        if (columns == _columns)
-            return;
-
-        _columns = columns;
-        LayChain(narrow: columns == 1);
-        LayTiles();
-    }
-
-    /// <summary>Цепочка ответа: в один ряд на широком окне, два по два — на узком.</summary>
-    private void LayChain(bool narrow)
-    {
-        Place(LinkPath, narrow ? 1 : 0, narrow ? 0 : 4);
-        Place(Arrow3, narrow ? 1 : 0, narrow ? 1 : 5);
-        Place(LinkTarget, narrow ? 1 : 0, narrow ? 2 : 6);
-
-        LinkPath.Margin = LinkTarget.Margin = new Thickness(0, narrow ? 12 : 0, 0, 0);
-        Arrow2.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
-
-        // Пустые колонки со звёздочкой забирали бы половину ширины.
-        for (int c = 3; c < 7; c++)
-        {
-            Chain.ColumnDefinitions[c].Width = narrow
-                ? new GridLength(0)
-                : c % 2 == 0 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
-        }
-
-        static void Place(UIElement element, int row, int column)
-        {
-            Grid.SetRow(element, row);
-            Grid.SetColumn(element, column);
-        }
-    }
-
-    /// <summary>
-    /// Плитки рядами, раскрытая — под своим рядом на всю ширину.
-    /// </summary>
-    /// <remarks>
-    /// Рядами из сетки, а не одной UniformGrid: раскрытой плитке нужна
-    /// вся ширина сразу под ней, а не в конце списка из пяти рядов.
-    /// </remarks>
-    private void LayTiles()
-    {
-        Components.Children.Clear();
-
-        var template = (DataTemplate)FindResource("TileTemplate");
-
-        for (int i = 0; i < _tiles.Count; i += _columns)
-        {
-            var row = new Grid { Margin = new Thickness(0, 0, 0, 8) };
-            DoctorTile? opened = null;
-
-            for (int c = 0; c < _columns; c++)
-            {
-                row.ColumnDefinitions.Add(new ColumnDefinition());
-
-                if (i + c >= _tiles.Count)
-                    continue;
-
-                var tile = _tiles[i + c] with { Open = _tiles[i + c].Title == _open };
-
-                if (tile.Open)
-                    opened = tile;
-
-                var cell = new ContentControl
-                {
-                    Content = tile,
-                    ContentTemplate = template,
-                    Focusable = false,
-                    Margin = new Thickness(c == 0 ? 0 : 5, 0, c == _columns - 1 ? 0 : 5, 0),
-                };
-
-                Grid.SetColumn(cell, c);
-                row.Children.Add(cell);
-            }
-
-            Components.Children.Add(row);
-
-            if (opened is not null)
-                Components.Children.Add(Opened(opened));
-        }
-    }
-
-    private Border Opened(DoctorTile tile)
-    {
-        var lines = new ItemsControl
-        {
-            ItemsSource = tile.Lines,
-            ItemTemplate = (DataTemplate)FindResource("LineTemplate"),
-        };
-
-        var card = new Border { Margin = new Thickness(0, 0, 0, 10), Child = lines, Padding = new Thickness(18, 14, 18, 4) };
-        card.SetResourceReference(StyleProperty, "Card");
-
-        Motion.Arrive(card, dy: -6, ms: 180);
-
-        return card;
-    }
-
-    private void OnTile(object sender, RoutedEventArgs e)
-    {
-        if ((sender as FrameworkElement)?.Tag is not DoctorTile tile)
-            return;
-
-        _open = _open == tile.Title ? null : tile.Title;
-        LayTiles();
-    }
-
-    private void OnShowAll(object sender, RoutedEventArgs e)
-    {
-        _problemsOnly = false;
-        _detailsOpen = true;
-        FillDetails();
-    }
-
-    private void OnShowProblems(object sender, RoutedEventArgs e)
-    {
-        _problemsOnly = true;
-        _detailsOpen = true;
-        FillDetails();
-    }
-
-    private void OnToggleDetails(object sender, MouseButtonEventArgs e)
-    {
-        _detailsOpen = !_detailsOpen;
-        FillDetails();
-    }
-
-    private void OnSearch(object sender, TextChangedEventArgs e) => FillDetails();
-
-    private void FillDetails()
-    {
-        DetailsBody.Visibility = _detailsOpen ? Visibility.Visible : Visibility.Collapsed;
-        DetailsTools.Visibility = DetailsBody.Visibility;
-        // Своим поворотом: у стиля стрелки он общий и заморожен.
-        DetailsChevron.RenderTransform = new RotateTransform(Chevrons.Angle(_detailsOpen));
-
-        // Отбор — сегменты Choice: выбранный отмечен Selector.IsSelected (AccentSoft + точка).
-        System.Windows.Controls.Primitives.Selector.SetIsSelected(AllFilter, !_problemsOnly);
-        System.Windows.Controls.Primitives.Selector.SetIsSelected(ProblemFilter, _problemsOnly);
-        System.Windows.Controls.Primitives.Selector.SetIsSelected(SumAll, _detailsOpen && !_problemsOnly);
-        System.Windows.Controls.Primitives.Selector.SetIsSelected(SumWarn, _detailsOpen && _problemsOnly);
-        System.Windows.Controls.Primitives.Selector.SetIsSelected(SumBad, _detailsOpen && _problemsOnly);
-
-        var query = Search.Text.Trim();
-
-        // Поломки первыми: красное чинить первым, остальное часто следствие.
-        var lines = _tiles
-            .SelectMany(t => t.Lines)
-            .Where(l => !_problemsOnly || l.Level != DoctorLevel.Ok)
-            .Where(l => query.Length == 0
-                || l.Text.Contains(query, StringComparison.CurrentCultureIgnoreCase)
-                || l.Section.Contains(query, StringComparison.CurrentCultureIgnoreCase))
-            .OrderByDescending(l => l.Level)
-            .Select(l => l with { ShowSection = true })
-            .ToList();
-
-        Details.ItemsSource = lines;
-        DetailsEmpty.Visibility = lines.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-    }
 
     private void OnLineAction(object sender, RoutedEventArgs e)
     {
@@ -510,7 +281,7 @@ public partial class DoctorView : UserControl
     }
 
     /// <summary>
-    /// Открывает окно сертификатов Windows.
+    /// Открывает окно сертификатов Windows или раздел программы.
     /// </summary>
     /// <remarks>
     /// Удаляет человек сам: хранилище доверия — системная настройка
@@ -544,8 +315,6 @@ public partial class DoctorView : UserControl
 
     private void OnAsk(object sender, RoutedEventArgs e) => Ask();
 
-    private void OnLog(object sender, RoutedEventArgs e) => LogWindow.Open();
-
     /// <summary>
     /// Собирает отчёт для разбора и показывает его в проводнике.
     /// </summary>
@@ -557,15 +326,13 @@ public partial class DoctorView : UserControl
     private async void OnReport(object sender, RoutedEventArgs e)
     {
         ReportButton.IsEnabled = false;
-        ReportValue.Visibility = Visibility.Visible;
-        ReportValue.Text = "Создаю отчёт…";
+        Say("Создаю отчёт…");
 
         try
         {
             var result = await Task.Run(() => SupportReport.Create(MainWindow.Version(), machine: true));
 
-            ReportValue.Text = $"Отчёт готов: {Path.GetFileName(result.Path)} — в папке reports. "
-                + $"Внутри: {string.Join(", ", result.Files)}.";
+            Say($"Отчёт готов: {Path.GetFileName(result.Path)} — в папке reports");
 
             try
             {
@@ -573,12 +340,12 @@ public partial class DoctorView : UserControl
             }
             catch (Exception)
             {
-                // Проводник не открылся — путь назван выше, файл на месте.
+                // Проводник не открылся — имя названо выше, файл на месте.
             }
         }
         catch (Exception ex)
         {
-            ReportValue.Text = "Отчёт создать не удалось: " + ex.Message;
+            Say("Отчёт создать не удалось: " + ex.Message);
         }
         finally
         {
@@ -603,138 +370,62 @@ public partial class DoctorView : UserControl
 
         host = host.Split('/')[0].TrimStart('*', '.');
 
-        var exe = Exe.Text.Trim();
-        var addressText = Address.Text.Trim();
-
-        if (host.Length == 0 && exe.Length == 0 && addressText.Length == 0)
+        if (host.Length == 0 || !host.Contains('.'))
         {
-            Refuse("Нечего проверять", "Укажите хотя бы одно: имя, программу или адрес.");
-            return;
-        }
-
-        // Имя проверяется на точку только когда оно и есть вопрос: с одним
-        // лишь процессом или адресом пустое имя — законный случай.
-        if (host.Length > 0 && !host.Contains('.'))
-        {
-            Refuse("Это не имя сайта", "Нужно что-то вроде web.whatsapp.com.");
-            return;
-        }
-
-        IPAddress? address = null;
-
-        if (addressText.Length > 0 && !IPAddress.TryParse(addressText, out address))
-        {
-            Refuse("Это не адрес", $"«{addressText}» не разбирается как IP-адрес.");
-            return;
-        }
-
-        ushort port = 443;
-
-        if (Port.Text.Trim().Length > 0 && !ushort.TryParse(Port.Text.Trim(), out port))
-        {
-            Refuse("Это не порт", $"«{Port.Text.Trim()}» не разбирается как номер порта.");
+            Refuse("Нужно имя сайта, например web.whatsapp.com.");
             return;
         }
 
         try
         {
-            var settings = AppSettings.Load(AppSettings.DefaultPath);
-
-            var engine = RuleSetLoader.LoadFor(settings);
+            var engine = RuleSetLoader.LoadFor(AppSettings.Load(AppSettings.DefaultPath));
 
             RuleSetExpander.Expand(engine.RuleSet, ZapretPaths.Discover()?.Root);
 
-            var connection = new ConnectionEvent
+            var decision = engine.Evaluate(new ConnectionEvent
             {
                 Timestamp = DateTimeOffset.Now,
                 Protocol = ProtocolKind.Tcp,
-
-                // Выдуманный адрес не подставляется: если про него не спросили,
-                // его нет. IPAddress.None — это 255.255.255.255, и он однажды
-                // уже попал в список российских подсетей, отчего все сервисы
-                // показывались идущими напрямую.
-                RemoteAddress = address,
-                RemotePort = port,
-                ExecutablePath = exe.Length > 0 ? exe : null,
-                Hostname = host.Length > 0 ? host : null,
+                RemotePort = 443,
+                Hostname = host,
                 Direction = ConnectionDirection.Outbound,
-            };
+            });
 
-            var decision = engine.Evaluate(connection);
-
-            // Десинк — цветом оговорки, а не поломки: в макете он был красным,
-            // и рядом с «Поломок 1» читался как беда.
-            var (mode, glyph, kind) = decision.Mode switch
+            var mode = decision.Mode switch
             {
-                RoutingMode.Direct => ("напрямую", "\uE72A", "Muted"),
-                RoutingMode.Desync => ("через десинк", "\uE9E9", "Warn"),
-                _ => ("через VPN", "\uE774", "Accent"),
+                RoutingMode.Direct => "напрямую",
+                RoutingMode.Desync => "через десинк",
+                _ => "через VPN",
             };
 
             var rule = decision.Rule;
 
             var source = rule?.Source switch
             {
-                null => "ничего не подошло",
+                null => "ничего не подошло, режим по умолчанию",
                 RuleSource.User => "ваше правило",
-                RuleSource.Setting => "«Прятать VPN»",
-                RuleSource.Fallback => "российские зоны",
-                _ => "из поставки",
+                RuleSource.Setting => "выключатель «Прятать VPN от российских приложений»",
+                RuleSource.Fallback => "российские зоны напрямую",
+                _ => "правило из поставки",
             };
 
-            var target = host.Length > 0 ? $"{host}:{port}" : address is not null ? $"{address}:{port}" : $"порт {port}";
-
-            ShowChain(
-                new RouteLink("\uE71D", "Программа", exe.Length > 0 ? exe : "не задано", null, "Muted", Empty: exe.Length == 0),
-                new RouteLink("\uE8FD", "Правило", source,
-                    rule is null ? "по умолчанию" : $"{rule.Match.ToString().ToLowerInvariant()} «{rule.Value}»", "Muted"),
-                new RouteLink(glyph, "Путь", mode, null, kind),
-                new RouteLink("\uE909", "Куда", target,
-                    host.Length > 0 && address is not null ? address.ToString() : null, "Muted"));
-
+            Answer.Header = host;
+            Answer.Visibility = Visibility.Visible;
+            AnswerMode.Text = mode;
             AnswerWhy.Text = rule is not null
-                ? $"Сработало правило: {rule.Match.ToString().ToLowerInvariant()} «{rule.Value}»"
-                  + (decision.Reason is null ? "." : $" — {decision.Reason}.")
-                  + rule.Source switch
-                  {
-                      RuleSource.User => " Это ваше правило.",
-                      RuleSource.Setting => " Это выключатель «Прятать VPN от российских приложений» "
-                          + "в «Настройках туннеля».",
-                      RuleSource.Fallback => " Это правило «российские зоны напрямую»: оно решает, "
-                          + "только если ни одно другое правило не подошло.",
-                      _ => " Это правило из поставки.",
-                  }
-                : $"Ни одно правило не совпало, применён режим по умолчанию — {mode}."
-                  + (decision.HadUnevaluableDomainRules
-                      ? " Часть доменных правил проверить было нечем: имя не задано."
-                      : string.Empty);
+                ? $"Сработало: {rule.Match.ToString().ToLowerInvariant()} «{rule.Value}» — {source}."
+                : $"Правил не нашлось: {source} — {mode}.";
         }
         catch (Exception ex)
         {
-            Refuse("Правила не прочитались", ex.GetBaseException().Message, "Danger");
+            Refuse("Правила не прочитались: " + ex.GetBaseException().Message);
         }
     }
 
-    private void ShowChain(RouteLink program, RouteLink rule, RouteLink path, RouteLink target)
+    /// <summary>Вопрос не разобран: вместо ответа — что не так.</summary>
+    private void Refuse(string why)
     {
-        AnswerCard.Visibility = Visibility.Visible;
-        Chain.Visibility = Visibility.Visible;
-        AnswerMode.Visibility = Visibility.Collapsed;
-
-        LinkProgram.Content = program;
-        LinkRule.Content = rule;
-        LinkPath.Content = path;
-        LinkTarget.Content = target;
-    }
-
-    /// <summary>Вопрос не разобран: вместо цепочки — что не так.</summary>
-    private void Refuse(string title, string why, string colorKey = "Warn")
-    {
-        AnswerCard.Visibility = Visibility.Visible;
-        Chain.Visibility = Visibility.Collapsed;
-        AnswerMode.Visibility = Visibility.Visible;
-        AnswerMode.Text = title;
-        AnswerMode.SetResourceReference(TextBlock.ForegroundProperty, colorKey);
+        Answer.Visibility = Visibility.Collapsed;
         AnswerWhy.Text = why;
     }
 }

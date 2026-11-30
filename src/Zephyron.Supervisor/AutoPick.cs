@@ -562,7 +562,7 @@ public static class AutoPick
         var state = SupervisorState.Load(SupervisorState.DefaultPath);
 
         if (state is not null && state.IsSupervisorAlive())
-            throw new InvalidOperationException("Сначала остановите движки на «Главной»: подбор меряет голую сеть.");
+            throw new InvalidOperationException("Сначала остановите движки на «Обзоре»: подбор меряет голую сеть.");
 
         var strangers = Process.GetProcessesByName("winws2");
         bool stranger = strangers.Length > 0;

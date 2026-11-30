@@ -116,7 +116,7 @@ internal static class Sta
                 {
                     var app = new Application();
 
-                    foreach (var theme in new[] { "Tokens", "Palette", "Controls" })
+                    foreach (var theme in new[] { "Tokens", "Icons", "Palette", "Controls" })
                     {
                         app.Resources.MergedDictionaries.Add(new ResourceDictionary
                         {
@@ -125,6 +125,9 @@ internal static class Sta
                                 UriKind.Absolute),
                         });
                     }
+
+                    // Как в App.xaml: ключ простого/продвинутого вида лежит на верхнем уровне.
+                    app.Resources["AdvVisible"] = Visibility.Collapsed;
                 }
                 catch (Exception ex)
                 {

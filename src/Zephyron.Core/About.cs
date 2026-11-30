@@ -107,5 +107,11 @@ public static class About
             "Чтение QR-кодов с ключами",
             "Apache 2.0",
             "https://github.com/micjahn/ZXing.Net"),
+
+        // Шрифт окна, вшит с переносом прототипа (docs/THIRD-PARTY.md, раздел «Onest»).
+        new("Onest",
+            "Шрифт интерфейса — Onest Project Authors",
+            "SIL OFL 1.1",
+            "https://github.com/simonrenoult/onest"),
     ];
 }

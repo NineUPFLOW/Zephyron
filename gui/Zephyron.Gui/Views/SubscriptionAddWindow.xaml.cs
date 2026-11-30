@@ -66,9 +66,9 @@ public partial class SubscriptionAddWindow : Window
         };
     }
 
-    private bool KeysChosen => KindBox.SelectedIndex == 1;
+    private bool KeysChosen => KindKeys.IsChecked == true;
 
-    private void OnKind(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    private void OnKind(object sender, RoutedEventArgs e)
     {
         // Вызывается и при разборе разметки, раньше, чем поля созданы.
         if (SubscriptionFields is null || KeyFields is null)
@@ -78,9 +78,6 @@ public partial class SubscriptionAddWindow : Window
         KeyFields.Visibility = KeysChosen ? Visibility.Visible : Visibility.Collapsed;
         Problem.Visibility = Visibility.Collapsed;
     }
-
-    private void OnInPool(object sender, RoutedEventArgs e) =>
-        InPoolWord.Text = InPool.IsChecked == true ? "включено" : "не включено";
 
     private void OnFromClipboard(object sender, RoutedEventArgs e) => FromClipboard();
 
@@ -194,7 +191,7 @@ public partial class SubscriptionAddWindow : Window
 
         if (found.Keys.Count > 0)
         {
-            KindBox.SelectedIndex = 1;
+            KindKeys.IsChecked = true;
             KeysBox.Password = string.Join(" ", found.Keys);
             Show($"{where}: {Count(found.Keys.Count, "ключ", "ключа", "ключей")}. Нажмите «Добавить»."
                 + (found.Note is { } note ? " " + char.ToUpper(note[0]) + note[1..] + "." : string.Empty));
@@ -203,7 +200,7 @@ public partial class SubscriptionAddWindow : Window
 
         if (found.SubscriptionUrl is { } url)
         {
-            KindBox.SelectedIndex = 0;
+            KindSub.IsChecked = true;
             UrlBox.Password = url;
 
             if (NameBox.Text.Trim().Length == 0 && name is not null)

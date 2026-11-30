@@ -109,6 +109,7 @@ public static class ProxyUriParser
             XhttpMode = XhttpSettings.Mode(Get(q, "mode")),
             XhttpOptions = XhttpSettings.FromXrayText(Get(q, "extra")),
             AllowInsecure = IsTruthy(Get(q, "allowInsecure")),
+            FragmentHello = FragmentMask.InLink(Get(q, "fm")),
             Extra = q,
         };
     }

@@ -6,8 +6,7 @@ using Xunit;
 namespace Zephyron.Gui.Tests;
 
 /// <summary>
-/// Значок и стрелка меню в шаблоне кнопки (ButtonGlyph) и столбец,
-/// показывающий только влезающие строки (FitStack), — «Наблюдение» 10.10.
+/// Значок и стрелка меню в шаблоне кнопки (ButtonGlyph) — «Наблюдение» 10.10.
 /// </summary>
 public sealed class ButtonGlyphTests
 {
@@ -45,37 +44,6 @@ public sealed class ButtonGlyphTests
         Lay(button);
 
         Assert.Equal(Visibility.Visible, ((FrameworkElement)button.Template.FindName("MenuArrow", button)).Visibility);
-    });
-
-    [Fact]
-    public void FitStackDrawsOnlyWholeLines() => Sta.Run(() =>
-    {
-        var stack = new FitStack();
-
-        for (int i = 0; i < 5; i++)
-            stack.Children.Add(new Border { Height = 20 });
-
-        stack.Measure(new Size(100, 70));
-        Assert.Equal(60, stack.DesiredSize.Height);
-
-        stack.Arrange(new Rect(0, 0, 100, 70));
-
-        // Три влезли по порядку, четвёртая и пятая — за нижним краем.
-        Assert.Equal([0d, 20d, 40d, 70d, 70d], stack.Children.Cast<UIElement>().Select(c => VisualTreeHelper.GetOffset(c).Y));
-        Assert.True(stack.ClipToBounds);
-    });
-
-    [Fact]
-    public void FitStackWithoutALimitDrawsEverything() => Sta.Run(() =>
-    {
-        var stack = new FitStack();
-
-        for (int i = 0; i < 5; i++)
-            stack.Children.Add(new Border { Height = 20 });
-
-        stack.Measure(new Size(100, double.PositiveInfinity));
-
-        Assert.Equal(100, stack.DesiredSize.Height);
     });
 
     private static Button Make(string style, string caption) => new()

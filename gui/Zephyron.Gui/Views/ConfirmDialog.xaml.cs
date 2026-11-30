@@ -36,7 +36,7 @@ public partial class ConfirmDialog : Window
         else
             dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
 
-        dialog.ShowDialog();
+        dialog.ShowDialogDimmed();
         return dialog._answer;
     }
 

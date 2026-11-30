@@ -16,6 +16,9 @@ namespace Zephyron.Gui.Views;
 /// </remarks>
 public sealed record ThemeTile
 {
+    /// <summary>Имя строки для экранного диктора и UI Automation.</summary>
+    public override string ToString() => Name;
+
     public required string Id { get; init; }
     public required string Name { get; init; }
     public required bool Ok { get; init; }

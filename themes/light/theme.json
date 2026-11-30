@@ -21,8 +21,8 @@
     "warn-fill": "#B26A00"
   },
   "fonts": {
-    "ui": "Segoe UI Variable Text, Segoe UI",
+    "ui": "Onest, Segoe UI",
     "mono": "Cascadia Mono, Consolas",
-    "display": "Segoe UI Variable Display, Segoe UI"
+    "display": "Onest, Segoe UI"
   }
 }

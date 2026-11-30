@@ -106,7 +106,8 @@ public static class DnsPath
             // Правило с условием, которого здесь не проверить (набор правил,
             // процесс, тип запроса кроме A/AAAA), честнее пропустить, чем
             // выдать за совпавшее: такие движок сам не пишет.
-            if (rule.ContainsKey("rule_set") || rule.ContainsKey("process_name"))
+            // clash_mode — запасной резолвер, включается переключателем в рантайме, обычно не действует.
+            if (rule.ContainsKey("rule_set") || rule.ContainsKey("process_name") || rule.ContainsKey("clash_mode"))
                 continue;
 
             bool hasName = rule.ContainsKey("domain") || rule.ContainsKey("domain_suffix");
@@ -172,6 +173,9 @@ public static class DnsPath
         };
 
         var target = (string?)server["server"] ?? "?";
+
+        if (type == "udp" && target == "127.0.0.1" && (int?)server["server_port"] == Zephyron.Core.DnsCrypt.Port)
+            return "DNSCrypt (локальный резолвер программы) напрямую, мимо туннеля";
 
         return server["detour"] is { } detour
             ? (string?)detour == SingBoxOptions.DnsPathTag

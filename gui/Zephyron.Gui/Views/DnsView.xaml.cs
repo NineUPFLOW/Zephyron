@@ -1,16 +1,18 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
 using Zephyron.Core;
 using Zephyron.Proxy;
 using Zephyron.Supervisor;
 
 namespace Zephyron.Gui.Views;
 
-/// <summary>Резолвер в списке выбора.</summary>
+/// <summary>Сервер DNS в таблице «Все серверы» и в списке «Серверы для VPN».</summary>
 public sealed class ResolverRow
 {
+    /// <summary>Имя строки для экранного диктора и UI Automation.</summary>
+    public override string ToString() => Name;
+
     public required string Name { get; init; }
     public required string Address { get; init; }
     public required string Note { get; init; }
@@ -18,151 +20,92 @@ public sealed class ResolverRow
     /// <summary>Отклик либо причина молчания; до замера — прочерк.</summary>
     public string Latency { get; set; } = "—";
 
+    /// <summary>Ключ цвета замера: Success / Warn — отвечает, Danger — молчит, Faint — не мерили.</summary>
     public string Key { get; set; } = "Faint";
 
     public bool Chosen { get; set; }
 
-    /// <summary>Свой резолвер (<see cref="CustomDns"/>) — его можно убрать.</summary>
+    /// <summary>Свой сервер (<see cref="CustomDns"/>) — его можно убрать.</summary>
     public bool Own { get; init; }
 
     /// <summary>Годится ли в апстрим туннеля: у своего без DoH — нет.</summary>
     public bool Choosable { get; init; } = true;
 
-    /// <summary>Адрес обычного DNS — по нему свой резолвер и убирается.</summary>
+    /// <summary>Адрес обычного DNS — по нему свой сервер и убирается.</summary>
     public string Udp { get; init; } = string.Empty;
-
-    /// <summary>Раздел списка; заголовок показывает первая строка раздела.</summary>
-    public DnsGroup Group { get; init; } = DnsGroup.Popular;
-
-    public bool FirstInGroup { get; init; }
-
-    public string HeadTitle => DnsMarks.Title(Group);
-
-    public string HeadHint => DnsMarks.Hint(Group);
-
-    public Visibility HeadShown => FirstInGroup ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>Пометки по обзору: «блокируется», «UDP подменяют».</summary>
     public IReadOnlyList<string> Marks { get; set; } = [];
 
-    public Visibility RemoveShown => Own ? Visibility.Visible : Visibility.Collapsed;
-
-    public Brush Color => (Brush)Application.Current.FindResource(Key);
-
-    public Brush Edge => (Brush)Application.Current.FindResource(Chosen ? "AccentLine" : "Border");
-
-    public Visibility MarkShown => Chosen ? Visibility.Visible : Visibility.Collapsed;
-
-    /// <summary>
-    /// Ярлыки из пояснения провайдера: «надёжный, без фильтрации» — два ярлыка.
-    /// </summary>
-    public IReadOnlyList<string> Tags => Note
-        .Split(", ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-        .Select(tag => char.ToUpper(tag[0]) + tag[1..])
-        .Concat(Marks)
-        .ToList();
-
-    /// <summary>Логотип с сайта резолвера; <c>null</c> — вместо него буква.</summary>
-    public System.Windows.Media.Imaging.BitmapImage? Icon { get; set; }
-
-    /// <summary>Сайт, с которого берётся логотип; <c>null</c> — брать неоткуда.</summary>
+    /// <summary>Сайт, с которого берётся значок; <c>null</c> — берётся первая буква имени.</summary>
     public string? Site { get; init; }
 
-    public string Letter => Name.Length > 0 ? Name[..1].ToUpperInvariant() : "·";
+    public string LogoHost => Site ?? Name;
 
-    public Visibility IconShown => Icon is null ? Visibility.Collapsed : Visibility.Visible;
+    public Visibility RemoveShown => Own ? Visibility.Visible : Visibility.Collapsed;
 
-    public Visibility LetterShown => Icon is null ? Visibility.Visible : Visibility.Collapsed;
+    public string StateLabel => Key switch
+    {
+        "Success" or "Warn" => "работает",
+        "Danger" => "не отвечает",
+        _ => "не проверен",
+    };
+
+    public string? StateTag => Key switch
+    {
+        "Success" or "Warn" => "ok",
+        "Danger" => "bad",
+        _ => null,
+    };
+
+    /// <summary>Пояснение провайдера и пометки обзора — подсказкой к плашке.</summary>
+    public string MarkText => string.Join(", ", new[] { Note }.Concat(Marks).Where(t => t.Length > 0));
+
+    public string UseLabel => Chosen ? "используется" : "Использовать";
+
+    public bool CanUse => !Chosen && Choosable;
 }
 
-/// <summary>Режим шифрованного DNS в карточке DNSCrypt.</summary>
+/// <summary>Режим шифрованного DNS в карточке «Шифрованные серверы».</summary>
 public sealed class CryptRow
 {
+    /// <summary>Имя строки для экранного диктора и UI Automation.</summary>
+    public override string ToString() => Title;
+
     public required DnsCryptMode Mode { get; init; }
     public string Title => DnsCrypt.Describe(Mode).Title;
     public string Note => DnsCrypt.Describe(Mode).Note;
     public string Latency { get; set; } = "—";
     public bool Chosen { get; set; }
     public bool Available { get; init; }
-    public Brush Edge => (Brush)Application.Current.FindResource(Chosen ? "AccentLine" : "Border");
-}
-
-/// <summary>Строка обзора резолверов.</summary>
-/// <remarks>
-/// Цвета — по смыслу, как на снимке владельца: зелёное прошло, красное
-/// перехвачено или подменено, серое не мерилось.
-/// </remarks>
-public sealed class SurveyRow
-{
-    private SurveyRow(DnsSurveyRow row) => Source = row;
-
-    public DnsSurveyRow Source { get; }
-
-    public string Name => Source.Provider.Name;
-
-    public string Doh => Ms(Source.DohMs, Source.DohFailure);
-
-    public string Dot => Ms(Source.DotMs, Source.DotFailure);
-
-    public string Udp
-    {
-        get
-        {
-            var text = Ms(Source.UdpMs, Source.UdpFailure);
-
-            return Source.UdpMs is not null && Source.UdpAnswered < Source.Provider.Udp.Count
-                ? $"{text} {Source.UdpAnswered}/{Source.Provider.Udp.Count}"
-                : text;
-        }
-    }
-
-    public string Real => Source.RealResolver is null
-        ? "—"
-        : $"{Source.RealResolver} → {Source.RealNetwork ?? "?"}";
-
-    public string Spoof => Source.SpoofChecked == 0 ? "—" : $"{Source.Spoofed}/{Source.SpoofChecked}";
-
-    public Brush DohColor => Paint(Source.DohMs, Source.DohFailure);
-
-    public Brush DotColor => Paint(Source.DotMs, Source.DotFailure);
-
-    public Brush UdpColor => Paint(Source.UdpMs, Source.UdpFailure);
-
-    public Brush RealColor => Brush(Source.RealResolver is null ? "Faint" : Source.Intercepted ? "Danger" : "Success");
-
-    public Brush SpoofColor => Brush(Source.SpoofChecked == 0 ? "Faint" : Source.Spoofed > 0 ? "Danger" : "Success");
-
-    public static SurveyRow From(DnsSurveyRow row) => new(row);
-
-    private static string Ms(double? ms, string failure) =>
-        ms is { } value ? $"{value:0.0} мс" : failure.Length > 0 ? failure : "—";
-
-    private static Brush Paint(double? ms, string failure) =>
-        Brush(ms is not null ? "Success" : failure.Length > 0 ? "Danger" : "Faint");
-
-    private static Brush Brush(string key) => (Brush)Application.Current.FindResource(key);
+    public string Action => Chosen ? "Выключить" : "Включить";
 }
 
 /// <summary>
-/// Апстрим DNS туннеля.
+/// DNS: как программа узнаёт адреса сайтов.
 /// </summary>
 /// <remarks>
 /// <para>
-/// Речь только о том резолвере, которого спрашивает sing-box. Настройки DNS
-/// самой Windows не трогаются ни здесь, ни где-либо ещё: подмена системного
-/// резолвера ломает то, что от него зависит — корпоративные имена, принтеры,
-/// сетевые диски, — и переживает удаление программы.
+/// Речь только о том, кого спрашивает движок туннеля. Настройки DNS самой Windows не трогаются
+/// ни здесь, ни где-либо ещё: подмена системного резолвера ломает то, что от него зависит —
+/// корпоративные имена, принтеры, сетевые диски, — и переживает удаление программы.
 /// </para>
 /// <para>
-/// Замер — один, обзор резолверов (<see cref="DnsSurvey"/>): настоящими
-/// запросами DoH, DoT и UDP через адаптер, мимо туннеля. Прежде рядом
-/// стояла вторая кнопка «Проверить» с замером одного DoH по шести
-/// резолверам — обзор меряет то же и больше, и две кнопки только путали.
+/// Замер один — обзор серверов (<see cref="DnsSurvey"/>): настоящими запросами DoH, DoT и UDP
+/// через адаптер, мимо туннеля. Его итог красит строки таблицы и «Подменяет ответы».
 /// </para>
 /// </remarks>
 public partial class DnsView : UserControl
 {
+    /// <summary>Сколько серверов на виду, пока не нажали «Показать все».</summary>
+    private const int PageSize = 8;
+
     private CancellationTokenSource? _work;
+    private CancellationTokenSource? _cryptWork;
+
+    private bool _showAll;
+
+    private IReadOnlyList<ResolverRow> _resolvers = [];
 
     /// <summary>Последний обзор за сеанс: строки, итог словами и время.</summary>
     private sealed record LastSurvey(IReadOnlyList<DnsSurveyRow> Rows, string Status, DateTime At);
@@ -171,43 +114,17 @@ public partial class DnsView : UserControl
     /// Последний обзор — общий для всех заходов на вкладку.
     /// </summary>
     /// <remarks>
-    /// Вкладка пересоздаётся при каждом заходе, и задержки, намеренные
-    /// обзором, пропадали, стоило уйти на другую вкладку и вернуться
-    /// (владелец, 04.10). Только на время работы окна: задержка с прошлого
-    /// запуска уже ни о чём не говорит.
+    /// Вкладка пересоздаётся при каждом заходе, и задержки пропадали бы, стоило уйти и вернуться.
+    /// Только на время работы окна: задержка с прошлого запуска уже ни о чём не говорит.
     /// </remarks>
     private static LastSurvey? _last;
 
-    /// <summary>Показывает последний обзор: таблицу и задержки в списке.</summary>
-    private void ShowLast()
-    {
-        if (_last is not { } last)
-            return;
-
-        var choices = Resolvers.ItemsSource as IReadOnlyList<ResolverRow> ?? [];
-
-        foreach (var row in last.Rows)
-            Fill(choices, row);
-
-        Survey.ItemsSource = last.Rows.Select(SurveyRow.From).ToList();
-        SurveyHead.Visibility = Visibility.Visible;
-        SurveyStatus.Text = $"{last.Status} Проверено в {last.At:HH:mm}.";
-        Status.Text = $"Отклик взят из сводки в {last.At:HH:mm}.";
-
-        Redraw();
-    }
-
-    private CancellationTokenSource? _logos;
-
     /// <summary>
-    /// Сайт, чей значок — логотип резолвера.
+    /// Сайт, чей значок — логотип сервера (SiteIcons).
     /// </summary>
     /// <remarks>
-    /// Значок берётся у самого сайта (SiteIcons), как у сервисов в «Маршрутах».
-    /// Имя DoH для этого годится не всегда: у dns.quad9.net и
-    /// common.dot.dns.yandex.net значка нет, он на главном сайте. Неизвестным
-    /// и своим — по имени DoH без первой части; нет и его — буква.
-    /// Буква и у XBOX DNS (значок только SVG, окно его не рисует) — замер 05.10.
+    /// Имя DoH для этого годится не всегда: у dns.quad9.net и common.dot.dns.yandex.net значка нет,
+    /// он на главном сайте. Неизвестным и своим — по имени DoH без первой части; нет и его — буква.
     /// </remarks>
     private static string? LogoSite(DnsProvider provider)
     {
@@ -218,8 +135,7 @@ public partial class DnsView : UserControl
         if (name.StartsWith("Quad9", StringComparison.OrdinalIgnoreCase)) return "quad9.net";
         if (name.StartsWith("AdGuard", StringComparison.OrdinalIgnoreCase)) return "adguard-dns.io";
         if (name.StartsWith("Yandex", StringComparison.OrdinalIgnoreCase)) return "dns.yandex.ru";
-        // С www: голый opendns.com переадресует на http://www… — с https на http
-        // загрузчик не идёт, и логотипа не было (05.10).
+        // С www: голый opendns.com переадресует на http://www… — с https на http загрузчик не идёт.
         if (name.StartsWith("OpenDNS", StringComparison.OrdinalIgnoreCase)) return "www.opendns.com";
         if (name.StartsWith("CleanBrowsing", StringComparison.OrdinalIgnoreCase)) return "cleanbrowsing.org";
         if (name.StartsWith("NextDNS", StringComparison.OrdinalIgnoreCase)) return "nextdns.io";
@@ -234,83 +150,38 @@ public partial class DnsView : UserControl
         return labels.Length > 2 ? string.Join('.', labels[^2..]) : tls;
     }
 
-    /// <summary>Логотипы: из кэша сразу, остальные — в фоне, по одному.</summary>
-    private void StartLogos()
-    {
-        _logos?.Cancel();
-        _logos = new CancellationTokenSource();
-
-        var token = _logos.Token;
-        var rows = Resolvers.ItemsSource as IReadOnlyList<ResolverRow> ?? [];
-
-        foreach (var row in rows)
-            row.Icon = row.Site is { } site ? SiteIcons.Cached(site) : null;
-
-        Redraw();
-
-        _ = Task.Run(async () =>
-        {
-            foreach (var row in rows)
-            {
-                if (token.IsCancellationRequested)
-                    return;
-
-                if (row.Site is not { } site || SiteIcons.Known(site))
-                    continue;
-
-                var icon = await SiteIcons.ForAsync(site, token);
-
-                if (icon is null || token.IsCancellationRequested)
-                    continue;
-
-                _ = Dispatcher.BeginInvoke(() =>
-                {
-                    if (token.IsCancellationRequested)
-                        return;
-
-                    row.Icon = icon;
-                    Redraw();
-                });
-            }
-        }, token);
-    }
-
     public DnsView()
     {
         InitializeComponent();
         StatusLook.Attach(StatusBox, Status, StatusMark);
         StatusLook.Attach(OwnStatusBox, OwnStatus, OwnStatusMark);
 
+        // Правые места шапок — из кода: Slots.Right как свойство-элемент в XAML не собирается.
+        Slots.SetRight(NowCard, _pill);
+        Slots.SetRight(ServersCard, _count);
+        _pill.SetResourceReference(StyleProperty, "Pill");
+
         Loaded += (_, _) => Reload();
         Unloaded += (_, _) =>
         {
             _work?.Cancel();
             _cryptWork?.Cancel();
-            _logos?.Cancel();
         };
     }
+
+    private readonly ContentControl _pill = new();
+    private readonly TextBlock _count = new();
 
     private void Reload()
     {
         var settings = AppSettings.Load(AppSettings.DefaultPath);
-
-        ShowChosen(settings);
-        ShowSystem();
-
         var verdicts = ResolverVerdicts.Load();
 
-        // Те же провайдеры, что в обзоре, — все, кого sing-box может
-        // спрашивать по DoH. Прежде список был своим, из шести, и мерился
-        // своей кнопкой: две «Проверить» на одной вкладке, и чем они
-        // отличаются, было не понять.
-        //
-        // Свои — и без DoH тоже: выбрать такой туннелю нельзя, но убрать
-        // надо где-то уметь, а спрятанный он остался бы в файле навсегда.
-        Resolvers.ItemsSource = DnsMarks.Sections(DnsSurvey.All.Where(p => p.Choosable || p.Own))
-            .SelectMany(section => section.Items.Select((p, n) => new ResolverRow
+        // Те же провайдеры, что в обзоре, — все, кого движок может спрашивать по DoH. Свои — и без DoH:
+        // выбрать такой туннелю нельзя, но убрать надо где-то уметь.
+        _resolvers = DnsSurvey.All.Where(p => p.Choosable || p.Own)
+            .Select(p => new ResolverRow
             {
-                Group = section.Group,
-                FirstInGroup = n == 0,
                 Name = p.Name,
                 Address = p.TlsAddress ?? p.Udp[0],
                 Note = p.Note ?? string.Empty,
@@ -320,17 +191,19 @@ public partial class DnsView : UserControl
                 Udp = p.Udp.Count > 0 ? p.Udp[0] : string.Empty,
                 Site = LogoSite(p),
                 Marks = VerdictMarks(verdicts, p),
-            }))
+            })
             .ToList();
 
-        ShowNow(settings);
-        ShowCrypt(settings);
 
-        Status.Text = "Отклик покажет сводка выше.";
+        if (_last is { } last)
+        {
+            foreach (var row in last.Rows)
+                Fill(_resolvers, row);
 
-        ShowLast();
+            Status.Text = $"Отклик взят из проверки в {last.At:HH:mm}.";
+        }
 
-        StartLogos();
+        ShowState(settings);
     }
 
     /// <summary>Пометка по запомненному вердикту обзора — пока свежий замер её не заменил.</summary>
@@ -344,20 +217,223 @@ public partial class DnsView : UserControl
             }]
             : [];
 
-    /// <summary>Строка «куда сейчас идут имена».</summary>
-    private void ShowNow(AppSettings settings)
+    /// <summary>Что выбрано сейчас — словами для «Сейчас» и сообщений.</summary>
+    private static string Chosen(AppSettings settings)
+    {
+        if (settings.UseRouterDns)
+            return $"DNS роутера · {settings.RouterDnsAddress}";
+
+        if (settings.DnsCryptActive is { } mode)
+            return DnsCrypt.Describe(mode).Title is var title && title.StartsWith("DNSCrypt", StringComparison.OrdinalIgnoreCase) ? title : $"DNSCrypt · {title}";
+
+        var known = DnsSurvey.ByAddress(settings.DnsServer);
+        var name = known is null ? settings.DnsServer : known.Name;
+
+        return settings.DnsAuto ? $"Автоматически · {name}" : name;
+    }
+
+    /// <summary>Что выбрано, коротко — для пункта меню: «Alibaba», «DNSCrypt», «Роутер».</summary>
+    internal static string ShortName(AppSettings settings)
+    {
+        if (settings.UseRouterDns)
+            return "Роутер";
+
+        if (settings.DnsCryptActive is not null)
+            return "DNSCrypt";
+
+        var name = DnsSurvey.ByAddress(settings.DnsServer)?.Name ?? settings.DnsServer;
+
+        return name.Length > 12 ? name[..11] + "…" : name;
+    }
+
+    /// <summary>Всё, что зависит от настроек: способ, «Сейчас», путь для VPN, списки.</summary>
+    private void ShowState(AppSettings settings)
+    {
+        bool crypt = settings.DnsCryptActive is not null && !settings.UseRouterDns;
+        bool auto = settings.DnsAuto && !settings.UseRouterDns && !crypt;
+
+        ModeAuto.IsChecked = auto;
+        ModeCrypt.IsChecked = crypt;
+        ModeRouter.IsChecked = settings.UseRouterDns;
+
+        // Сервер выбран в списке вручную — ни один из трёх способов не подходит, показываем его.
+        bool own = !auto && !crypt && !settings.UseRouterDns;
+        ModeOwn.IsChecked = own;
+        ModeOwn.Visibility = own ? Visibility.Visible : Visibility.Collapsed;
+        ModeOwnNote.Text = $"{Chosen(settings)} — выбран в списке серверов ниже.";
+
+        NowValue.Text = Chosen(settings);
+        (Window.GetWindow(this) as MainWindow)?.RefreshNav();
+        _pill.Content = settings.UseRouterDns ? "роутер" : "защищено";
+        _pill.SetResourceReference(StyleProperty, settings.UseRouterDns ? "PillWarn" : "PillOk");
+
+        SeesValue.Text = settings.UseRouterDns ? "зависит от роутера" : "нет";
+        SeesValue.SetResourceReference(TextBlock.ForegroundProperty, settings.UseRouterDns ? "Muted" : "Ok");
+
+        int spoofed = _last?.Rows.Count(r => r.Spoofed > 0) ?? -1;
+
+        SpoofValue.Text = spoofed < 0 ? "ещё не проверяли" : spoofed > 0 ? "да, но это не мешает" : "нет";
+        SpoofValue.SetResourceReference(TextBlock.ForegroundProperty, spoofed > 0 ? "Warn" : "Muted");
+
+        // Путь для VPN: у DNS роутера и шифрованного DNS он хранится, но не действует.
+        ViaAuto.IsChecked = settings.DnsVia == DnsRoute.Auto;
+        ViaDirect.IsChecked = settings.DnsVia == DnsRoute.Direct;
+        ViaTunnel.IsChecked = settings.DnsVia == DnsRoute.Tunnel;
+        bool viaApplies = !settings.UseRouterDns && !crypt;
+        ViaAuto.IsEnabled = ViaDirect.IsEnabled = ViaTunnel.IsEnabled = viaApplies;
+
+        // Настройки способа — только у выбранного: у остальных они не действуют.
+        CryptCard.Visibility = crypt ? Visibility.Visible : Visibility.Collapsed;
+        RouterCard.Visibility = settings.UseRouterDns ? Visibility.Visible : Visibility.Collapsed;
+        ViaCard.Visibility = viaApplies ? Visibility.Visible : Visibility.Collapsed;
+
+        RouterDnsIp.Text = settings.RouterDnsAddress;
+
+        var fallback = RouterDnsConnection.ConfigWarning(settings);
+
+        if (fallback is not null)
+        {
+            ShowRouterStatus(fallback, RouterDnsFit.Unknown);
+        }
+        else if (settings.UseRouterDns && _lastCheck is { } last && last.Address == settings.RouterDnsAddress)
+        {
+            ShowRouterStatus(Enabled(last.Check), last.Check.Fit);
+        }
+        else if (settings.UseRouterDns)
+        {
+            // Включён до этого запуска окна: проверить заново, чтобы предупреждение о подмене не пропадало
+            // с перезапуском. Раз на адрес за запуск.
+            ShowRouterStatus("Включён. Заработает после перезапуска движков.", null);
+            _lastCheck = null;
+
+            if (_recheckedFor != settings.RouterDnsAddress)
+            {
+                _recheckedFor = settings.RouterDnsAddress;
+                _ = CheckRouterAsync(settings.RouterDnsAddress, enabled: true);
+            }
+        }
+
+        ShowCrypt(settings);
+        ShowServers();
+        var ownServers = _resolvers.Where(r => r.Own).ToList();
+        TunnelList.ItemsSource = ownServers;
+        TunnelListTitle.Visibility = ownServers.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private bool Passes(ResolverRow row)
+    {
+        var text = row.MarkText.ToLowerInvariant();
+
+        if (FUp.IsChecked == true)
+            return row.Key is "Success" or "Warn";
+
+        if (FNoAds.IsChecked == true)
+            return text.Contains("реклам");
+
+        if (FFamily.IsChecked == true)
+            return text.Contains("семь") || text.Contains("взросл");
+
+        return true;
+    }
+
+    /// <summary>Таблица «Все серверы»: отбор, первая страница либо все, счёт в шапке.</summary>
+    private void ShowServers()
+    {
+        var found = _resolvers.Where(Passes).ToList();
+        bool paged = !_showAll && found.Count > PageSize;
+
+        Resolvers.ItemsSource = paged ? found.Take(PageSize).ToList() : found;
+
+        int up = _resolvers.Count(r => r.Key is "Success" or "Warn");
+
+        _count.Text = _last is null ? $"{_resolvers.Count}" : $"{_resolvers.Count} · работают {up}";
+        MoreButton.Visibility = found.Count > PageSize ? Visibility.Visible : Visibility.Collapsed;
+        MoreButton.Content = paged ? $"Показать все {found.Count}" : "Свернуть";
+    }
+
+    private void OnMore(object sender, RoutedEventArgs e)
+    {
+        _showAll = !_showAll;
+        ShowServers();
+    }
+
+    private void OnServerFilter(object sender, RoutedEventArgs e) => ShowServers();
+
+    // --- Способ узнавать адреса ---
+
+    /// <summary>«Автоматически»: автовыбор быстрейшего DoH; сразу запускает замер.</summary>
+    private void OnModeAuto(object sender, RoutedEventArgs e) => SetAuto(on: true, sender);
+
+    private void SetAuto(bool on, object sender)
     {
         try
         {
-            NowLine.Text = DnsNow.Describe(settings, SupervisorState.Load(SupervisorState.DefaultPath), null);
+            var settings = AppSettings.Load(AppSettings.DefaultPath);
+            var next = settings with { DnsAuto = on, UseRouterDns = false, DnsCrypt = on ? null : settings.DnsCrypt };
+
+            next.Save(AppSettings.DefaultPath);
+            ShowState(next);
+
+            if (on)
+            {
+                Status.Text = "Подбираю самый быстрый сервер…";
+                OnSurvey(sender, new RoutedEventArgs());
+            }
+            else
+            {
+                Status.Text = "Автоподбор выключен: остаётся " + Chosen(next) + ".";
+            }
+
+            this.Offer(on ? "DNS: автоматически" : "DNS: автоподбор выключен");
         }
         catch (Exception ex)
         {
-            NowLine.Text = "Куда идут имена, прочитать не удалось: " + ex.GetBaseException().Message;
+            Status.Text = "Выбор не записался: " + ex.GetBaseException().Message;
         }
     }
 
-    private CancellationTokenSource? _cryptWork;
+
+    /// <summary>«Шифрованный DNS»: включает последний выбранный режим DNSCrypt либо первый из списка.</summary>
+    private void OnModeCrypt(object sender, RoutedEventArgs e)
+    {
+        var settings = AppSettings.Load(AppSettings.DefaultPath);
+
+        if (!File.Exists(DnsCrypt.Executable()))
+        {
+            Status.Text = "Шифрованный DNS не входит в эту сборку: нет папки engines\\dnscrypt.";
+            ShowState(settings);
+            return;
+        }
+
+        SetCrypt(settings.DnsCryptActive ?? DnsCrypt.Modes[0], on: true);
+    }
+
+    private void SetCrypt(DnsCryptMode mode, bool on)
+    {
+        try
+        {
+            var settings = AppSettings.Load(AppSettings.DefaultPath);
+            var next = settings with { DnsCrypt = on ? DnsCrypt.Key(mode) : null, UseRouterDns = on ? false : settings.UseRouterDns };
+
+            next.Save(AppSettings.DefaultPath);
+            ShowState(next);
+
+            Status.Text = on
+                ? $"{DnsCrypt.Describe(mode).Title}: вступит в силу после следующего запуска движков."
+                : "Шифрованный DNS выключен. Вступит в силу после следующего запуска движков.";
+            this.Offer(on ? $"DNS: {DnsCrypt.Describe(mode).Title}" : "Шифрованный DNS выключен");
+        }
+        catch (Exception ex)
+        {
+            CryptStatus.Text = "Выбор не записался: " + ex.GetBaseException().Message;
+        }
+    }
+
+    private void OnCryptChoose(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: CryptRow row })
+            SetCrypt(row.Mode, on: !row.Chosen);
+    }
 
     private void ShowCrypt(AppSettings settings, IReadOnlyList<DnsCryptLatency>? latency = null)
     {
@@ -374,45 +450,11 @@ public partial class DnsView : UserControl
         }).ToList();
 
         CryptStatus.Text = !bundled
-            ? "dnscrypt-proxy не входит в эту сборку (нет папки engines\\dnscrypt), режимы недоступны."
+            ? "Шифрованный DNS не входит в эту сборку (нет папки engines\\dnscrypt)."
             : settings.UseRouterDns && settings.DnsCrypt is { Length: > 0 }
-                ? "Включён DNS роутера: выбор режима сохранится, но подействует после его выключения."
-                : "Нажмите на режим, чтобы включить; повторное нажатие на выбранный выключает. Туннель спрашивает dnscrypt-proxy на этом компьютере.";
+                ? "Включён DNS роутера: выбор сохранится, но подействует после его выключения."
+                : string.Empty;
         CryptMeasure.IsEnabled = bundled;
-    }
-
-    private void OnCryptChoose(object sender, RoutedEventArgs e)
-    {
-        if (sender is not Button { DataContext: CryptRow row })
-            return;
-
-        try
-        {
-            var settings = AppSettings.Load(AppSettings.DefaultPath);
-            bool off = row.Chosen;
-            var next = settings with { DnsCrypt = off ? null : DnsCrypt.Key(row.Mode) };
-            next.Save(AppSettings.DefaultPath);
-
-            ShowCrypt(next);
-            ShowChosen(next);
-            ShowNow(next);
-
-            if (Resolvers.ItemsSource is IEnumerable<ResolverRow> rows)
-            {
-                foreach (var r in rows)
-                    r.Chosen = off && !next.UseRouterDns && r.Address == next.DnsServer;
-
-                Redraw();
-            }
-
-            Status.Text = off ? "DNSCrypt выключен. Вступит в силу после следующего запуска движков."
-                : $"{row.Title}: вступит в силу после следующего запуска движков.";
-            this.Offer(off ? "DNSCrypt выключен" : $"DNS: {row.Title}");
-        }
-        catch (Exception ex)
-        {
-            CryptStatus.Text = "Выбор не записался: " + ex.GetBaseException().Message;
-        }
     }
 
     private async void OnCryptMeasure(object sender, RoutedEventArgs e)
@@ -422,7 +464,7 @@ public partial class DnsView : UserControl
         var token = _cryptWork.Token;
 
         CryptMeasure.IsEnabled = false;
-        CryptStatus.Text = "Меряю три режима: временный dnscrypt-proxy поднимается до 15 секунд на режим…";
+        CryptStatus.Text = "Замеряю: каждому серверу нужно до 15 секунд…";
 
         try
         {
@@ -433,7 +475,7 @@ public partial class DnsView : UserControl
                 return;
 
             ShowCrypt(settings, result);
-            CryptStatus.Text = "Задержка — середина трёх ответов на разные имена.";
+            CryptStatus.Text = "Отклик — середина трёх ответов на разные сайты.";
         }
         catch (OperationCanceledException)
         {
@@ -445,85 +487,44 @@ public partial class DnsView : UserControl
         }
     }
 
-    private void ShowChosen(AppSettings settings)
+    // --- Путь для VPN ---
+
+    private void OnVia(object sender, RoutedEventArgs e)
     {
-        var known = DnsSurvey.ByAddress(settings.DnsServer);
+        if (sender is not RadioButton { Tag: string tag } || !Enum.TryParse<DnsRoute>(tag, out var route))
+            return;
 
-        ChosenName.Text = known is null
-            ? settings.DnsServer
-            : $"{known.Name} · {known.TlsAddress}";
-
-        // Шифрованный DNS перебивает резолвер и путь: показывать выбранный резолвер при нём
-        // значило бы называть то, что не работает (22.11: «AliDNS · автовыбор» при DNSCrypt).
-        var crypt = settings.DnsCryptActive;
-
-        if (settings.UseRouterDns)
-            ChosenName.Text = $"Роутер · {settings.RouterDnsAddress}:53 · UDP/LAN";
-        else if (crypt is { } mode)
-            ChosenName.Text = $"{DnsCrypt.Describe(mode).Title} · шифрованный DNS";
-        else if (settings.DnsAuto)
-            ChosenName.Text += " · автовыбор";
-        var fallback = RouterDnsConnection.ConfigWarning(settings);
-        if (fallback is not null)
+        try
         {
-            ChosenName.Text = "Запасной DoH · DNS роутера в текущем конфиге не используется";
-            ShowRouterStatus(fallback, RouterDnsFit.Unknown);
+            var settings = AppSettings.Load(AppSettings.DefaultPath);
+
+            // Выбор того же самого — не выбор.
+            if (settings.DnsVia == route)
+                return;
+
+            var next = settings with { DnsVia = route };
+
+            next.Save(AppSettings.DefaultPath);
+            ShowState(next);
+
+            Status.Text = (next.NeedsDnsEngine
+                ? "Имена будет разрешать движок без выхода, по DoH."
+                : route switch
+                {
+                    DnsRoute.Tunnel => "Имена будут разрешаться внутри туннеля.",
+                    DnsRoute.Direct => "Имена будут разрешаться напрямую.",
+                    _ => "Сначала напрямую, при отказе DoH — по TCP к тому же серверу, затем через туннель.",
+                }) + " Вступит в силу после следующего запуска движков.";
+
+            this.Offer($"DNS: {DnsRoutes.Word(route)}");
         }
-        else if (!settings.UseRouterDns)
+        catch (Exception ex)
         {
-            ShowRouterStatus("Перед включением программа проверит роутер: отвечает ли он и не подменяет ли заблокированные имена.", null);
+            Status.Text = "Выбор не записался: " + ex.GetBaseException().Message;
         }
-        else if (_lastCheck is { } last && last.Address == settings.RouterDnsAddress)
-        {
-            ShowRouterStatus(Enabled(last.Check), last.Check.Fit);
-        }
-        else
-        {
-            // Включён до этого запуска окна: проверить заново, чтобы предупреждение
-            // о подмене не пропадало с перезапуском. Раз на адрес за запуск.
-            ShowRouterStatus("Включён. Заработает после перезапуска движков.", null);
-            _lastCheck = null;
-            if (_recheckedFor != settings.RouterDnsAddress)
-            {
-                _recheckedFor = settings.RouterDnsAddress;
-                _ = CheckRouterAsync(settings.RouterDnsAddress, enabled: true);
-            }
-        }
-        RouterDnsSwitch.IsChecked = settings.UseRouterDns;
-        RouterDnsIp.Text = settings.RouterDnsAddress;
-        TunnelMode.IsEnabled = !settings.UseRouterDns && crypt is null;
-
-        // Автовыбор при DNS роутера и при шифрованном DNS хранится, но не действует.
-        AutoDnsSwitch.IsChecked = settings.DnsAuto && !settings.UseRouterDns && crypt is null;
-
-        // Вся карточка — кнопка: отключать надо её, иначе щелчок включал автоподбор, который не действует.
-        bool autoApplies = !settings.UseRouterDns && crypt is null;
-        AutoDnsCard.IsEnabled = autoApplies;
-        AutoDnsCard.Opacity = autoApplies ? 1 : 0.55;
-        AutoDnsLine.Text = autoApplies
-            ? "Программа сама замерит резолверы из вашего места и поставит самый быстрый по DoH. Замер повторяется при каждой проверке выше; выбор строкой ниже автовыбор выключает."
-            : settings.UseRouterDns
-                ? "Не действует, пока включён DNS роутера."
-                : "Не действует, пока включён шифрованный DNS: запросы идут в dnscrypt-proxy.";
-
-        // Заполняем, не поднимая события выбора: иначе показ состояния
-        // тут же записал бы его обратно в настройки и позвал уведомление
-        // о перезапуске — при каждом заходе на вкладку.
-        _filling = true;
-        TunnelMode.SelectedIndex = settings.DnsVia switch
-        {
-            DnsRoute.Direct => 1,
-            DnsRoute.Tunnel => 2,
-            _ => 0,
-        };
-        _filling = false;
-
-        // Цена пути — те же слова, что в мастере первого запуска.
-        TunnelHint.Text = crypt is null || settings.UseRouterDns
-            ? DnsRoutes.Explain(settings)
-            : "Запросы идут в dnscrypt-proxy на этом компьютере, шифрованно. Путь, автоподбор и резолвер из списка ниже "
-              + "сейчас не используются; выбор резолвера в списке выключит шифрованный DNS.";
     }
+
+    // --- DNS роутера ---
 
     /// <summary>
     /// Последняя проверка роутера за этот запуск окна — чтобы предупреждение
@@ -555,32 +556,52 @@ public partial class DnsView : UserControl
         _ => check.Text + " DNS роутера включён — действует после перезапуска движков.",
     };
 
+    /// <summary>«DNS роутера»: включается через проверку; не прошла — способ остаётся прежним.</summary>
+    private async void OnModeRouter(object sender, RoutedEventArgs e)
+    {
+        if (AppSettings.Load(AppSettings.DefaultPath).UseRouterDns)
+            return;
+
+        bool ok = await SaveRouterDnsAsync();
+
+        if (!ok)
+        {
+            ShowState(AppSettings.Load(AppSettings.DefaultPath));
+
+            // Не вышло — карточка с адресом остаётся на виду, чтобы его можно было поправить.
+            RouterCard.Visibility = Visibility.Visible;
+        }
+    }
+
     /// <summary>Проверить роутер и включить его DNS — с предупреждением, если он подменяет.</summary>
     /// <remarks>
-    /// Включение идёт через проверку: роутер, подменяющий закрытые имена,
-    /// молча закрыл бы сайты под десинком (замер 15.10 у владельца,
-    /// <see cref="RouterDnsConnection.CheckAsync"/>). Не запрещает — только
-    /// молчащий роутер (<see cref="RouterDnsCheck.Allows"/>).
+    /// Включение идёт через проверку: роутер, подменяющий закрытые имена, молча закрыл бы сайты под десинком
+    /// (<see cref="RouterDnsConnection.CheckAsync"/>). Не запрещает — только молчащий роутер (<see cref="RouterDnsCheck.Allows"/>).
     /// </remarks>
     private async Task<bool> SaveRouterDnsAsync()
     {
         if (!RouterDnsSettings.TryNormalize(RouterDnsIp.Text, out var address))
         {
             ShowRouterStatus("Введите адрес роутера в домашней сети, например 192.168.1.1. IPv6, имена и публичные DNS здесь не подходят.", RouterDnsFit.Silent);
+            Status.Text = "Адрес роутера не распознан — впишите его в «DNS роутера».";
             return false;
         }
 
         var check = await CheckRouterAsync(address, enabled: false);
+
         if (check is null || !check.Allows)
+        {
+            Status.Text = "DNS роутера не включён: " + (check?.Text ?? "проверка не удалась");
             return false;
+        }
 
         try
         {
             var settings = RouterDnsSettings.Select(AppSettings.Load(), address);
             settings.Save(AppSettings.DefaultPath);
-            ShowChosen(settings);
+            ShowState(settings);
             Status.Text = check.Warns
-                ? "DNS роутера включён с предупреждением, см. карточку. Перезапустите движки."
+                ? "DNS роутера включён с предупреждением, см. «DNS роутера». Перезапустите движки."
                 : "DNS роутера включён. Перезапустите движки.";
             this.Offer("DNS роутера включён");
             return true;
@@ -596,8 +617,9 @@ public partial class DnsView : UserControl
     /// <param name="enabled">DNS роутера уже включён — подпись говорит о включённом.</param>
     private async Task<RouterDnsCheck?> CheckRouterAsync(string address, bool enabled)
     {
-        RouterDnsSwitch.IsEnabled = RouterDnsTest.IsEnabled = false;
-        ShowRouterStatus("Проверяю роутер: отвечает ли он и не подменяет ли заблокированные имена…", null);
+        RouterDnsTest.IsEnabled = ModeRouter.IsEnabled = false;
+        ShowRouterStatus("Опрашиваю роутер: отвечает ли он и не подменяет ли заблокированные сайты…", null);
+
         try
         {
             var check = await RouterDnsConnection.CheckAsync(address, CancellationToken.None);
@@ -612,82 +634,35 @@ public partial class DnsView : UserControl
         }
         finally
         {
-            RouterDnsSwitch.IsEnabled = RouterDnsTest.IsEnabled = true;
+            RouterDnsTest.IsEnabled = ModeRouter.IsEnabled = true;
         }
     }
 
-    /// <summary>
-    /// Enter в поле адреса: у включённого DNS роутера — смена адреса с той же проверкой.
-    /// Отдельной кнопки «Включить» нет: она делала то же, что выключатель (владелец 22.11: «зачем 2 кнопки?»).
-    /// </summary>
+    /// <summary>Enter в поле адреса: у включённого DNS роутера — смена адреса с той же проверкой.</summary>
     private async void OnRouterDnsIpKey(object sender, System.Windows.Input.KeyEventArgs e)
     {
-        if (e.Key != System.Windows.Input.Key.Enter || RouterDnsSwitch.IsChecked != true)
+        if (e.Key != System.Windows.Input.Key.Enter || !AppSettings.Load(AppSettings.DefaultPath).UseRouterDns)
             return;
 
         e.Handled = true;
         await SaveRouterDnsAsync();
     }
 
-    private async void OnRouterDnsToggle(object sender, RoutedEventArgs e)
-    {
-        if (RouterDnsSwitch.IsChecked == true)
-        {
-            // Выключатель встаёт сам, только когда проверка пропустила.
-            // Пока идёт проверка, он погашен: второй щелчок запустил бы вторую.
-            RouterDnsSwitch.IsChecked = false;
-            RouterDnsSwitch.IsEnabled = false;
-
-            try
-            {
-                RouterDnsSwitch.IsChecked = await SaveRouterDnsAsync();
-            }
-            finally
-            {
-                RouterDnsSwitch.IsEnabled = true;
-            }
-
-            return;
-        }
-        try
-        {
-            var settings = AppSettings.Load() with { UseRouterDns = false };
-            settings.Save(AppSettings.DefaultPath);
-            ShowChosen(settings);
-            ShowRouterStatus($"DNS роутера выключен. Вернулись прежние: {ChosenName.Text}, путь — {DnsRoutes.Word(settings.DnsVia)}. Перезапустите движки.", null);
-            this.Offer("DNS роутера выключен");
-        }
-        catch (Exception ex)
-        { RouterDnsSwitch.IsChecked = true; ShowRouterStatus("Сохранить не удалось: " + ex.GetBaseException().Message, RouterDnsFit.Silent); }
-    }
-
     private async void OnRouterDnsTest(object sender, RoutedEventArgs e)
     {
         if (!RouterDnsSettings.TryNormalize(RouterDnsIp.Text, out var address))
-        { ShowRouterStatus("Введите адрес роутера в домашней сети, например 192.168.1.1.", RouterDnsFit.Silent); return; }
+        {
+            ShowRouterStatus("Введите адрес роутера в домашней сети, например 192.168.1.1.", RouterDnsFit.Silent);
+            return;
+        }
 
         var enabled = AppSettings.Load() is { UseRouterDns: true } now && now.RouterDnsAddress == address;
         await CheckRouterAsync(address, enabled);
     }
 
-    /// <summary>Показывает, кого спрашивает сама Windows.</summary>
-    private void ShowSystem()
-    {
-        try
-        {
-            var found = SystemResolvers.Discover();
+    // --- Серверы ---
 
-            SystemValue.Text = found.Count == 0
-                ? "не найдены"
-                : string.Join(", ", found);
-        }
-        catch (Exception ex)
-        {
-            SystemValue.Text = "не удалось прочитать: " + ex.GetBaseException().Message;
-        }
-    }
-
-    /// <summary>Задержка DoH из обзора — в строку списка выбора.</summary>
+    /// <summary>Отклик DoH из обзора — в строку таблицы.</summary>
     private static void Fill(IReadOnlyList<ResolverRow> rows, DnsSurveyRow result)
     {
         var row = rows.FirstOrDefault(r => r.Address == result.Provider.TlsAddress);
@@ -701,54 +676,35 @@ public partial class DnsView : UserControl
         {
             row.Latency = $"{ms:0} мс";
 
-            // Порог не про качество связи, а про ощущение: до полусекунды
-            // задержка резолвера теряется в открытии страницы, дальше уже
-            // заметна на каждом новом имени.
+            // Порог не про качество связи, а про ощущение: до полусекунды задержка сервера
+            // теряется в открытии страницы, дальше уже заметна на каждом новом имени.
             row.Key = ms < 500 ? "Success" : "Warn";
 
             return;
         }
 
-        row.Latency = result.DohFailure.Length > 0 ? result.DohFailure : "не откликается";
+        row.Latency = result.DohFailure.Length > 0 ? result.DohFailure : "нет";
         row.Key = "Danger";
     }
-    private void Redraw()
-    {
-        var shown = Resolvers.ItemsSource;
 
-        Resolvers.ItemsSource = null;
-        Resolvers.ItemsSource = shown;
-    }
-
+    /// <summary>«Использовать»: этот сервер — апстрим туннеля; автоподбор и шифрованный DNS выключаются.</summary>
     private void OnChoose(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: string address })
             return;
-
-        if (sender is FrameworkElement { DataContext: ResolverRow { Choosable: false } refused })
-        {
-            Status.Text = $"{refused.Name} без DoH, а туннель спрашивает только по DoH — выбрать его нельзя. "
-                + "Уберите и добавьте заново с именем DoH, если резолвер его умеет.";
-            return;
-        }
 
         try
         {
             var settings = AppSettings.Load(AppSettings.DefaultPath) with { DnsServer = address, DnsAuto = false, UseRouterDns = false, DnsCrypt = null };
             settings.Save(AppSettings.DefaultPath);
 
-            ShowChosen(settings);
+            foreach (var row in _resolvers)
+                row.Chosen = row.Choosable && row.Address == address;
 
-            if (Resolvers.ItemsSource is IEnumerable<ResolverRow> rows)
-            {
-                foreach (var row in rows)
-                    row.Chosen = row.Address == address;
+            ShowState(settings);
 
-                Redraw();
-            }
-
-            Status.Text = $"Апстрим: {address}. Вступит в силу после следующего запуска движков.";
-            this.Offer($"Резолвер сменён на {address}");
+            Status.Text = $"Сервер: {Chosen(settings)}. Вступит в силу после следующего запуска движков.";
+            this.Offer($"DNS сменён на {address}");
         }
         catch (Exception ex)
         {
@@ -757,19 +713,12 @@ public partial class DnsView : UserControl
     }
 
     /// <summary>
-    /// Проверяет введённый резолвер обзором и, если он ответил, записывает.
+    /// Проверяет введённый сервер обзором и, если он ответил, записывает.
     /// </summary>
     /// <remarks>
-    /// <para>
-    /// Меряется до записи, а не после: резолвер, не ответивший ничем, в списке
-    /// выглядел бы исправным, пока его не выберут и туннель не встанет.
-    /// Ответил хоть чем-то — пишется, с тем, что показал замер.
-    /// </para>
-    /// <para>
-    /// Подменяющий по UDP не отвергается: подмену делает оператор по дороге,
-    /// а не сам резолвер, и по DoH он может отвечать честно. Но сказано
-    /// об этом прямо.
-    /// </para>
+    /// Меряется до записи, а не после: сервер, не ответивший ничем, в списке выглядел бы исправным,
+    /// пока его не выберут и туннель не встанет. Подменяющий по UDP не отвергается: подмену делает
+    /// оператор по дороге, а не сам сервер, но сказано об этом прямо.
     /// </remarks>
     private async void OnAddOwn(object sender, RoutedEventArgs e)
     {
@@ -785,7 +734,7 @@ public partial class DnsView : UserControl
         }
 
         OwnAddButton.IsEnabled = false;
-        OwnStatus.Text = $"Проверяю {provider.Name}: UDP{(provider.TlsName is null ? string.Empty : ", DoT и DoH")}…";
+        OwnStatus.Text = $"Проверяю {provider.Name}…";
 
         try
         {
@@ -796,8 +745,8 @@ public partial class DnsView : UserControl
 
             if (!doh && !udp && row.DotMs is null)
             {
-                OwnStatus.Text = $"{provider.Name} не ответил ничем: UDP — {Why(row.UdpFailure)}"
-                    + (provider.TlsName is null ? string.Empty : $", DoH — {Why(row.DohFailure)}")
+                OwnStatus.Text = $"{provider.Name} не ответил ничем: обычный DNS — {Why(row.UdpFailure)}"
+                    + (provider.TlsName is null ? string.Empty : $", шифрованный — {Why(row.DohFailure)}")
                     + ". Не добавлен.";
                 return;
             }
@@ -807,19 +756,19 @@ public partial class DnsView : UserControl
             var parts = new List<string>();
 
             if (udp)
-                parts.Add($"UDP {row.UdpMs:0} мс");
+                parts.Add($"обычный {row.UdpMs:0} мс");
 
             if (provider.TlsName is not null)
-                parts.Add(doh ? $"DoH {row.DohMs:0} мс" : $"DoH не ответил ({Why(row.DohFailure)})");
+                parts.Add(doh ? $"шифрованный {row.DohMs:0} мс" : $"шифрованный не ответил ({Why(row.DohFailure)})");
 
             var verdict = provider.TlsName is null
-                ? "Для туннеля не годится — нет DoH; в обзоре будет."
+                ? "Для VPN не годится — нет адреса для шифрования."
                 : doh
-                    ? "Можно выбрать строкой в списке выше."
-                    : "В список попал, но DoH не ответил — туннель через него не заработает, пока DoH молчит.";
+                    ? "Можно выбрать в таблице «Все серверы»."
+                    : "В список попал, но шифрованный адрес не ответил — для VPN он не заработает, пока молчит.";
 
             if (row.Spoofed > 0)
-                verdict += $" По UDP ответы подменены ({row.Spoofed}/{row.SpoofChecked}) — это оператор по дороге; пользуйтесь DoH.";
+                verdict += $" Обычный DNS у него подменяют по дороге ({row.Spoofed}/{row.SpoofChecked}) — пользуйтесь шифрованным.";
 
             OwnStatus.Text = $"Добавлен {provider.Name}: {string.Join(", ", parts)}. {verdict}";
 
@@ -844,10 +793,6 @@ public partial class DnsView : UserControl
 
     private void OnRemoveOwn(object sender, RoutedEventArgs e)
     {
-        // Кнопка внутри строки-кнопки: без этого нажатие дошло бы до строки
-        // и выбрало бы убираемый резолвер апстримом.
-        e.Handled = true;
-
         if (sender is not Button { Tag: string udp, DataContext: ResolverRow row } || udp.Length == 0)
             return;
 
@@ -855,14 +800,13 @@ public partial class DnsView : UserControl
         {
             CustomDns.Remove(udp);
 
-            // Выбранный туннелю — остаётся в настройках адресом без имени,
-            // и DoH к нему не поднимется. Сказать, а не молчать.
+            // Выбранный туннелю — остаётся в настройках адресом без имени, и DoH к нему не поднимется.
             var settings = AppSettings.Load(AppSettings.DefaultPath);
 
             Reload();
 
             Status.Text = row.Chosen || settings.DnsServer == row.Address
-                ? $"Убран {row.Name}. Он был выбран туннелю — выберите другой, иначе DoH не поднимется."
+                ? $"Убран {row.Name}. Он был выбран для VPN — выберите другой, иначе DoH не поднимется."
                 : $"Убран {row.Name}.";
         }
         catch (Exception ex)
@@ -872,46 +816,13 @@ public partial class DnsView : UserControl
     }
 
     /// <summary>
-    /// Включает и выключает автовыбор; включённый сразу запускает обзор.
-    /// </summary>
-    private void OnAutoDns(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            var settings = AppSettings.Load(AppSettings.DefaultPath);
-            // При DNS роутера выключатель показан выключенным, хотя автовыбор
-            // мог сохраниться включённым: щелчок по нему — «включить», а не
-            // переворот сохранённого.
-            var next = settings with { DnsAuto = settings.UseRouterDns || !settings.DnsAuto, UseRouterDns = false };
-
-            next.Save(AppSettings.DefaultPath);
-            ShowChosen(next);
-
-            if (next.DnsAuto)
-            {
-                Status.Text = "Автоподбор включён, замеряю резолверы…";
-                OnSurvey(sender, e);
-            }
-            else
-            {
-                Status.Text = "Автовыбор выключен: остаётся " + ChosenName.Text + ".";
-            }
-        }
-        catch (Exception ex)
-        {
-            Status.Text = "Выбор не записался: " + ex.GetBaseException().Message;
-        }
-    }
-
-    /// <summary>
-    /// После обзора, при включённом автовыборе, ставит быстрейший резолвер.
+    /// После обзора, при включённом автовыборе, ставит быстрейший сервер.
     /// </summary>
     /// <remarks>
-    /// Решает библиотека (<see cref="DnsSurvey.Fastest"/>): окно только
-    /// записывает выбор и отмечает строку. Тот же — не выбор: без смены
-    /// не зовём и перезапуск.
+    /// Решает библиотека (<see cref="DnsSurvey.Fastest"/>): окно только записывает выбор.
+    /// Тот же — не выбор: без смены не зовём и перезапуск.
     /// </remarks>
-    private void PickFastest(IReadOnlyList<DnsSurveyRow> all, IReadOnlyList<ResolverRow> choices)
+    private void PickFastest(IReadOnlyList<DnsSurveyRow> all)
     {
         var settings = AppSettings.Load(AppSettings.DefaultPath);
 
@@ -920,7 +831,7 @@ public partial class DnsView : UserControl
 
         if (DnsSurvey.Fastest(all) is not { TlsAddress: { } address } best)
         {
-            Status.Text = "Автоподбор: ни один резолвер для туннеля не ответил по DoH, выбор прежний.";
+            Status.Text = "Ни один DNS-сервер для VPN не ответил по DoH, выбор прежний.";
             return;
         }
 
@@ -933,141 +844,81 @@ public partial class DnsView : UserControl
         var next = settings with { DnsServer = address };
         next.Save(AppSettings.DefaultPath);
 
-        foreach (var row in choices)
-            row.Chosen = row.Address == address;
+        foreach (var row in _resolvers)
+            row.Chosen = row.Choosable && row.Address == address;
 
-        Redraw();
-        ShowChosen(next);
+        ShowState(next);
 
-        Status.Text = $"Автоподбор: {best.Name} · {address}. Вступит в силу после следующего запуска движков.";
-        this.Offer($"Резолвер сменён на {best.Name}");
+        Status.Text = $"Автоподбор: {best.Name}. Вступит в силу после следующего запуска движков.";
+        this.Offer($"DNS сменён на {best.Name}");
     }
 
     /// <summary>
-    /// Идёт заполнение списка, а не выбор человека.
+    /// «Проверить все» — кто отвечает на самом деле и подменяет ли.
     /// </summary>
     /// <remarks>
-    /// Список пишет выбор привязкой и поднимает событие при каждом показе
-    /// вкладки. Без этой заслонки заход на вкладку записывал бы настройку
-    /// обратно и звал уведомление о перезапуске — на ровном месте.
-    /// </remarks>
-    private bool _filling;
-
-    private void OnThroughTunnel(object sender, RoutedEventArgs e)
-    {
-        // IsInitialized — от события, которое список поднимает прямо
-        // при разборе разметки: соседние элементы к тому мгновению ещё
-        // не созданы. На вкладке маршрутов это стоило падения при
-        // создании вкладки, и повторять его здесь незачем.
-        if (!IsInitialized || _filling || AppSettings.Load().UseRouterDns || sender is not ComboBox box || box.SelectedIndex < 0)
-            return;
-
-        try
-        {
-            if (box.SelectedItem is not ComboBoxItem { Tag: string tag } || !Enum.TryParse<DnsRoute>(tag, out var route))
-                return;
-
-            var settings = AppSettings.Load(AppSettings.DefaultPath);
-
-            // Выбор того же самого — не выбор.
-            if (settings.DnsVia == route)
-                return;
-
-            var next = settings with { DnsVia = route };
-
-            next.Save(AppSettings.DefaultPath);
-
-            ShowChosen(next);
-
-            Status.Text = (next.NeedsDnsEngine
-                ? "Имена будет разрешать движок без выхода, по DoH."
-                : route switch
-                {
-                    DnsRoute.Tunnel => "Имена будут разрешаться внутри туннеля.",
-                    DnsRoute.Direct => "Имена будут разрешаться напрямую.",
-                    _ => "Сначала напрямую, при отказе DoH — по TCP к тому же резолверу, затем через туннель.",
-                }) + " Вступит в силу после следующего запуска движков.";
-
-            this.Offer($"DNS: {DnsRoutes.Word(route)}");
-        }
-        catch (Exception ex)
-        {
-            Status.Text = "Выбор не записался: " + ex.GetBaseException().Message;
-        }
-    }
-
-    /// <summary>
-    /// Обзор резолверов — кто отвечает на самом деле и подменяет ли.
-    /// </summary>
-    /// <remarks>
-    /// Строки появляются по мере готовности: провайдеров пятнадцать, и таблица,
-    /// молчащая до последнего, выглядела бы зависшей.
+    /// Строки таблицы красятся по мере готовности: серверов десятки, и таблица, молчащая
+    /// до последнего, выглядела бы зависшей.
     /// </remarks>
     private async void OnSurvey(object sender, RoutedEventArgs e)
     {
         SurveyButton.IsEnabled = false;
-        SurveyHead.Visibility = Visibility.Visible;
 
         _work?.Cancel();
         _work = new CancellationTokenSource();
 
-        var rows = new System.Collections.ObjectModel.ObservableCollection<SurveyRow>();
         var done = new List<DnsSurveyRow>();
-        Survey.ItemsSource = rows;
-        SurveyStatus.Text = "Проверяю… Запросы идут мимо туннеля, через адаптер.";
+        Status.Text = "Проверяю серверы мимо VPN…";
 
-        var choices = Resolvers.ItemsSource as IReadOnlyList<ResolverRow> ?? [];
-
-        foreach (var choice in choices)
+        foreach (var choice in _resolvers)
         {
             choice.Latency = "…";
             choice.Key = "Faint";
         }
 
-        Redraw();
+        ShowServers();
 
         try
         {
             var progress = new Progress<DnsSurveyRow>(row =>
             {
-                rows.Add(SurveyRow.From(row));
                 done.Add(row);
-                Fill(choices, row);
-                Redraw();
+                Fill(_resolvers, row);
+                ShowServers();
             });
 
             var all = await DnsSurvey.SurveyAllAsync(progress: progress, cancellationToken: _work.Token);
 
-            // Порядок — как в списке провайдеров, а не как пришли ответы.
-            Survey.ItemsSource = all.Select(SurveyRow.From).ToList();
-
-            PickFastest(all, choices);
+            PickFastest(all);
 
             var intercepted = all.Where(r => r.Spoofed > 0).Select(r => r.Provider.Name).ToList();
 
-            SurveyStatus.Text = intercepted.Count == 0
-                ? "Подмены по UDP нет."
-                : $"По UDP подменяют ответы: {string.Join(", ", intercepted)}. "
-                  + "Обычный DNS к ним перехвачен по дороге — пользуйтесь DoH или DoT.";
+            var text = intercepted.Count == 0
+                ? "Подмены обычного DNS нет."
+                : $"Обычный DNS подменяют у: {string.Join(", ", intercepted)}. Пользуйтесь шифрованным.";
 
-            _last = new LastSurvey(all, SurveyStatus.Text, DateTime.Now);
+            _last = new LastSurvey(all, text, DateTime.Now);
+
+            if (Status.Text.StartsWith("Проверяю", StringComparison.Ordinal))
+                Status.Text = text;
+
+            ShowState(AppSettings.Load(AppSettings.DefaultPath));
         }
         catch (OperationCanceledException)
         {
-            SurveyStatus.Text = "Сводка прервана.";
+            Status.Text = "Проверка прервана.";
 
-            // Прерван уходом с вкладки — что успели, то и запомнили.
+            // Прервана уходом с вкладки — что успели, то и запомнили.
             if (done.Count > 0)
-                _last = new LastSurvey(done.ToList(), $"Обзор прерван: проверено {done.Count} из {DnsSurvey.All.Count}.", DateTime.Now);
+                _last = new LastSurvey(done.ToList(), $"Проверка прервана: {done.Count} из {DnsSurvey.All.Count}.", DateTime.Now);
         }
         catch (Exception ex)
         {
-            SurveyStatus.Text = "Сводку получить не удалось: " + ex.GetBaseException().Message;
+            Status.Text = "Проверить не удалось: " + ex.GetBaseException().Message;
         }
         finally
         {
             SurveyButton.IsEnabled = true;
         }
     }
-
 }
