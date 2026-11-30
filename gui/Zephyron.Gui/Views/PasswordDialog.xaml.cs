@@ -33,7 +33,7 @@ public partial class PasswordDialog : Window
         else
             dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
 
-        return dialog.ShowDialog() == true ? dialog.Password : null;
+        return dialog.ShowDialogDimmed() == true ? dialog.Password : null;
     }
 
     private void OnOk(object sender, RoutedEventArgs e)

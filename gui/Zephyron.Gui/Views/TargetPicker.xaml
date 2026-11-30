@@ -1,52 +1,30 @@
 <Window x:Class="Zephyron.Gui.Views.TargetPicker"
-        Style="{StaticResource Dialog}"
+        Style="{StaticResource DialogWindow}"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                Title="Один сервис"
-        Width="460" Height="560"
-        WindowStartupLocation="CenterOwner"
-        ResizeMode="NoResize"
-        Background="{DynamicResource Backdrop}"
-        FontFamily="{DynamicResource UiFont}"
-        Foreground="{DynamicResource Text}">
+        Title="Один сервис" Width="460" Height="560"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        ResizeMode="NoResize">
 
-    <Grid LayoutTransform="{DynamicResource UiScaleTransform}" Margin="24">
+    <Grid LayoutTransform="{DynamicResource UiScaleTransform}" Margin="22">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0">
-            <TextBlock Text="Один сервис" Style="{StaticResource Title}" />
-            <TextBlock Style="{StaticResource Caption}" Margin="0,6,0,0" TextWrapping="Wrap"
-                       Text="По четыре имени с каждой части сервиса." />
-        </StackPanel>
+        <TextBlock Style="{StaticResource Caption}" FontSize="13" TextWrapping="Wrap"
+                   Text="Проверим сервис целиком: по четыре адреса с каждой его части." />
 
+        <!-- Сетка, а не StackPanel: тот отдаёт списку всю высоту, и полосы прокрутки нет. -->
+        <ListBox Grid.Row="1" x:Name="Services" AutomationProperties.Name="Сервисы" Margin="0,12,0,0"
+                 ScrollViewer.VerticalScrollBarVisibility="Auto"
+                 SelectionChanged="OnServiceChosen"
+                 MouseDoubleClick="OnServiceConfirmed" />
 
-        <!--
-            Сетка, а не StackPanel: тот даёт детям столько высоты, сколько
-            они просят, список просил всю и полосы прокрутки не получал —
-            сервисы ниже восьмого были недостижимы.
-        -->
-        <Grid Grid.Row="2" Margin="0,18,0,0">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" />
-            </Grid.RowDefinitions>
-
-            <TextBlock Grid.Row="0" Text="Сервис из справочника" Style="{StaticResource Caption}" />
-
-            <ListBox Grid.Row="1" x:Name="Services" AutomationProperties.Name="Сервисы из справочника" Margin="0,6,0,0"
-                     ScrollViewer.VerticalScrollBarVisibility="Auto"
-                     SelectionChanged="OnServiceChosen"
-                     MouseDoubleClick="OnServiceConfirmed" />
-        </Grid>
-
-        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
-            <Button Content="Не проверять" Style="{StaticResource Ghost}" Margin="0,0,8,0" Click="OnCancel" IsCancel="True" />
-            <Button x:Name="Accept" Content="Проверить" Style="{StaticResource Primary}"
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+            <Button Content="Не проверять" Style="{StaticResource Ghost}" Margin="0,0,12,0" Click="OnCancel" IsCancel="True" />
+            <Button x:Name="Accept" Content="Выбрать" Style="{StaticResource Primary}"
                     IsEnabled="False" Click="OnAccept" IsDefault="True" />
         </StackPanel>
     </Grid>

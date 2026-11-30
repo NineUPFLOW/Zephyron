@@ -1,6 +1,3 @@
-# Matrix и Element (для пресета Zephyron Strict).
 matrix.org
-matrix.to
-element.io
-riot.im
 vector.im
+element.io

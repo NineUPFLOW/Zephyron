@@ -11,7 +11,7 @@
     <Style TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
         <Setter Property="Foreground" Value="{DynamicResource Text}" />
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontSize" Value="14" />
         <Setter Property="TextOptions.TextFormattingMode" Value="Ideal" />
         <Setter Property="TextOptions.TextRenderingMode" Value="ClearType" />
     </Style>
@@ -38,18 +38,6 @@
         <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
         <Setter Property="Foreground" Value="{DynamicResource Muted}" />
         <Setter Property="FontSize" Value="12" />
-    </Style>
-
-    <!--
-        Подпись над блоком: мелко, строчными, третьим планом — «Режим работы»,
-        «Приём». Называет блок, не споря с его содержимым. Прописных нет:
-        крик капителью в плотном окне утомляет, а читается хуже.
-    -->
-    <Style x:Key="Eyebrow" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
-        <Setter Property="Foreground" Value="{DynamicResource Faint}" />
-        <Setter Property="FontSize" Value="11" />
-        <Setter Property="FontWeight" Value="Medium" />
     </Style>
 
     <!-- Служебная метка моноширинным: «desync · winws2», версия, время. -->
@@ -103,60 +91,36 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ContentControl">
-                    <Grid Margin="0,2,0,4">
+                    <!-- Кнопки раздела не упираются в первую карточку: снизу 12 точек воздуха. -->
+                    <Grid Margin="0,-3,0,12" MinHeight="46">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
 
-                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
+                        <StackPanel Grid.Column="0" VerticalAlignment="Top" Margin="0,0,16,0">
                             <!-- Имя раздела — 20, сплошным цветом текста (с «Сигнала» без градиента). -->
-                            <TextBlock Style="{StaticResource Title}" FontSize="20" HorizontalAlignment="Left"
+                            <TextBlock Style="{StaticResource Title}" FontSize="20" FontWeight="Normal" Opacity="0.7" HorizontalAlignment="Left"
                                        TextWrapping="Wrap"
                                        Text="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=(local:PageHead.Title)}" />
-                            <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0"
+                            <TextBlock Margin="0,4,0,0"
                                        TextWrapping="Wrap" MaxWidth="640" HorizontalAlignment="Left"
-                                       Text="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=(local:PageHead.Subtitle)}" />
+                                       Text="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=(local:PageHead.Subtitle)}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+                                        <Style.Triggers>
+                                            <Trigger Property="Text" Value="">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
                         </StackPanel>
 
                         <ContentPresenter Grid.Column="1" VerticalAlignment="Center"
                                           HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" />
                     </Grid>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
-
-    <!--
-        Окно-диалог — общий вид всех семнадцати окон программы: подложка темы
-        и заголовок Windows цветами темы (TitleBar). С «Сигнала» без свечения
-        акцента и градиентной черты: заголовок рисует сама Windows, а диалог —
-        рабочее окно, не витрина.
-    -->
-    <Style x:Key="Dialog" TargetType="Window">
-        <Setter Property="Background" Value="{DynamicResource Backdrop}" />
-        <Setter Property="Foreground" Value="{DynamicResource Text}" />
-        <Setter Property="UseLayoutRounding" Value="True" />
-        <Setter Property="TextOptions.TextFormattingMode" Value="Ideal" />
-        <Setter Property="local:TitleBar.Themed" Value="True" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="Window">
-                    <Border Background="{TemplateBinding Background}">
-                        <Grid>
-                            <AdornerDecorator>
-                                <ContentPresenter Margin="{TemplateBinding Padding}" />
-                            </AdornerDecorator>
-
-                            <ResizeGrip x:Name="Grip" HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                                        IsTabStop="False" Visibility="Collapsed" Opacity="0.5" />
-                        </Grid>
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="ResizeMode" Value="CanResizeWithGrip">
-                            <Setter TargetName="Grip" Property="Visibility" Value="Visible" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -177,14 +141,17 @@
         плоская и без среза углов (срез остался одной плашке состояния на
         «Главной»): две ступени — карточка (Surface) и вложенная панель (Raised).
     -->
+    <!--
+        Прототип: стекло, рамка 1 px Divider, радиус 15, отсвет акцента из левого верхнего угла
+        (CardGlow — один замороженный экземпляр на тему). Тени нет: ни у тёмной, ни у светлой.
+        У темы с картинкой и размытием Glass.cs кладёт размытую копию фона вместо отсвета.
+    -->
     <Style x:Key="Card" TargetType="Border">
-        <Setter Property="Background" Value="{DynamicResource Surface}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource CardRim}" />
+        <Setter Property="Background" Value="{DynamicResource CardGlow}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Divider}" />
         <Setter Property="BorderThickness" Value="{StaticResource Stroke}" />
-        <Setter Property="CornerRadius" Value="{StaticResource RLg}" />
+        <Setter Property="CornerRadius" Value="{StaticResource RXL}" />
         <Setter Property="Padding" Value="{StaticResource CardPad}" />
-        <!-- Тень — только у светлых тем (Themes.Derive); у тёмных ресурс пуст. -->
-        <Setter Property="Effect" Value="{DynamicResource CardShadow}" />
         <!-- Стекло под карточкой, если у темы фон и размытие включено (Glass.cs). -->
         <Setter Property="local:Glass.IsOn" Value="True" />
     </Style>
@@ -254,12 +221,12 @@
     -->
     <Style x:Key="Ghost" TargetType="Button">
         <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
-        <Setter Property="FontSize" Value="12.5" />
-        <Setter Property="FontWeight" Value="Medium" />
-        <Setter Property="Foreground" Value="{DynamicResource Muted}" />
-        <Setter Property="Background" Value="{DynamicResource Wash}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
-        <Setter Property="Padding" Value="12,6" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="Foreground" Value="{DynamicResource Text}" />
+        <Setter Property="Background" Value="{DynamicResource Chip}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Divider}" />
+        <Setter Property="Padding" Value="20,6" />
         <Setter Property="MinHeight" Value="{StaticResource HControl}" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
@@ -277,8 +244,8 @@
                             Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{StaticResource Stroke}"
-                            CornerRadius="{StaticResource RMd}" />
-                    <Border x:Name="Hover" CornerRadius="{StaticResource RMd}" Background="{DynamicResource Text}"
+                            CornerRadius="{StaticResource RLg}" />
+                    <Border x:Name="Hover" CornerRadius="{StaticResource RLg}" Background="{DynamicResource Text}"
                             Opacity="0" IsHitTestVisible="False" />
                     <Border Padding="{TemplateBinding Padding}" BorderThickness="{StaticResource Stroke}">
                         <!--
@@ -431,13 +398,10 @@
         (ещё черта выбора и знак «Работает»).
     -->
     <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource Ghost}">
-        <Setter Property="Background" Value="{DynamicResource AccentGradient}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource LineStrong}" />
-        <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
-        <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Padding" Value="16,6" />
-        <Setter Property="local:Glow.Radius" Value="10" />
-        <Setter Property="local:Glow.Strength" Value="0.28" />
+        <Setter Property="Background" Value="{DynamicResource PrimaryFill}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PrimaryEdge}" />
+        <Setter Property="Foreground" Value="{DynamicResource Text}" />
+        <Setter Property="Padding" Value="20,6" />
         <Style.Resources>
             <!--
                 Подпись своей разметкой (значок + TextBlock: «Подключить Telegram»,
@@ -451,17 +415,8 @@
         </Style.Resources>
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="BorderBrush" Value="{DynamicResource LineStrong}" />
-                <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
-                <Setter Property="local:Glow.Radius" Value="16" />
-                <Setter Property="local:Glow.Strength" Value="0.45" />
-            </Trigger>
-            <Trigger Property="IsPressed" Value="True">
-                <Setter Property="local:Glow.Radius" Value="8" />
-                <Setter Property="local:Glow.Strength" Value="0.2" />
-            </Trigger>
-            <Trigger Property="IsEnabled" Value="False">
-                <Setter Property="local:Glow.Radius" Value="0" />
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentEdge}" />
+                <Setter Property="Foreground" Value="{DynamicResource Text}" />
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -486,10 +441,12 @@
     <Style x:Key="Quiet" TargetType="Button" BasedOn="{StaticResource Ghost}">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderBrush" Value="Transparent" />
-        <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+        <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+        <Setter Property="Padding" Value="6,6" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
                 <Setter Property="BorderBrush" Value="Transparent" />
+                <Setter Property="Foreground" Value="{DynamicResource Accent}" />
                 <Setter Property="Background" Value="{DynamicResource WashHover}" />
             </Trigger>
         </Style.Triggers>
@@ -503,10 +460,10 @@
     <Style TargetType="ComboBox">
         <Setter Property="MaxDropDownHeight" Value="360" />
         <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontSize" Value="14" />
         <Setter Property="Foreground" Value="{DynamicResource Text}" />
-        <Setter Property="Background" Value="{DynamicResource Raised}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource FieldLine}" />
+        <Setter Property="Background" Value="{DynamicResource FieldFill}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource FieldEdge}" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="MinHeight" Value="{StaticResource HControl}" />
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
@@ -519,9 +476,9 @@
                             <ToggleButton.Template>
                                 <ControlTemplate TargetType="ToggleButton">
                                     <Border x:Name="Shape"
-                                            Background="{DynamicResource Raised}"
-                                            BorderBrush="{DynamicResource FieldLine}"
-                                            BorderThickness="{StaticResource Stroke}" CornerRadius="{StaticResource RMd}">
+                                            Background="{DynamicResource FieldFill}"
+                                            BorderBrush="{DynamicResource FieldEdge}"
+                                            BorderThickness="{StaticResource Stroke}" CornerRadius="{StaticResource RLg}">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
@@ -535,7 +492,7 @@
                                                 шрифтом показывалась служебным видом
                                                 «FontItem { Name = … }» (снимок 24.09).
                                             -->
-                                            <ContentPresenter Grid.Column="0" Margin="10,6"
+                                            <ContentPresenter Grid.Column="0" Margin="15,6,10,6"
                                                               VerticalAlignment="Center"
                                                               Content="{Binding SelectionBoxItem, RelativeSource={RelativeSource AncestorType=ComboBox}}"
                                                               ContentTemplate="{Binding SelectionBoxItemTemplate, RelativeSource={RelativeSource AncestorType=ComboBox}}" />
@@ -547,11 +504,11 @@
                                     </Border>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="Shape" Property="BorderBrush" Value="{DynamicResource Muted}" />
+                                            <Setter TargetName="Shape" Property="BorderBrush" Value="{DynamicResource AccentLine}" />
                                         </Trigger>
                                         <!-- Раскрытый список — рамка акцента, как у поля в фокусе. -->
                                         <Trigger Property="IsChecked" Value="True">
-                                            <Setter TargetName="Shape" Property="BorderBrush" Value="{DynamicResource Accent}" />
+                                            <Setter TargetName="Shape" Property="BorderBrush" Value="{DynamicResource AccentEdge}" />
                                         </Trigger>
                                     </ControlTemplate.Triggers>
                                 </ControlTemplate>
@@ -575,7 +532,7 @@
                                AllowsTransparency="True" PopupAnimation="Fade" Focusable="False">
                             <Border Background="{DynamicResource Raised}"
                                     BorderBrush="{DynamicResource LineStrong}" BorderThickness="{StaticResource Stroke}"
-                                    CornerRadius="{StaticResource RLg}" Margin="10,2,10,16"
+                                    CornerRadius="{StaticResource ROpt}" Margin="10,2,10,16"
                                     MinWidth="{TemplateBinding ActualWidth}"
                                     LayoutTransform="{DynamicResource UiScaleTransform}">
                                 <Border.Effect>
@@ -602,7 +559,7 @@
     <Style TargetType="ComboBoxItem">
         <Setter Property="Foreground" Value="{DynamicResource Text}" />
         <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontSize" Value="14" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Template">
             <Setter.Value>
@@ -641,15 +598,15 @@
     <!-- Поле ввода: та же беда со светлой подложкой, что у списка. -->
     <Style TargetType="TextBox">
         <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontSize" Value="14" />
         <Setter Property="Foreground" Value="{DynamicResource Text}" />
         <Setter Property="CaretBrush" Value="{DynamicResource Text}" />
         <Setter Property="SelectionBrush" Value="{DynamicResource AccentLine}" />
         <Setter Property="SelectionOpacity" Value="1" />
-        <Setter Property="Background" Value="{DynamicResource Raised}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource FieldLine}" />
+        <Setter Property="Background" Value="{DynamicResource FieldFill}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource FieldEdge}" />
         <Setter Property="MinHeight" Value="{StaticResource HControl}" />
-        <Setter Property="Padding" Value="10,7" />
+        <Setter Property="Padding" Value="15,7" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TextBox">
@@ -660,7 +617,7 @@
                     -->
                     <Border x:Name="Shape" Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{StaticResource Stroke}"
-                            CornerRadius="{StaticResource RMd}">
+                            CornerRadius="{StaticResource RLg}">
                         <Grid>
                             <ScrollViewer x:Name="PART_ContentHost" />
 
@@ -682,13 +639,13 @@
                                        Text="{TemplateBinding local:Hint.Text}"
                                        Visibility="Collapsed" />
                             <!-- Нижняя полоса фокуса: внутри рамки, чтобы не менять раскладку. -->
-                            <Border x:Name="Bar" Height="2" VerticalAlignment="Bottom" IsHitTestVisible="False"
+                            <Border x:Name="Bar" Height="0" VerticalAlignment="Bottom" IsHitTestVisible="False"
                                     Background="{DynamicResource Accent}" CornerRadius="0,0,5,5" Opacity="0" />
                         </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Shape" Property="BorderBrush" Value="{DynamicResource Muted}" />
+                            <Setter TargetName="Shape" Property="BorderBrush" Value="{DynamicResource AccentLine}" />
                         </Trigger>
                         <!--
                             Фокус — рамка акцента и нижняя полоса, проявляющаяся за 120 мс.
@@ -696,7 +653,7 @@
                             источник света.
                         -->
                         <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="Shape" Property="BorderBrush" Value="{DynamicResource Accent}" />
+                            <Setter TargetName="Shape" Property="BorderBrush" Value="{DynamicResource AccentEdge}" />
                             <Trigger.EnterActions>
                                 <BeginStoryboard>
                                     <Storyboard>
@@ -737,15 +694,15 @@
     -->
     <Style TargetType="PasswordBox">
         <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontSize" Value="14" />
         <Setter Property="Foreground" Value="{DynamicResource Text}" />
         <Setter Property="CaretBrush" Value="{DynamicResource Text}" />
         <Setter Property="SelectionBrush" Value="{DynamicResource AccentLine}" />
         <Setter Property="SelectionOpacity" Value="1" />
-        <Setter Property="Background" Value="{DynamicResource Raised}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource FieldLine}" />
+        <Setter Property="Background" Value="{DynamicResource FieldFill}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource FieldEdge}" />
         <Setter Property="MinHeight" Value="{StaticResource HControl}" />
-        <Setter Property="Padding" Value="10,7" />
+        <Setter Property="Padding" Value="15,7" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="PasswordBox">
@@ -756,7 +713,7 @@
                     -->
                     <Border x:Name="Shape" Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{StaticResource Stroke}"
-                            CornerRadius="{StaticResource RMd}">
+                            CornerRadius="{StaticResource RLg}">
                         <Grid>
                             <ScrollViewer x:Name="PART_ContentHost" />
 
@@ -770,13 +727,13 @@
                                        Text="{TemplateBinding local:Hint.Text}"
                                        Visibility="Collapsed" />
                             <!-- Нижняя полоса фокуса: внутри рамки, чтобы не менять раскладку. -->
-                            <Border x:Name="Bar" Height="2" VerticalAlignment="Bottom" IsHitTestVisible="False"
+                            <Border x:Name="Bar" Height="0" VerticalAlignment="Bottom" IsHitTestVisible="False"
                                     Background="{DynamicResource Accent}" CornerRadius="0,0,5,5" Opacity="0" />
                         </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Shape" Property="BorderBrush" Value="{DynamicResource Muted}" />
+                            <Setter TargetName="Shape" Property="BorderBrush" Value="{DynamicResource AccentLine}" />
                         </Trigger>
                         <!--
                             Фокус — рамка акцента и нижняя полоса, проявляющаяся за 120 мс.
@@ -784,7 +741,7 @@
                             источник света.
                         -->
                         <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="Shape" Property="BorderBrush" Value="{DynamicResource Accent}" />
+                            <Setter TargetName="Shape" Property="BorderBrush" Value="{DynamicResource AccentEdge}" />
                             <Trigger.EnterActions>
                                 <BeginStoryboard>
                                     <Storyboard>
@@ -829,9 +786,9 @@
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="Background" Value="{DynamicResource Wash}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
-        <Setter Property="Padding" Value="14,11" />
-        <Setter Property="Margin" Value="0,0,0,6" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Divider}" />
+        <Setter Property="Padding" Value="16,12" />
+        <Setter Property="Margin" Value="0,0,0,8" />
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
         <Setter Property="Template">
             <Setter.Value>
@@ -841,11 +798,11 @@
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{StaticResource Stroke}"
-                                CornerRadius="{StaticResource RMd}"
+                                CornerRadius="{StaticResource ROpt}"
                                 Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
                         </Border>
-                        <Border x:Name="Press" CornerRadius="{StaticResource RMd}" Background="{DynamicResource Text}"
+                        <Border x:Name="Press" CornerRadius="{StaticResource ROpt}" Background="{DynamicResource Text}"
                                 Opacity="0" IsHitTestVisible="False" />
                         <Ellipse x:Name="Dot" Width="6" Height="6" Margin="4,0,0,0" HorizontalAlignment="Left"
                                  VerticalAlignment="Center" IsHitTestVisible="False"
@@ -857,9 +814,8 @@
                             <Setter TargetName="Shape" Property="BorderBrush" Value="{DynamicResource LineStrong}" />
                         </Trigger>
                         <Trigger Property="Selector.IsSelected" Value="True">
-                            <Setter TargetName="Shape" Property="Background" Value="{DynamicResource AccentSoft}" />
-                            <Setter TargetName="Shape" Property="BorderBrush" Value="{DynamicResource AccentLine}" />
-                            <Setter TargetName="Dot" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="Shape" Property="Background" Value="{DynamicResource AccentWash}" />
+                            <Setter TargetName="Shape" Property="BorderBrush" Value="{DynamicResource AccentEdge}" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="Press" Property="Opacity" Value="0.13" />
@@ -886,10 +842,10 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="Shape"
-                            Background="{DynamicResource Surface}"
-                            BorderBrush="{DynamicResource Border}"
+                            Background="{DynamicResource CardGlow}"
+                            BorderBrush="{DynamicResource Divider}"
                             BorderThickness="{StaticResource Stroke}"
-                            CornerRadius="{StaticResource RLg}"
+                            CornerRadius="{StaticResource RXL}"
                             Padding="14,10"
                             MinHeight="64">
                         <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
@@ -898,187 +854,6 @@
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Shape" Property="BorderBrush" Value="{DynamicResource LineStrong}" />
                             <Setter TargetName="Shape" Property="Background" Value="{DynamicResource Raised}" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
-
-    <!--
-        Командная полоса (0.18) — верх окна во всю ширину. Слева знак, затем
-        пять разделов на каждый день текстовыми вкладками, справа инструменты
-        значками, журнал и состояние движков. Выбранное отмечает одна
-        акцентная черта под полосой, которая переезжает от пункта к пункту
-        (MainWindow.MoveIndicator), — а не подложка у каждого пункта.
-
-        Почему не боковая колонка: колонка с теми же тринадцатью пунктами
-        в том же порядке — чужая композиция, от которой Zephyron
-        ушёл; и не всплывающее «Ещё», как в 0.16: спрятанный раздел
-        не видно, даже когда он открыт.
-    -->
-    <!--
-        Подписи вкладок и значки вместо них. На узком окне вкладки сжимаются
-        до значков (MainWindow.FitNav): окно подменяет эти ресурсы у себя.
-    -->
-    <Visibility x:Key="NavLabel">Visible</Visibility>
-    <Visibility x:Key="NavIcon">Collapsed</Visibility>
-    <Thickness x:Key="NavGlyphGap">0</Thickness>
-
-    <Style x:Key="RailItem" TargetType="RadioButton">
-        <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="GroupName" Value="Sections" />
-        <Setter Property="VerticalAlignment" Value="Stretch" />
-        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
-        <Setter Property="AutomationProperties.Name" Value="{Binding Content, RelativeSource={RelativeSource Self}}" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="RadioButton">
-                    <Border x:Name="Shape" Background="Transparent" Padding="12,0">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <!--
-                                Знак шрифта или фигура (MenuIcon.Shape — самолётик
-                                Telegram у «TG Proxy») — одним цветом: фигура берёт
-                                цвет знака. Виден только в сжатой полосе.
-                            -->
-                            <Grid Width="18" Visibility="{DynamicResource NavIcon}" VerticalAlignment="Center">
-                                <TextBlock x:Name="Glyph"
-                                           Text="{Binding (local:MenuIcon.Glyph), RelativeSource={RelativeSource TemplatedParent}}"
-                                           FontFamily="{DynamicResource IconFont}" FontSize="16"
-                                           VerticalAlignment="Center" HorizontalAlignment="Center"
-                                           Foreground="{DynamicResource Muted}" />
-                                <Path Data="{Binding (local:MenuIcon.Shape), RelativeSource={RelativeSource TemplatedParent}}"
-                                      Width="15" Height="15" Stretch="Uniform"
-                                      HorizontalAlignment="Center" VerticalAlignment="Center"
-                                      Fill="{Binding Foreground, ElementName=Glyph}" />
-                            </Grid>
-
-                            <TextBlock x:Name="Label" Text="{TemplateBinding Content}"
-                                       Foreground="{DynamicResource Muted}" Visibility="{DynamicResource NavLabel}"
-                                       FontFamily="{DynamicResource UiFont}" FontSize="13" FontWeight="Medium" VerticalAlignment="Center" />
-
-                            <!-- Точка «есть новое» (RailBadge.cs). -->
-                            <Rectangle x:Name="Badge" Width="6" Height="6" Margin="6,-8,0,0" RadiusX="1" RadiusY="1"
-                                       VerticalAlignment="Center" Fill="{DynamicResource Accent}" Visibility="Collapsed" />
-                        </StackPanel>
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="local:RailBadge.Shown" Value="True">
-                            <Setter TargetName="Badge" Property="Visibility" Value="Visible" />
-                        </Trigger>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource Text}" />
-                            <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource Text}" />
-                        </Trigger>
-                        <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource Text}" />
-                            <Setter TargetName="Label" Property="FontWeight" Value="SemiBold" />
-                            <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource Text}" />
-                        </Trigger>
-                        <!-- Фон вкладки не заливается: нажатие — только приглушение. -->
-                        <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="Shape" Property="Opacity" Value="0.8" />
-                        </Trigger>
-                        <Trigger Property="IsEnabled" Value="False">
-                            <Setter Property="Opacity" Value="0.45" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
-
-    <!--
-        Инструмент — значок в квадрате, имя — подсказкой. Открытый подсвечен
-        и отмечен чертой; назван он шапкой раздела. Своим именем в полосе
-        он не раскрывается: полоса меняла бы ширину от раздела к разделу.
-    -->
-    <Style x:Key="ToolItem" TargetType="RadioButton">
-        <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="GroupName" Value="Sections" />
-        <Setter Property="Margin" Value="1,0" />
-        <Setter Property="VerticalAlignment" Value="Center" />
-        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
-        <Setter Property="ToolTip" Value="{Binding Content, RelativeSource={RelativeSource Self}}" />
-        <Setter Property="AutomationProperties.Name" Value="{Binding Content, RelativeSource={RelativeSource Self}}" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="RadioButton">
-                    <Border x:Name="Shape" Background="Transparent" CornerRadius="{StaticResource RMd}"
-                            Height="{StaticResource HControl}" Width="{StaticResource HControl}">
-                        <TextBlock x:Name="Glyph"
-                                   Text="{Binding (local:MenuIcon.Glyph), RelativeSource={RelativeSource TemplatedParent}}"
-                                   FontFamily="{DynamicResource IconFont}" FontSize="16"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center"
-                                   Foreground="{DynamicResource Muted}" />
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Shape" Property="Background" Value="{DynamicResource WashHover}" />
-                            <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource Text}" />
-                        </Trigger>
-                        <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Shape" Property="Background" Value="{DynamicResource AccentSoft}" />
-                            <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource Accent}" />
-                        </Trigger>
-                        <Trigger Property="IsEnabled" Value="False">
-                            <Setter Property="Opacity" Value="0.45" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
-
-    <!-- Журнал — значком, как инструмент; открытая панель подсвечивает его. -->
-    <Style x:Key="NavMore" TargetType="ToggleButton">
-        <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="VerticalAlignment" Value="Center" />
-        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="ToggleButton">
-                    <Border x:Name="Shape" Background="Transparent" CornerRadius="{StaticResource RMd}"
-                            Width="{StaticResource HControl}" Height="{StaticResource HControl}">
-                        <TextBlock x:Name="Glyph" FontFamily="{DynamicResource IconFont}" FontSize="16"
-                                   Text="{Binding (local:MenuIcon.Glyph), RelativeSource={RelativeSource TemplatedParent}}"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" />
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Shape" Property="Background" Value="{DynamicResource WashHover}" />
-                            <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource Text}" />
-                        </Trigger>
-                        <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Shape" Property="Background" Value="{DynamicResource AccentSoft}" />
-                            <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource Accent}" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
-
-    <!--
-        Состояние движков справа в полосе: знак состояния (StateMark) и слово.
-        Слово остаётся Muted — цвет несёт только знак. Нажатие ведёт на
-        «Главную», где их запускают и останавливают.
-    -->
-    <Style x:Key="NavStatus" TargetType="Button">
-        <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="VerticalAlignment" Value="Center" />
-        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="Button">
-                    <Border x:Name="Shape" Background="{DynamicResource Wash}" BorderBrush="{DynamicResource Border}"
-                            BorderThickness="{StaticResource Stroke}" CornerRadius="{StaticResource RMd}"
-                            Height="{StaticResource HControlSm}" Padding="8,0">
-                        <ContentPresenter VerticalAlignment="Center" />
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Shape" Property="BorderBrush" Value="{DynamicResource LineStrong}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -1100,19 +875,6 @@
         разойдутся молча.
     -->
     <Geometry x:Key="InfoGlyph">M6145 12790 c-38 -5 -144 -13 -235 -20 -1284 -91 -2537 -591 -3550 -1419 -318 -260 -646 -588 -911 -911 -823 -1005 -1328 -2267 -1419 -3545 -6 -88 -15 -201 -21 -252 -12 -117 -12 -369 0 -486 6 -51 15 -164 21 -252 91 -1278 596 -2540 1419 -3545 773 -944 1786 -1642 2936 -2025 496 -165 1013 -269 1520 -305 88 -6 201 -15 252 -21 117 -12 369 -12 486 0 51 6 164 15 252 21 1279 91 2534 593 3545 1419 318 260 646 588 911 911 823 1005 1328 2267 1419 3545 6 88 15 201 21 252 12 117 12 369 0 486 -6 51 -15 164 -21 252 -91 1278 -596 2540 -1419 3545 -773 944 -1786 1642 -2936 2025 -496 165 -1013 269 -1520 305 -88 6 -201 15 -252 21 -106 10 -396 10 -498 -1z m565 -1863 c171 -52 312 -133 437 -251 186 -175 273 -387 273 -665 0 -176 -26 -293 -98 -436 -124 -249 -314 -413 -569 -492 -86 -26 -95 -27 -338 -27 -245 -1 -252 0 -338 27 -274 85 -515 284 -618 512 -54 119 -70 198 -76 361 -6 174 8 270 60 394 111 269 322 477 567 559 124 42 202 51 415 47 181 -3 208 -6 285 -29z m658 -5549 l2 -2838 363 0 c275 0 367 -3 380 -12 16 -12 17 -42 15 -348 l-3 -335 -1725 0 -1725 0 -3 335 c-2 306 -1 336 15 348 13 9 105 12 380 12 l363 0 0 2495 0 2495 -377 2 -378 3 -3 330 c-1 181 0 336 3 342 3 11 274 13 1347 11 l1343 -3 3 -2837z</Geometry>
-    <!--
-        Знаки Telegram и GitHub — их собственные фигуры, а не знаки шрифта
-        (владелец 22.10: «поменяй на svg телеграма, я же сказал везде», «сделай
-        ещё svg гитхаба»): в шрифте значков Windows самолётика Telegram нет —
-        там контурная стрелка «отправить», и логотипа GitHub тоже нет.
-        Самолётик — из значка Telegram (квадрат 1000×1000, круг убран), знак
-        GitHub — из svg владельца (квадрат 16×16, чёт-нечет: F0). Красятся
-        темой, как знаки шрифта.
-    -->
-    <Geometry x:Key="TelegramPlane">M226.3,494.7 C372.1,431.2 469.3,389.4 517.9,369.1 C656.8,311.4 685.6,301.3 704.4,301 C708.6,300.9 717.8,302 723.8,306.8 C728.9,310.9 730.3,316.5 730.9,320.4 C731.6,324.2 732.4,333.1 731.8,340 C724.2,419.1 691.7,611 675.1,699.5 C668.1,737 654.3,749.5 640.9,750.8 C611.9,753.4 589.9,731.6 561.7,713.2 C517.7,684.3 492.9,666.3 450.2,638.2 C400.8,605.7 432.8,587.8 460.9,558.6 C468.3,550.9 596.2,434.6 598.7,424 C599,422.7 599.3,417.8 596.4,415.2 C593.4,412.6 589.1,413.5 586,414.2 C581.6,415.2 511.3,461.6 375.1,553.6 C355.2,567.3 337.1,573.9 320.9,573.6 C303,573.2 268.7,563.5 243.2,555.2 C211.9,545 187,539.6 189.1,522.3 C190.3,513.3 202.7,504.1 226.3,494.7 Z</Geometry>
-    <Geometry x:Key="GitHubMark">F0 M8 0C3.58 0 0 3.58 0 8C0 11.54 2.29 14.53 5.47 15.59C5.87 15.66 6.02 15.42 6.02 15.21C6.02 15.02 6.01 14.39 6.01 13.72C4 14.09 3.48 13.23 3.32 12.78C3.23 12.55 2.84 11.84 2.5 11.65C2.22 11.5 1.82 11.13 2.49 11.12C3.12 11.11 3.57 11.7 3.72 11.94C4.44 13.15 5.59 12.81 6.05 12.6C6.12 12.08 6.33 11.73 6.56 11.53C4.78 11.33 2.92 10.64 2.92 7.58C2.92 6.71 3.23 5.99 3.74 5.43C3.66 5.23 3.38 4.41 3.82 3.31C3.82 3.31 4.49 3.1 6.02 4.13C6.66 3.95 7.34 3.86 8.02 3.86C8.7 3.86 9.38 3.95 10.02 4.13C11.55 3.09 12.22 3.31 12.22 3.31C12.66 4.41 12.38 5.23 12.3 5.43C12.81 5.99 13.12 6.7 13.12 7.58C13.12 10.65 11.25 11.33 9.47 11.53C9.76 11.78 10.01 12.26 10.01 13.01C10.01 14.08 10 14.94 10 15.21C10 15.42 10.15 15.67 10.55 15.59C13.71 14.53 16 11.53 16 8C16 3.58 12.42 0 8 0Z</Geometry>
-
-    <Geometry x:Key="PinGlyph">M31.714 11.864l-11.505-11.563c-0.248-0.249-0.605-0.35-0.948-0.266-0.341 0.083-0.613 0.339-0.717 0.674-0.692 2.228-0.773 4.245-0.244 6.084-0.049 0.034-0.095 0.070-0.138 0.113l-5.347 5.346c-1.725-0.8-3.579-1.233-5.428-1.233-1.175 0-2.327 0.174-3.424 0.515-0.334 0.104-0.59 0.375-0.674 0.714s0.014 0.698 0.261 0.947l6.843 6.887-9.568 9.72-0.832 2.192 2.011-0.777 9.793-9.72 6.932 6.977c0.189 0.192 0.447 0.295 0.709 0.295 0.079 0 0.159-0.010 0.238-0.029 0.341-0.084 0.613-0.34 0.717-0.675 0.905-2.913 0.64-6.042-0.636-8.848l5.459-5.46c0.020-0.020 0.033-0.041 0.051-0.063 0.824 0.236 1.678 0.361 2.564 0.361 1.101 0 2.268-0.158 3.468-0.531 0.334-0.104 0.59-0.375 0.674-0.714s-0.015-0.697-0.262-0.945zM18.849 25.755l-12.587-12.669c3.23-0.377 6.714 0.925 9.236 3.447 2.51 2.509 3.735 5.978 3.351 9.221zM18.757 17.392c-0.526-0.804-1.14-1.568-1.845-2.274-0.702-0.702-1.469-1.321-2.28-1.854l4.504-4.503c0.459 0.799 1.052 1.563 1.782 2.291 0.745 0.745 1.534 1.348 2.363 1.814zM22.332 9.639c-1.923-1.923-2.664-4.067-2.271-6.653l8.966 9.012c-2.583 0.37-4.738-0.403-6.695-2.36z</Geometry>
 
     <!--
         Подсказка. Своя, потому что стандартная в теме выглядит чужой
@@ -1240,59 +1002,6 @@
         </Setter>
     </Style>
 
-<!--
-        Список настроек в духе Happ: одна карточка, много строк, волосяные
-        разделители. Взято оттуда намеренно — и вот что именно.
-
-        Одна карточка на все строки вместо карточки на настройку. У нас было
-        второе, и пять настроек занимали пятьсот точек высоты, оттесняя список
-        подписок за нижний край.
-
-        Справа — состояние, а не действие. «Выкл.», «IPv4», «Отключено».
-        Кнопка с подписью-действием подводила нас дважды: переключатель DNS
-        и кнопка сортировки, — и оба раза владелец говорил, что нужный
-        вариант пропал.
-
-        Пояснений в строках нет вовсе. Тому, что не помещается в подпись,
-        место под значком «i».
-    -->
-    <Style x:Key="SettingsGroup" TargetType="Border">
-        <Setter Property="Background" Value="{DynamicResource Surface}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource CardRim}" />
-        <Setter Property="BorderThickness" Value="{StaticResource Stroke}" />
-        <Setter Property="CornerRadius" Value="{StaticResource RLg}" />
-        <Setter Property="local:Glass.IsOn" Value="True" />
-    </Style>
-
-    <!--
-        Боковое меню. Фон — стилем, а не в разметке окна: стекло (Glass.cs)
-        при выключении сбрасывает фон, и стиль после сброса возвращается сам.
-        RailFill — подложка цвета подложки у встроенных тем и плотная
-        плашка у тем с картинкой (владелец, 23.09: «шрифт становится
-        слишком незаметен, стоит сделать подложку»).
-    -->
-    <Style x:Key="RailPanel" TargetType="Border">
-        <!-- С 0.18 — командная полоса во всю ширину окна: без плашки и тени,
-             отделена от раздела волосяной линией снизу. -->
-        <Setter Property="Background" Value="{DynamicResource RailFill}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
-        <Setter Property="BorderThickness" Value="0,0,0,1" />
-        <Setter Property="Padding" Value="{StaticResource NavInset}" />
-        <Setter Property="Height" Value="{StaticResource NavHeight}" />
-        <Setter Property="local:Glass.IsOn" Value="True" />
-    </Style>
-
-    <!--
-        Разделитель между строками. Волосяной и не доходящий до краёв:
-        сплошная линия во всю ширину режет карточку на отдельные, и смысл
-        их объединения теряется.
-    -->
-    <Style x:Key="RowLine" TargetType="Border">
-        <Setter Property="Height" Value="1" />
-        <Setter Property="Background" Value="{DynamicResource Border}" />
-        <Setter Property="Margin" Value="16,0,16,0" />
-    </Style>
-
     <!--
         Тумблер.
 
@@ -1304,7 +1013,7 @@
     <Style x:Key="Switch" TargetType="ToggleButton">
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
-        <Setter Property="Width" Value="36" />
+        <Setter Property="Width" Value="38" />
         <Setter Property="Height" Value="20" />
         <Setter Property="Template">
             <Setter.Value>
@@ -1318,10 +1027,10 @@
                 <ControlTemplate TargetType="ToggleButton">
                     <Grid>
                         <Border x:Name="Track" CornerRadius="10"
-                                Background="{DynamicResource Raised}"
-                                BorderBrush="{DynamicResource FieldLine}"
+                                Background="{DynamicResource LineStrong}"
+                                BorderBrush="Transparent"
                                 BorderThickness="{StaticResource Stroke}">
-                            <Border x:Name="KnobBox" Width="14" Height="14" HorizontalAlignment="Left" Margin="2,0,0,0"
+                            <Border x:Name="KnobBox" Width="14" Height="14" HorizontalAlignment="Left" Margin="3,0,0,0"
                                     Background="{DynamicResource Muted}" CornerRadius="7" RenderTransformOrigin="0.5,0.5">
                                 <Border.RenderTransform>
                                     <TransformGroup>
@@ -1340,12 +1049,12 @@
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Track" Property="Background" Value="{DynamicResource Accent}" />
                             <Setter TargetName="Track" Property="BorderBrush" Value="Transparent" />
-                            <Setter TargetName="KnobBox" Property="Background" Value="{DynamicResource OnAccent}" />
+                            <Setter TargetName="KnobBox" Property="Background" Value="White" />
                             <Trigger.EnterActions>
                                 <BeginStoryboard>
                                     <Storyboard>
                                         <DoubleAnimation Storyboard.TargetName="KnobShift" Storyboard.TargetProperty="X"
-                                                         To="16" Duration="0:0:0.14">
+                                                         To="18" Duration="0:0:0.14">
                                             <DoubleAnimation.EasingFunction>
                                                 <CubicEase EasingMode="EaseOut" />
                                             </DoubleAnimation.EasingFunction>
@@ -1368,7 +1077,7 @@
                         </Trigger>
 
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource Muted}" />
+                            <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource LineStrong}" />
                         </Trigger>
 
                         <MultiTrigger>
@@ -1408,17 +1117,6 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
-    </Style>
-
-    <!--
-        Заголовок группы: тихий, мелкий, над карточкой. Оттуда же —
-        он отделяет группы, не занимая карточки собой.
-    -->
-    <Style x:Key="GroupHead" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
-        <Setter Property="FontSize" Value="12" />
-        <Setter Property="Foreground" Value="{DynamicResource Muted}" />
-        <Setter Property="Margin" Value="4,0,0,7" />
     </Style>
 
 
@@ -1545,13 +1243,13 @@
     <Style TargetType="ScrollBar">
         <Setter Property="OverridesDefaultStyle" Value="True" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
-        <Setter Property="Width" Value="12" />
-        <Setter Property="MinWidth" Value="12" />
+        <Setter Property="Width" Value="9" />
+        <Setter Property="MinWidth" Value="9" />
         <Setter Property="Height" Value="Auto" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ScrollBar">
-                    <Border Background="Transparent" Padding="3,2">
+                    <Border Background="Transparent" Padding="2,2">
                         <Track x:Name="PART_Track" IsDirectionReversed="True">
                             <Track.DecreaseRepeatButton>
                                 <RepeatButton Style="{StaticResource ScrollPage}" Command="ScrollBar.PageUpCommand" />
@@ -1571,12 +1269,12 @@
             <Trigger Property="Orientation" Value="Horizontal">
                 <Setter Property="Width" Value="Auto" />
                 <Setter Property="MinWidth" Value="0" />
-                <Setter Property="Height" Value="12" />
-                <Setter Property="MinHeight" Value="12" />
+                <Setter Property="Height" Value="9" />
+                <Setter Property="MinHeight" Value="9" />
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="ScrollBar">
-                            <Border Background="Transparent" Padding="2,3">
+                            <Border Background="Transparent" Padding="2,2">
                                 <Track x:Name="PART_Track" IsDirectionReversed="False">
                                     <Track.DecreaseRepeatButton>
                                         <RepeatButton Style="{StaticResource ScrollPage}" Command="ScrollBar.PageLeftCommand" />
@@ -1638,9 +1336,9 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ContextMenu">
                     <Grid LayoutTransform="{DynamicResource UiScaleTransform}">
-                        <Border x:Name="Shell" Margin="10,4,10,16" Padding="4" MinWidth="220"
+                        <Border x:Name="Shell" Margin="10,4,10,16" Padding="6" MinWidth="220"
                                 Background="{DynamicResource Raised}" BorderBrush="{DynamicResource LineStrong}"
-                                BorderThickness="{StaticResource Stroke}" CornerRadius="{StaticResource RLg}">
+                                BorderThickness="{StaticResource Stroke}" CornerRadius="{StaticResource ROpt}">
                             <Border.Effect>
                                 <DropShadowEffect BlurRadius="16" ShadowDepth="4" Direction="270" Opacity="0.45" Color="#000000" />
                             </Border.Effect>
@@ -1670,14 +1368,14 @@
 
     <Style TargetType="MenuItem">
         <Setter Property="OverridesDefaultStyle" Value="True" />
-        <Setter Property="Foreground" Value="{DynamicResource Text}" />
+        <Setter Property="Foreground" Value="{DynamicResource Muted}" />
         <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
-        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontSize" Value="14" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="MenuItem">
-                    <Border x:Name="Row" Background="Transparent" CornerRadius="{StaticResource RSm}" Padding="10,4"
+                    <Border x:Name="Row" Background="Transparent" CornerRadius="{StaticResource RMd}" Padding="12,5"
                             MinHeight="{StaticResource HControlSm}">
                         <Grid VerticalAlignment="Center">
                             <Grid.ColumnDefinitions>
@@ -1703,6 +1401,7 @@
                         </Trigger>
                         <Trigger Property="IsHighlighted" Value="True">
                             <Setter TargetName="Row" Property="Background" Value="{DynamicResource WashHover}" />
+                            <Setter Property="Foreground" Value="{DynamicResource Text}" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="Row" Property="Background" Value="{DynamicResource AccentSoft}" />
@@ -1726,51 +1425,6 @@
         </Setter>
     </Style>
 
-    <!--
-        Плитка со значком слева от заголовка карточки — по макету «Главной»
-        владельца (30.09). Плитка, а не голый знак: у карточек разная высота
-        текста, и знак без подложки висел бы то выше, то ниже заголовка.
-    -->
-    <!-- С 0.16 плитка светится акцентом: подложка AccentSoft и рамка AccentLine. -->
-    <Style x:Key="IconTile" TargetType="Border">
-        <Setter Property="Width" Value="36" />
-        <Setter Property="Height" Value="36" />
-        <Setter Property="CornerRadius" Value="{StaticResource RMd}" />
-        <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource AccentLine}" />
-        <Setter Property="BorderThickness" Value="{StaticResource Line}" />
-        <Setter Property="VerticalAlignment" Value="Top" />
-    </Style>
-
-    <Style x:Key="TileGlyph" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
-        <Setter Property="FontSize" Value="16" />
-        <Setter Property="Foreground" Value="{DynamicResource Accent}" />
-        <Setter Property="HorizontalAlignment" Value="Center" />
-        <Setter Property="VerticalAlignment" Value="Center" />
-    </Style>
-
-    <!-- Мелкий значок в строке текста: «Сервер», «DNS», кнопки быстрых действий. -->
-    <Style x:Key="LineGlyph" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
-        <Setter Property="FontSize" Value="15" />
-        <Setter Property="Foreground" Value="{DynamicResource Muted}" />
-        <Setter Property="VerticalAlignment" Value="Center" />
-    </Style>
-
-    <!--
-        То же место, что LineGlyph, для фигуры (TelegramPlane, GitHubMark) —
-        в кнопке, её цветом. Знак шрифта 15 занимает около 14 точек: фигура
-        во всю клетку выглядела бы крупнее соседей.
-    -->
-    <Style x:Key="LineShape" TargetType="Path">
-        <Setter Property="Width" Value="14" />
-        <Setter Property="Height" Value="14" />
-        <Setter Property="Stretch" Value="Uniform" />
-        <Setter Property="VerticalAlignment" Value="Center" />
-        <Setter Property="Margin" Value="0,0,8,0" />
-        <Setter Property="Fill" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
-    </Style>
 
     <!--
         Прокрутка страницы: полоса поверх правого отступа, а не рядом с ним.
@@ -2360,8 +2014,8 @@
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
                     <Border x:Name="Shape" Background="{DynamicResource Wash}"
-                            BorderBrush="{DynamicResource LineStrong}" BorderThickness="{StaticResource Stroke}"
-                            CornerRadius="{StaticResource RMd}" Padding="12,10">
+                            BorderBrush="{DynamicResource Divider}" BorderThickness="{StaticResource Stroke}"
+                            CornerRadius="{StaticResource RLg}" Padding="14,8">
                         <ContentPresenter HorizontalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
@@ -2369,8 +2023,8 @@
                             <Setter TargetName="Shape" Property="Background" Value="{DynamicResource WashHover}" />
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Shape" Property="BorderBrush" Value="{DynamicResource Accent}" />
-                            <Setter TargetName="Shape" Property="Background" Value="{DynamicResource AccentSoft}" />
+                            <Setter TargetName="Shape" Property="BorderBrush" Value="{DynamicResource AccentLine}" />
+                            <Setter TargetName="Shape" Property="Background" Value="{DynamicResource AccentSeg}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -2378,4 +2032,1204 @@
         </Setter>
     </Style>
 
+    <!--
+        ====================================================================
+        Стили прототипа (docs/design/screens/style.css). Новые ключи для
+        переписанных разделов; старые выше перекрашены на месте.
+        Подписи-строки берут цвет и размер у хозяина шаблона через
+        Resources: неявный стиль TextBlock красит текст в Text и перебил бы
+        унаследованный цвет (так же устроен Primary).
+        ====================================================================
+    -->
+
+    <!--
+        Карточка с шапкой (.card + .hd): шапка 49 px — подпись акцентом 16 px,
+        справа слот (local:Slots.Right: бледная подпись, кнопка питания),
+        разделитель снизу; тело с полями Padding (по умолчанию 16,20,18 — CardPad).
+        Шапка без Header не рисуется.
+    -->
+    <Style x:Key="CardBox" TargetType="HeaderedContentControl">
+        <Setter Property="Padding" Value="{StaticResource CardPad}" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="HeaderedContentControl">
+                    <Border Style="{StaticResource Card}" Padding="0">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <Border x:Name="Head" MinHeight="{StaticResource HCardHead}" BorderThickness="0,0,0,1"
+                                    BorderBrush="{DynamicResource Divider}">
+                                <Grid Margin="20,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <ContentPresenter ContentSource="Header" VerticalAlignment="Center">
+                                        <ContentPresenter.Resources>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                                <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+                                                <Setter Property="FontSize" Value="16" />
+                                                <Setter Property="TextWrapping" Value="Wrap" />
+                                            </Style>
+                                        </ContentPresenter.Resources>
+                                    </ContentPresenter>
+                                    <ContentPresenter Grid.Column="1" VerticalAlignment="Center" Margin="10,0,0,0"
+                                                      Content="{TemplateBinding local:Slots.Right}">
+                                        <ContentPresenter.Resources>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                                <Setter Property="Foreground" Value="{DynamicResource Faint}" />
+                                                <Setter Property="FontSize" Value="16" />
+                                            </Style>
+                                        </ContentPresenter.Resources>
+                                    </ContentPresenter>
+                                </Grid>
+                            </Border>
+
+                            <ContentPresenter Grid.Row="1" Margin="{TemplateBinding Padding}"
+                                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" />
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Header" Value="{x:Null}">
+                            <Setter TargetName="Head" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!--
+        Сворачиваемая карточка (.card[data-c]): шапка — вся кнопка, стрелка слева
+        поворачивается на -90° в свёрнутом виде (120 мс). Разделитель под шапкой —
+        только в развёрнутом.
+    -->
+    <Style x:Key="CardFold" TargetType="Expander">
+        <Setter Property="Padding" Value="{StaticResource CardPad}" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Expander">
+                    <Border Style="{StaticResource Card}" Padding="0">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <ToggleButton x:Name="Toggle" Content="{TemplateBinding Header}" Cursor="Hand"
+                                          Height="{StaticResource HCardHead}"
+                                          FocusVisualStyle="{StaticResource FocusRing}"
+                                          IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border x:Name="Head" Background="Transparent" BorderThickness="0,0,0,1" BorderBrush="Transparent">
+                                            <Grid Margin="20,0">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <Path x:Name="Chev" Width="14" Height="14" Stretch="Uniform" Margin="0,0,10,0"
+                                                      Data="{StaticResource IcoChevronDown}" Fill="{DynamicResource Faint}"
+                                                      VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                                                    <Path.RenderTransform>
+                                                        <RotateTransform x:Name="ChevRot" Angle="-90" />
+                                                    </Path.RenderTransform>
+                                                </Path>
+                                                <ContentPresenter Grid.Column="1" VerticalAlignment="Center">
+                                                    <ContentPresenter.Resources>
+                                                        <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                                            <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+                                                            <Setter Property="FontSize" Value="16" />
+                                                        </Style>
+                                                    </ContentPresenter.Resources>
+                                                </ContentPresenter>
+                                                <ContentPresenter Grid.Column="2" VerticalAlignment="Center" Margin="10,0,0,0"
+                                                                  Content="{Binding (local:Slots.Right), RelativeSource={RelativeSource AncestorType=Expander}}">
+                                                    <ContentPresenter.Resources>
+                                                        <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                                            <Setter Property="Foreground" Value="{DynamicResource Faint}" />
+                                                            <Setter Property="FontSize" Value="16" />
+                                                        </Style>
+                                                    </ContentPresenter.Resources>
+                                                </ContentPresenter>
+                                            </Grid>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsChecked" Value="True">
+                                                <Setter TargetName="Head" Property="BorderBrush" Value="{DynamicResource Divider}" />
+                                                <Trigger.EnterActions>
+                                                    <BeginStoryboard>
+                                                        <Storyboard>
+                                                            <DoubleAnimation Storyboard.TargetName="ChevRot" Storyboard.TargetProperty="Angle"
+                                                                             To="0" Duration="0:0:0.12" />
+                                                        </Storyboard>
+                                                    </BeginStoryboard>
+                                                </Trigger.EnterActions>
+                                                <Trigger.ExitActions>
+                                                    <BeginStoryboard>
+                                                        <Storyboard>
+                                                            <DoubleAnimation Storyboard.TargetName="ChevRot" Storyboard.TargetProperty="Angle"
+                                                                             To="-90" Duration="0:0:0.12" />
+                                                        </Storyboard>
+                                                    </BeginStoryboard>
+                                                </Trigger.ExitActions>
+                                            </Trigger>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Chev" Property="Fill" Value="{DynamicResource Muted}" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+
+                            <ContentPresenter x:Name="Body" Grid.Row="1" Margin="{TemplateBinding Padding}" Visibility="Collapsed" />
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsExpanded" Value="True">
+                            <Setter TargetName="Body" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!--
+        Пункт бокового меню (.nav a): 310×50, радиус 15, значок 20 (local:Slots.Icon),
+        подпись 16, справа значение (local:Slots.Value: «Вкл», «32 маршрута»).
+        Выбранный — заливка Chip и две синие линии по внешним краям колонки (±20 от пункта).
+    -->
+    <Style x:Key="NavItem" TargetType="RadioButton">
+        <Setter Property="Width" Value="{StaticResource WNavItem}" />
+        <Setter Property="Height" Value="{StaticResource NavHeight}" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Grid SnapsToDevicePixels="True" Background="Transparent">
+                        <Border x:Name="Shape" Background="Transparent" CornerRadius="{StaticResource RXL}" />
+                        <Rectangle x:Name="EdgeL" Width="1" HorizontalAlignment="Left" Margin="-20,0,0,0"
+                                   Fill="{DynamicResource Accent}" Visibility="Collapsed" IsHitTestVisible="False" />
+                        <Rectangle x:Name="EdgeR" Width="1" HorizontalAlignment="Right" Margin="0,0,-20,0"
+                                   Fill="{DynamicResource Accent}" Visibility="Collapsed" IsHitTestVisible="False" />
+                        <Grid x:Name="Body" Margin="20,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Path x:Name="Icon" Width="20" Height="20" Stretch="Uniform" Margin="0,0,10,0" VerticalAlignment="Center"
+                                  Data="{TemplateBinding local:Slots.Icon}" Fill="{TemplateBinding Foreground}" />
+                            <ContentPresenter x:Name="Label" Grid.Column="1" VerticalAlignment="Center" RecognizesAccessKey="True">
+                                <ContentPresenter.Resources>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                        <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+                                        <Setter Property="FontSize" Value="{Binding FontSize, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+                                    </Style>
+                                </ContentPresenter.Resources>
+                            </ContentPresenter>
+                            <ContentPresenter x:Name="Val" Grid.Column="2" VerticalAlignment="Center" Margin="10,0,0,0"
+                                              Content="{TemplateBinding local:Slots.Value}">
+                                <ContentPresenter.Resources>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                        <Setter Property="Foreground" Value="{DynamicResource Faint}" />
+                                        <Setter Property="FontSize" Value="16" />
+                                    </Style>
+                                </ContentPresenter.Resources>
+                            </ContentPresenter>
+                        </Grid>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Shape" Property="Background" Value="{DynamicResource Wash}" />
+                            <Setter Property="Foreground" Value="{DynamicResource Text}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Shape" Property="Background" Value="{DynamicResource Chip}" />
+                            <Setter TargetName="EdgeL" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="EdgeR" Property="Visibility" Value="Visible" />
+                            <Setter Property="Foreground" Value="{DynamicResource Text}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.45" />
+                            <Setter Property="Cursor" Value="Arrow" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!--
+        Кнопка обхода (.power / .spec): 250×50, радиус 15. ВКЛЮЧЕНО (IsChecked) — градиент
+        PowerFill, ровная кромка PowerOnEdge, без движения. ВЫКЛЮЧЕНО — по краю бежит блик:
+        рамка Orbit с LinearGradientBrush, у которой поворачивается RelativeTransform
+        (3 с по кругу). Единственная бесконечная анимация шаблона; снимается, когда
+        Motion.Still (окно скрыто или не активно, анимации выключены, профиль «Лёгкий») —
+        блик тогда стоит. Значок — local:Slots.Icon, подпись — Content.
+    -->
+    <Style x:Key="PowerButton" TargetType="ToggleButton">
+        <Setter Property="Width" Value="250" />
+        <Setter Property="Height" Value="50" />
+        <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="Foreground" Value="{DynamicResource Text}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="local:Slots.Icon" Value="{StaticResource IcoOutlinePowerSettingsNew}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Grid SnapsToDevicePixels="True" Background="Transparent">
+                        <Border x:Name="Shape" Background="{DynamicResource Chip}" BorderBrush="{DynamicResource Divider}"
+                                BorderThickness="{StaticResource Stroke}" CornerRadius="{StaticResource RXL}" />
+                        <Border x:Name="Orbit" CornerRadius="{StaticResource RXL}" BorderThickness="1.5" Opacity="0.6"
+                                IsHitTestVisible="False">
+                            <Border.BorderBrush>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                    <LinearGradientBrush.RelativeTransform>
+                                        <RotateTransform x:Name="Spin" CenterX="0.5" CenterY="0.5" Angle="0" />
+                                    </LinearGradientBrush.RelativeTransform>
+                                    <GradientStop Color="#007DB4FF" Offset="0" />
+                                    <GradientStop Color="#007DB4FF" Offset="0.6" />
+                                    <GradientStop Color="#FF7DB4FF" Offset="0.95" />
+                                    <GradientStop Color="#007DB4FF" Offset="1" />
+                                </LinearGradientBrush>
+                            </Border.BorderBrush>
+                        </Border>
+                        <StackPanel x:Name="Body" Orientation="Horizontal" VerticalAlignment="Center" Margin="20,0,0,0">
+                            <Path x:Name="Icon" Width="20" Height="20" Stretch="Uniform" Margin="0,0,10,0" VerticalAlignment="Center"
+                                  Data="{TemplateBinding local:Slots.Icon}" Fill="{TemplateBinding Foreground}" />
+                            <ContentPresenter x:Name="Label" VerticalAlignment="Center" RecognizesAccessKey="True">
+                                <ContentPresenter.Resources>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                        <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
+                                        <Setter Property="FontSize" Value="{Binding FontSize, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
+                                    </Style>
+                                </ContentPresenter.Resources>
+                            </ContentPresenter>
+                        </StackPanel>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Shape" Property="BorderBrush" Value="{DynamicResource LineStrong}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Shape" Property="Background" Value="{DynamicResource PowerFill}" />
+                            <Setter TargetName="Shape" Property="BorderBrush" Value="{DynamicResource PowerOnEdge}" />
+                            <Setter TargetName="Orbit" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsChecked" Value="False" />
+                                <Condition Property="local:Motion.Still" Value="False" />
+                            </MultiTrigger.Conditions>
+                            <MultiTrigger.EnterActions>
+                                <BeginStoryboard x:Name="OrbitRun">
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Spin" Storyboard.TargetProperty="Angle"
+                                                         From="0" To="360" Duration="0:0:3" RepeatBehavior="Forever" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </MultiTrigger.EnterActions>
+                            <MultiTrigger.ExitActions>
+                                <RemoveStoryboard BeginStoryboardName="OrbitRun" />
+                            </MultiTrigger.ExitActions>
+                        </MultiTrigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.45" />
+                            <Setter Property="Cursor" Value="Arrow" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Стрелка рядом с кнопкой обхода (.power-more): 50×50, радиус 15, значок по умолчанию — стрелка вниз. -->
+    <Style x:Key="PowerMore" TargetType="Button">
+        <Setter Property="Width" Value="50" />
+        <Setter Property="Height" Value="50" />
+        <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="local:Slots.Icon" Value="{StaticResource IcoArrowDownSLine}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid Background="Transparent">
+                        <Border x:Name="Shape" Background="{DynamicResource Chip}" BorderBrush="{DynamicResource Divider}"
+                                BorderThickness="{StaticResource Stroke}" CornerRadius="{StaticResource RXL}" />
+                        <Path Width="20" Height="20" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
+                              Data="{TemplateBinding local:Slots.Icon}" Fill="{TemplateBinding Foreground}" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Shape" Property="BorderBrush" Value="{DynamicResource LineStrong}" />
+                            <Setter Property="Foreground" Value="{DynamicResource Text}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.45" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Сегментный переключатель (.seg): контейнер и его пункты Segment. -->
+    <Style x:Key="SegmentBar" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource Wash}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Divider}" />
+        <Setter Property="BorderThickness" Value="{StaticResource Stroke}" />
+        <Setter Property="CornerRadius" Value="{StaticResource RLg}" />
+        <Setter Property="Padding" Value="3" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+
+    <Style x:Key="Segment" TargetType="RadioButton">
+        <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+        <Setter Property="Margin" Value="0,0,3,0" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="Shape" Background="Transparent" CornerRadius="7" Padding="14,6">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True">
+                            <ContentPresenter.Resources>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                    <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+                                    <Setter Property="FontSize" Value="{Binding FontSize, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+                                </Style>
+                            </ContentPresenter.Resources>
+                        </ContentPresenter>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter Property="Foreground" Value="{DynamicResource Text}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Shape" Property="Background" Value="{DynamicResource AccentSeg}" />
+                            <Setter Property="Foreground" Value="{DynamicResource Text}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.45" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Плашки состояния (.pill): 12 px, радиус 6. Pill — нейтральная; Acc/Ok/Bad/Warn — цвет состояния. -->
+    <Style x:Key="Pill" TargetType="ContentControl">
+        <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+        <Setter Property="Background" Value="{DynamicResource Chip}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Divider}" />
+        <Setter Property="Padding" Value="10,3" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{StaticResource Stroke}" CornerRadius="{StaticResource RSm}"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter VerticalAlignment="Center">
+                            <ContentPresenter.Resources>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                    <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ContentControl}}" />
+                                    <Setter Property="FontSize" Value="{Binding FontSize, RelativeSource={RelativeSource AncestorType=ContentControl}}" />
+                                </Style>
+                            </ContentPresenter.Resources>
+                        </ContentPresenter>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="PillAcc" TargetType="ContentControl" BasedOn="{StaticResource Pill}">
+        <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+        <Setter Property="Background" Value="{DynamicResource AccentWash}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentLine}" />
+    </Style>
+
+    <Style x:Key="PillOk" TargetType="ContentControl" BasedOn="{StaticResource Pill}">
+        <Setter Property="Foreground" Value="{DynamicResource Ok}" />
+        <Setter Property="Background" Value="{DynamicResource OkSoft}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource OkLine}" />
+    </Style>
+
+    <Style x:Key="PillBad" TargetType="ContentControl" BasedOn="{StaticResource Pill}">
+        <Setter Property="Foreground" Value="{DynamicResource Danger}" />
+        <Setter Property="Background" Value="{DynamicResource DangerSoft}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource DangerLine}" />
+    </Style>
+
+    <Style x:Key="PillWarn" TargetType="ContentControl" BasedOn="{StaticResource Pill}">
+        <Setter Property="Foreground" Value="{DynamicResource Warn}" />
+        <Setter Property="Background" Value="{DynamicResource WarnSoft}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource WarnLine}" />
+    </Style>
+
+    <!-- Метка на схеме «Состояние» (.tag): высота 25, радиус 4, 12 px. TagAcc — рамка акцента, градиент как у кнопки обхода. -->
+    <Style x:Key="Tag" TargetType="ContentControl" BasedOn="{StaticResource Pill}">
+        <Setter Property="Foreground" Value="{DynamicResource Text}" />
+        <Setter Property="Height" Value="25" />
+        <Setter Property="Padding" Value="10,0" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{StaticResource Stroke}" CornerRadius="4"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter VerticalAlignment="Center">
+                            <ContentPresenter.Resources>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                    <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ContentControl}}" />
+                                    <Setter Property="FontSize" Value="{Binding FontSize, RelativeSource={RelativeSource AncestorType=ContentControl}}" />
+                                </Style>
+                            </ContentPresenter.Resources>
+                        </ContentPresenter>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="TagAcc" TargetType="ContentControl" BasedOn="{StaticResource Tag}">
+        <Setter Property="Background" Value="{DynamicResource PowerFill}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+    </Style>
+
+    <!-- Поле-«оболочка» (.field) для того, что не TextBox: высота 38, радиус 10, заливка и рамка акцента. -->
+    <Style x:Key="Field" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource FieldFill}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource FieldEdge}" />
+        <Setter Property="BorderThickness" Value="{StaticResource Stroke}" />
+        <Setter Property="CornerRadius" Value="{StaticResource RLg}" />
+        <Setter Property="MinHeight" Value="{StaticResource HControl}" />
+        <Setter Property="Padding" Value="15,0" />
+    </Style>
+
+    <!-- Выпадающий выбор (.drop): текст акцентом и стрелка вниз; по нажатию код открывает меню. -->
+    <Style x:Key="Drop" TargetType="Button">
+        <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Padding" Value="2,4" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <StackPanel x:Name="Row" Orientation="Horizontal" Background="Transparent" Margin="{TemplateBinding Padding}">
+                        <ContentPresenter VerticalAlignment="Center">
+                            <ContentPresenter.Resources>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                    <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                    <Setter Property="FontSize" Value="{Binding FontSize, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                </Style>
+                            </ContentPresenter.Resources>
+                        </ContentPresenter>
+                        <Path Width="14" Height="14" Stretch="Uniform" Margin="4,0,0,0" VerticalAlignment="Center"
+                              Data="{StaticResource IcoArrowDownSLine}" Fill="{TemplateBinding Foreground}" />
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Row" Property="Opacity" Value="0.8" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.45" />
+                            <Setter Property="Cursor" Value="Arrow" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Вариант выбора (.opt) для группы RadioButton: выбранный — рамка 60 % и заливка 8 % акцента. -->
+    <Style x:Key="Option" TargetType="RadioButton">
+        <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="Foreground" Value="{DynamicResource Text}" />
+        <Setter Property="Padding" Value="16,12" />
+        <Setter Property="Margin" Value="0,0,0,8" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="Shape" Background="{DynamicResource Wash}" BorderBrush="{DynamicResource Divider}"
+                            BorderThickness="{StaticResource Stroke}" CornerRadius="{StaticResource ROpt}"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"
+                                          RecognizesAccessKey="True" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Shape" Property="BorderBrush" Value="{DynamicResource LineStrong}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Shape" Property="Background" Value="{DynamicResource AccentWash}" />
+                            <Setter TargetName="Shape" Property="BorderBrush" Value="{DynamicResource AccentEdge}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.45" />
+                            <Setter Property="Cursor" Value="Arrow" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Строка «подпись — значение» (.row): подпись 14 px при 60 %, значение справа. Header — подпись, Content — значение. -->
+    <Style x:Key="Row" TargetType="HeaderedContentControl">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="MinHeight" Value="27" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="HeaderedContentControl">
+                    <Grid MinHeight="{TemplateBinding MinHeight}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ContentPresenter ContentSource="Header" VerticalAlignment="Center" Opacity="0.6" />
+                        <ContentPresenter Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="10,0,0,0" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Малая кнопка (.btn.sm): высота 30, радиус 8, 13 px. SmallPrimary — та же с заливкой главной. -->
+    <Style x:Key="SmallButton" TargetType="Button">
+        <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Foreground" Value="{DynamicResource Text}" />
+        <Setter Property="Background" Value="{DynamicResource Chip}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Divider}" />
+        <Setter Property="Padding" Value="12,0" />
+        <Setter Property="MinHeight" Value="{StaticResource HControlSm}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid>
+                        <Border x:Name="Shape" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{StaticResource Stroke}" CornerRadius="{StaticResource RMd}" />
+                        <Border x:Name="Hover" CornerRadius="{StaticResource RMd}" Background="{DynamicResource Text}"
+                                Opacity="0" IsHitTestVisible="False" />
+                        <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <ContentPresenter.Resources>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                    <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                    <Setter Property="FontSize" Value="{Binding FontSize, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                </Style>
+                            </ContentPresenter.Resources>
+                        </ContentPresenter>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Hover" Property="Opacity" Value="0.07" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Hover" Property="Opacity" Value="0.13" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.45" />
+                            <Setter Property="Cursor" Value="Arrow" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="SmallPrimary" TargetType="Button" BasedOn="{StaticResource SmallButton}">
+        <Setter Property="Background" Value="{DynamicResource PrimaryFill}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PrimaryEdge}" />
+    </Style>
+
+    <!--
+        Окно-диалог прототипа (.dialog): без рамки Windows (WindowStyle None + WindowChrome, без
+        прозрачности), шапка 46 px с названием окна (Title) и крестиком, подложка Raised. Окно сам
+        решает про размер и ResizeMode; перетаскивается за шапку.
+    -->
+    <Style x:Key="DialogWindow" TargetType="Window">
+        <Setter Property="WindowStyle" Value="None" />
+        <Setter Property="local:DialogFit.IsOn" Value="True" />
+        <Setter Property="Background" Value="{DynamicResource Raised}" />
+        <Setter Property="Foreground" Value="{DynamicResource Text}" />
+        <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+        <Setter Property="UseLayoutRounding" Value="True" />
+        <Setter Property="TextOptions.TextFormattingMode" Value="Ideal" />
+        <Setter Property="WindowChrome.WindowChrome">
+            <Setter.Value>
+                <WindowChrome CaptionHeight="46" ResizeBorderThickness="6" GlassFrameThickness="0"
+                              CornerRadius="0" UseAeroCaptionButtons="False" />
+            </Setter.Value>
+        </Setter>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Window">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{DynamicResource LineStrong}"
+                            BorderThickness="{StaticResource Stroke}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <Border Height="{StaticResource HDialogHead}" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Divider}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Margin="18,0,10,0" VerticalAlignment="Center" FontSize="14"
+                                               Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"
+                                               Text="{TemplateBinding Title}" />
+                                    <Button x:Name="CloseX" Grid.Column="1" Width="46" Cursor="Hand" Focusable="False"
+                                            WindowChrome.IsHitTestVisibleInChrome="True"
+                                            AutomationProperties.Name="Закрыть"
+                                            Command="{x:Static SystemCommands.CloseWindowCommand}">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Grid Background="Transparent">
+                                                    <Path x:Name="X" Width="14" Height="14" Stretch="Uniform"
+                                                          Data="{StaticResource IcoClose}" Fill="{DynamicResource Muted}" />
+                                                </Grid>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="X" Property="Fill" Value="{DynamicResource Text}" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                    </Button>
+                                </Grid>
+                            </Border>
+
+                            <AdornerDecorator Grid.Row="1">
+                                <ContentPresenter Margin="{TemplateBinding Padding}" />
+                            </AdornerDecorator>
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ===== Общие мелочи страниц: ссылка, флажок, раздел, плашки, строки списка ===== -->
+
+    <!-- Ссылка справа в строке: акцентный текст 14 px без рамки. LinkRed — опасное действие. -->
+    <Style x:Key="LinkButton" TargetType="Button">
+        <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Padding" Value="2,3" />
+        <Setter Property="HorizontalAlignment" Value="Right" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Hit" Background="Transparent" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter VerticalAlignment="Center">
+                            <ContentPresenter.Resources>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                    <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                    <Setter Property="FontSize" Value="{Binding FontSize, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                    <Setter Property="TextWrapping" Value="Wrap" />
+                                </Style>
+                            </ContentPresenter.Resources>
+                        </ContentPresenter>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Hit" Property="Opacity" Value="0.75" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.45" />
+                            <Setter Property="Cursor" Value="Arrow" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="LinkRed" TargetType="Button" BasedOn="{StaticResource LinkButton}">
+        <Setter Property="Foreground" Value="{DynamicResource Danger}" />
+    </Style>
+
+    <!-- Флажок прототипа: значок 20 px акцентом, пустой квадрат или с галочкой. -->
+    <Style x:Key="IconCheck" TargetType="CheckBox">
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="HorizontalAlignment" Value="Right" />
+        <Setter Property="Focusable" Value="True" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <Border Background="Transparent" Padding="2">
+                        <Path x:Name="Mark" Width="20" Height="20" Stretch="Uniform"
+                              Data="{StaticResource IcoCheckboxBlankLine}" Fill="{DynamicResource Accent}" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Mark" Property="Data" Value="{StaticResource IcoCheckboxLine}" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Mark" Property="Opacity" Value="0.8" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.45" />
+                            <Setter Property="Cursor" Value="Arrow" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Раздел страницы (.sset): акцентный заголовок 16 px и стрелка; свёрнутый — стрелка вбок. -->
+    <!-- Раздел настроек без сворачивания: заголовок accent 16 и тело (референс zeph_sett). -->
+    <Style x:Key="Section" TargetType="HeaderedContentControl">
+        <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="Margin" Value="0,0,0,22" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="HeaderedContentControl">
+                    <StackPanel>
+                        <ContentPresenter ContentSource="Header" Margin="0,0,0,4">
+                            <ContentPresenter.Resources>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                    <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+                                    <Setter Property="FontSize" Value="16" />
+                                </Style>
+                            </ContentPresenter.Resources>
+                        </ContentPresenter>
+                        <ContentPresenter />
+                    </StackPanel>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="SectionFold" TargetType="Expander">
+        <Setter Property="IsExpanded" Value="True" />
+        <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="Margin" Value="0,0,0,22" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Expander">
+                    <StackPanel>
+                        <ToggleButton Cursor="Hand" HorizontalAlignment="Left" Content="{TemplateBinding Header}"
+                                      FocusVisualStyle="{StaticResource FocusRing}"
+                                      IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                            <ToggleButton.Template>
+                                <ControlTemplate TargetType="ToggleButton">
+                                    <StackPanel Orientation="Horizontal" Background="Transparent" Margin="0,0,0,4">
+                                        <ContentPresenter VerticalAlignment="Center">
+                                            <ContentPresenter.Resources>
+                                                <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                                    <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Expander}}" />
+                                                    <Setter Property="FontSize" Value="{Binding FontSize, RelativeSource={RelativeSource AncestorType=Expander}}" />
+                                                </Style>
+                                            </ContentPresenter.Resources>
+                                        </ContentPresenter>
+                                        <Path x:Name="Chev" Width="14" Height="14" Stretch="Uniform" Margin="6,2,0,0" VerticalAlignment="Center"
+                                              Data="{StaticResource IcoChevronDown}"
+                                              Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Expander}}"
+                                              RenderTransformOrigin="0.5,0.5">
+                                            <Path.RenderTransform>
+                                                <RotateTransform Angle="-90" />
+                                            </Path.RenderTransform>
+                                        </Path>
+                                    </StackPanel>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsChecked" Value="True">
+                                            <Setter TargetName="Chev" Property="RenderTransform"><Setter.Value><RotateTransform Angle="0" /></Setter.Value></Setter>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </ToggleButton.Template>
+                        </ToggleButton>
+                        <ContentPresenter x:Name="Body" Visibility="Collapsed" />
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsExpanded" Value="True">
+                            <Setter TargetName="Body" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Вложенный раздел (.more2): свёрнут, подпись приглушённая, 14 px. -->
+    <Style x:Key="SubFold" TargetType="Expander" BasedOn="{StaticResource SectionFold}">
+        <Setter Property="IsExpanded" Value="False" />
+        <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="Margin" Value="0,8,0,0" />
+    </Style>
+
+    <!-- Строка настроек: подпись слева, действие справа, высота от 32. -->
+    <Style x:Key="SetRow" TargetType="HeaderedContentControl">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="HeaderedContentControl">
+                    <Grid MinHeight="{TemplateBinding MinHeight}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ContentPresenter ContentSource="Header" VerticalAlignment="Center" Opacity="0.6" Margin="0,4">
+                            <ContentPresenter.Resources>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                    <Setter Property="TextWrapping" Value="Wrap" />
+                                    <Setter Property="FontSize" Value="14" />
+                                </Style>
+                            </ContentPresenter.Resources>
+                        </ContentPresenter>
+                        <ContentPresenter Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="16,0,0,0" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Плашка состояния, цвет — по Tag: ok / bad / warn / acc; без Tag — нейтральная. -->
+    <Style x:Key="LevelPill" TargetType="ContentControl" BasedOn="{StaticResource Pill}">
+        <Style.Triggers>
+            <Trigger Property="Tag" Value="ok">
+                <Setter Property="Foreground" Value="{DynamicResource Ok}" />
+                <Setter Property="Background" Value="{DynamicResource OkSoft}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource OkLine}" />
+            </Trigger>
+            <Trigger Property="Tag" Value="bad">
+                <Setter Property="Foreground" Value="{DynamicResource Danger}" />
+                <Setter Property="Background" Value="{DynamicResource DangerSoft}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource DangerLine}" />
+            </Trigger>
+            <Trigger Property="Tag" Value="warn">
+                <Setter Property="Foreground" Value="{DynamicResource Warn}" />
+                <Setter Property="Background" Value="{DynamicResource WarnSoft}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource WarnLine}" />
+            </Trigger>
+            <Trigger Property="Tag" Value="acc">
+                <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+                <Setter Property="Background" Value="{DynamicResource AccentWash}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentLine}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Плашка-фильтр (.pill.hov): нажимается, выбранная — рамка цветом текста. Цвет — по Tag, как у LevelPill. -->
+    <Style x:Key="PillToggle" TargetType="ToggleButton">
+        <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+        <Setter Property="Background" Value="{DynamicResource Chip}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Divider}" />
+        <Setter Property="Padding" Value="10,3" />
+        <Setter Property="Margin" Value="0,0,10,0" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Border x:Name="Shape" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{StaticResource Stroke}" CornerRadius="{StaticResource RSm}"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter VerticalAlignment="Center">
+                            <ContentPresenter.Resources>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                    <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
+                                    <Setter Property="FontSize" Value="{Binding FontSize, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
+                                </Style>
+                            </ContentPresenter.Resources>
+                        </ContentPresenter>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Shape" Property="Opacity" Value="0.85" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Shape" Property="BorderBrush" Value="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="Tag" Value="ok">
+                <Setter Property="Foreground" Value="{DynamicResource Ok}" />
+                <Setter Property="Background" Value="{DynamicResource OkSoft}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource OkLine}" />
+            </Trigger>
+            <Trigger Property="Tag" Value="bad">
+                <Setter Property="Foreground" Value="{DynamicResource Danger}" />
+                <Setter Property="Background" Value="{DynamicResource DangerSoft}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource DangerLine}" />
+            </Trigger>
+            <Trigger Property="Tag" Value="warn">
+                <Setter Property="Foreground" Value="{DynamicResource Warn}" />
+                <Setter Property="Background" Value="{DynamicResource WarnSoft}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource WarnLine}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Кнопка «⋯» в конце строки таблицы. -->
+    <Style x:Key="DotsButton" TargetType="Button">
+        <Setter Property="Width" Value="30" />
+        <Setter Property="Height" Value="30" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="AutomationProperties.Name" Value="Действия" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Shape" Background="Transparent" CornerRadius="{StaticResource RMd}">
+                        <TextBlock Text="&#x22EF;" FontSize="18" Foreground="{DynamicResource Muted}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Shape" Property="Background" Value="{DynamicResource WashHover}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Подпись строки-переключателя: белым 15 px. -->
+    <Style x:Key="SwitchText" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <!-- Разделитель строк таблицы. -->
+    <Style x:Key="TableRow" TargetType="Border">
+        <Setter Property="BorderBrush" Value="{DynamicResource Divider}" />
+        <Setter Property="BorderThickness" Value="0,0,0,1" />
+        <Setter Property="MinHeight" Value="52" />
+        <Setter Property="Padding" Value="0,8" />
+    </Style>
+
+    <!-- Строка списка как одна кнопка: прозрачная, при наведении — заливка Wash. -->
+    <Style x:Key="RowButton" TargetType="Button">
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Padding" Value="12,0" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Shape" Background="Transparent" CornerRadius="{StaticResource RMd}"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Shape" Property="Background" Value="{DynamicResource Wash}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Shape" Property="Background" Value="{DynamicResource Wash}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Звёздочка избранного (.star): Content — «★» или «☆», цвет ставит строка (Foreground). -->
+    <Style x:Key="StarButton" TargetType="Button">
+        <Setter Property="Width" Value="28" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="Foreground" Value="{DynamicResource Faint}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid Background="Transparent">
+                        <TextBlock x:Name="Mark" Text="{TemplateBinding Content}" FontSize="{TemplateBinding FontSize}"
+                                   Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Mark" Property="Opacity" Value="0.75" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ===== Обзор: питание карточки, галка, ссылка-значение ===== -->
+
+    <!-- Кнопка питания в шапке карточки (.pw): круг 30, включено — акцент и мягкое свечение (без размытия). -->
+    <!-- Питание карточки (референс zeph_main): ячейка 50 у правого края шапки, отделённая вертикальной чертой. -->
+    <Style x:Key="CardPower" TargetType="ToggleButton">
+        <Setter Property="Width" Value="50" />
+        <Setter Property="Height" Value="{StaticResource HCardHead}" />
+        <Setter Property="Margin" Value="0,0,-20,0" />
+        <Setter Property="Foreground" Value="{DynamicResource Faint}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Border x:Name="Cell" Background="Transparent" BorderThickness="1,0,0,0" BorderBrush="{DynamicResource Divider}"
+                            SnapsToDevicePixels="True">
+                        <Path Width="18" Height="18" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
+                              Data="{StaticResource IcoOutlinePowerSettingsNew}" Fill="{TemplateBinding Foreground}" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Cell" Property="Background" Value="{DynamicResource Chip}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.45" />
+                            <Setter Property="Cursor" Value="Arrow" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Галка в строке карточки (.chk): контурный квадрат 20, отмеченный — с галкой, цвет акцента. -->
+    <Style x:Key="CardCheck" TargetType="ToggleButton">
+        <Setter Property="Width" Value="20" />
+        <Setter Property="Height" Value="20" />
+        <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Path x:Name="Box" Stretch="Uniform" Data="{StaticResource IcoCheckboxBlankLine}"
+                          Fill="{TemplateBinding Foreground}" Opacity="0.8" />
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Box" Property="Opacity" Value="1" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Box" Property="Data" Value="{StaticResource IcoCheckboxLine}" />
+                            <Setter TargetName="Box" Property="Opacity" Value="1" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.45" />
+                            <Setter Property="Cursor" Value="Arrow" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Значение-кнопка без стрелки (адрес прокси): обычный текст, при наведении акцент. -->
+    <Style x:Key="ValueLink" TargetType="Button">
+        <Setter Property="Foreground" Value="{DynamicResource Text}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <ContentPresenter>
+                        <ContentPresenter.Resources>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                            </Style>
+                        </ContentPresenter.Resources>
+                    </ContentPresenter>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Крестик «скрыть» в шапке уведомления. -->
+    <Style x:Key="HideMark" TargetType="Button">
+        <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid Width="28" Height="28" Background="Transparent">
+                        <Path Width="11" Height="11" Stretch="Uniform" Data="{StaticResource IcoClose}"
+                              Fill="{TemplateBinding Foreground}" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter Property="Foreground" Value="{DynamicResource Text}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Число под схемой (.stats span): 12 px, бледно. -->
+    <Style x:Key="StatText" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{DynamicResource Faint}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <Style x:Key="StatIcon" TargetType="Path">
+        <Setter Property="Width" Value="16" />
+        <Setter Property="Height" Value="16" />
+        <Setter Property="Stretch" Value="Uniform" />
+        <Setter Property="Margin" Value="0,0,5,0" />
+        <Setter Property="Fill" Value="{DynamicResource Faint}" />
+    </Style>
 </ResourceDictionary>

@@ -48,7 +48,7 @@ public static class DnsLadder
         : Step.None;
 
     /// <summary>
-    /// Что сказать на «Главной» и в «Диагностике»; <c>null</c> — всё в порядке.
+    /// Что сказать на «Обзоре» и в «Диагностике»; <c>null</c> — всё в порядке.
     /// </summary>
     /// <param name="primary">Выбранный резолвер словами: «Comss.one (83.220.169.155)».</param>
     /// <param name="spare">Запасной словами; <c>null</c> — его нет в конфиге.</param>

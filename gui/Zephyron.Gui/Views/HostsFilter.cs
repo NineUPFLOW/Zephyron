@@ -33,6 +33,9 @@ public enum HostsShow
 /// </remarks>
 public sealed class HostsLine(HostsRow row) : INotifyPropertyChanged
 {
+    /// <summary>Имя строки для экранного диктора и UI Automation.</summary>
+    public override string ToString() => Name;
+
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public HostsRow Row { get; } = row;
@@ -48,6 +51,9 @@ public sealed class HostsLine(HostsRow row) : INotifyPropertyChanged
         : Row.Ours
         ? "Наш блок: эти записи поставила Zephyron."
         : $"Строка лежит в блоке «{Row.Source}» — его ведёт эта программа и может вернуть записи при следующей своей правке.";
+
+    /// <summary>Колонка «Откуда»: Zephyron, программа-хозяин блока или «Мои» — строка вне блоков.</summary>
+    public string Origin => Row.Ours ? HostsTable.OurSource : Row.Source ?? "Мои";
 
     public string Kind => Row.Kind switch
     {
@@ -118,6 +124,8 @@ public sealed class HostsLine(HostsRow row) : INotifyPropertyChanged
             _health = value;
             Changed(nameof(Health));
             Changed(nameof(State));
+            Changed(nameof(StateLabel));
+            Changed(nameof(StateTag));
             Changed(nameof(StateHint));
         }
     }
@@ -127,6 +135,24 @@ public sealed class HostsLine(HostsRow row) : INotifyPropertyChanged
         !Row.Enabled ? "Off"
         : Row.Kind == HostsPinKind.Stub ? "Stub"
         : Health.ToString();
+
+    /// <summary>Слово на плашке состояния записи.</summary>
+    public string StateLabel => State switch
+    {
+        "Off" => "выключена",
+        "Stub" => "заглушка",
+        nameof(HostsHealth.Alive) => "отвечает",
+        nameof(HostsHealth.Dead) => "не отвечает",
+        _ => "не проверена",
+    };
+
+    /// <summary>Цвет плашки (LevelPill): ok / bad; остальное — нейтральная.</summary>
+    public string? StateTag => State switch
+    {
+        nameof(HostsHealth.Alive) => "ok",
+        nameof(HostsHealth.Dead) => "bad",
+        _ => null,
+    };
 
     public string StateHint => State switch
     {
@@ -201,16 +227,6 @@ internal static class HostsFilter
                 && (source is null || line.Source == source)
                 && Matches(line, needle))
             .ToList();
-
-    public static string Word(HostsShow show) => show switch
-    {
-        HostsShow.Ours => "От Zephyron",
-        HostsShow.Foreign => "Сторонние",
-        HostsShow.Off => "Выключенные",
-        HostsShow.Dead => "Не отвечают",
-        HostsShow.Repeats => "Дубли",
-        _ => "Показать всё",
-    };
 
     /// <summary>
     /// Ищем ли мы вообще.

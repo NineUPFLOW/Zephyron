@@ -62,19 +62,42 @@ public sealed record CheckRow(
     /// <summary>Чья сеть у адреса, с которым встало соединение; пусто — неизвестно.</summary>
     string Owner = "")
 {
+    /// <summary>Имя строки для экранного диктора и UI Automation (иначе — служебная запись типа).</summary>
+    public override string ToString() => Host;
+
     public Visibility OwnerShown => Owner.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
     public Visibility FixNoteShown => FixNote.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>Пока строка чинится, кнопка не нажимается второй раз.</summary>
     public bool FixIdle { get; init; } = true;
+
+    /// <summary>Цвет плашки и фильтр: <c>ok</c> — открывается, <c>bad</c> — закрыто, <c>warn</c> — с оговорками.</summary>
+    public string Level { get; init; } = "ok";
+
+    /// <summary>Слово на плашке.</summary>
+    public string Label { get; init; } = string.Empty;
+
+    /// <summary>Объяснение простыми словами.</summary>
+    public string Plain { get; init; } = string.Empty;
+
+    /// <summary>Подпись кнопки починки.</summary>
+    public string Action { get; init; } = "Починить";
 }
 
 /// <summary>Раздел итога под таблицей.</summary>
-public sealed record SectionRow(string Title, string Body, Brush Color);
+public sealed record SectionRow(string Title, string Body, Brush Color)
+{
+    /// <summary>Имя строки для экранного диктора и UI Automation (иначе — служебная запись типа).</summary>
+    public override string ToString() => Title;
+}
 
 /// <summary>Вид вердикта над списком: сколько таких и выбран ли он фильтром (рамка его цвета).</summary>
-public sealed record SummaryChip(string Title, int Count, Brush Color, Brush? Edge);
+public sealed record SummaryChip(string Title, int Count, Brush Color, Brush? Edge)
+{
+    /// <summary>Имя строки для экранного диктора и UI Automation (иначе — служебная запись типа).</summary>
+    public override string ToString() => $"{Title}: {Count}";
+}
 
 /// <summary>
 /// Проверка блокировок: что закрыто и чем лечится.
@@ -206,9 +229,6 @@ public partial class CheckView : UserControl
     /// <summary>Набранное рядом с кнопкой: раздел пересоздаётся, а адрес нужен при возврате.</summary>
     private static string _typed = string.Empty;
 
-    /// <summary>Пока список заполняется, выбор в нём не считается выбором человека.</summary>
-    private bool _filling;
-
     /// <summary>Щелчок по имени — «Маршруты» на его части (RoutesView.Reveal).</summary>
     private void OnHostClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
@@ -250,7 +270,7 @@ public partial class CheckView : UserControl
         {
             var picker = new AutoPickWindow { Owner = Window.GetWindow(this) };
             picker.PickOnOpen(row.Host);
-            picker.ShowDialog();
+            picker.ShowDialogDimmed();
 
             Put(row with { FixNote = "Перепроверяю после подбора…", FixIdle = false });
 
@@ -276,49 +296,53 @@ public partial class CheckView : UserControl
         }
     }
 
-    /// <summary>Выбранный над списком вердикт; <c>null</c> — все.</summary>
-    private static string? _verdict;
-
-    /// <summary>«Только проблемы»: прячет строки, по которым делать нечего.</summary>
-    /// <remarks>
-    /// Включено сразу (16.11): из 170 имён проблемных обычно с десяток, и сотня зелёных
-    /// карточек их прятала. Выбранный вердикт («доступен») показывается целиком.
-    /// </remarks>
-    private static bool _onlyProblems = true;
+    /// <summary>Выбранная плашка (<c>ok</c>/<c>bad</c>/<c>warn</c>); <c>null</c> — что не открывается.</summary>
+    private static string? _level;
 
     private static bool Shown(CheckRow row) =>
-        _verdict is not null
-            ? row.Verdict == _verdict
+        _level is not null
+            ? row.Level == _level
             // Проверка одного сайта или сервиса: человек спросил про него — ответ показываем целиком.
-            : !_onlyProblems || _target is not null || row.Actionable || row.BypassShown == Visibility.Visible;
+            : _target is not null || row.Actionable || row.BypassShown == Visibility.Visible;
 
     private void OnRowsChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) => ShowSummary();
 
-    /// <summary>Итог над списком: виды по убыванию, выбранный — в рамке своего цвета.</summary>
+    private static string Count(string level) => Collected.Count(r => r.Level == level).ToString();
+
+    /// <summary>Плашки с числами, заголовок и пустое место карточки.</summary>
     private void ShowSummary()
     {
         FilterBar.Visibility = Collected.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        Summary.ItemsSource = Collected
-            .GroupBy(r => r.Verdict)
-            .OrderByDescending(g => g.First().Actionable)
-            .ThenByDescending(g => g.Count())
-            .Select(g => new SummaryChip(g.Key, g.Count(), g.First().Color, g.Key == _verdict ? g.First().Color : null))
-            .ToList();
+        PillOk.Content = $"открываются · {Count("ok")}";
+        PillBad.Content = $"закрыто · {Count("bad")}";
+        PillWarn.Content = $"с оговорками · {Count("warn")}";
+        PillOk.IsChecked = _level == "ok";
+        PillBad.IsChecked = _level == "bad";
+        PillWarn.IsChecked = _level == "warn";
+
+        ResultCard.Header = _level switch
+        {
+            "ok" => "Что открывается",
+            "bad" => "Что закрыто",
+            "warn" => "Что открывается с оговорками",
+            _ => _target is not null ? "Результат" : "Что не открывается",
+        };
+
+        bool any = System.Windows.Data.CollectionViewSource.GetDefaultView(Collected).Cast<object>().Any();
+
+        Empty.Visibility = any ? Visibility.Collapsed : Visibility.Visible;
+        Empty.Text = Collected.Count == 0
+            ? "Нажмите «Проверить» — покажу, что закрыто в этой сети и чем это лечится."
+            : _running ? "Пока всё открывается — проверка идёт." : "Здесь пусто — всё открывается.";
     }
 
-    private void OnSummary(object sender, RoutedEventArgs e)
+    private void OnPill(object sender, RoutedEventArgs e)
     {
         var chosen = (sender as FrameworkElement)?.Tag as string;
 
-        _verdict = chosen == _verdict ? null : chosen;
+        _level = chosen == _level ? null : chosen;
         System.Windows.Data.CollectionViewSource.GetDefaultView(Collected).Refresh();
         ShowSummary();
-    }
-
-    private void OnOnlyProblems(object sender, RoutedEventArgs e)
-    {
-        _onlyProblems = OnlyProblems.IsChecked == true;
-        System.Windows.Data.CollectionViewSource.GetDefaultView(Collected).Refresh();
     }
 
     private static System.Diagnostics.Stopwatch _stepClock = new();
@@ -353,13 +377,28 @@ public partial class CheckView : UserControl
         View.Bar.Visibility = Visibility.Collapsed;
     }
 
+    /// <summary>В узком окне поле адреса занимает свою строку, а выбор и кнопки уходят под него.</summary>
+    private void OnToolsSize(object sender, SizeChangedEventArgs e)
+    {
+        bool below = e.NewSize.Width < 700;
+        int row = below ? 1 : 0;
+
+        foreach (UIElement tool in new UIElement[] { ScopeBar, StopButton, RunButton })
+            Grid.SetRow(tool, row);
+
+        Grid.SetColumnSpan(Address, below ? 4 : 1);
+        Grid.SetColumnSpan(ServiceBox, below ? 4 : 1);
+        ScopeBar.Margin = below ? new Thickness(0, 8, 0, 0) : new Thickness(10, 0, 0, 0);
+        StopButton.Margin = new Thickness(10, below ? 8 : 0, 0, 0);
+        RunButton.Margin = new Thickness(10, below ? 8 : 0, 0, 0);
+    }
+
     public CheckView()
     {
         InitializeComponent();
 
         Rows.ItemsSource = Collected;
         System.Windows.Data.CollectionViewSource.GetDefaultView(Collected).Filter = o => o is CheckRow row && Shown(row);
-        OnlyProblems.IsChecked = _onlyProblems;
 
         Unloaded += (_, _) =>
         {
@@ -387,115 +426,87 @@ public partial class CheckView : UserControl
             // кнопок: уйти и вернуться не должно выглядеть как «ничего не было».
             Status.Text = _status;
             Sections.ItemsSource = _sections;
-            Header.Visibility = Collected.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             ApplyTotals();
-
-            RunButton.IsEnabled = !_running;
-            StopButton.IsEnabled = _running;
+            Idle(!_running);
         };
     }
 
-    /// <summary>Заполняет список сервисов и восстанавливает выбранный.</summary>
+    /// <summary>«Проверить» или «Остановить» — одна из двух кнопок на виду.</summary>
+    private void Idle(bool idle)
+    {
+        RunButton.Visibility = idle ? Visibility.Visible : Visibility.Collapsed;
+        StopButton.Visibility = idle ? Visibility.Collapsed : Visibility.Visible;
+        StopButton.IsEnabled = true;
+    }
+
+    /// <summary>Восстанавливает глубину, набранный адрес и выбранный сервис.</summary>
     private void ShowScopes()
     {
-        _filling = true;
-
-        try
-        {
-            // Только глубина: быстрая — по имени с каждой части, полная —
-            // по два, сервис — один целиком. Прежде под этими двумя
-            // лежали ещё и два десятка сервисов одной лентой, и список
-            // отвечал сразу на два разных вопроса — насколько подробно
-            // и что именно, — заставляя пролистывать чужое ради своего.
-            Scope.ItemsSource = new List<string> { QuickScope, FullScope, ServiceScope };
-            Scope.SelectedIndex = Selected();
-            Address.Text = _typed;
-
-            RunButton.Content = ChooseLabel();
-        }
-        finally
-        {
-            _filling = false;
-        }
+        // Только глубина: быстрая — по имени с каждой части, полная —
+        // по два, сервис — один целиком.
+        (Selected() switch { 2 => ScopeOne, 1 => ScopeFull, _ => ScopeQuick }).IsChecked = true;
+        Address.Text = _typed;
+        ShowTarget();
     }
 
-    private void OnScope(object sender, SelectionChangedEventArgs e)
+    /// <summary>Поле адреса или, у «Одного сервиса», выбор сервиса.</summary>
+    private void ShowTarget()
     {
-        if (_filling)
-            return;
+        bool one = ScopeOne.IsChecked == true;
 
-        // Выбор в списке отменяет набранный адрес: иначе неясно, что поедет в проверку.
+        Address.Visibility = one ? Visibility.Collapsed : Visibility.Visible;
+        ServiceBox.Visibility = one ? Visibility.Visible : Visibility.Collapsed;
+        ServicePick.Content = _target?.Service ?? "Выберите сервис";
+    }
+
+    private void OnScope(object sender, RoutedEventArgs e)
+    {
+        // Выбор глубины отменяет набранный адрес: иначе неясно, что поедет в проверку.
         Address.Clear();
 
-        if (Scope.SelectedIndex == 2)
+        if (sender == ScopeOne)
         {
-            AskTarget();
+            ShowTarget();
+
+            if (_target?.Service is null)
+                AskTarget();
+
             return;
         }
 
-        _deep = Scope.SelectedIndex == 1;
+        _deep = sender == ScopeFull;
         _target = null;
-
-        RunButton.Content = ChooseLabel();
+        ShowTarget();
     }
 
-    private void OnAddress(object sender, TextChangedEventArgs e)
-    {
-        _typed = Address.Text;
-        RunButton.Content = ChooseLabel();
-    }
+    private void OnAddress(object sender, TextChangedEventArgs e) => _typed = Address.Text;
 
     private void OnAddressKey(object sender, System.Windows.Input.KeyEventArgs e)
     {
-        if (e.Key == System.Windows.Input.Key.Enter && RunButton.IsEnabled)
+        if (e.Key == System.Windows.Input.Key.Enter && RunButton.IsVisible)
             OnRun(RunButton, new RoutedEventArgs());
     }
 
+    private void OnPickService(object sender, RoutedEventArgs e) => AskTarget();
+
     /// <summary>
-    /// Спрашивает, что проверять точечно.
+    /// Спрашивает, какой сервис проверять.
     /// </summary>
     /// <remarks>
-    /// Отказ возвращает список к прежнему выбору: «точечная» без цели
-    /// не значит ничего, и оставить её выбранной означало бы кнопку,
-    /// которой нечего проверять.
+    /// Отказ без прежнего выбора возвращает на прежнюю глубину: «один сервис»
+    /// без сервиса не значит ничего, и кнопке нечего было бы проверять.
     /// </remarks>
     private void AskTarget()
     {
         var picker = new TargetPicker { Owner = Window.GetWindow(this) };
 
-        if (picker.ShowDialog() == true && picker.Chosen is { } chosen)
+        if (picker.ShowDialogDimmed() == true && picker.Chosen is { } chosen)
             _target = chosen;
 
-        _filling = true;
-
-        try
-        {
-            Scope.SelectedIndex = Selected();
-        }
-        finally
-        {
-            _filling = false;
-        }
-
-        RunButton.Content = ChooseLabel();
+        ShowScopes();
     }
 
     private static int Selected() => _target?.Service is not null ? 2 : _deep ? 1 : 0;
-
-    private string ChooseLabel()
-    {
-        if (_typed.Trim().Length > 0)
-            return "Проверить адрес";
-
-        if (_target?.Service is null)
-            return _deep ? "Проверить полностью" : "Проверить";
-
-        var what = _target.Describe;
-
-        // Длинные имена режутся: кнопка стоит в ряду с выбором глубины
-        // и «Прервать», и растянуть её значит сдвинуть оба.
-        return "Проверить " + (what.Length > 18 ? what[..17] + "…" : what);
-    }
 
     /// <summary>
     /// Говорит, в какой обстановке снят замер.
@@ -511,7 +522,7 @@ public partial class CheckView : UserControl
     /// <remarks>
     /// Раздел пересоздаётся при каждом возврате на вкладку, и прежде
     /// плашка решала по нынешнему состоянию. 23.09 проверка шла при
-    /// остановленных движках, а посреди неё их подняли на «Главной» —
+    /// остановленных движках, а посреди неё их подняли на «Обзоре» —
     /// вернувшись, раздел написал «видно сеть уже с обходом» над строками,
     /// снятыми без обхода. Отчёт при этом честно записал «остановлены».
     /// </remarks>
@@ -521,23 +532,23 @@ public partial class CheckView : UserControl
         // Свежезапущенный супервизор состояние пишет не сразу: процесс — тоже признак (15.11 отчёт с обходом вышел «остановлены»).
         bool running = measured ?? (EngineControl.IsRunning || (state is not null && state.IsSupervisorAlive()));
 
-        SetupCard.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
-
-        if (running)
-        {
-            // 16.11: жёлтая плашка «Движки работают» читалась как неполадка, а проверка с обходом — обычный случай.
-            SetupTitle.Text = "Проверка идёт через обход";
-            SetupBody.Text = "Видно, как сайты открываются у вас сейчас. Чтобы узнать, что провайдер "
-                + "закрывает без обхода, выключите его на «Главной» и проверьте снова.";
-        }
+        // Время и обстановка — одной строкой над карточкой: «Проверено сегодня в 15:50 · через обход».
+        WhenText.Text = _when is { } when
+            ? $"Проверено {(when.Date == DateTime.Today ? "сегодня" : when.ToString("dd.MM"))} в {when:HH:mm} · {(running ? "через обход" : "без обхода")}"
+            : string.Empty;
+        WhenText.ToolTip = running
+            ? "Видно, как сайты открываются у вас сейчас. Чтобы узнать, что провайдер закрывает без обхода, выключите его и проверьте снова."
+            : "Обход выключен — видно, что провайдер закрывает на самом деле.";
 
         return running;
     }
 
+    private static DateTime? _when;
+
     /// <summary>F5: проверить снова, если проверка не идёт.</summary>
     internal void Rerun()
     {
-        if (RunButton.IsEnabled)
+        if (RunButton.IsVisible)
             OnRun(RunButton, new RoutedEventArgs());
     }
 
@@ -552,6 +563,7 @@ public partial class CheckView : UserControl
         else if (_target?.Host is not null)
             _target = null;
 
+        _when = null;
         bool running = ShowSetup();
         _measuredWithEngines = running;
 
@@ -566,15 +578,13 @@ public partial class CheckView : UserControl
         // к прошлым запускам и к делу не относится.
         _logMark = EngineLog.Position();
         View.Sections.ItemsSource = null;
-        View.Header.Visibility = Visibility.Visible;
         View.ApplyTotals();
 
         _work?.Cancel();
         _work = new CancellationTokenSource();
         _running = true;
 
-        View.RunButton.IsEnabled = false;
-        View.StopButton.IsEnabled = true;
+        View.Idle(false);
 
         bool interrupted = false;
 
@@ -619,7 +629,6 @@ public partial class CheckView : UserControl
                     : $"У «{_target.Describe}» нет доменных частей — проверять нечего. "
                       + "Такой сервис задан подсетями, и стучаться в подсеть наугад не проверка.");
 
-                View.Header.Visibility = Visibility.Collapsed;
                 return;
             }
 
@@ -659,8 +668,7 @@ public partial class CheckView : UserControl
             _running = false;
             HideBar();
 
-            View.RunButton.IsEnabled = true;
-            View.StopButton.IsEnabled = false;
+            View.Idle(true);
 
             // Прерванная проверка тоже пишется: набранное до остановки —
             // такой же замер, а переделывать его ради файла значит потратить
@@ -668,7 +676,13 @@ public partial class CheckView : UserControl
             var note = SaveReport(running, interrupted);
 
             if (Collected.Count > 0)
+            {
+                _when = DateTime.Now;
+                View.ShowSetup(running);
                 View.ShowTotals(note, interrupted);
+            }
+
+            View.ShowSummary();
         }
     }
 
@@ -1363,6 +1377,8 @@ public partial class CheckView : UserControl
         if (quicNote)
             note = QuicOff;
 
+        var plain = Plain(report);
+
         return new CheckRow(
             report.Host,
 
@@ -1383,8 +1399,37 @@ public partial class CheckView : UserControl
             report.Actionable,
             report.Actionable ? Visibility.Visible : Visibility.Collapsed,
             Quic: report.Quic is { } quic ? quic.Describe() : "—",
-            Owner: AddressOwners.Load(ZapretPaths.Discover()?.Root).Of(report.Answered) ?? string.Empty);
+            Owner: AddressOwners.Load(ZapretPaths.Discover()?.Root).Of(report.Answered) ?? string.Empty)
+        {
+            Level = key switch { "Success" => "ok", "Danger" => "bad", _ => "warn" },
+            Label = plain.Label,
+            Plain = plain.Text,
+            Action = plain.Action,
+        };
     }
+
+    /// <summary>
+    /// Вид блокировки простыми словами: слово на плашке, объяснение и подпись кнопки починки.
+    /// </summary>
+    /// <remarks>
+    /// Тексты замеров (колонки, причина, пометки про десинк) остаются в строке для опытных;
+    /// здесь — то, что нужно понять человеку, и чем лечится.
+    /// </remarks>
+    private static (string Label, string Text, string Action) Plain(TargetReport report) => report.Kind switch
+    {
+        BlockKind.None => ("открывается", "Открывается.", "Починить"),
+        BlockKind.TlsDpi or BlockKind.LongHello => ("закрыт провайдером", "Провайдер режет по имени сайта. Поможет десинк.", "Починить"),
+        BlockKind.Stall => ("обрывается", "Страница начинает грузиться и замирает.", "Починить"),
+        BlockKind.HttpsPort or BlockKind.Full or BlockKind.Sinkhole =>
+            ("закрыт провайдером", "Провайдер не пускает к этому адресу. Поможет VPN.", "Открыть через VPN"),
+        BlockKind.GeoBlock or BlockKind.Forbidden =>
+            ("сайт отказывает", "Сайт сам не работает в вашей стране — связь в порядке. Поможет VPN.", "Открыть через VPN"),
+        BlockKind.BotWall => ("проверка на робота", "Сайт просит доказать, что вы не робот. Откройте его в браузере.", "Починить"),
+        BlockKind.Dns or BlockKind.BrokenCname => ("неверный адрес", "Адрес сайта подменён или оборван. Поможет другой DNS или запись в hosts.", "Починить"),
+        BlockKind.NoAddress => ("нет адреса", "У этого имени нет адреса.", "Починить"),
+        BlockKind.Handshake => ("с оговоркой", "Наша проверка не прошла, но в браузере сайт, скорее всего, откроется.", "Починить"),
+        _ => (report.Describe(), "Подробности — в режиме «Продвинутый».", "Починить"),
+    };
 
     private const string QuicOff =
         "Выключить QUIC: Chrome и Edge — chrome://flags/#enable-quic → Disabled; "

@@ -108,8 +108,8 @@ GPLv3 прямо оговаривает такой случай: объедин�
 
 `engines/zapret/exe/winws2.exe` — с 07.10 родная сборка под Windows от loop-uh
 (автора Zapret GUI): [zapret2-fork](https://git.zapret.moe/zapretdiscordyoutube/zapret2-fork),
-выпуск `v1.0.7-34-gfd8ae05-native-3-g0de505f-native-113-gbb02010-native` (с 1.8.4, SHA-256 `d3f878ee…1a1c1f`; до того — `…-native-106-gf01107c-native`, с 1.7.2; до того — `v1.0.7-34-gfd8ae05-native`, с 1.3.0; до того — `v1.0.6-33-gcb4b3d2-native`, с 0.19.3; ещё раньше — `v1.0.6-25-g26fb2e8-native`, а до 0.18.0 — `v1.0.5.2-41-g204fd66-native`).
-Это исходники bol-van без изменений, новее выпуска 1.0.6, а вместо Cygwin — своя прослойка
+выпуск `v1.0.8-84-gdb5b734-native` (с 1.8.5, SHA-256 `b67efa7f…8b23d0d2`, тот же, что ставит Zapret GUI 21.1.7.315; до того — `v1.0.7-34-gfd8ae05-native-3-g0de505f-native-113-gbb02010-native`, с 1.8.4; до того — `…-native-106-gf01107c-native`, с 1.7.2; до того — `v1.0.7-34-gfd8ae05-native`, с 1.3.0; до того — `v1.0.6-33-gcb4b3d2-native`, с 0.19.3; ещё раньше — `v1.0.6-25-g26fb2e8-native`, а до 0.18.0 — `v1.0.5.2-41-g204fd66-native`).
+Это исходники bol-van без изменений, новее выпуска 1.0.8, а вместо Cygwin — своя прослойка
 (`nfq2/winnative/` форка): файлы, пути, разбор командной строки, сигналы,
 пакетная отправка пакетов. Внутри статически собраны LuaJIT и zlib.
 Единственный файл лицензии форка — MIT bol-van (`docs/LICENSE.txt`, годы
@@ -285,6 +285,17 @@ Flowseal** — обе строки стоят в его
 2026 Flowseal** — строки из их файлов LICENSE, приводятся как есть. Тексты
 целиком — `engines/tg-ws-proxy/LICENSE` и `engines/tg-ws-proxy/LICENSE-Flowseal-tg-ws-proxy.txt`.
 
+
+## Onest
+
+Шрифт интерфейса — **Onest** (variable), автор — **Onest Project Authors**
+([github.com/simonrenoult/onest](https://github.com/simonrenoult/onest) — исходники; семейство
+распространяется через Google Fonts). Вшит в окно ресурсом (`gui/Zephyron.Gui/Assets/Fonts/Onest.ttf`),
+запасной — системный Segoe UI.
+
+**SIL Open Font License 1.1**, Copyright 2021 The Onest Project Authors. Текст
+целиком — `gui/Zephyron.Gui/Assets/Fonts/OFL.txt`. Шрифт не изменялся и
+не продаётся отдельно.
 
 ## Сам Zephyron
 

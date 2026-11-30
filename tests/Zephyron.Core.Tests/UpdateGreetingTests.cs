@@ -37,11 +37,11 @@ public sealed class UpdateGreetingTests
         Assert.False(UpdateGreeting.Due(new AppSettings { OnboardingDone = false }, "0.11.3"));
     }
 
-    /// <summary>Карточка на «Главной» ещё стоит — та же просьба уже перед глазами (владелец, 03.10).</summary>
+    /// <summary>Окно «Zephyron обновлён» — всем, а не только скрывшим карточку: карточки с просьбой в новом окне нет.</summary>
     [Fact]
-    public void Not_greeted_while_the_home_card_is_shown()
+    public void Greeted_whether_or_not_the_home_card_is_shown()
     {
-        Assert.False(UpdateGreeting.Due(Done("0.11.2") with { SupportCardHidden = false }, "0.11.3"));
+        Assert.True(UpdateGreeting.Due(Done("0.11.2") with { SupportCardHidden = false }, "0.11.3"));
     }
 
     [Fact]

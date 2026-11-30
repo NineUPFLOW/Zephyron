@@ -1,0 +1,977 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zephyron — экраны</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage">
+  <div class="art"></div>
+
+  <!-- ===== Заголовок окна ===== -->
+  <div class="titlebar glass">
+    <div class="brand"><img src="img/logo.png" alt=""><b>Zephyron</b><small data-bind="ver">1.8.2</small></div>
+    <div class="seg uisw" data-run-seg="uimode" title="Сколько настроек показывать"><span class="on">Простой</span><span>Продвинутый</span></div>
+    <div class="upd-btn" data-open="update" id="updBtn"><i data-i="SoftwareDownload"></i>Загрузить обновление</div>
+    <i class="winctl min" data-i="OutlineMinimize" data-desk="min"></i>
+    <i class="winctl max" data-i="FullscreenFill" data-toast="Окно развёрнуто на весь экран"></i>
+    <i class="winctl close" data-i="Close" data-desk="tray"></i>
+  </div>
+
+  <!-- ===== Боковое меню ===== -->
+  <div class="side glass">
+    <div class="cap">управление</div>
+    <div class="power spec on" data-run="power"><i data-i="OutlinePowerSettingsNew"></i><span>Выключить обход</span></div>
+    <div class="power-more" data-open="mode"><i data-i="ChevronDown"></i></div>
+    <nav class="nav">
+      <a data-p="main" style="top:0"><i data-i="Apps2Line"></i>Обзор</a>
+      <a data-p="vpn" style="top:50px"><i data-i="ShieldKeyholeLine"></i>VPN<span class="val on" data-bind="vpn">Вкл</span></a>
+      <a data-p="desync" style="top:100px"><i data-i="TestTubeLine"></i>Десинк<span class="val on" data-bind="desync">Вкл</span></a>
+      <a data-p="routes" style="top:150px"><i data-i="MindMap"></i>Маршруты<span class="val on">32 маршрута</span></a>
+      <a data-p="tg" style="top:200px"><i data-i="SendPlaneFill"></i>TG Proxy<span class="val on" data-bind="tg">Вкл</span></a>
+      <a data-p="check" style="top:270px"><i data-i="SearchLine"></i>Проверка блокировок</a>
+      <a class="adv" data-p="hosts" style="top:370px"><i data-i="File3Line"></i>Файл hosts</a>
+      <a class="adv" data-p="watch" style="top:420px"><i data-i="RadarLine"></i>Наблюдение</a>
+      <a class="adv" data-p="dns" style="top:470px"><i data-i="PhoneFindLine"></i>DNS<span class="val on" data-bind="dns">Защищён</span></a>
+      <a data-p="diag" style="top:520px"><i data-i="Debug"></i>Диагностика</a>
+      <a data-p="look" style="top:570px"><i data-i="BrushLine"></i>Оформление</a>
+      <a data-p="settings" style="top:620px"><i data-i="Settings3Fill"></i>Настройки</a>
+    </nav>
+    <div class="foot" style="top:830px"><span class="hov" data-open="donate"><i data-i="DonateHeart"></i>Поддержать</span><span style="width:22px"></span><span class="hov" data-toast="Открываю канал Zephyron в Telegram"><i data-i="SendPlaneFill1"></i>Telegram</span></div>
+    <div class="foot hov" style="top:880px" data-open="bug"><i data-i="Debug"></i>Нашли баг?</div>
+    <div class="ver hov" data-open="update">Zephyron v<span data-bind="ver">1.8.2</span> <span class="badge" id="newBadge">NEW</span></div>
+  </div>
+
+  <div class="glass" id="setPanel"></div>
+
+  <!-- ===================== ОБЗОР (референс zeph_main) ===================== -->
+  <section class="page" id="p-main">
+    <h1>Обзор</h1>
+    <div class="body" style="width:760px">
+      <div class="card">
+        <div class="hd plain">Состояние<span class="r" data-bind="uptime">Работает: 16:50:03</span></div>
+        <div class="flow" id="flow"></div>
+        <div class="stats">
+          <span><i data-i="ArrowDownCircleLine" class="s16"></i>0.1 Мбит/с</span>
+          <span><i data-i="ArrowUpCircleLine" class="s16"></i>0.8 Мбит/с</span>
+          <span><i data-i="TimerLine" class="s16"></i>2 мс</span>
+          <span class="adv" title="Нагрузка на процессор">ЦП 0%</span>
+          <span class="adv" title="Память программы">Память 60,8 МБ</span>
+        </div>
+      </div>
+      <div class="grid2" style="margin-top:11px">
+        <div class="card" style="height:214px">
+          <div class="hd">VPN (WARP)<span class="r pw on" data-run="pw" data-name="VPN"><i data-i="OutlinePowerSettingsNew"></i></span></div>
+          <div class="bd">
+            <div class="row">Сервер<span class="v acc"><span class="drop" data-open="server"><i data-i="ArrowDownSLine"></i><span data-bind="server">Основной</span></span></span></div>
+            <div class="row">Откуда<span class="v">Подписка</span></div>
+            <div class="row">Задержка<span class="v acc">112 мс</span></div>
+            <div class="row adv">Тип<span class="v">Vless</span></div>
+            <div class="row">Выход<span class="v" data-bind="exit">Эстония</span></div>
+          </div>
+        </div>
+        <div class="card" style="height:214px">
+          <div class="hd">Десинк<span class="r pw on" data-run="pw" data-name="Десинк"><i data-i="OutlinePowerSettingsNew"></i></span></div>
+          <div class="bd">
+            <div class="row">Пресет<span class="v acc"><span class="drop" data-open="preset"><i data-i="ArrowDownSLine"></i><span data-bind="preset">Zephyron Stable</span></span></span></div>
+            <div class="row">Game Filter<span class="v"><i class="chk on" data-i="CheckboxLine"></i></span></div>
+            <div class="row adv">Перехват<span class="v acc"><span class="drop" data-menu="catch"><i data-i="ArrowDownSLine"></i><span data-bind="catch">Как в пресете</span></span></span></div>
+          </div>
+        </div>
+        <div class="card" style="height:214px">
+          <div class="hd">TG Proxy<span class="r pw" data-run="pw" data-name="TG Proxy"><i data-i="OutlinePowerSettingsNew"></i></span></div>
+          <div class="bd">
+            <div class="row">Держать включенным<span class="v"><i class="chk" data-i="CheckboxBlankLine"></i></span></div>
+            <div class="row">Подбирать мосты<br>автоматически<span class="v"><i class="chk on" data-i="CheckboxLine"></i></span></div>
+            <div class="row adv">Тип прокси<span class="v">MTProto</span></div>
+            <div class="row adv">Адрес<span class="v hov" data-toast="Ссылка для Telegram скопирована">127.0.0.1:1443</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="notes">
+      <div class="card" id="updCard">
+        <div class="hd">Вышла версия 1.8.3<span class="r"><span class="pill acc">новая</span></span></div>
+        <div class="bd"><div class="note" style="font-size:13px">Программа занимает меньше памяти, Discord сам меняет способ обхода.</div>
+          <div style="display:flex;gap:10px;margin-top:12px"><span class="btn sm primary" data-run="doupdate">Установить</span><span class="btn sm" data-open="update">Что изменилось</span><span class="btn sm" data-run="updlater">Не сейчас</span></div>
+          <div class="note" style="margin-top:8px">Обход перезапустится на пару секунд, настройки останутся.</div></div>
+      </div>
+      <div class="card" id="supCard">
+        <div class="hd">Нравится Zephyron?<span class="r"><span class="hov" data-run="suphide" title="Скрыть и больше не показывать">✕</span></span></div>
+        <div class="bd" style="display:flex;gap:10px;align-items:center"><span class="note" style="flex:1;font-size:13px">Программа бесплатная. Звезда на GitHub и канал в Telegram помогают ей расти.</span><span class="btn sm" data-toast="Открываю GitHub — спасибо за звезду!">★ Звезда</span><span class="btn sm" data-toast="Открываю канал в Telegram">Новости</span><span class="btn sm primary" data-open="donate">Поддержать</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== VPN ===================== -->
+  <section class="page" id="p-vpn">
+    <h1>VPN</h1>
+    <div class="head-actions" style="left:440px"><span class="btn" data-open="vpnparams">Параметры</span><span class="btn primary" data-run="measure">Замерить все</span></div>
+    <div class="body col" style="width:760px">
+      <div class="card">
+        <div class="hd">Чем выходить в интернет</div>
+        <div class="bd" style="display:flex;align-items:center;gap:16px">
+          <div class="seg" data-run-seg="exitkind"><span class="on">VPN по подписке</span><span>WARP — если VPN нет</span></div>
+          <span class="note" data-bind="exitnote">Через выбранный путь идут только сайты из «Маршрутов».</span>
+        </div>
+      </div>
+      <div class="card">
+        <div class="hd">Сейчас<span class="r"><span class="pill ok" data-bind="nowping">работает · 112 мс</span></span></div>
+        <div class="bd" style="display:flex;align-items:center;gap:14px">
+          <span data-bind="nowflag"><span class="flag" data-flag="ee"></span></span>
+          <div><div style="font-size:18px" data-bind="nowname">Эстония</div><div class="note" data-bind="nowsub">Подписка 2 · выбран вручную</div></div>
+          <span class="link" style="margin-left:auto" data-run="auto">Выбирать самый быстрый</span>
+        </div>
+      </div>
+      <div class="card vsub" data-c>
+        <div class="hd">Быстрая смена сервера<span class="r"><span class="note">Только зарубежные</span><span class="sw on"></span></span></div>
+        <div class="bd"><div id="servers" style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px"></div>
+          <div class="note" style="margin-top:12px">Здесь «Авто» и избранные серверы. Добавить — звёздочка ☆ у сервера в подписке.</div></div>
+      </div>
+      <div class="card vsub" data-c>
+        <div class="hd">Подписки<span class="r"><span class="link" data-run="suball">Раскрыть все</span><span class="btn sm" data-open="addsub">Добавить</span></span></div>
+        <div class="bd"><input class="field" id="subSearch" style="width:100%;margin-bottom:12px" placeholder="найти сервер или страну"><div id="subs"></div></div>
+      </div>
+      <div class="card vsub adv" data-c>
+        <div class="hd">Группы серверов<span class="r"><span class="btn sm" data-open="pool">Создать группу</span></span></div>
+        <div class="bd">
+          <div id="pools"></div>
+          <div class="note" style="margin-top:10px">Сайт из группы идёт через её сервер. Если в группе никто не отвечает — через общий.</div>
+        </div>
+      </div>
+      <div class="card vwarp" data-c style="display:none">
+        <div class="hd">Cloudflare WARP<span class="r"><span class="pill">бесплатно</span></span></div>
+        <div class="bd">
+          <div class="row">Страна выхода<span class="v acc"><span class="drop" data-menu="warpc"><i data-i="ArrowDownSLine"></i><span data-bind="warpc">ближайшая</span></span></span></div>
+          <div class="row">Задержка<span class="v acc" data-bind="warpms">48 мс</span></div>
+          <div class="row">Ключ<span class="v" data-bind="warpsrc">встроенный</span></div>
+          <div class="note" style="margin-top:6px">Работает без подписки, но не открывает сайты, закрытые для России. Есть свой WARP (из приложения 1.1.1.1 или генератора)? Загрузите его файл — программа будет ходить через него.</div>
+          <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap"><span class="btn sm" data-run="warpm">Замерить WARP</span><label class="btn sm">Свой файл WARP…<input type="file" id="warpFile" accept=".conf,.json,.txt" hidden></label><span class="btn sm" data-run="warppaste">Вставить текстом</span><span class="btn sm" id="warpReset" style="display:none" data-run="warpreset">Вернуть встроенный</span></div>
+          <textarea class="field mono" id="warpText" style="display:none;width:100%;height:120px;margin-top:10px;padding:10px 12px;resize:none" placeholder="[Interface]&#10;PrivateKey = …&#10;[Peer]&#10;Endpoint = …"></textarea>
+          <div id="warpTextBtn" style="display:none;margin-top:8px"><span class="btn sm primary" data-run="warpapply">Использовать</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== ДЕСИНК ===================== -->
+  <section class="page" id="p-desync">
+    <h1>Десинк</h1>
+    <div class="head-actions" style="left:520px"><span class="btn primary" data-open="autopick">Подобрать под мою сеть</span></div>
+    <div class="body col" style="width:760px">
+      <div class="card">
+        <div class="hd">Выбранный пресет</div>
+        <div class="bd">
+          <div style="font-size:18px" data-bind="preset">Zephyron Stable</div>
+          <div class="note" style="margin-top:4px" data-bind="presetnote">Строгий обход плюс сайты на Cloudflare. Включается при запуске обхода.</div>
+        </div>
+      </div>
+      <div class="card" data-c>
+        <div class="hd">Пресеты Zephyron<span class="r"><span class="note">обновляются вместе с программой</span></span></div>
+        <div class="bd" style="padding-top:6px" id="presets"></div>
+      </div>
+      <div class="card" data-c>
+        <div class="hd">Настройки работы</div>
+        <div class="bd">
+          <div class="row" style="color:var(--text);font-size:15px">Game Filter<span class="v"><span class="sw on"></span></span></div><div class="note" style="margin-bottom:12px">Помогает играм, которые не подключаются или тормозят.</div>
+          <div class="adv"><div class="row" style="color:var(--text);font-size:15px">Что пропускать через десинк</div>
+          <div class="seg" style="margin-top:8px" data-run-seg="catch"><span>Лишь сайты</span><span class="on">Как в пресете</span><span>Всё</span></div>
+          <div class="note" style="margin-top:8px">«Как в пресете» подходит почти всем. «Всё» — если не работает игра или программа.</div></div>
+        </div>
+      </div>
+      <div class="card closed" data-c id="morePresets">
+        <div class="hd">Пресеты Universal<span class="r"><span class="note">4</span></span></div>
+        <div class="bd" style="padding-top:6px"><div class="note" style="margin-bottom:6px">Проверенные наборы для большинства провайдеров. Если Zephyron-пресеты не помогли — попробуйте эти.</div><div id="presetsU"></div></div>
+      </div>
+      <div class="card closed" data-c>
+        <div class="hd">Пресеты сообщества<span class="r"><span class="note">8</span></span></div>
+        <div class="bd" style="padding-top:6px"><input class="field" id="presetSearch" style="width:100%;margin-bottom:8px" placeholder="найти пресет…"><div id="presets2"></div></div>
+      </div>
+      <div class="card closed adv" data-c>
+        <div class="hd">Свои пресеты</div>
+        <div class="bd"><div class="note" style="font-size:13px">Свой файл пресета положите в папку presets рядом с программой — он появится в списке.</div>
+          <div style="display:flex;gap:10px;margin-top:12px"><span class="btn sm" data-toast="Открываю папку presets">Показать папку</span><span class="btn sm" data-toast="Пресет открыт в Блокноте">Править в редакторе</span></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== МАРШРУТЫ (референс zeph_rout) ===================== -->
+  <section class="page" id="p-routes">
+    <h1>Маршрутизация</h1>
+    <div class="body" style="width:1445px;top:79px">
+      <div style="display:flex;gap:15px">
+        <input class="field" id="routeSearch" style="width:715px;height:40px;border-radius:15px;padding:0 20px" placeholder="начните вводить сайт, программу или маршрут...">
+        <span class="btn" style="width:150px;height:40px;border-radius:15px;justify-content:center" data-open="filters">Фильтры</span>
+        <span class="btn" style="height:40px;border-radius:15px" data-open="routepick">Автоподбор</span>
+        <span class="btn adv" style="height:40px;border-radius:15px" data-open="routeset">Параметры</span>
+        <span class="btn" style="height:40px;border-radius:15px" data-open="addroute">Новое правило</span>
+      </div>
+      <div style="display:flex;gap:15px;margin-top:17px;align-items:flex-start">
+        <div class="col" id="routesL" style="width:715px;gap:18px"></div>
+        <div class="col" id="routesR" style="width:715px;gap:18px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== TG PROXY ===================== -->
+  <section class="page" id="p-tg">
+    <h1>TG Proxy</h1>
+    <div class="body col" style="width:760px">
+      <div class="card">
+        <div class="hd">Прокси Telegram<span class="r"><span class="pill ok" data-bind="tgstate">работает</span><span class="sw on" data-run="tgsw"></span></span></div>
+        <div class="bd">
+          <div class="note" style="margin-bottom:14px">Telegram открывается без VPN: прокси работает на этом компьютере.</div>
+          <div style="display:flex;gap:10px"><span class="btn primary" data-toast="Telegram откроется и предложит добавить прокси"><i data-i="SendPlaneFill" class="s16"></i>Подключить в Telegram</span><span class="btn" data-toast="Ссылка скопирована — вставьте её в Telegram на другом устройстве">Скопировать ссылку</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="hd">Мосты</div>
+        <div class="bd">
+          <div class="row" style="color:var(--text);font-size:15px">Подбирать автоматически<span class="v"><span class="sw on"></span></span></div>
+          <div class="row">Работают<span class="v ok" data-bind="bridges">20 из 20</span></div>
+          <div class="row">Проверено<span class="v" data-bind="bridgestime">сегодня в 16:10</span></div>
+          <div style="margin-top:12px"><span class="btn sm" data-run="bridges">Проверить сейчас</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="hd">Держать включенным</div>
+        <div class="bd"><div class="row" style="color:var(--text);font-size:15px">Прокси работает, даже когда обход выключен<span class="v"><span class="sw"></span></span></div></div>
+      </div>
+      <div class="card closed adv" data-c>
+        <div class="hd">Настроить Telegram вручную</div>
+        <div class="bd">
+          <div class="row">Сервер<span class="v mono">127.0.0.1</span></div>
+          <div class="row">Порт<span class="v mono">1443</span></div>
+          <div class="row">Тип<span class="v">MTProto</span></div>
+          <div class="note" style="margin-top:8px">В Telegram: Настройки → Данные и память → Прокси → Добавить прокси.</div>
+          <div style="margin-top:12px"><span class="btn sm" data-toast="Ссылка скопирована">Скопировать ссылку</span></div>
+        </div>
+      </div>
+      <div class="card closed adv" data-c>
+        <div class="hd">Для опытных</div>
+        <div class="bd">
+          <div class="row">Сколько ждать Cloudflare<span class="v acc"><span class="drop" data-menu="cfwait"><i data-i="ArrowDownSLine"></i><span data-bind="cfwait">10 секунд</span></span></span></div>
+          <div class="note" style="margin:14px 0 8px">Свой мост Cloudflare (если общие не работают)</div>
+          <div style="display:flex;gap:10px"><input class="field" style="flex:1" placeholder="имя-воркера.workers.dev"><span class="btn sm" style="height:38px" data-toast="Мост запомнен — проверяю">Запомнить</span></div>
+          <div style="display:flex;gap:14px;margin-top:10px"><span class="link" data-toast="Код моста скопирован — вставьте его в Cloudflare Workers">Скопировать код моста</span><span class="link red" data-toast="Свой мост удалён">Удалить свой мост</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== ПРОВЕРКА БЛОКИРОВОК ===================== -->
+  <section class="page" id="p-check">
+    <h1>Проверка блокировок</h1>
+    <div class="body col" style="width:1130px">
+      <div style="display:flex;gap:10px;align-items:center">
+        <input class="field" id="checkSite" style="flex:1" placeholder="Сайт или адрес — пусто, чтобы проверить все сайты из маршрутов">
+        <select class="field" id="checkSvc" style="flex:1;display:none"><option>Discord</option><option>YouTube</option><option>Telegram</option><option>Instagram</option><option>ChatGPT</option><option>Gemini</option><option>Roblox</option><option>Steam</option></select>
+        <div class="seg" data-run-seg="checkscope" title="Быстрая — главные сайты, полная — все из маршрутов"><span class="on">Быстрая</span><span>Полная</span><span>Один сервис</span></div>
+        <span class="btn primary" data-run="check">Проверить</span>
+      </div>
+      <div style="display:flex;gap:10px" id="checkPills"><span class="pill ok hov" data-run="cf" data-k="ok">открываются · 104</span><span class="pill bad hov" data-run="cf" data-k="bad">закрыто · 2</span><span class="pill warn hov" data-run="cf" data-k="warn">с оговорками · 2</span><span class="note" style="margin-left:auto;align-self:center" data-bind="checktime">Проверено сегодня в 15:50 · через обход</span></div>
+      <div class="card">
+        <div class="hd" data-bind="checktitle">Что не открывается</div>
+        <div class="bd" id="checks" style="padding-top:4px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== ФАЙЛ HOSTS ===================== -->
+  <section class="page" id="p-hosts">
+    <h1>Файл hosts</h1>
+    <div class="head-actions" style="left:810px"><span class="btn adv" data-toast="Файл hosts открыт в Блокноте">Открыть файл</span><span class="btn primary" data-run="hostscheck">Проверить доступность</span></div>
+    <div class="body" style="width:1130px;display:grid;grid-template-columns:1fr 360px;gap:11px;align-items:start">
+      <div class="col">
+        <div class="card">
+          <div class="bd" style="display:flex;align-items:center;gap:16px">
+            <div style="flex:1"><div style="font-size:15px">Заменять нерабочие адреса автоматически</div><div class="note" style="margin-top:3px">Если адрес из списка перестал отвечать, Zephyron сам найдёт рабочий и поставит его вместо старого.</div></div>
+            <span class="sw on" data-run="hostauto"></span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="hd">Записи<span class="r"><div class="seg" data-run-seg="hostsrc"><span class="on">Все · 13</span><span>Zephyron · 9</span><span>Мои · 4</span></div></span></div>
+          <div class="bd" style="padding-top:4px">
+            <input class="field" id="hostSearch" style="width:100%;margin:8px 0 4px" placeholder="найти запись по имени или адресу">
+            <table id="hostsTable"></table>
+            <div style="display:flex;align-items:center;gap:12px;margin-top:12px"><span class="note" id="hostsMore">Ещё 89 записей.</span><span class="link" style="font-size:13px" data-run="hostsall">Показать все</span><span id="hostsBulk" style="margin-left:auto;display:none;gap:14px;font-size:13px"><span class="note">Отмечено: <span data-bind="hostsel">0</span></span><span class="link" style="font-size:13px" data-run="hostson">Включить</span><span class="link" style="font-size:13px" data-run="hostsoff">Выключить</span><span class="link red" style="font-size:13px" data-run="hostsdel">Удалить</span></span></div>
+          </div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="card">
+          <div class="hd">Новая запись</div>
+          <div class="bd">
+            <div class="seg" style="margin-bottom:10px" data-run-seg="hostmode"><span class="on">Одна строка</span><span>Список строк</span></div>
+            <div id="hostOne"><input class="field" id="hostNew" style="width:100%" placeholder="сайт, например example.com"><input class="field mono" id="hostIp" style="width:100%;margin-top:8px" placeholder="IP-адрес — пусто, подберу сам"></div>
+            <textarea class="field mono" id="hostList" style="width:100%;height:110px;padding:10px 12px;resize:none;display:none" placeholder="93.184.216.34 example.com&#10;одна запись на строку"></textarea>
+            <div style="margin-top:10px"><span class="btn primary" style="width:100%;justify-content:center" data-run="hostadd">Добавить</span></div>
+          </div>
+        </div>
+        <div class="card" data-c>
+          <div class="hd">Зачем нужен hosts</div>
+          <div class="bd"><div class="note" style="font-size:13px">Запись говорит Windows, по какому адресу открывать сайт. Так работают сайты, которые закрыты не провайдером, а самим сервисом для России.</div></div>
+        </div>
+        <div class="card adv" data-c>
+          <div class="hd">Где лежит файл</div>
+          <div class="bd"><div class="mono" style="color:var(--muted)">C:\Windows\System32\drivers\etc\hosts</div><div style="display:flex;gap:10px;margin-top:12px"><span class="btn sm" data-toast="Открываю папку etc">Показать папку</span><span class="btn sm" data-toast="Файл hosts открыт в Блокноте">Открыть в Блокноте</span></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== НАБЛЮДЕНИЕ ===================== -->
+  <section class="page" id="p-watch">
+    <h1>Наблюдение</h1>
+    <div class="head-actions" style="left:770px"><span class="btn" data-run="watchclear">Стереть список</span><span class="btn primary" data-run="watchsw">Остановить</span></div>
+    <div class="body col" style="width:760px">
+      <div style="display:flex;gap:11px">
+        <div class="card" style="flex:1"><div class="bd"><span class="big" data-bind="wconn">43</span><div class="note">соединения</div></div></div>
+        <div class="card" style="flex:1"><div class="bd"><span class="big" data-bind="wsites">8</span><div class="note">сайтов</div></div></div>
+        <div class="card" style="flex:1"><div class="bd"><span class="big" style="color:var(--accent)" data-bind="wrules">4</span><div class="note">идут по вашим маршрутам</div></div></div>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center"><div class="seg" data-run-seg="watchf"><span class="on">Все</span><span>Через VPN</span><span>Десинк</span><span>Напрямую</span></div><input class="field" id="watchSearch" style="flex:1" placeholder="поиск по сайту или программе"></div>
+      <div class="card"><div class="bd" style="padding-top:4px"><table id="watchTable"></table></div></div>
+    </div>
+  </section>
+
+  <!-- ===================== DNS ===================== -->
+  <section class="page" id="p-dns">
+    <h1>DNS</h1>
+    <div class="head-actions" style="left:960px"><span class="btn primary" data-run="dnscheck">Проверить все</span></div>
+    <div class="body col" style="width:760px">
+      <div class="col">
+        <div class="card">
+          <div class="hd">Сейчас<span class="r"><span class="pill ok" data-bind="dnsstate">защищено</span></span></div>
+          <div class="bd">
+            <div class="row">Адреса сайтов узнаёт<span class="v acc" data-bind="dnsnow">DNSCrypt · Cloudflare</span></div>
+            <div class="row">Провайдер видит, куда вы ходите<span class="v ok">нет</span></div>
+            <div class="row adv">Провайдер подменяет ответы<span class="v warn">да, но это не мешает</span></div>
+          </div>
+        </div>
+        <div class="card" data-c>
+          <div class="hd">Как узнавать адреса сайтов</div>
+          <div class="bd" data-pick="dns">
+            <div class="opt" data-v="Авто"><b>Автоматически <span class="pill acc">советуем</span></b><span class="note">Программа сама выбирает рабочий способ. Подходит почти всем.</span></div>
+            <div class="opt on" data-v="DNSCrypt"><b>Шифрованный DNS</b><span class="note">Провайдер не видит и не подменяет, какие сайты вы открываете.</span></div>
+            <div class="opt" data-v="Системный"><b>Как в Windows</b><span class="note">Программа не вмешивается — адреса узнаёт Windows.</span></div>
+            <div class="opt" data-v="Роутер" style="margin-bottom:0"><b>DNS роутера</b><span class="note">Если на роутере уже настроен свой защищённый DNS.</span></div>
+          </div>
+        </div>
+        <div class="card adv" data-c>
+          <div class="hd">Для VPN</div>
+          <div class="bd">
+            <div class="seg" data-run-seg="dnsvpn"><span class="on">Авто</span><span>Напрямую</span><span>Через VPN</span></div>
+            <div class="note" style="margin:8px 0 12px" data-bind="dnsvpnnote">Сайты, которые идут через VPN, программа сама спрашивает там, где ответ честнее.</div>
+            <div class="note" style="margin-bottom:4px">Серверы для VPN</div>
+            <div id="dnsTun"></div>
+          </div>
+        </div>
+        <div class="card adv" data-c>
+          <div class="hd">Шифрованные серверы</div>
+          <div class="bd">
+            <div id="dnsCrypt"></div>
+            <div style="margin-top:12px"><span class="btn sm" data-run="dnscm">Замерить</span></div>
+          </div>
+        </div>
+        <div class="card adv" data-c>
+          <div class="hd">Автоподбор по скорости</div>
+          <div class="bd"><div class="row" style="color:var(--text);font-size:15px">Выбирать самый быстрый сервер сам<span class="v"><span class="sw on"></span></span></div><div class="note">Раз в день замеряет серверы и переключается на самый быстрый из работающих.</div></div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="card" data-c>
+          <div class="hd">Все серверы<span class="r"><span class="note" data-bind="dnscount">27 · работают 24</span></span></div>
+          <div class="bd" style="padding-top:4px">
+            <div class="seg adv" style="margin:6px 0 6px" data-run-seg="dnsf"><span class="on">Все</span><span>Работают</span><span>Без рекламы</span><span>Для семьи</span></div>
+            <table id="dnsTable"></table>
+            <div style="margin-top:10px"><span class="link" style="font-size:13px" data-run="dnsall">Показать все 27</span></div>
+          </div>
+        </div>
+        <div class="card adv" data-c>
+          <div class="hd">DNS в Windows</div>
+          <div class="bd">
+            <div class="row">Ethernet<span class="v mono">192.168.1.1</span></div>
+            <div class="row">Wi-Fi<span class="v" style="color:var(--faint)">не подключён</span></div>
+            <div class="note" style="margin-top:6px">Пока работает Zephyron, эти адреса не используются.</div>
+          </div>
+        </div>
+        <div class="card closed adv" data-c>
+          <div class="hd">DNS роутера</div>
+          <div class="bd"><div style="display:flex;gap:10px"><input class="field mono" style="flex:1" value="192.168.1.1"><span class="btn" data-run="router">Опросить роутер</span></div>
+            <div class="note" style="margin-top:10px" data-bind="routernote">Узнаю, какой DNS настроен на роутере и защищён ли он.</div></div>
+        </div>
+        <div class="card closed adv" data-c>
+          <div class="hd">Добавить свой сервер</div>
+          <div class="bd">
+            <input class="field" style="width:100%" placeholder="Название, например Мой DNS">
+            <div style="display:flex;gap:8px;margin-top:8px"><input class="field mono" style="flex:1" placeholder="Адрес"><input class="field mono" style="flex:1" placeholder="Второй адрес"></div>
+            <input class="field mono" style="width:100%;margin-top:8px" placeholder="Адрес для шифрования (https://…/dns-query)">
+            <div style="margin-top:10px"><span class="btn primary" data-run="dnsadd">Проверить, затем добавить</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== ДИАГНОСТИКА + ЖУРНАЛ ===================== -->
+  <section class="page" id="p-diag">
+    <h1>Диагностика</h1>
+    <div class="head-actions" style="left:740px"><span class="btn" data-run="diagrun">Проверить снова</span><span class="btn primary" data-run="report">Создать отчёт</span></div>
+    <div class="body col" style="width:760px">
+      <div class="seg" style="align-self:flex-start" data-run-seg="diagtab"><span class="on">Проверки</span><span>Журнал</span></div>
+      <div id="diagChecks" class="col">
+        <div class="col">
+          <div class="card"><div class="bd" style="display:flex;align-items:center;gap:16px"><span style="width:44px;height:44px;border-radius:50%;background:rgba(60,207,122,0.15);display:flex;align-items:center;justify-content:center;color:var(--ok);font-size:22px">✓</span><div><div style="font-size:18px">Всё в порядке</div><div class="note" data-bind="diagsum">27 проверок, проблем нет</div></div></div></div>
+          <div class="card"><div class="hd">Что проверено</div><div class="bd" id="diagList" style="padding-top:6px"></div></div>
+        </div>
+        <div class="col">
+          <div class="card adv" data-c>
+            <div class="hd">Как работают компоненты</div>
+            <div class="bd" id="comps"></div>
+          </div>
+          <div class="card adv">
+            <div class="hd">Куда пойдёт сайт</div>
+            <div class="bd"><div style="display:flex;gap:10px"><input class="field" id="whereSite" style="flex:1" value="discord.com"><span class="btn" data-run="where">Узнать</span></div>
+            <div class="row" style="margin-top:12px"><span data-bind="wheresite">discord.com</span><span class="v acc" data-bind="whereto">через десинк · пресет Stable</span></div></div>
+          </div>
+          <div class="card">
+            <div class="hd">Последние события<span class="r"><span class="link" data-run="alllog">Весь журнал</span></span></div>
+            <div class="bd" style="padding-top:6px" id="events"></div>
+          </div>
+        </div>
+      </div>
+      <div id="diagLog" class="card" style="display:none">
+        <div class="hd">Журнал<span class="r"><div class="seg adv" data-run-seg="logsrc"><span class="on">Все</span><span>Обход</span><span>VPN</span><span>Программа</span></div><div class="seg" data-run-seg="logf"><span class="on">Всё</span><span>Только ошибки</span></div><span class="btn sm" data-toast="Журнал скопирован">Копировать</span></span></div>
+        <div class="bd" id="logList" style="padding-top:6px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== ОФОРМЛЕНИЕ ===================== -->
+  <section class="page" id="p-look">
+    <h1>Оформление</h1>
+    <div class="body col" style="width:760px">
+      <div class="col">
+        <div class="card" data-c>
+          <div class="hd">Тема<span class="r"><span class="link" data-open="catalog">Каталог тем</span></span></div>
+          <div class="bd"><div id="themes" style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px"></div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px">
+              <span class="btn sm" data-run="themenew">Новая тема</span><span class="btn sm" data-run="themeedit">Править</span><span class="btn sm" id="themeDel" data-run="themedel">Удалить</span>
+              <span class="btn sm adv" data-run="themefile">Сохранить в файл…</span><label class="btn sm adv">Взять из файла…<input type="file" id="themeFile" accept=".json" hidden></label>
+            </div></div>
+        </div>
+        <div class="card" data-c>
+          <div class="hd">Фон</div>
+          <div class="bd">
+            <div class="row" style="color:var(--text);font-size:15px">Картинка на фоне<span class="v"><span class="sw on" data-run="artsw"></span></span></div>
+            <div style="display:flex;align-items:center;gap:10px;margin:6px 0 12px"><span class="note" data-bind="artname">картинка темы</span><span class="btn sm" data-run="artpick" style="margin-left:auto">Своя картинка…</span><span class="btn sm" data-run="artclear">Как в теме</span><input type="file" id="artFile" accept="image/*,video/mp4" hidden></div>
+            <div class="row adv" style="color:var(--text);font-size:15px">Размытие под карточками и меню<span class="v"><span class="sw on" data-run="blursw"></span></span></div>
+            <div class="row" style="color:var(--text);font-size:15px;margin-top:6px">Притемнение фона</div>
+            <div class="seg" style="margin-top:8px" data-run-seg="dim"><span class="on">Как задумал автор</span><span>Чуть темнее</span><span>Значительно темнее</span></div>
+            <div class="adv"><div class="row" style="color:var(--text);font-size:15px;margin-top:10px">Как разместить картинку</div>
+            <div class="seg" style="margin-top:8px" data-run-seg="fit"><span class="on">На всё окно</span><span>Целиком</span><span>Мозаикой</span></div></div>
+          </div>
+        </div>
+        <div class="card" data-c>
+          <div class="hd">Текст</div>
+          <div class="bd">
+            <div class="row adv">Шрифт<span class="v acc"><span class="drop" data-menu="font"><i data-i="ArrowDownSLine"></i><span data-bind="font">как в теме</span></span></span></div>
+            <div class="row">Масштаб<span class="v acc"><span class="drop" data-menu="scale"><i data-i="ArrowDownSLine"></i><span data-bind="scale">100%</span></span></span></div>
+          </div>
+        </div>
+        <div class="card" data-c>
+          <div class="hd">Движение</div>
+          <div class="bd">
+            <div class="row" style="color:var(--text);font-size:15px">Анимация окон<span class="v"><span class="sw on" data-run="animsw"></span></span></div>
+            <div class="note adv" style="margin:10px 0 8px">Профиль эффектов</div>
+            <div class="adv" data-pick="fx">
+              <div class="opt on" data-v="Авто"><b>Авто</b><span class="note">Сам подстраивается под компьютер. Подходит почти всем.</span></div>
+              <div class="opt" data-v="Полный"><b>Полный</b><span class="note">Все эффекты и плавность. Для мощных компьютеров.</span></div>
+              <div class="opt" data-v="Сбалансированный"><b>Сбалансированный</b><span class="note">Меньше размытия, анимация остаётся.</span></div>
+              <div class="opt" data-v="Лёгкий" style="margin-bottom:0"><b>Лёгкий</b><span class="note">Без размытия и анимаций. Для слабых ноутбуков.</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="card adv" data-c>
+          <div class="hd">Главная</div>
+          <div class="bd"><div class="row" style="color:var(--text);font-size:15px">Карточки на всю ширину окна<span class="v"><span class="sw" data-run="widesw"></span></span></div></div>
+        </div>
+        <div class="card adv" data-c>
+          <div class="hd">Меню значка в трее<span class="r"><span class="link" data-desk="tray">Посмотреть</span></span></div>
+          <div class="bd">
+            <div class="row" style="color:var(--text);font-size:15px">Размытие за меню<span class="v"><span class="sw on" data-run="trayblur"></span></span></div>
+            <div class="row" style="color:var(--text);font-size:15px">Прозрачность подложки<span class="v"><input type="range" min="40" max="100" value="90" id="trayAlpha"><span class="note" id="trayAlphaV" style="width:36px;text-align:right">90%</span></span></div>
+          </div>
+        </div>
+      </div>
+      <div class="card" style="order:-1">
+        <div class="hd">Как будет выглядеть<span class="r"><span class="note" data-bind="pvname">Сигнал</span></span></div>
+        <div class="bd">
+          <div class="pv" id="pv">
+            <div class="pv-art"></div>
+            <div class="pv-top"><img src="img/logo.png" alt="">Zephyron</div>
+            <div class="pv-side"><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="pv-main" id="pvMain">
+              <div class="pv-card wide"><b>Состояние</b><span>Работает<em style="font-style:normal">16:50:03</em></span><span>Скорость<em style="font-style:normal">0,8 Мбит/с</em></span></div>
+              <div class="pv-card"><b>VPN</b><span>Сервер<em style="font-style:normal">Эстония</em></span><span>Задержка<em style="font-style:normal">112 мс</em></span></div>
+              <div class="pv-card"><b>Десинк</b><span>Пресет<em style="font-style:normal">Stable</em></span><span>Игры<em style="font-style:normal">вкл</em></span></div>
+            </div>
+            <div class="pv-tray"><b style="font-weight:500">Меню трея</b><i></i><i></i><i style="width:60%"></i></div>
+          </div>
+          <div class="note" style="margin-top:10px">Здесь видно, как будет выглядеть программа. В окно изменения попадут после «Применить».</div>
+        </div>
+      </div>
+      <div id="lookBar" class="lookbar" style="display:none"><span>Изменения пока только в предпросмотре</span><span class="btn sm" data-run="lookreset" style="margin-left:auto">Вернуть как было</span><span class="btn sm primary" data-run="lookapply">Применить</span></div>
+    </div>
+  </section>
+
+  <!-- ===================== НАСТРОЙКИ (референс zeph_sett) ===================== -->
+  <section class="page" id="p-settings">
+    <h1>Настройки</h1>
+    <div class="body" style="width:760px;top:60px">
+      <input class="field" id="setSearch" style="width:100%;border-radius:15px;padding:0 20px" placeholder="начните вводить...">
+      <div id="settingsBody" style="margin-top:28px"></div>
+    </div>
+  </section>
+
+  <!-- ===================== ОКНА ===================== -->
+
+  <div class="scrim" id="w-update">
+    <div class="dialog" style="left:560px;top:180px;width:800px;height:600px">
+      <div class="dt"><i data-i="SoftwareDownload" class="s16" style="color:var(--accent)"></i>Обновление Zephyron<i class="x" data-i="Close"></i></div>
+      <div style="display:grid;grid-template-columns:1fr 220px;height:calc(100% - 46px)">
+        <div style="padding:24px 26px;overflow:hidden" id="updNotes"></div>
+        <div style="border-left:1px solid var(--line);padding:20px 16px;display:flex;flex-direction:column;gap:8px">
+          <div class="note" style="margin-bottom:4px">Версии</div>
+          <div data-pick="ver" style="display:flex;flex-direction:column;gap:8px">
+            <div class="opt on" data-v="1.8.3" style="padding:10px 12px;margin:0"><b style="font-size:14px">1.8.3</b><span class="note">25 ноября · новая</span></div>
+            <div class="opt" data-v="1.8.2" style="padding:10px 12px;margin:0"><b style="font-size:14px">1.8.2</b><span class="note">23 ноября · стоит сейчас</span></div>
+            <div class="opt" data-v="1.8.1" style="padding:10px 12px;margin:0"><b style="font-size:14px">1.8.1</b><span class="note">23 ноября</span></div>
+          </div>
+          <div style="margin-top:auto;display:flex;flex-direction:column;gap:8px">
+            <span class="btn primary" style="justify-content:center" data-run="doupdate">Обновить сейчас</span>
+            <span class="btn" style="justify-content:center" data-close data-toast="Напомню при следующем запуске">Позже</span>
+            <span class="link" style="text-align:center;font-size:12px;color:var(--faint)" data-run="skipver">Пропустить эту версию</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="scrim" id="w-path">
+    <div class="dialog" style="left:710px;top:200px;width:500px">
+      <div class="dt">Маршрут сайта<i class="x" data-i="Close"></i></div>
+      <div style="padding:20px 22px">
+        <div style="font-size:20px;font-weight:600" data-bind="pathtitle">Discord — все части</div>
+        <div class="note" style="margin:4px 0 16px">Куда идёт этот сервис. Вступит в силу при следующем запуске.</div>
+        <div data-pick="path">
+          <div class="opt" data-v="как задумано"><b>Как задумано</b><span class="note">Каждая часть идёт своим заводским путём.</span></div>
+          <div class="opt" data-v="напрямую"><b>Напрямую</b><span class="note">Без обхода, как будто программы нет.</span></div>
+          <div class="opt on" data-v="десинк"><b>Десинк</b><span class="note">Обход без VPN — пресет чинит соединение.</span></div>
+          <div class="opt" data-v="VPN"><b>Через VPN</b><span class="note">Через сервер подписки — самый быстрый или из группы.</span></div>
+          <div class="opt" data-v="выключено"><b>Выключено</b><span class="note">Этот маршрут не действует.</span></div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:10px"><span class="btn" data-close>Отмена</span><span class="btn primary" data-run="pathapply">Применить</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="scrim tp" id="w-mode">
+    <div class="tray" style="left:20px;top:156px;right:auto;bottom:auto;width:310px">
+      <div class="note" style="padding:14px 18px 6px">Режим работы</div>
+      <div data-pick="mode">
+        <div class="ti" data-v="Десинк"><i data-i="TestTubeLine" class="s16"></i>Десинк<span class="note" style="margin-left:auto">без VPN</span></div>
+        <div class="ti" data-v="Туннель"><i data-i="ShieldKeyholeLine" class="s16"></i>Туннель<span class="note" style="margin-left:auto">всё через VPN</span></div>
+        <div class="ti on" data-v="Гибрид"><i data-i="MindMap" class="s16"></i>Гибрид<span class="note" style="margin-left:auto">по маршрутам</span></div>
+      </div>
+      <div class="sep" style="margin:4px 0"></div>
+      <div class="ti hi" data-close data-toast="Обход перезапущен — соединения обновятся за пару секунд"><i data-i="AutoGraph" class="s16"></i>Перезапустить обход</div>
+      <div class="ti" data-close data-toast="Zephyron закрыт, обход выключен"><i data-i="Close" class="s16"></i>Выйти из программы</div>
+    </div>
+  </div>
+
+  <!-- Первое знакомство (референс zeph_main1): окно целиком, слева шаги, справа — что происходит -->
+  <div class="scrim" id="w-welcome" style="top:50px;background:var(--bg);backdrop-filter:none">
+    <div class="card" style="position:absolute;left:204px;top:116px;width:1512px;height:750px;display:grid;grid-template-columns:500px 1fr">
+      <div style="border-right:1px solid var(--line);padding:50px 50px 50px;display:flex;flex-direction:column">
+        <span class="link" style="position:absolute;right:40px;top:30px;font-size:14px;color:var(--faint)" data-run="wskip">Пропустить настройку</span>
+        <div id="wHello"></div>
+        <div style="color:var(--accent);font-size:20px;margin:40px 0 18px">Что я буду делать?</div>
+        <ol id="wSteps" style="list-style:none;display:flex;flex-direction:column;gap:12px;font-size:16px"></ol>
+        <div style="margin-top:auto;display:flex;gap:10px">
+          <span class="btn" data-run="wback" style="height:50px;border-radius:15px;padding:0 24px">Назад</span>
+          <span class="btn primary" data-run="wnext" style="flex:1;height:50px;border-radius:15px;justify-content:center;font-size:16px">Приступим</span>
+        </div>
+      </div>
+      <div style="padding:32px 50px" id="wBody"></div>
+    </div>
+  </div>
+
+  <div class="scrim" id="w-addsub">
+    <div class="dialog" style="left:660px;top:280px;width:600px">
+      <div class="dt">Добавить подписку<i class="x" data-i="Close"></i></div>
+      <div style="padding:22px">
+        <div style="display:flex;gap:10px;margin-bottom:14px"><span class="btn sm" data-run="subclip">Из буфера обмена</span><label class="btn sm">Из файла или QR-картинки…<input type="file" id="subFile" accept=".conf,.txt,image/*" hidden></label></div>
+        <div class="seg" style="margin-bottom:12px" data-run-seg="subkind"><span class="on">Подписка (ссылка)</span><span>Ключи</span></div>
+        <input class="field" id="subName" style="width:100%" placeholder="Название — например, Мой VPN">
+        <input class="field" id="subUrl" style="width:100%;margin-top:8px" placeholder="https://… — ссылка из бота или сайта вашего VPN">
+        <textarea class="field mono" id="subKeys" style="width:100%;height:100px;margin-top:8px;padding:10px 12px;resize:none;display:none" placeholder="vless://…&#10;по одному ключу на строку"></textarea>
+        <div class="row" style="margin-top:14px;color:var(--text);font-size:14px">Сразу использовать<span class="v"><span class="sw on"></span></span></div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:18px"><span class="btn" data-close>Отмена</span><span class="btn primary" data-run="subadd" data-toast="Подписка добавлена: 24 сервера, замер идёт">Добавить</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="scrim" id="w-server">
+    <div class="dialog" style="left:660px;top:200px;width:600px">
+      <div class="dt">Сервер для VPN<i class="x" data-i="Close"></i></div>
+      <div style="padding:16px 22px 0"><input class="field" id="srvSearch" style="width:100%" placeholder="найти сервер или страну"></div>
+      <div style="padding:12px 22px 18px;max-height:560px;overflow-y:auto" data-pick="server" id="serverPick"></div>
+    </div>
+  </div>
+
+  <div class="scrim" id="w-preset">
+    <div class="dialog" style="left:660px;top:260px;width:600px">
+      <div class="dt">Пресет десинка<i class="x" data-i="Close"></i></div>
+      <div style="padding:18px 22px" data-pick="preset" id="presetPick"></div>
+    </div>
+  </div>
+
+  <div class="scrim" id="w-vpnparams">
+    <div class="dialog" style="left:660px;top:220px;width:600px">
+      <div class="dt">Параметры VPN<i class="x" data-i="Close"></i></div>
+      <div style="padding:16px 22px 22px">
+        <div class="row" style="min-height:44px;color:var(--text);font-size:15px">Выбирать самый быстрый сервер сам<span class="v"><span class="sw on"></span></span></div>
+        <div class="row" style="min-height:44px;color:var(--text);font-size:15px">Замерять серверы при запуске<span class="v"><span class="sw"></span></span></div>
+        <div class="row" style="min-height:44px;color:var(--text);font-size:15px">Стабильные серверы выше в списке<span class="v"><span class="sw on"></span></span></div>
+        <div class="row" style="min-height:44px;color:var(--text);font-size:15px">Обновлять подписки<span class="v acc"><span class="drop" data-menu="subfreq"><i data-i="ArrowDownSLine"></i><span data-bind="subfreq">раз в день</span></span></span></div>
+        <div class="row" style="min-height:44px;color:var(--text);font-size:15px">Только зарубежные серверы<span class="v"><span class="sw on"></span></span></div>
+        <div class="row adv" style="min-height:44px;color:var(--text);font-size:15px">Скрывать VPN от российских приложений<span class="v"><span class="sw on"></span></span></div>
+        <div class="row adv" style="min-height:44px;color:var(--text);font-size:15px">Если сервер замолчал — сменить на другой сам<span class="v"><span class="sw on"></span></span></div>
+        <div class="adv" style="margin:6px 0 10px"><div style="font-size:15px;margin-bottom:8px">Если VPN совсем не работает</div><div class="seg" data-run-seg="killsw"><span class="on">Не пускать сайты напрямую</span><span>Пускать напрямую</span></div><div class="note" style="margin-top:6px" data-bind="killnote">Сайты из «Через VPN» подождут, пока VPN вернётся — провайдер их не увидит.</div></div>
+        <div class="row adv" style="min-height:44px;color:var(--text);font-size:15px">Проверять, что VPN пропускает трафик<span class="v"><span class="sw on"></span></span></div>
+        <div style="display:flex;justify-content:flex-end;margin-top:12px"><span class="btn primary" data-close data-toast="Параметры сохранены">Готово</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="scrim" id="w-pool">
+    <div class="dialog" style="left:660px;top:240px;width:600px">
+      <div class="dt">Новая группа серверов<i class="x" data-i="Close"></i></div>
+      <div style="padding:20px 22px">
+        <div class="note" style="margin-bottom:8px">Название</div><input class="field" style="width:100%" placeholder="например, gemini">
+        <div class="note" style="margin:16px 0 8px">Серверы в группе</div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px" class="multi">
+          <span class="pill acc hov">Польша</span><span class="pill acc hov">Швейцария</span><span class="pill hov">Нидерланды</span><span class="pill hov">Швеция</span><span class="pill hov">Германия</span><span class="pill hov">Финляндия</span>
+        </div>
+        <div class="note" style="margin-top:12px">Потом назначьте группу сайтам в «Маршрутах» — путь «Через VPN».</div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:18px"><span class="btn" data-close>Отмена</span><span class="btn primary" data-close data-toast="Группа создана">Создать</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="scrim" id="w-autopick">
+    <div class="dialog" style="left:660px;top:260px;width:600px">
+      <div class="dt">Подбор под вашу сеть<i class="x" data-i="Close"></i></div>
+      <div style="padding:22px">
+        <div style="font-size:18px" data-bind="aptitle">Проверяю пресеты на YouTube, Discord и сайтах на Cloudflare</div>
+        <div style="height:6px;border-radius:3px;background:rgba(255,255,255,0.06);margin:16px 0 10px"><div id="apbar" style="width:0;height:100%;border-radius:3px;background:var(--accent);transition:width .25s"></div></div>
+        <div class="note" data-bind="apnote">Займёт около двух минут. Обход ненадолго перезапустится.</div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:18px"><span class="btn" data-close>Остановить</span><span class="btn primary" data-run="apply-ap" style="display:none" id="apApply">Включить Zephyron Adaptive</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="scrim" id="w-filters">
+    <div class="dialog" style="left:660px;top:240px;width:600px">
+      <div class="dt">Фильтры маршрутов<i class="x" data-i="Close"></i></div>
+      <div style="padding:20px 22px">
+        <div class="note" style="margin-bottom:8px">Путь</div>
+        <div class="seg" data-run-seg="rf"><span class="on">Все</span><span>Десинк</span><span>Через VPN</span><span>Напрямую</span></div>
+        <div class="note" style="margin:16px 0 8px">Порядок</div>
+        <div class="seg"><span class="on">Как в каталоге</span><span>По алфавиту</span><span>Мои сверху</span></div>
+        <div class="row" style="margin-top:16px;color:var(--text);font-size:14px">Показывать выключенные<span class="v"><span class="sw"></span></span></div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:18px"><span class="btn primary" data-close>Готово</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="scrim" id="w-addroute">
+    <div class="dialog" style="left:660px;top:220px;width:600px">
+      <div class="dt">Новое правило<i class="x" data-i="Close"></i></div>
+      <div style="padding:20px 22px">
+        <div class="note" style="margin-bottom:8px">Что направить</div>
+        <div class="seg" style="margin-bottom:10px"><span class="on">Сайт</span><span>Программу</span><span>Адреса</span></div>
+        <input class="field" style="width:100%" placeholder="например, example.com или discord.exe">
+        <div class="note" style="margin:16px 0 8px">Куда</div>
+        <div class="seg"><span>Напрямую</span><span class="on">Десинк</span><span>Через VPN</span></div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:18px"><span class="btn" data-close>Отмена</span><span class="btn primary" data-close data-toast="Правило добавлено — вступит в силу после перезапуска обхода">Добавить</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="scrim" id="w-list">
+    <div class="dialog" style="left:660px;top:200px;width:600px">
+      <div class="dt" data-bind="listtitle">Список маршрута<i class="x" data-i="Close"></i></div>
+      <div style="padding:16px 22px 22px">
+        <div class="note" style="margin-bottom:10px">Имена и адреса, которые идут этим маршрутом.</div>
+        <div id="listBody" style="font-size:14px;line-height:2;color:var(--muted)"></div>
+        <div style="display:flex;gap:10px;margin-top:14px"><input class="field" style="flex:1" placeholder="добавить имя"><span class="btn" data-toast="Имя добавлено в маршрут">Добавить</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="scrim" id="w-confirm">
+    <div class="dialog" style="left:710px;top:360px;width:500px">
+      <div class="dt">Подтверждение<i class="x" data-i="Close"></i></div>
+      <div style="padding:22px">
+        <div style="font-size:18px" data-bind="cftitle">Вернуть заводские настройки?</div>
+        <div class="note" style="margin-top:8px" data-bind="cfnote">Подписки и маршруты останутся, остальное вернётся как после установки.</div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px"><span class="btn" data-close>Отмена</span><span class="btn" style="background:rgba(255,92,92,0.15);border-color:rgba(255,92,92,0.4);color:#ff8a8a" data-run="cfok">Да</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="scrim" id="w-donate">
+    <div class="dialog" style="left:710px;top:300px;width:500px">
+      <div class="dt">Поддержать Zephyron<i class="x" data-i="Close"></i></div>
+      <div style="padding:22px">
+        <div class="note" style="font-size:14px;line-height:1.5">Zephyron бесплатный. Если он вам помогает — можно поддержать разработку.</div>
+        <div style="display:flex;gap:10px;margin-top:18px"><span class="btn primary" style="flex:1;justify-content:center" data-toast="Открываю Tribute">Tribute</span><span class="btn primary" style="flex:1;justify-content:center" data-toast="Открываю tips.tips">tips.tips</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="scrim" id="w-bug">
+    <div class="dialog" style="left:660px;top:260px;width:600px">
+      <div class="dt">Нашли баг?<i class="x" data-i="Close"></i></div>
+      <div style="padding:22px">
+        <div class="note" style="font-size:14px;line-height:1.5">Опишите, что не так. Отчёт о работе программы приложится сам — без ссылок на подписки и личных данных.</div>
+        <textarea class="field" style="width:100%;height:110px;margin-top:14px;padding:12px 15px;resize:none" placeholder="Что случилось и когда"></textarea>
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px"><span class="btn" data-close data-toast="Отчёт сохранён в папку reports">Только сохранить отчёт</span><span class="btn primary" data-close data-toast="Открываю форму на GitHub — отчёт уже приложен">Отправить</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="scrim" id="w-catalog">
+    <div class="dialog" style="left:560px;top:220px;width:800px">
+      <div class="dt">Каталог тем<i class="x" data-i="Close"></i></div>
+      <div style="padding:20px 22px;display:grid;grid-template-columns:repeat(3,1fr);gap:12px" id="catalogBody"></div>
+    </div>
+  </div>
+
+  <div class="scrim" id="w-updating">
+    <div class="dialog" style="left:660px;top:330px;width:600px">
+      <div class="dt"><i data-i="SoftwareDownload" class="s16" style="color:var(--accent)"></i>Обновление Zephyron</div>
+      <div style="padding:26px">
+        <div style="font-size:22px;font-weight:600" data-bind="uptitle">Скачиваю версию 1.8.3</div>
+        <div class="prog" style="margin:18px 0 10px;height:8px"><i id="upbar" style="width:45%"></i></div>
+        <div style="display:flex" class="note"><span data-bind="upnote">57 из 126 МБ · 12 МБ/с</span><span style="margin-left:auto" data-bind="upleft">осталось 6 с</span></div>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-top:22px;font-size:14px" id="upsteps">
+          <div data-s="0" style="color:var(--text)">● Скачиваю обновление</div>
+          <div data-s="1" style="color:var(--faint)">○ Проверяю, что файл целый</div>
+          <div data-s="2" style="color:var(--faint)">○ Ставлю новую версию</div>
+          <div data-s="3" style="color:var(--faint)">○ Перезапускаю Zephyron</div>
+        </div>
+        <div class="note" style="margin-top:18px">Обход работает, пока идёт загрузка. Подписки, маршруты и настройки сохранятся.</div>
+        <div style="display:flex;justify-content:flex-end;margin-top:16px"><span class="btn" data-run="upcancel">Отменить</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="scrim" id="w-whatsnew">
+    <div class="dialog" style="left:610px;top:230px;width:700px">
+      <div style="padding:30px 32px">
+        <div style="display:flex;align-items:center;gap:16px"><img src="img/logo.png" style="width:56px;height:56px;border-radius:14px" alt=""><div><div style="font-size:26px;font-weight:600">Zephyron обновлён до 1.8.3</div><div class="note" style="font-size:13px;margin-top:4px">Всё настроенное осталось на месте.</div></div></div>
+        <div class="link" style="font-size:12px;letter-spacing:.04em;margin:22px 0 8px">ЧТО НОВОГО</div>
+        <div class="opt"><b>Программа занимает меньше памяти</b><span class="note">Окно больше не растёт со временем, в трее — около 25 МБ.</span></div>
+        <div class="opt"><b>Discord сам меняет способ обхода</b><span class="note">Если основной способ не работает, включается запасной.</span></div>
+        <div class="link" style="font-size:12px;letter-spacing:.04em;margin:16px 0 8px">ИСПРАВЛЕНО</div>
+        <div class="opt"><b>Прокси Telegram запускается сразу после установки</b></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:20px"><span class="link" data-open="update">Все изменения</span><span class="btn primary" data-close>Понятно</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="scrim" id="w-backup">
+    <div class="dialog" style="left:710px;top:300px;width:500px">
+      <div class="dt">Копия настроек<i class="x" data-i="Close"></i></div>
+      <div style="padding:22px">
+        <div class="note" style="font-size:14px;line-height:1.5">В копию войдут подписки, маршруты, тема и настройки. Файл закрыт паролем — без него копию не открыть.</div>
+        <input class="field" type="password" style="width:100%;margin-top:14px" placeholder="Пароль для копии">
+        <input class="field" type="password" style="width:100%;margin-top:8px" placeholder="Пароль ещё раз">
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:18px"><span class="btn" data-close>Отмена</span><span class="btn primary" data-close data-toast="Копия сохранена: zephyron-25.11.2026.zybackup">Сохранить…</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="scrim" id="w-themeedit">
+    <div class="dialog" style="left:660px;top:250px;width:600px">
+      <div class="dt">Править тему<i class="x" data-i="Close"></i></div>
+      <div style="padding:20px 22px">
+        <div class="note" style="margin-bottom:8px">Название</div><input class="field" style="width:100%" id="teName" value="Моя тема">
+        <div class="row" style="margin-top:14px;min-height:40px">Фон<span class="v"><input type="color" id="teBg" value="#111318"></span></div>
+        <div class="row" style="min-height:40px">Акцент<span class="v"><input type="color" id="teAc" value="#3d91ff"></span></div>
+        <div class="row" style="min-height:40px">Светлая тема<span class="v"><span class="sw" id="teLight"></span></span></div>
+        <div class="row adv" style="min-height:40px">Текст<span class="v"><input type="color" id="teText" value="#ffffff"></span></div>
+        <div class="row adv" style="min-height:40px">Прозрачность блоков<span class="v"><input type="range" id="teCard" min="0" max="40" value="2"></span></div>
+        <div class="adv" style="margin-top:6px"><span class="link" style="font-size:13px" data-run="tefix">Исправить плохо читаемое</span></div>
+        <div class="note" style="margin-top:6px">Цвета видны сразу — в окне и в предпросмотре.</div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:18px"><span class="btn" data-close>Отмена</span><span class="btn primary" data-run="themesave">Сохранить</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Рабочий стол Windows: трей, свёрнутое окно ===== -->
+  <div id="desk">
+    <div class="dicons">
+      <div class="dicon" data-dbl="open"><img src="img/logo.png" alt="">Zephyron</div>
+      <div class="dicon"><span class="sq" style="background:linear-gradient(135deg,#2aabee,#229ed9)"></span>Telegram</div>
+      <div class="dicon"><span class="sq" style="background:linear-gradient(135deg,#5865f2,#404eed)"></span>Discord</div>
+      <div class="dicon"><span class="sq" style="background:linear-gradient(135deg,#ff9f43,#ee5253)"></span>Браузер</div>
+    </div>
+    <div class="dhint" id="dhint">Zephyron свёрнут в трей — обход работает.<br>Нажмите на значок Zephyron справа внизу.</div>
+    <div class="wtoast" id="wtoast"><div style="display:flex;align-items:center;gap:10px;margin-bottom:6px"><img src="img/logo.png" style="width:16px;height:16px;border-radius:4px" alt=""><b style="font-weight:600">Zephyron</b><span class="note" style="margin-left:auto">сейчас</span></div><div style="font-size:14px">Zephyron работает в трее</div><div class="note" style="font-size:12px;margin-top:2px">Обход включён. Окно откроется по щелчку на значок.</div></div>
+
+    <div class="traym" id="traym">
+      <div class="tm-hd"><img src="img/logo.png" alt=""><span>Zephyron</span><span class="tm-up" data-bind="trayup">16:50:03</span></div>
+      <div class="tm-power">
+        <div><div class="tm-state" data-bind="traystate">Обход работает</div><div class="note" data-bind="traysub">Гибрид · всё открывается</div></div>
+        <span class="r pw spec on" data-run="power" id="trayPw"><i data-i="OutlinePowerSettingsNew"></i></span>
+      </div>
+      <div class="tm-rows">
+        <div class="row">Режим<span class="v acc"><span class="drop" data-menu="trmode"><i data-i="ArrowDownSLine"></i><span data-bind="trmode">Гибрид</span></span></span></div>
+        <div class="row">Сервер<span class="v acc"><span class="drop" data-tray="server"><i data-i="ArrowDownSLine"></i><span data-bind="exit">Эстония</span></span></span></div>
+        <div class="row">Задержка<span class="v">112 мс</span></div>
+      </div>
+      <div class="tm-list">
+        <div data-tray="open"><i data-i="Apps2Line" class="s16"></i>Открыть Zephyron</div>
+        <div data-tray="check"><i data-i="SearchLine" class="s16"></i>Что заблокировано?</div>
+        <div data-tray="restart"><i data-i="AutoGraph" class="s16"></i>Перезапустить обход</div>
+        <div data-tray="over"><i data-i="Close" class="s16"></i>Выход<span style="margin-left:auto;color:var(--faint)">›</span></div>
+      </div>
+      <div class="over" id="trayOver">
+        <div data-tray="quitkeep">Закрыть окно, обход продолжит работу</div>
+        <div data-tray="quitall">Выйти и выключить обход</div>
+      </div>
+    </div>
+
+    <div class="taskbar">
+      <div class="tb-mid">
+        <div class="tb-btn"><span class="sq" style="background:conic-gradient(#3d91ff 0 25%,#46c3ff 0 50%,#2f6bff 0 75%,#5aa0ff 0)"></span></div>
+        <div class="tb-btn"><span class="sq" style="background:#ffc83d"></span></div>
+        <div class="tb-btn"><span class="sq" style="background:linear-gradient(135deg,#ff9f43,#ee5253)"></span></div>
+        <div class="tb-btn"><span class="sq" style="background:#2aabee"></span></div>
+        <div class="tb-btn" id="tbApp" data-tray="open" title="Zephyron"><img src="img/logo.png" alt=""></div>
+      </div>
+      <div class="tb-tray">
+        <div class="tb-btn" title="Скрытые значки" style="font-size:12px">⌃</div>
+        <div class="tb-btn" id="trayIcon" data-tray="menu" title="Zephyron — обход работает"><img src="img/logo.png" alt=""></div>
+        <div class="tb-btn" title="Сеть">📶</div>
+        <div class="tb-btn" title="Звук">🔊</div>
+        <div class="tb-clock">21:40<br>25.11.2026</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="restart"><img src="img/logo.png" style="width:72px;height:72px;border-radius:18px" alt=""><div data-bind="rstext">Zephyron перезапускается…</div><span class="spin" style="width:22px;height:22px;border-width:3px"></span></div>
+
+  <div class="scrim" id="w-routepick">
+    <div class="dialog" style="left:560px;top:150px;width:800px">
+      <div class="dt">Автоподбор маршрутов<i class="x" data-i="Close"></i></div>
+      <div style="padding:20px 22px">
+        <div class="note" style="font-size:13px;margin-bottom:12px">Проверю каждый сайт из маршрутов и подберу путь, по которому он открывается: напрямую, через десинк или через VPN.</div>
+        <div style="display:flex;gap:10px"><input class="field" style="flex:1" id="rpSite" placeholder="свой сайт — или пусто, чтобы проверить все"><span class="btn primary" data-run="rprun">Запустить</span></div>
+        <div class="row" style="margin-top:12px">Если иначе никак — пускать через VPN<span class="v"><span class="sw on"></span></span></div>
+        <div class="prog" style="margin:14px 0 8px"><i id="rpbar" style="width:0"></i></div><div class="note" data-bind="rpnote">Ещё не запускали.</div>
+        <div class="seg" style="margin:14px 0 6px" data-run-seg="rpf"><span class="on">Все</span><span>Будет изменено</span><span>Не помогло</span></div>
+        <table id="rpTable"></table>
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px"><span class="btn" data-close>Закрыть</span><span class="btn" data-run="rpundo">Вернуть всё</span><span class="btn primary" data-run="rpapply">Записать и применить</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="scrim" id="w-routeset">
+    <div class="dialog" style="left:660px;top:180px;width:600px">
+      <div class="dt">Параметры маршрутов<i class="x" data-i="Close"></i></div>
+      <div style="padding:16px 22px 22px">
+        <div class="note" style="margin-bottom:4px">Discord</div>
+        <div class="row" style="min-height:40px;color:var(--text)">Предлагать перезапустить Discord, когда это нужно<span class="v"><span class="sw on"></span></span></div>
+        <div class="row" style="min-height:40px;color:var(--text)">Запоминать адреса голосовых серверов<span class="v"><span class="sw on"></span></span></div>
+        <div class="row" style="min-height:40px;color:var(--text)">Кеш Discord<span class="v"><span class="link" data-toast="Кеш Discord очищен — перезапустите Discord">Очистить</span></span></div>
+        <div class="note" style="margin:12px 0 4px">Видео и игры</div>
+        <div class="row" style="min-height:40px;color:var(--text)">YouTube: обходить узлы видео, которые не отвечают<span class="v"><span class="sw on"></span></span></div>
+        <div class="row" style="min-height:40px;color:var(--text)">Roblox: запоминать адреса игровых серверов<span class="v"><span class="sw on"></span></span></div>
+        <div class="row" style="min-height:40px;color:var(--text)">ARC Raiders: запоминать адреса серверов<span class="v"><span class="sw"></span></span></div>
+        <div class="note" style="margin:12px 0 8px">Свои маршруты файлом</div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap"><span class="btn sm" data-run="routesexport">Выгрузить в файл</span><label class="btn sm">Загрузить из файла…<input type="file" id="routesFile" accept=".yaml,.yml,.txt" hidden></label></div>
+        <div class="note" style="margin-top:8px">Перед загрузкой покажу, что изменится. Подходят и списки сайтов .txt — по одному на строку.</div>
+        <div style="display:flex;justify-content:flex-end;margin-top:16px"><span class="btn primary" data-close data-toast="Параметры маршрутов сохранены">Готово</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="scrim" id="w-subedit">
+    <div class="dialog" style="left:710px;top:300px;width:500px">
+      <div class="dt">Править подписку<i class="x" data-i="Close"></i></div>
+      <div style="padding:22px">
+        <div class="note" style="margin-bottom:8px">Название</div><input class="field" id="seName" style="width:100%" value="Подписка 2">
+        <div class="note" style="margin:14px 0 8px">Новая ссылка — пусто, чтобы оставить прежнюю</div><input class="field" style="width:100%" placeholder="https://…">
+        <div class="note" style="margin-top:8px">Прежняя ссылка скрыта — её видно только на этом компьютере.</div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:18px"><span class="btn" data-close>Не менять</span><span class="btn primary" data-run="subsave">Сохранить</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="scrim" id="w-upfail">
+    <div class="dialog" style="left:660px;top:330px;width:600px">
+      <div class="dt"><i data-i="SoftwareDownload" class="s16" style="color:var(--danger)"></i>Обновление Zephyron</div>
+      <div style="padding:26px">
+        <div style="font-size:22px;font-weight:600">Не получилось заменить файл</div>
+        <div class="note" style="font-size:13px;margin-top:8px;line-height:1.5">Похоже, файл программы занят — например, его проверяет антивирус. Обход работает, ничего не потеряно.</div>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-top:20px">
+          <span class="btn primary" style="justify-content:center" data-run="upretry">Попробовать снова</span>
+          <span class="btn" style="justify-content:center" data-close data-toast="Оставил версию 1.8.2 — обновление предложу позже">Вернуть старую версию</span>
+          <span class="btn" style="justify-content:center" data-close data-toast="Zephyron запущен как есть — обновление доставлю при следующем запуске">Запустить в таком виде</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="rbar" id="rbar"><span data-bind="rbartext">Изменения вступят в силу после перезапуска обхода</span><span class="btn sm" data-run="rlater" style="margin-left:auto">Не сейчас</span><span class="btn sm primary" data-run="rnow">Перезапустить сейчас</span></div>
+
+  <div class="menu" id="menu"></div>
+  <div class="toast" id="toast"></div>
+</div>
+
+<!-- Панель прототипа: не часть программы, нужна, чтобы посмотреть всё -->
+<div id="demo"><b>Прототип ▴</b>
+  <div class="dl">
+    <div class="h">Вне окна</div>
+    <a href="#desk">Рабочий стол — программа в трее</a>
+    <a href="#tray">Меню значка в трее</a>
+    <a href="#desk/min">Окно свёрнуто в панель задач</a>
+    <div class="h">Обновление</div>
+    <a href="#main/update">1. Что нового и выбор версии</a>
+    <a href="#main/updating">2. Скачивание и установка</a>
+    <a href="#restart">3. Перезапуск</a>
+    <a href="#main/whatsnew">4. Встреча после обновления</a>
+    <a href="#" data-demo="flow">▶ Весь путь обновления подряд</a>
+    <a href="#main/upfail">Сбой установки</a>
+    <div class="h">Первый запуск</div>
+    <a href="#welcome">Первое знакомство</a>
+    <div class="h">Окна</div>
+    <a href="#main/server">Сервер VPN</a><a href="#main/preset">Пресет</a><a href="#vpn/addsub">Добавить подписку</a><a href="#vpn/vpnparams">Параметры VPN</a><a href="#vpn/pool">Группа серверов</a>
+    <a href="#desync/autopick">Подбор под сеть</a><a href="#routes/path">Путь маршрута</a><a href="#routes/filters">Фильтры</a><a href="#routes/addroute">Новое правило</a><a href="#routes/list">Список маршрута</a><a href="#routes/routepick">Автоподбор маршрутов</a><a href="#routes/routeset">Параметры маршрутов</a><a href="#vpn/subedit">Править подписку</a>
+    <a href="#look/catalog">Каталог тем</a><a href="#look/themeedit">Править тему</a><a href="#settings/backup">Копия настроек</a><a href="#settings/confirm">Подтверждение</a>
+    <a href="#main/mode">Меню режима</a><a href="#main/donate">Поддержать</a><a href="#main/bug">Нашли баг</a>
+  </div>
+</div>
+<script src="icons.js"></script>
+<script src="img/sites/list.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

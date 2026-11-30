@@ -9,408 +9,286 @@ using Zephyron.Core.Themes;
 namespace Zephyron.Gui.Views;
 
 /// <summary>
-/// Оформление: тема, фон, шрифт, размер, меню в трее.
+/// «Оформление»: тема, фон, текст, движение, меню в трее.
 /// </summary>
 /// <remarks>
-/// Вынесено из «Ещё» своим разделом 24.09 по просьбе владельца. Код
-/// перенесён как был; своего здесь только сборка раздела при заходе.
+/// <para>
+/// Любая правка меняет <see cref="_set"/> и <see cref="_theme"/> и сразу применяется к окну
+/// (<see cref="Commit"/>): тема собирается и записывается (<see cref="ThemeWriter"/>, если её
+/// правили), настройки сохраняются, движение пересчитывается — как было до нового дизайна.
+/// </para>
 /// </remarks>
 public partial class AppearanceView : UserControl
 {
+    /// <summary>Профили в порядке пунктов списка; «Авто» — null.</summary>
+    private static readonly EffectsProfile?[] Profiles = [null, EffectsProfile.Full, EffectsProfile.Balanced, EffectsProfile.Lite];
+
+    private const string ThemeFont = "как в теме";
+
+    /// <summary>Шрифты меню: имя в списке → семейство в настройках; <c>null</c> — шрифт темы.</summary>
+    private static readonly (string Label, string? Family)[] FontChoices =
+        [(ThemeFont, null), ("Onest", "Onest"), ("Segoe UI", "Segoe UI"), ("Моноширинный", "Consolas")];
+
+    // Настройки и тема, как они сейчас в окне; черновик — рядом.
+    private AppSettings _applied = AppSettings.Fresh;
+    private AppSettings _set = AppSettings.Fresh;
+    private string _appliedId = Themes.DefaultId;
+    private string _id = Themes.DefaultId;
+    private Theme? _theme;
+    private Theme? _pristine;
+
+    /// <summary>Папка своей темы, в которую ляжет правка; <c>null</c> — новая папка (встроенные не перезаписываются).</summary>
+    private string? _target;
+
+    private IReadOnlyList<ThemeLoad> _loads = [];
+    private bool _showing;
+
     public AppearanceView()
     {
         InitializeComponent();
 
-        Loaded += (_, _) => ShowTheme(AppSettings.Load(AppSettings.DefaultPath));
+        Slots.SetRight(ThemeCard, FindResource("ThemesLink"));
+
+        Loaded += (_, _) => Start();
     }
 
-    /// <summary>
-    /// Плитки тем: встроенные первыми, затем из папки themes\.
-    /// </summary>
-    // Список тем с диска: смена вида (шрифт, масштаб) его не меняет — не читаем заново.
-    private IReadOnlyList<ThemeLoad>? _loads;
+    private bool Dirty => _set != _applied || _id != _appliedId || _theme != _pristine;
 
-    private void ShowTheme(AppSettings settings, bool reread = true)
+    private void Say(string text)
     {
-        var loads = (!reread ? _loads : null) ?? (_loads = ThemeLoader.LoadAll());
-        var current = Themes.Current;
-
-        ThemeList.ItemsSource = loads
-            .Select(load => ThemeTile.From(load, load.Id == current, key => (Brush)FindResource(key)))
-            .ToList();
-
-        var bad = loads.Where(l => !l.Ok).ToList();
-
-        ThemeHint.Text = @"Своя тема — папка в themes\ рядом с программой: цвета, шрифты и фон. "
-            + @"Формат описан в themes\README.md."
-            + (bad.Count == 0
-                ? string.Empty
-                : $" Не применяются: {string.Join(", ", bad.Select(b => b.Theme?.Name ?? b.Id))} — "
-                  + "наведите на плитку, чтобы увидеть почему.");
-
-        // Настройка просила одну тему, а применилась другая — сказать сразу,
-        // иначе человек решит, что выбор не сохранился.
-        if (settings.Theme is { Length: > 0 } wanted && wanted != current)
-            Status.Text = $"Тема «{wanted}» не применилась — стоит встроенная. Причина — в подсказке её плитки.";
-
-        ShowLook(settings, loads.FirstOrDefault(l => l.Id == current)?.Theme);
-
-        // У встроенной «Изменить» создаёт новую — подпись говорит это заранее.
-        EditThemeButton.Content = ThemeLoader.Shipped.Contains(current) ? "Править копию" : "Изменить";
-
-        // Удалить — только свою: встроенные едут с программой, и обновление вернуло бы их.
-        DeleteThemeButton.IsEnabled = !ThemeLoader.Shipped.Contains(current);
-        DeleteThemeButton.ToolTip = DeleteThemeButton.IsEnabled
-            ? "Папка темы уйдёт в корзину Windows — оттуда её можно вернуть"
-            : "Встроенные темы входят в программу и не удаляются";
-        ShowFonts(settings);
-        ShowTray(settings);
-        ShowAnimations(settings);
-        ShowEffects(settings);
-        HomeWidthSwitch.IsChecked = settings.HomeFullWidth;
+        if (text.Length > 0)
+            (Window.GetWindow(this) as MainWindow)?.Notify(text);
     }
 
-    private void ShowAnimations(AppSettings settings)
+    private void Start()
     {
-        AnimationsSwitch.IsChecked = settings.Animations;
+        _applied = _set = AppSettings.Load(AppSettings.DefaultPath);
+        _appliedId = Themes.Current;
 
-        // Выключены в Windows — наш выключатель ничего не решает, и сказать
-        // это надо здесь же, а не оставлять человека щёлкать без толку.
-        if (!SystemParameters.ClientAreaAnimation)
-            AnimationsNote.Text = "Выключены в самой Windows (Параметры → Специальные возможности → "
-                + "Визуальные эффекты) — пока они там выключены, окно не анимирует ничего.";
+        _loads = ThemeLoader.LoadAll();
+        Pick(_appliedId);
     }
 
-    /// <summary>Профили в порядке пунктов списка; «Авто» — null.</summary>
-    private static readonly EffectsProfile?[] Profiles = [null, EffectsProfile.Full, EffectsProfile.Balanced, EffectsProfile.Lite];
-
-    private void ShowEffects(AppSettings settings)
+    /// <summary>Тема в черновик — как она лежит на диске.</summary>
+    private void Pick(string id)
     {
-        _showingLook = true;
+        var load = _loads.FirstOrDefault(l => l.Id == id) ?? ThemeLoader.Load(id);
+
+        _id = id;
+        _pristine = _theme = load.Theme;
+        _target = ThemeLoader.Shipped.Contains(id) ? null : id;
+
+        Redraw();
+    }
+
+    /// <summary>Всё, что зависит от черновика: плитки, переключатели, предпросмотр, полоса «Применить».</summary>
+    private void Redraw()
+    {
+        _showing = true;
 
         try
         {
-            EffectsChoice.SelectedIndex = Array.IndexOf(Profiles, settings.Effects);
-        }
-        finally
-        {
-            _showingLook = false;
-        }
-
-        // Эффекты гасит всё, что гасит движение: тумблер, Windows, высокий контраст, «Лёгкий».
-        bool still = !settings.Animations || !SystemParameters.ClientAreaAnimation || SystemParameters.HighContrast;
-
-        EffectsNote.Text = still
-            ? "Анимации выключены (в «Движении» или в Windows) — слой эффектов не рисуется, что бы ни было выбрано."
-            : "«Авто» выбирает «Лёгкий» на программной отрисовке (видео без ускорения), иначе «Сбалансированный». "
-              + "«Полный» — больше узлов и кадров; «Лёгкий» — без слоя частиц и свечения.";
-    }
-
-    private void OnEffects(object sender, SelectionChangedEventArgs e)
-    {
-        if (_showingLook || EffectsChoice.SelectedIndex is not (>= 0 and var i) || i >= Profiles.Length)
-            return;
-
-        SaveEffects(s => s with { Effects = Profiles[i] });
-    }
-
-    /// <summary>Тем же путём, что «Анимации»: сохранить, перечитать Motion — слой отзовётся сразу.</summary>
-    private void SaveEffects(Func<AppSettings, AppSettings> change)
-    {
-        try
-        {
-            var next = change(AppSettings.Load(AppSettings.DefaultPath));
-
-            next.Save(AppSettings.DefaultPath);
-            Motion.Refresh();
-            ShowEffects(next);
-        }
-        catch (Exception ex)
-        {
-            Status.Text = "Сохранить не удалось: " + ex.GetBaseException().Message;
-        }
-    }
-
-    private void OnHomeWidth(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            var settings = AppSettings.Load(AppSettings.DefaultPath);
-            var next = settings with { HomeFullWidth = !settings.HomeFullWidth };
-
-            next.Save(AppSettings.DefaultPath);
-            HomeWidthSwitch.IsChecked = next.HomeFullWidth;
-
-            // «Главная» читает это при каждом показе: перезапускать ничего не надо.
-            Status.Text = next.HomeFullWidth
-                ? "«Главная» — на всю ширину окна."
-                : "«Главная» — как прежде: карточки слева, справа место под картинку темы.";
-        }
-        catch (Exception ex)
-        {
-            Status.Text = "Сохранить не удалось: " + ex.GetBaseException().Message;
-        }
-    }
-
-    private void OnAnimations(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            var settings = AppSettings.Load(AppSettings.DefaultPath);
-            var next = settings with { Animations = !settings.Animations };
-
-            next.Save(AppSettings.DefaultPath);
-            Motion.Refresh();
-
-            // Живой фон темы — тоже движение: с выключенными анимациями стоит.
-            BackdropVideo.Update();
-            ShowAnimations(next);
-            ShowEffects(next);
-        }
-        catch (Exception ex)
-        {
-            Status.Text = "Сохранить не удалось: " + ex.GetBaseException().Message;
-        }
-    }
-
-    /// <summary>Ступени плотности подложки меню трея, в процентах.</summary>
-    private static readonly int[] TrayDensities = [100, 90, 80, 70, 60, 50, 40, 30];
-
-    private void ShowTray(AppSettings settings)
-    {
-        _showingLook = true;
-
-        try
-        {
-            TrayBlurSwitch.IsChecked = settings.TrayBlur;
-
-            TrayDensityChoice.ItemsSource = TrayDensities
-                .Select(d => d == 100 ? "без прозрачности" : $"{d} %")
+            ThemeList.ItemsSource = _loads
+                .Select(load => ThemeTile.From(load, load.Id == _id, key => (Brush)FindResource(key)))
                 .ToList();
 
-            TrayDensityChoice.SelectedIndex = TrayDensities
-                .Select((d, i) => (Distance: Math.Abs(d - settings.TrayDensity), Index: i))
-                .MinBy(x => x.Distance).Index;
-        }
-        finally
-        {
-            _showingLook = false;
-        }
-    }
+            DeleteThemeButton.Visibility = _target is not null && _theme == _pristine
+                ? Visibility.Visible
+                : Visibility.Collapsed;
 
-    // Тему не пересобираем: меню читает настройки само при каждом открытии.
-    private void OnTrayBlur(object sender, RoutedEventArgs e)
-    {
-        var settings = AppSettings.Load(AppSettings.DefaultPath);
-        SaveTray(settings with { TrayBlur = !settings.TrayBlur });
-    }
+            bool art = _theme?.Background is not null;
 
-    private void OnTrayDensity(object sender, SelectionChangedEventArgs e)
-    {
-        if (_showingLook || TrayDensityChoice.SelectedIndex is not (>= 0 and var i) || i >= TrayDensities.Length)
-            return;
+            ArtSwitch.IsChecked = art && _set.ThemeBackgroundShown;
+            ArtSwitch.IsEnabled = art;
+            BlurSwitch.IsChecked = _set.ThemeBlur;
+            ArtClear.IsEnabled = _theme?.Background?.Image != _pristine?.Background?.Image;
 
-        SaveTray(AppSettings.Load(AppSettings.DefaultPath) with { TrayDensity = TrayDensities[i] });
-    }
+            // Размытие, затемнение и укладка — только у картинки, и только пока она включена.
+            bool shown = art && _set.ThemeBackgroundShown;
 
-    private void SaveTray(AppSettings settings)
-    {
-        try
-        {
-            settings.Save(AppSettings.DefaultPath);
-            ShowTray(settings);
-        }
-        catch (Exception ex)
-        {
-            Status.Text = "Сохранить не удалось: " + ex.GetBaseException().Message;
-        }
-    }
-
-    private bool _showingLook;
-
-    /// <summary>Настройки оформления — только если у темы есть картинка фона.</summary>
-    private void ShowLook(AppSettings settings, Theme? theme)
-    {
-        bool hasBackground = theme?.Background is not null;
-
-        LookPanel.Visibility = hasBackground ? Visibility.Visible : Visibility.Collapsed;
-        LookNone.Visibility = hasBackground ? Visibility.Collapsed : Visibility.Visible;
-
-        BackgroundSwitch.IsChecked = settings.ThemeBackgroundShown;
-        BlurSwitch.IsChecked = settings.ThemeBlur;
-
-        // Размытию и затемнению без картинки делать нечего — видны,
-        // но приглушены, чтобы было понятно, от чего они зависят.
-        BlurRow.IsEnabled = settings.ThemeBackgroundShown;
-        DimRow.IsEnabled = settings.ThemeBackgroundShown;
-        DimRow.Opacity = settings.ThemeBackgroundShown ? 1 : 0.5;
-
-        _showingLook = true;
-        DimChoice.SelectedIndex = Math.Clamp(settings.ThemeDimSteps, 0, 2);
-        _showingLook = false;
-    }
-
-    private const string ThemeFont = "по образцу темы";
-
-    /// <summary>Шрифт в списке: имя и само начертание — выбирают глазами.</summary>
-    public sealed record FontItem(string Name, FontFamily Family)
-    {
-        public override string ToString() => Name;
-    }
-
-    /// <summary>Установленные шрифты — один раз на запуск: перечень не меняется, а читается долго.</summary>
-    private static readonly Lazy<IReadOnlyList<FontItem>> SystemFonts = new(() =>
-        Fonts.SystemFontFamilies
-            .Where(f => !string.IsNullOrWhiteSpace(f.Source))
-            .GroupBy(f => f.Source, StringComparer.OrdinalIgnoreCase)
-            .Select(g => new FontItem(g.Key, g.First()))
-            .OrderBy(f => f.Name, StringComparer.CurrentCultureIgnoreCase)
-            .ToList());
-
-    /// <summary>Списки шрифтов и размеров — с выбранным сейчас.</summary>
-    private void ShowFonts(AppSettings settings)
-    {
-        _showingLook = true;
-
-        try
-        {
-            // Список шрифтов пересобираем, только если шрифт темы сменился; выбор остаётся.
-            var themeFamily = (FontFamily)FindResource("UiFont");
-            if (UiFontChoice.ItemsSource is not List<FontItem> { Count: > 0 } fonts || !Equals(fonts[0].Family, themeFamily))
+            foreach (UIElement part in new UIElement[] { BlurRow, DimRow, FitRow })
             {
-                fonts = new List<FontItem> { new(ThemeFont, themeFamily) };
-                fonts.AddRange(SystemFonts.Value);
-                UiFontChoice.ItemsSource = fonts;
+                part.IsEnabled = shown;
+                part.Opacity = shown ? 1 : 0.5;
             }
 
-            UiFontChoice.SelectedItem = fonts.FirstOrDefault(f =>
-                string.Equals(f.Name, settings.UiFont, StringComparison.OrdinalIgnoreCase)) ?? fonts[0];
+            ArtName.Text = _theme?.Background is not { } background
+                ? "у этой темы нет картинки"
+                : background.Image == _pristine?.Background?.Image
+                    ? "картинка темы"
+                    : (background.IsVideo ? "своё видео: " : "своя картинка: ") + Path.GetFileName(background.Image);
 
-            var scales = Appearance.Scales.Select(s => $"{s * 100:0} %").ToList();
-            ScaleChoice.ItemsSource = scales;
+            RadioButton[] dims = [Dim0, Dim1, Dim2];
+            dims[Math.Clamp(_set.ThemeDimSteps, 0, 2)].IsChecked = true;
 
-            int nearest = Appearance.Scales
-                .Select((s, i) => (Distance: Math.Abs(s - settings.UiScale), Index: i))
-                .MinBy(x => x.Distance).Index;
+            RadioButton[] fits = [Fit0, Fit1, Fit2];
+            fits[(int)(_theme?.Background?.Fit ?? BackgroundFit.Cover)].IsChecked = true;
 
-            ScaleChoice.SelectedIndex = nearest;
+            FontDrop.Content = FontChoices.FirstOrDefault(f => f.Family == _set.UiFont).Label ?? _set.UiFont;
+            ScaleDrop.Content = $"{Math.Round(_set.UiScale * 100):0} %";
+
+            AnimationsSwitch.IsChecked = _set.Animations;
+
+            RadioButton[] fx = [Fx0, Fx1, Fx2, Fx3];
+            fx[Math.Max(0, Array.IndexOf(Profiles, _set.Effects))].IsChecked = true;
+
+            WideSwitch.IsChecked = _set.HomeFullWidth;
+            TrayBlurSwitch.IsChecked = _set.TrayBlur;
+            TrayAlpha.Value = Math.Clamp(_set.TrayDensity, 40, 100);
+            TrayAlphaText.Text = $"{TrayAlpha.Value:0} %";
         }
         finally
         {
-            _showingLook = false;
+            _showing = false;
         }
+
+        // Как было до нового дизайна: выбор сразу виден в окне, без отдельного «Применить».
+        if (Dirty)
+            Commit();
     }
 
-    private void OnFontChoice(object sender, SelectionChangedEventArgs e)
+    /// <summary>Правка настроек в черновике.</summary>
+    private void Draft(Func<AppSettings, AppSettings> change)
     {
-        if (_showingLook)
+        if (_showing)
             return;
 
-        static string? Pick(ComboBox box) =>
-            box.SelectedItem is FontItem { Name: var name } && name != ThemeFont ? name : null;
-
-        var current = AppSettings.Load(AppSettings.DefaultPath);
-
-        // Масштаб не выбран (список ещё пуст) — остаётся сохранённый, а не 1.0.
-        var scale = ScaleChoice.SelectedIndex is int i && i >= 0 && i < Appearance.Scales.Count
-            ? Appearance.Scales[i]
-            : current.UiScale;
-
-        ApplyLook(current with
-        {
-            UiFont = Pick(UiFontChoice),
-            UiScale = scale,
-        });
+        _set = change(_set);
+        Redraw();
     }
 
-    private void OnLook(object sender, RoutedEventArgs e)
+    private void OnArt(object sender, RoutedEventArgs e) =>
+        Draft(s => s with { ThemeBackgroundShown = ArtSwitch.IsChecked == true });
+
+    private void OnBlur(object sender, RoutedEventArgs e) =>
+        Draft(s => s with { ThemeBlur = BlurSwitch.IsChecked == true });
+
+    private void OnDim(object sender, RoutedEventArgs e) =>
+        Draft(s => s with { ThemeDimSteps = int.Parse((string)((FrameworkElement)sender).Tag) });
+
+    private void OnAnimations(object sender, RoutedEventArgs e) =>
+        Draft(s => s with { Animations = AnimationsSwitch.IsChecked == true });
+
+    private void OnEffects(object sender, RoutedEventArgs e) =>
+        Draft(s => s with { Effects = Profiles[int.Parse((string)((FrameworkElement)sender).Tag)] });
+
+    private void OnWide(object sender, RoutedEventArgs e) =>
+        Draft(s => s with { HomeFullWidth = WideSwitch.IsChecked == true });
+
+    private void OnTrayBlur(object sender, RoutedEventArgs e) =>
+        Draft(s => s with { TrayBlur = TrayBlurSwitch.IsChecked == true });
+
+    private void OnTrayAlpha(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (sender is not Button { Tag: string key })
+        // Ползунок зажимает значение, пока разметка ещё читается и подписи рядом нет.
+        if (TrayAlphaText is null)
             return;
 
-        var settings = AppSettings.Load(AppSettings.DefaultPath);
-
-        ApplyLook(key == "blur"
-            ? settings with { ThemeBlur = !settings.ThemeBlur }
-            : settings with { ThemeBackgroundShown = !settings.ThemeBackgroundShown });
+        Draft(s => s with { TrayDensity = (int)Math.Round(e.NewValue) });
     }
 
-    private void OnDim(object sender, SelectionChangedEventArgs e)
+    private void OnFit(object sender, RoutedEventArgs e)
     {
-        if (_showingLook || DimChoice.SelectedIndex < 0)
+        if (_showing || _theme?.Background is not { } background)
             return;
 
-        ApplyLook(AppSettings.Load(AppSettings.DefaultPath) with { ThemeDimSteps = DimChoice.SelectedIndex });
+        _theme = _theme with { Background = background with { Fit = (BackgroundFit)int.Parse((string)((FrameworkElement)sender).Tag) } };
+        Redraw();
     }
 
-    /// <summary>Записывает и сразу применяет: тема пересобирается с новыми настройками.</summary>
-    private void ApplyLook(AppSettings settings)
+    // ---------- шрифт и масштаб ----------
+
+    private static void Menu(Button owner, IEnumerable<(string Label, Action Choose)> items)
     {
-        try
+        var menu = new ContextMenu { PlacementTarget = owner, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+
+        foreach (var (label, choose) in items)
         {
-            var result = Themes.Apply(Themes.Current, settings);
-
-            // Пишем только применившееся: иначе при следующем запуске тема не встанет.
-            if (result.Ok)
-                settings.Save(AppSettings.DefaultPath);
-
-            Status.Text = result.Ok
-                ? string.Empty
-                : "Тема не применилась с этими настройками: " + string.Join("; ", result.Problems.Take(2));
-
-            ShowTheme(result.Ok ? settings : AppSettings.Load(AppSettings.DefaultPath), reread: false);
+            var item = new MenuItem { Header = label };
+            item.Click += (_, _) => choose();
+            menu.Items.Add(item);
         }
-        catch (Exception ex)
-        {
-            Status.Text = "Применить не удалось: " + ex.GetBaseException().Message;
-        }
+
+        menu.IsOpen = true;
     }
 
-    /// <summary>
-    /// Применяет тему сразу, без перезапуска.
-    /// </summary>
-    /// <remarks>
-    /// Подменяется один словарь ресурсов, а стили опираются только на его
-    /// ключи. Записывается в настройки только применившаяся тема: иначе
-    /// следующий запуск молча открылся бы встроенной, а в настройках
-    /// значилась бы та, что не прошла проверку.
-    /// </remarks>
+    private void OnFontMenu(object sender, RoutedEventArgs e) =>
+        Menu(FontDrop, FontChoices.Select<(string Label, string? Family), (string, Action)>(
+            f => (f.Label, () => Draft(s => s with { UiFont = f.Family }))));
+
+    private void OnScaleMenu(object sender, RoutedEventArgs e) =>
+        Menu(ScaleDrop, Appearance.Scales.Select<double, (string, Action)>(
+            scale => ($"{scale * 100:0} %", () => Draft(s => s with { UiScale = scale }))));
+
+    // ---------- картинка фона ----------
+
+    private void OnPickArt(object sender, RoutedEventArgs e)
+    {
+        if (_theme is null)
+            return;
+
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            // Иначе диалог меняет рабочую папку, и config/, runtime/, engines/ ищутся не там.
+            RestoreDirectory = true,
+            Title = "Картинка или видео для фона",
+
+            // Видео — живой фон по кругу (07.10); стекла под карточками у него нет.
+            Filter = "Картинки и видео (PNG, JPG, MP4)|*.png;*.jpg;*.jpeg;*.mp4|Картинки (PNG, JPG)|*.png;*.jpg;*.jpeg|Видео (MP4)|*.mp4",
+        };
+
+        if (dialog.ShowDialog(Window.GetWindow(this)) != true)
+            return;
+
+        bool video = Path.GetExtension(dialog.FileName).Equals(".mp4", StringComparison.OrdinalIgnoreCase);
+        long limit = video ? ThemeLoader.MaxVideoBytes : ThemeLoader.MaxImageBytes;
+
+        if (new FileInfo(dialog.FileName).Length > limit)
+        {
+            Say($"{(video ? "Видео" : "Изображение")} больше {limit / 1024 / 1024} МБ — возьмите поменьше.");
+            return;
+        }
+
+        var current = _theme.Background;
+
+        _theme = _theme with
+        {
+            Background = new ThemeBackground
+            {
+                Image = dialog.FileName,
+                Fit = current?.Fit ?? BackgroundFit.Cover,
+                Dim = current?.Dim ?? 0.6,
+                Blur = current?.Blur ?? 24,
+            },
+        };
+
+        _set = _set with { ThemeBackgroundShown = true };
+        Redraw();
+    }
+
+    private void OnClearArt(object sender, RoutedEventArgs e)
+    {
+        if (_theme is null)
+            return;
+
+        _theme = _theme with { Background = _pristine?.Background };
+        Redraw();
+    }
+
+    // ---------- темы ----------
+
     private void OnTheme(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: string id })
             return;
 
-        try
+        if (_loads.FirstOrDefault(l => l.Id == id) is { Ok: false } bad)
         {
-            var result = Themes.Apply(id);
-
-            if (result.Ok)
-            {
-                (AppSettings.Load(AppSettings.DefaultPath) with { Theme = id })
-                    .Save(AppSettings.DefaultPath);
-
-                Status.Text = string.Empty;
-            }
-            else
-            {
-                Status.Text = $"Тема «{id}» не применена: {string.Join("; ", result.Problems.Take(3))}"
-                    + (result.Problems.Count > 3 ? $" и ещё {result.Problems.Count - 3}." : ".");
-            }
-
-            ShowTheme(AppSettings.Load(AppSettings.DefaultPath));
+            Say($"Тема «{bad.Theme?.Name ?? id}» не применяется: {string.Join("; ", bad.Problems.Take(2))}");
+            return;
         }
-        catch (Exception ex)
-        {
-            Status.Text = "Тема не сменилась: " + ex.GetBaseException().Message;
-        }
-    }
 
-    /// <summary>Тема, выбранная сейчас, — с чего начинает редактор.</summary>
-    private static Theme? CurrentTheme()
-    {
-        var load = ThemeLoader.Load(Themes.Current);
-
-        return load.Theme ?? ThemeLoader.Load(Themes.DefaultId).Theme;
+        Pick(id);
     }
 
     private void OnCreateTheme(object sender, RoutedEventArgs e) => OpenEditor(editing: false);
@@ -418,98 +296,96 @@ public partial class AppearanceView : UserControl
     private void OnEditTheme(object sender, RoutedEventArgs e) => OpenEditor(editing: true);
 
     /// <summary>
-    /// Редактор темы. «Изменить» у встроенной ведёт себя как «Создать»:
-    /// встроенные не перезаписываются, и сказать это лучше заранее.
+    /// Редактор правит черновик на глазах; «Отмена» возвращает прежний.
+    /// «Править» у встроенной создаёт новую: встроенные не перезаписываются.
     /// </summary>
     private void OpenEditor(bool editing)
     {
-        if (CurrentTheme() is not { } theme)
+        if (_theme is null)
         {
-            Status.Text = "Нет темы, с которой можно начать: папки themes рядом с программой нет.";
+            Say("Нет темы, с которой можно начать: папки themes рядом с программой нет.");
             return;
         }
 
-        bool shipped = ThemeLoader.Shipped.Contains(theme.Id);
+        var (before, target) = (_theme, _target);
+        var window = new ThemeEditorWindow(_theme, editing ? _target : null) { Owner = Window.GetWindow(this) };
 
-        var window = new ThemeEditorWindow(theme, editing && !shipped ? theme.Id : null)
+        window.Edited += edited =>
         {
-            Owner = Window.GetWindow(this),
+            _theme = edited;
+            _target = editing ? target : null;
         };
 
-        if (window.ShowDialog() == true && window.SavedId is { } id)
+        if (window.ShowDialogDimmed() == true && window.Result is { } result)
         {
-            Status.Text = window.SavedAsCopy
-                ? $"Правка не читается — сохранена черновиком в themes\\{id}, рабочая тема не тронута."
-                : editing && shipped
-                    ? $"Встроенная тема не меняется — правка сохранена новой: themes\\{id}."
-                    : $"Сохранено в themes\\{id} и применено.";
+            _theme = result;
+            _target = editing ? target : null;
+        }
+        else
+        {
+            (_theme, _target) = (before, target);
         }
 
-        ShowTheme(AppSettings.Load(AppSettings.DefaultPath));
+        Redraw();
     }
 
-    /// <summary>
-    /// Удаляет тему, что стоит сейчас, — свою, не встроенную.
-    /// </summary>
-    /// <remarks>
-    /// Сперва ставится тёмная: тема с живым фоном держит свой ролик открытым,
-    /// и папку с ним Windows удалить не дала бы. Папка — в корзину
-    /// (<see cref="ThemeWriter.Delete"/>), спросив перед этим.
-    /// </remarks>
+    /// <summary>Удаляет выбранную свою тему в корзину; применённая сменяется «Сигналом».</summary>
     private void OnDeleteTheme(object sender, RoutedEventArgs e)
     {
-        var id = Themes.Current;
+        if (_target is not { } id || ThemeLoader.Shipped.Contains(id))
+            return;
 
-        if (ThemeLoader.Shipped.Contains(id))
+        var name = _theme?.Name ?? id;
+
+        if (!ConfirmDialog.Ask(Window.GetWindow(this), $"Удалить тему «{name}»?",
+                $"Папка themes\\{id} уйдёт в корзину Windows — оттуда её можно вернуть.", "Удалить", "Отмена",
+                danger: true, defaultNo: true))
         {
-            Status.Text = "Встроенные темы входят в программу и не удаляются.";
             return;
         }
-
-        var name = CurrentTheme()?.Name ?? id;
-
-        var answer = ConfirmDialog.Show(
-            Window.GetWindow(this)!,
-            $"Удалить тему «{name}»?\n\nПапка themes\\{id} уйдёт в корзину Windows — оттуда её можно вернуть. Вместо неё встанет «Сигнал».",
-            "Удалить тему",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Question,
-            MessageBoxResult.No);
-
-        if (answer != MessageBoxResult.Yes)
-            return;
 
         try
         {
-            Themes.Apply(Themes.DefaultId);
+            // Сперва тёмная: тема с живым фоном держит ролик открытым, и папку Windows удалить не дала бы.
+            if (id == Themes.Current)
+            {
+                Themes.Apply(Themes.DefaultId);
 
-            var settings = AppSettings.Load(AppSettings.DefaultPath);
+                var settings = AppSettings.Load(AppSettings.DefaultPath);
 
-            if (string.Equals(settings.Theme, id, StringComparison.OrdinalIgnoreCase))
-                (settings with { Theme = null }).Save(AppSettings.DefaultPath);
+                if (string.Equals(settings.Theme, id, StringComparison.OrdinalIgnoreCase))
+                    (settings with { Theme = null }).Save(AppSettings.DefaultPath);
+            }
 
             ThemeWriter.Delete(id);
-
-            Status.Text = $"Тема «{name}» удалена — папка в корзине. Стоит «Сигнал».";
+            Say($"Тема «{name}» удалена — папка в корзине");
         }
         catch (Exception ex)
         {
-            Status.Text = "Удалить не удалось: " + ex.GetBaseException().Message;
+            Say("Удалить не удалось: " + ex.GetBaseException().Message);
         }
 
-        ShowTheme(AppSettings.Load(AppSettings.DefaultPath));
+        _loads = ThemeLoader.LoadAll();
+        _applied = AppSettings.Load(AppSettings.DefaultPath);
+        _appliedId = Themes.Current;
+        _set = _applied;
+        Pick(_appliedId);
     }
 
     private void OnExportTheme(object sender, RoutedEventArgs e)
     {
-        var id = Themes.Current;
+        if (_theme != _pristine || !_loads.Any(l => l.Id == _id))
+        {
+            Say("Сначала примените тему — в файл уходит записанная");
+            return;
+        }
 
         var dialog = new Microsoft.Win32.SaveFileDialog
         {
             // Иначе диалог меняет рабочую папку, и config/, runtime/, engines/ ищутся не там.
             RestoreDirectory = true,
             Title = "Сохранить тему",
-            FileName = $"zephyron-{id}.zip",
+            FileName = $"zephyron-{_id}.zip",
             Filter = "Тема Zephyron (*.zip)|*.zip",
         };
 
@@ -518,12 +394,12 @@ public partial class AppearanceView : UserControl
 
         try
         {
-            ThemeWriter.Export(id, dialog.FileName);
-            Status.Text = $"Тема выгружена: {dialog.FileName}. Её можно передать — загружается кнопкой «Взять из файла…».";
+            ThemeWriter.Export(_id, dialog.FileName);
+            Say($"Тема сохранена: {Path.GetFileName(dialog.FileName)}");
         }
         catch (Exception ex)
         {
-            Status.Text = "Сохранить не удалось: " + ex.GetBaseException().Message;
+            Say("Сохранить не удалось: " + ex.GetBaseException().Message);
         }
     }
 
@@ -545,18 +421,28 @@ public partial class AppearanceView : UserControl
             var id = ThemeWriter.Import(dialog.FileName);
             var load = ThemeLoader.Load(id);
 
-            Status.Text = load.Ok
-                ? $"Загружена «{load.Theme!.Name}» — выберите её плиткой."
-                : $"Загружена в themes\\{id}, но не применится: {string.Join("; ", load.Problems.Take(2))}.";
+            _loads = ThemeLoader.LoadAll();
+
+            if (load.Ok)
+            {
+                Pick(id);
+                Say($"Загружена «{load.Theme!.Name}» — нажмите «Применить»");
+            }
+            else
+            {
+                Redraw();
+                Say($"Загружена в themes\\{id}, но не применится: {string.Join("; ", load.Problems.Take(2))}");
+            }
         }
         catch (Exception ex)
         {
-            Status.Text = "Загрузить не удалось: " + ex.GetBaseException().Message;
+            Say("Загрузить не удалось: " + ex.GetBaseException().Message);
         }
-
-        ShowTheme(AppSettings.Load(AppSettings.DefaultPath));
     }
 
+    /// <summary>
+    /// «Каталог тем»: свои темы — папки в themes рядом с программой, каталога в сети у программы нет.
+    /// </summary>
     private void OnThemesFolder(object sender, RoutedEventArgs e)
     {
         try
@@ -566,8 +452,70 @@ public partial class AppearanceView : UserControl
         }
         catch (Exception ex)
         {
-            Status.Text = "Папку тем открыть не удалось: " + ex.GetBaseException().Message;
+            Say("Папку тем открыть не удалось: " + ex.GetBaseException().Message);
         }
     }
 
+    // ---------- применить ----------
+
+    /// <summary>Записывает выбор и применяет его к окну тем же путём, что прежние переключатели.</summary>
+    private void Commit()
+    {
+        if (_theme is null)
+            return;
+
+        try
+        {
+            var id = _id;
+
+            // Править правили — записываем (встроенная уходит новой темой).
+            if (_theme != _pristine)
+            {
+                var name = _target is null && _theme.Name == _pristine?.Name ? _theme.Name + " — моя" : _theme.Name;
+
+                id = ThemeWriter.Save(new ThemeDraft
+                {
+                    Name = name,
+                    Author = _theme.Author,
+                    Colors = _theme.Colors,
+                    Font = _theme.Fonts.Ui == "Onest, Segoe UI" ? null : _theme.Fonts.Ui,
+                    BackgroundSource = _theme.Background?.Image,
+                    Fit = _theme.Background?.Fit ?? BackgroundFit.Cover,
+                    Dim = _theme.Background?.Dim ?? 0.5,
+                    Blur = _theme.Background?.Blur ?? 24,
+                    HomeX = _theme.Background?.HomeX,
+                    HomeY = _theme.Background?.HomeY,
+                    HomeSize = _theme.Background?.HomeSize,
+                    HomeSide = _theme.Background?.HomeSide ?? HomeSide.Left,
+                    HomeFullWidth = _theme.HomeFullWidth,
+                }, _target);
+            }
+
+            var settings = _set with { Theme = id };
+            var result = Themes.Apply(id, settings);
+
+            if (!result.Ok)
+            {
+                Say($"Тема не применилась: {string.Join("; ", result.Problems.Take(2))}");
+                return;
+            }
+
+            // Пишем только применившееся: иначе при следующем запуске тема не встанет.
+            settings.Save(AppSettings.DefaultPath);
+            Motion.Refresh();
+
+            // Живой фон темы — тоже движение: с выключенными анимациями стоит.
+            BackdropVideo.Update();
+
+            _loads = ThemeLoader.LoadAll();
+            _applied = _set = settings;
+            _appliedId = Themes.Current;
+            Pick(_appliedId);
+
+        }
+        catch (Exception ex)
+        {
+            Say("Применить не удалось: " + ex.GetBaseException().Message);
+        }
+    }
 }

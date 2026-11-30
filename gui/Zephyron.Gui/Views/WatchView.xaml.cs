@@ -1,8 +1,6 @@
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
 using System.Windows.Threading;
 using Zephyron.Core;
 using Zephyron.Core.Connections;
@@ -16,22 +14,29 @@ namespace Zephyron.Gui.Views;
 public sealed record WatchRow(
     string Time,
     string Mode,
-    Brush Colour,
-    Brush Dot,
     string CertaintyHint,
     string Process,
     string Endpoint,
-    string AddressLine,
-    Visibility AddressShown,
-    string RuleName,
     string Rule,
-    WatchEntry Entry);
+    WatchEntry Entry)
+{
+    /// <summary>Имя строки для экранного диктора и UI Automation (иначе — служебная запись типа).</summary>
+    public override string ToString() => Endpoint;
 
-/// <summary>Строка легенды кольца.</summary>
-public sealed record WatchLegendLine(WatchRoute Route, Brush Brush, string Word, int Count, string Share);
+    /// <summary>Цвет плашки «Куда идёт»: через VPN — акцент, десинк — жёлтая, напрямую — нейтральная.</summary>
+    public string? RouteTag => Entry.Mode switch
+    {
+        WatchRoute.Proxy => "acc",
+        WatchRoute.Desync => "warn",
+        _ => null,
+    };
 
-/// <summary>Строка «Шумят больше всех» или «Сайты».</summary>
-public sealed record WatchTopLine(string Name, int Count, double Bar, double Track, string Hint, bool IsSite);
+    /// <summary>Время без долей секунды.</summary>
+    public string Clock => Time.Length >= 8 ? Time[..8] : Time;
+
+    /// <summary>Сайт для значка: имя без поддоменов; у соединения без имени — пусто (буква).</summary>
+    public string LogoHost => Entry.Host is { } host ? WatchEntry.SiteOf(host) : string.Empty;
+}
 
 /// <summary>
 /// Показывает соединения по мере появления и правило, применённое к каждому.
@@ -45,17 +50,8 @@ public sealed record WatchTopLine(string Name, int Count, double Bar, double Tra
 /// </para>
 /// <para>
 /// Не перенаправляет ничего и ни на что не влияет: события только читаются.
-/// </para>
-/// <para>
 /// Источник — события ядра (ETW), сеанс — <see cref="ConnectionWatch"/>, общий
-/// с <c>zy watch</c>; каждое соединение пишется в <c>runtime\watch.log</c>,
-/// и журнал со сводкой по программам едет в отчёт.
-/// </para>
-/// <para>
-/// Вид — по макету владельца 10.10: поиск, отборы «Программа», «Куда»,
-/// «Правило», счётчики, кружок «точно / по правилам», меню у строки
-/// («Проверить», «Почему так», «Добавить маршрут»), справа кольцо долей
-/// и «кто шумит».
+/// с <c>zy watch</c>; каждое соединение пишется в <c>runtime\watch.log</c>.
 /// </para>
 /// </remarks>
 public partial class WatchView : UserControl
@@ -64,8 +60,7 @@ public partial class WatchView : UserControl
     /// Сколько строк рисовать.
     /// </summary>
     /// <remarks>
-    /// Список не виртуализирован, и тысячи строк окно не потянет: браузер
-    /// с десятком вкладок даёт сотни соединений в минуту.
+    /// Тысячи строк окно не потянет: браузер с десятком вкладок даёт сотни соединений в минуту.
     /// </remarks>
     private const int Limit = 400;
 
@@ -79,9 +74,6 @@ public partial class WatchView : UserControl
     /// </remarks>
     private static readonly TimeSpan FlushInterval = TimeSpan.FromMilliseconds(250);
 
-    /// <summary>Правая колонка и кольцо — раз в столько перерисовок таблицы.</summary>
-    private const int SideEvery = 4;
-
     /// <summary>
     /// Сколько строк помнить для отбора.
     /// </summary>
@@ -92,26 +84,8 @@ public partial class WatchView : UserControl
     /// </remarks>
     private const int StoreLimit = 5000;
 
-    /// <summary>Сколько строк в меню программ и правил, в «кто шумит».</summary>
-    private const int MenuItems = 15;
-    private const int TopItems = 5;
-
-    /// <summary>
-    /// «Сайтов» в правой колонке широкого окна — с запасом: рисуется столько,
-    /// сколько влезло по высоте (FitStack), на высоком окне больше пяти.
-    /// </summary>
-    private const int SiteItemsWide = 15;
-
-    /// <summary>Правая колонка уходит под таблицу, когда раздел уже этого.</summary>
-    private const double NarrowBelow = 1100;
-
-    private static readonly WatchRoute[] Routes =
-        [WatchRoute.Proxy, WatchRoute.Desync, WatchRoute.Direct, WatchRoute.Local, WatchRoute.Engine];
-
-    // Сеанс и накопленное — статические, как у «Замера скорости»: раздел
-    // создаётся заново при каждом заходе, и прежде уход с вкладки (Unloaded)
-    // останавливал наблюдение. Владелец 10.10: «не останавливай наблюдение
-    // при переключении вкладок». Останавливают кнопка и выход из программы.
+    // Сеанс и накопленное — статические: раздел создаётся заново при каждом заходе,
+    // а уход с вкладки наблюдение не останавливает. Останавливают кнопка и выход из программы.
 
     /// <summary>Замок над запомненным: его пишет фоновое чтение, читает раздел.</summary>
     private static readonly object Gate = new();
@@ -122,37 +96,17 @@ public partial class WatchView : UserControl
     /// <summary>Пришедшее с последней перерисовки — пока раздел открыт.</summary>
     private static readonly List<WatchRow> _pending = [];
 
-    // Счёт с последнего «Очистить» — для кольца, счётчиков и «кто шумит».
-    private static readonly Dictionary<string, int> _perProcess = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Сайты, замеченные с последней очистки, — для счётчика «сайтов».</summary>
+    private static readonly HashSet<string> _sites = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>То же, только наружу — для «кто шумит» при «Куда: наружу».</summary>
-    private static readonly Dictionary<string, int> _perProcessOutside = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly Dictionary<string, int> _perSite = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly Dictionary<string, int> _perRule = new(StringComparer.Ordinal);
-    private static readonly Dictionary<WatchRoute, int> _perRoute = [];
-    private static readonly HashSet<string> _names = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly HashSet<string> _addresses = new(StringComparer.OrdinalIgnoreCase);
-
-    // Отбор показа; в журнал соединение уходит всякое.
+    // Отбор показа; в журнал соединение уходит всякое. Локальные и служебные соединения
+    // (домашняя сеть, мультикаст, сам движок) в таблице не показываются никогда.
     private static string? _process;
     private static WatchRoute? _route;
-
-    /// <summary>
-    /// Без отбора по виду — только «наружу»: туннель, десинк, напрямую.
-    /// </summary>
-    /// <remarks>
-    /// По умолчанию: на снимках владельца 10.10 локальное и движок — 70 %
-    /// строк (мультикаст, DNS к 172.19.0.2, sing-box к серверу), а разбирают
-    /// почти всегда то, что уходит наружу. «Всё» — в меню «Куда».
-    /// </remarks>
-    private static bool _outsideOnly = true;
-    private static string? _rule;
     private static string _search = string.Empty;
 
     private static CancellationTokenSource? _work;
     private static ConnectionWatch? _watch;
-    private static Dictionary<WatchRoute, Brush> _brushes = [];
-    private static DateTimeOffset _startedAt;
 
     /// <summary>Счёт сеанса на миг «Очистить»: таблица считает с нуля, журнал — нет.</summary>
     private static long _totalBase;
@@ -168,10 +122,19 @@ public partial class WatchView : UserControl
 
     private readonly ObservableCollection<WatchRow> _rows = [];
     private readonly DispatcherTimer _flush = new() { Interval = FlushInterval };
-    private int _ticks;
 
-    /// <summary>Проверка имени из меню строки — одна за раз.</summary>
+    /// <summary>Проверка сайта из меню строки — одна за раз.</summary>
     private CancellationTokenSource? _probe;
+
+    /// <summary>В узком окне поиск уходит под отбор, чтобы они не наезжали друг на друга.</summary>
+    private void OnFilterSize(object sender, SizeChangedEventArgs e)
+    {
+        bool below = e.NewSize.Width < 600;
+        Grid.SetRow(Search, below ? 1 : 0);
+        Grid.SetColumn(Search, below ? 0 : 1);
+        Grid.SetColumnSpan(Search, below ? 3 : 1);
+        Search.Margin = below ? new Thickness(0, 8, 0, 0) : new Thickness(10, 0, 0, 0);
+    }
 
     public WatchView()
     {
@@ -192,13 +155,9 @@ public partial class WatchView : UserControl
             lock (Gate)
                 _open = this;
 
-            if (_brushes.Count == 0)
-                _brushes = Palette();
-
             Search.Text = _search;
             ShowFilters();
             Refill();
-            ShowSide();
             ShowCounters();
 
             ShowPower(_watch is not null);
@@ -223,46 +182,13 @@ public partial class WatchView : UserControl
         };
     }
 
-    private Dictionary<WatchRoute, Brush> Palette() => new()
-    {
-        [WatchRoute.Proxy] = (Brush)FindResource("Accent"),
-        [WatchRoute.Desync] = (Brush)FindResource("Warn"),
-        [WatchRoute.Direct] = (Brush)FindResource("Muted"),
-        [WatchRoute.Local] = Brush("Faint", Brushes.Transparent),
-        // Движок — сетевые данные, как и трафик: Accent2, а не отдельный зашитый цвет.
-        [WatchRoute.Engine] = Brush("Accent2", Brushes.Transparent),
-    };
-
-    /// <summary>Та же палитра без раздела — для наблюдения, начатого при запуске окна.</summary>
-    private static Dictionary<WatchRoute, Brush> ThemePalette()
-    {
-        Brush Of(string key, Brush fallback) => Application.Current?.TryFindResource(key) as Brush ?? fallback;
-
-        return new()
-        {
-            [WatchRoute.Proxy] = Of("Accent", Brushes.Transparent),
-            [WatchRoute.Desync] = Of("Warn", Brushes.Transparent),
-            [WatchRoute.Direct] = Of("Muted", Brushes.Transparent),
-            [WatchRoute.Local] = Of("Faint", Brushes.Transparent),
-            [WatchRoute.Engine] = Of("Accent2", Brushes.Transparent),
-        };
-    }
-
-    /// <summary>Кисть темы; у темы без неё — запасная, а не падение раздела.</summary>
-    private Brush Brush(string key, Brush fallback) => TryFindResource(key) as Brush ?? fallback;
-
     private void Say(string? text)
     {
         Status.Text = text ?? string.Empty;
         Status.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    /// <summary>Подпись и значок кнопки по тому, идёт ли наблюдение.</summary>
-    private void ShowPower(bool running)
-    {
-        PowerButton.Content = running ? "Остановить" : "Запустить";
-        ButtonGlyph.SetLead(PowerButton, running ? Glyph.Stop : Glyph.Play);
-    }
+    private void ShowPower(bool running) => PowerButton.Content = running ? "Остановить" : "Запустить";
 
     private async void OnPower(object sender, RoutedEventArgs e)
     {
@@ -280,9 +206,6 @@ public partial class WatchView : UserControl
             ShowCounters();
             return;
         }
-
-        // Кисти — здесь, в потоке окна: строки собираются в фоне.
-        _brushes = Palette();
 
         // Правила со всеми списками читаются в фоне: прямо из кнопки это стоило
         // потоку окна те же 0,54–0,64 с, что при запуске окна (StartSessionAsync).
@@ -310,9 +233,8 @@ public partial class WatchView : UserControl
         }
 
         ShowPower(true);
-        // Строкой под кнопками это отъедало у таблицы высоту — в подсказку.
         Say(null);
-        ClockText.ToolTip = $"Правил {watch.RuleCount}, режим «{watch.Mode}». Журнал — {ConnectionWatch.DefaultJournal}.";
+        PowerButton.ToolTip = $"Правил {watch.RuleCount}, режим «{watch.Mode}». Журнал — {ConnectionWatch.DefaultJournal}.";
     }
 
     /// <summary>Наблюдение начинается в фоне.</summary>
@@ -323,15 +245,14 @@ public partial class WatchView : UserControl
     /// сеанс начал человек кнопкой или его нет.
     /// </summary>
     /// <remarks>
-    /// Владелец 19.10 спросил, почему наблюдение идёт и после пересборки, —
-    /// его начинало окно ради автопополнения REPO.exe, и в разделе об этом
+    /// Наблюдение начинало окно ради автопополнения маршрутов программы, и в разделе об этом
     /// не было ни слова. Теперь начатое программой так и подписано и с её
     /// выходом останавливается; начатое человеком — нет.
     /// </remarks>
     private static string? _auto;
 
     private static string? AutoNote() => _auto is { } program
-        ? $"Начато само: запущена {program}, у её маршруты включено автопополнение. Остановится через полминуты после её выхода."
+        ? $"Начато само: запущена {program}, у её маршрута включено автопополнение. Остановится через полминуты после её выхода."
         : null;
 
     /// <summary>Начинает наблюдение ради запущенной программы — если его ещё нет.</summary>
@@ -375,7 +296,7 @@ public partial class WatchView : UserControl
             {
                 open.ShowPower(false);
                 open.ShowCounters();
-                open.Say($"Остановлено само: {program} закрыта. Начать вручную — кнопкой «Начать».");
+                open.Say($"Остановлено само: {program} закрыта. Начать вручную — кнопкой «Запустить».");
             });
         }
     }
@@ -386,15 +307,14 @@ public partial class WatchView : UserControl
     /// </summary>
     /// <remarks>
     /// <para>
-    /// Нужно автопополнению маршрутов программ (13.10): оно видит соединения
-    /// только через наблюдение, и ждать, пока человек нажмёт «Начать»,
+    /// Нужно автопополнению маршрутов программ: оно видит соединения
+    /// только через наблюдение, и ждать, пока человек нажмёт «Запустить»,
     /// значило бы молча не пополнять.
     /// </para>
     /// <para>
     /// В фоне — потому что ConnectionWatch.Start читает правила со всеми
     /// списками, и в потоке окна это стоило 0,54–0,64 с замирания «Главной»
-    /// на каждом запуске (журнал сторожа владельца 13.10, секунда в секунду
-    /// с «наблюдение начато»).
+    /// на каждом запуске.
     /// </para>
     /// </remarks>
     /// <returns><c>false</c> — не началось; причина в <see cref="_note"/>.</returns>
@@ -451,12 +371,8 @@ public partial class WatchView : UserControl
     /// <summary>Сеанс создан — дальше всё в потоке окна.</summary>
     private static void Begin(ConnectionWatch watch)
     {
-        if (_brushes.Count == 0)
-            _brushes = ThemePalette();
-
         _watch = watch;
         _watch.Learned += ProgramRouteNotice.Learned;
-        _startedAt = DateTimeOffset.Now;
         _totalBase = 0;
         _matchedBase = 0;
         _note = null;
@@ -500,7 +416,9 @@ public partial class WatchView : UserControl
                 lock (Gate)
                 {
                     _store.Add(row);
-                    Count(entry);
+
+                    if (entry.Mode is not (WatchRoute.Local or WatchRoute.Engine) && entry.Host is { } host)
+                        _sites.Add(WatchEntry.SiteOf(host));
 
                     // Срезается пачкой, а не по строке: сдвиг пятитысячного
                     // списка на каждое соединение — лишняя работа.
@@ -527,52 +445,19 @@ public partial class WatchView : UserControl
         }
     }
 
-    private static WatchRow Row(WatchEntry entry)
-    {
-        var colour = _brushes.TryGetValue(entry.Mode, out var brush) ? brush : Brushes.Transparent;
-        bool named = entry.Host is not null;
-
-        return new WatchRow(
-            entry.Time.ToLocalTime().ToString("HH:mm:ss.fff"),
-            entry.ModeWord,
-            colour,
-            entry.Certain ? colour : Brushes.Transparent,
-            entry.IsBypass
-                ? "Мимо туннеля: правило ведёт в VPN, но имя разрешено в настоящий адрес (его ответил чужой DNS-клиент, а не движок), "
-                    + "а выборочный TUN такие адреса не забирает. Отключите сторонний DNS-клиент или используйте наш DNS."
-                : entry.Certain
-                ? "Известно точно: подставной адрес движка, сам движок или домашняя сеть"
-                : "Так решили бы правила, движок не спрашивали",
-            entry.Process,
-            entry.Endpoint,
-            named ? entry.Address : string.Empty,
-            named ? Visibility.Visible : Visibility.Collapsed,
-            entry.RuleName,
-            entry.RuleShown,
-            entry);
-    }
-
-    /// <summary>Учёт одной строки — под замком <see cref="Gate"/>.</summary>
-    private static void Count(WatchEntry entry)
-    {
-        _perProcess[entry.Process] = _perProcess.GetValueOrDefault(entry.Process) + 1;
-        _perRoute[entry.Mode] = _perRoute.GetValueOrDefault(entry.Mode) + 1;
-        _perRule[entry.RuleName] = _perRule.GetValueOrDefault(entry.RuleName) + 1;
-
-        if (entry.Mode is not (WatchRoute.Local or WatchRoute.Engine))
-        {
-            _perProcessOutside[entry.Process] = _perProcessOutside.GetValueOrDefault(entry.Process) + 1;
-            _addresses.Add(entry.Ip);
-
-            if (entry.Host is { } host)
-            {
-                _names.Add(host);
-
-                var site = WatchEntry.SiteOf(host);
-                _perSite[site] = _perSite.GetValueOrDefault(site) + 1;
-            }
-        }
-    }
+    private static WatchRow Row(WatchEntry entry) => new(
+        entry.Time.ToLocalTime().ToString("HH:mm:ss.fff"),
+        entry.ModeWord,
+        entry.IsBypass
+            ? "Мимо туннеля: правило ведёт в VPN, но имя разрешено в настоящий адрес (его ответил чужой DNS-клиент, а не движок), "
+                + "а выборочный TUN такие адреса не забирает. Отключите сторонний DNS-клиент или используйте наш DNS."
+            : entry.Certain
+            ? "Известно точно: подставной адрес движка, сам движок или домашняя сеть"
+            : "Так решили бы правила, движок не спрашивали",
+        entry.Process,
+        entry.Endpoint,
+        entry.RuleShown,
+        entry);
 
     private static void Interrupted(string why) =>
         Application.Current?.Dispatcher.Invoke(() =>
@@ -609,10 +494,8 @@ public partial class WatchView : UserControl
         while (_rows.Count > Limit)
             _rows.RemoveAt(_rows.Count - 1);
 
+        EmptyText.Visibility = _rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         ShowCounters();
-
-        if (++_ticks % SideEvery == 0)
-            ShowSide();
     }
 
     /// <summary>Проходит ли строка нынешний отбор.</summary>
@@ -620,13 +503,13 @@ public partial class WatchView : UserControl
     {
         var e = row.Entry;
 
+        if (e.Mode is WatchRoute.Local or WatchRoute.Engine)
+            return false;
+
         if (_process is not null && !string.Equals(e.Process, _process, StringComparison.OrdinalIgnoreCase))
             return false;
 
-        if (_route is { } route ? e.Mode != route : _outsideOnly && e.Mode is (WatchRoute.Local or WatchRoute.Engine))
-            return false;
-
-        if (_rule is not null && e.RuleName != _rule)
+        if (_route is { } route && e.Mode != route)
             return false;
 
         return _search.Length == 0
@@ -651,31 +534,42 @@ public partial class WatchView : UserControl
 
         foreach (var row in shown)
             _rows.Add(row);
+
+        EmptyText.Visibility = _rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    /// <summary>Отбор показа в элементах: вид пути, программа.</summary>
     private void ShowFilters()
     {
-        Mark(ProcessButton, _process is null ? "Программа: все" : $"Программа: {_process}", _process is not null);
-        Mark(RouteButton, _route is { } r ? $"Куда: {WatchEntry.Word(r)}" : _outsideOnly ? "Куда: наружу" : "Куда: всё", _route is not null || !_outsideOnly);
-        Mark(RuleButton, _rule is null ? "Правило: все" : $"Правило: {_rule}", _rule is not null);
+        (_route switch
+        {
+            WatchRoute.Proxy => RouteProxy,
+            WatchRoute.Desync => RouteDesync,
+            WatchRoute.Direct => RouteDirect,
+            _ => RouteAll,
+        }).IsChecked = true;
+
+        ProcessChip.Visibility = _process is null ? Visibility.Collapsed : Visibility.Visible;
+        ProcessChip.Content = $"Только {_process} ✕";
     }
 
-    private void Mark(Button button, string text, bool on)
+    private void OnRoute(object sender, RoutedEventArgs e)
     {
-        button.Content = text;
+        _route = sender == RouteProxy ? WatchRoute.Proxy
+            : sender == RouteDesync ? WatchRoute.Desync
+            : sender == RouteDirect ? WatchRoute.Direct
+            : null;
 
-        if (on)
-            button.Foreground = (Brush)FindResource("Accent");
-        else
-            button.ClearValue(ForegroundProperty);
+        Refill();
     }
+
+    private void OnProcessClear(object sender, RoutedEventArgs e) => Filter(() => _process = null);
 
     private void Filter(Action change)
     {
         change();
         ShowFilters();
         Refill();
-        ShowSide();
     }
 
     private void OnSearch(object sender, TextChangedEventArgs e)
@@ -689,262 +583,22 @@ public partial class WatchView : UserControl
         Refill();
     }
 
+    /// <summary>Три счётчика: соединений, сайтов и идущих по вашим маршрутам.</summary>
     private void ShowCounters()
     {
         if (_watch is { } watch)
         {
             TotalText.Text = (watch.Total - _totalBase).ToString("N0");
             MatchedText.Text = (watch.Matched - _matchedBase).ToString("N0");
-
-            var running = DateTimeOffset.Now - _startedAt;
-            ClockText.Text = $"{(int)running.TotalHours:00}:{running.Minutes:00}:{running.Seconds:00}";
-            ClockCaption.Text = watch.Dropped > 0 ? $"идёт · потеряно {watch.Dropped}" : "идёт";
         }
         else
         {
-            ClockText.Text = "—";
-            ClockCaption.Text = "не включено";
+            TotalText.Text = "0";
+            MatchedText.Text = "0";
         }
 
         lock (Gate)
-        {
-            NamesText.Text = _names.Count.ToString("N0");
-            AddressesText.Text = _addresses.Count.ToString("N0");
-        }
-    }
-
-    /// <summary>Кольцо, легенда и «кто шумит».</summary>
-    private void ShowSide()
-    {
-        // Размер приходит раньше Loaded, и кистей тогда ещё нет.
-        if (_brushes.Count == 0)
-            _brushes = Palette();
-
-        var shown = SideRoutes(_outsideOnly, _route);
-        bool outside = shown.Count < Routes.Length;
-
-        Dictionary<WatchRoute, int> routes;
-        List<KeyValuePair<string, int>> programs, sites;
-
-        lock (Gate)
-        {
-            routes = new(_perRoute);
-            programs = [.. (outside ? _perProcessOutside : _perProcess).OrderByDescending(p => p.Value).Take(TopItems)];
-            sites = [.. _perSite.OrderByDescending(p => p.Value).Take(_narrow ? TopItems : SiteItemsWide)];
-        }
-
-        int total = shown.Sum(r => routes.GetValueOrDefault(r));
-
-        Ring.Show([.. shown.Select(r => ((double)routes.GetValueOrDefault(r), _brushes[r]))], Brush("LineStrong", Brushes.Transparent));
-        RingTotal.Text = total.ToString("N0");
-
-        RingLegend.ItemsSource = shown
-            .Select(r => new WatchLegendLine(
-                r,
-                _brushes[r],
-                WatchEntry.Word(r),
-                routes.GetValueOrDefault(r),
-                total == 0 ? "—" : $"{100.0 * routes.GetValueOrDefault(r) / total:0}%"))
-            .ToList();
-
-        TopPrograms.ItemsSource = Top(programs, isSite: false);
-        TopSites.ItemsSource = Top(sites, isSite: true);
-    }
-
-    /// <summary>Какие виды считают кольцо, легенда и «кто шумит».</summary>
-    /// <remarks>
-    /// При «Куда: наружу» — только туннель, десинк и напрямую, как в таблице
-    /// (владелец 10.10: «сделай чтоб куда: наружу скрывал из кружка и из
-    /// правой части локальные соединения»): иначе мультикаст, DNS к движку
-    /// и sing-box к серверу занимали две трети кольца, а sing-box.exe
-    /// и svchost.exe — верх «кто шумит». Выбран вид «локально» или «движок» —
-    /// смотрят именно его, и кольцо показывает всё. «Сайты» и прежде
-    /// считали только то, что наружу.
-    /// </remarks>
-    internal static IReadOnlyList<WatchRoute> SideRoutes(bool outsideOnly, WatchRoute? route) =>
-        outsideOnly && route is not (WatchRoute.Local or WatchRoute.Engine)
-            ? [.. Routes.Where(r => r is not (WatchRoute.Local or WatchRoute.Engine))]
-            : Routes;
-
-    /// <summary>Длина дорожки «кто шумит»: на узком окне вдвое короче — место имени.</summary>
-    private double _track = 70;
-
-    private List<WatchTopLine> Top(List<KeyValuePair<string, int>> items, bool isSite)
-    {
-        int max = items.Count == 0 ? 1 : Math.Max(1, items.Max(i => i.Value));
-
-        return [.. items.Select(i => new WatchTopLine(
-            i.Key,
-            i.Value,
-            _track * i.Value / max,
-            _track,
-            $"Показать только {i.Key}",
-            isSite))];
-    }
-
-    private void OnTopClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
-    {
-        if (sender is not FrameworkElement { DataContext: WatchTopLine line })
-            return;
-
-        if (line.IsSite)
-            Search.Text = line.Name;
-        else
-            Filter(() => _process = line.Name);
-    }
-
-    private void OnLegendClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
-    {
-        if (sender is FrameworkElement { DataContext: WatchLegendLine line })
-            Filter(() => _route = _route == line.Route ? null : line.Route);
-    }
-
-    /// <summary>На узком окне правая колонка встаёт строкой под таблицу.</summary>
-    /// <remarks>
-    /// У владельца ~830 точек содержимого: колонка в 300 оставила бы таблице
-    /// пятьсот, и назначения обрезались бы на третьей букве.
-    /// </remarks>
-    private void OnBodySize(object sender, SizeChangedEventArgs e)
-    {
-        bool narrow = Body.ActualWidth < NarrowBelow;
-
-        // Узкое окно — сводка под таблицей, но скрыта, пока не попросят
-        // кнопкой «Сводка»: открытая отнимала у таблицы всё, кроме трёх
-        // строк (сборка 9), а прокрутка страницы, которой это лечилось
-        // в сборке 10, заставляла мотать везде (владелец 10.10).
-        bool changed = _narrow != narrow;
-        _narrow = narrow;
-        SummaryButton.Visibility = narrow ? Visibility.Visible : Visibility.Collapsed;
-        ShowSummary();
-
-        SideColumn.Width = new GridLength(narrow ? 0 : 330);
-        SideRow.Height = narrow ? GridLength.Auto : new GridLength(0);
-
-        Grid.SetColumn(SideHost, narrow ? 0 : 1);
-        Grid.SetRow(SideHost, narrow ? 1 : 0);
-        SideHost.Margin = narrow ? new Thickness(0, 12, 0, 0) : new Thickness(16, 0, 0, 0);
-
-        if (changed || _track != (narrow ? 36 : 70))
-        {
-            _track = narrow ? 36 : 70;
-            ShowSide();
-        }
-
-        // Карточка кольца шире двух других: в ней кольцо и легенда рядом.
-        SideC0.Width = new GridLength(narrow ? 1.6 : 1, GridUnitType.Star);
-        SideC1.Width = narrow ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
-        SideC2.Width = narrow ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
-
-        // Кольцо под таблицей меньше: строка сводки должна быть низкой,
-        // иначе таблице на окне владельца оставалось четыре строки.
-        RingBox.Width = RingBox.Height = narrow ? 88 : 116;
-        RingCaption.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
-
-        Place(RingCard, narrow ? 0 : 0, narrow ? 0 : 0, narrow ? new Thickness(0, 0, 8, 0) : new Thickness(0, 0, 0, 12));
-        Place(ProgramsCard, narrow ? 0 : 1, narrow ? 1 : 0, narrow ? new Thickness(4, 0, 4, 0) : new Thickness(0, 0, 0, 12));
-        Place(SitesCard, narrow ? 0 : 2, narrow ? 2 : 0, narrow ? new Thickness(8, 0, 0, 0) : new Thickness(0));
-    }
-
-    /// <summary>Открыта ли сводка на узком окне — помнится между заходами.</summary>
-    private static bool _summaryOpen;
-
-    private bool _narrow;
-
-    private void ShowSummary()
-    {
-        SideHost.Visibility = !_narrow || _summaryOpen ? Visibility.Visible : Visibility.Collapsed;
-        Mark(SummaryButton, _summaryOpen ? "Свернуть итоги" : "Итоги", _summaryOpen);
-    }
-
-    private void OnSummary(object sender, RoutedEventArgs e)
-    {
-        _summaryOpen = !_summaryOpen;
-        ShowSummary();
-    }
-
-    private static void Place(FrameworkElement card, int row, int column, Thickness margin)
-    {
-        Grid.SetRow(card, row);
-        Grid.SetColumn(card, column);
-        card.Margin = margin;
-    }
-
-    /// <summary>
-    /// Меню выбора программы — как «Добавить программу» в «Маршрутах».
-    /// </summary>
-    /// <remarks>
-    /// Не только из замеченных (владелец 10.10: «почему ты выбираешь только
-    /// из существующих»): программу выбирают, чтобы увидеть, куда она пойдёт,
-    /// часто до того, как её запустили. Отбор по ней ждёт её первых соединений.
-    /// </remarks>
-    private void OnProcessMenu(object sender, RoutedEventArgs e)
-    {
-        var menu = Menu(ProcessButton);
-
-        if (_process is not null)
-            menu.Items.Add(MenuEntry("", "Все приложения", () => Filter(() => _process = null)));
-
-        menu.Items.Add(MenuEntry("", "Среди запущенных…", PickRunning));
-        menu.Items.Add(MenuEntry("", "Указать файл…", PickFile));
-
-        List<KeyValuePair<string, int>> seen;
-
-        lock (Gate)
-            seen = [.. _perProcess.Where(p => p.Value > 0).OrderByDescending(p => p.Value).Take(MenuItems)];
-
-        if (seen.Count > 0)
-        {
-            menu.Items.Add(new Separator());
-
-            foreach (var (name, count) in seen)
-                menu.Items.Add(MenuEntry(string.Empty, $"{name} — {count}", () => Filter(() => _process = name)));
-        }
-
-        menu.IsOpen = true;
-    }
-
-    private void OnRouteMenu(object sender, RoutedEventArgs e)
-    {
-        var menu = Menu(RouteButton);
-
-        Dictionary<WatchRoute, int> counts;
-
-        lock (Gate)
-            counts = new(_perRoute);
-
-        int outside = counts.GetValueOrDefault(WatchRoute.Proxy) + counts.GetValueOrDefault(WatchRoute.Desync)
-            + counts.GetValueOrDefault(WatchRoute.Direct);
-
-        menu.Items.Add(MenuEntry(string.Empty, $"Наружу: туннель, десинк, напрямую — {outside}",
-            () => Filter(() => (_route, _outsideOnly) = (null, true))));
-        menu.Items.Add(MenuEntry(string.Empty, $"Всё, и локальное с движком — {counts.Values.Sum()}",
-            () => Filter(() => (_route, _outsideOnly) = (null, false))));
-        menu.Items.Add(new Separator());
-
-        foreach (var route in Routes)
-            menu.Items.Add(MenuEntry(string.Empty, $"{WatchEntry.Word(route)} — {counts.GetValueOrDefault(route)}", () => Filter(() => _route = route)));
-
-        menu.IsOpen = true;
-    }
-
-    private void OnRuleMenu(object sender, RoutedEventArgs e)
-    {
-        var menu = Menu(RuleButton);
-
-        menu.Items.Add(MenuEntry(string.Empty, "Все", () => Filter(() => _rule = null)));
-
-        List<KeyValuePair<string, int>> seen;
-
-        lock (Gate)
-            seen = [.. _perRule.OrderByDescending(p => p.Value).Take(MenuItems)];
-
-        if (seen.Count > 0)
-            menu.Items.Add(new Separator());
-
-        foreach (var (name, count) in seen)
-            menu.Items.Add(MenuEntry(string.Empty, $"{name} — {count}", () => Filter(() => _rule = name)));
-
-        menu.IsOpen = true;
+            SitesText.Text = _sites.Count.ToString("N0");
     }
 
     private static ContextMenu Menu(UIElement target) => new()
@@ -953,70 +607,16 @@ public partial class WatchView : UserControl
         Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
     };
 
-    private static MenuItem MenuEntry(string glyph, string text, Action act)
+    private static MenuItem MenuEntry(string text, Action act)
     {
-        var item = new MenuItem { Header = text, Icon = MenuGlyph(glyph) };
+        var item = new MenuItem { Header = text };
         item.Click += (_, _) => act();
 
         return item;
     }
 
-    private static TextBlock MenuGlyph(string glyph)
-    {
-        var icon = new TextBlock { Text = glyph, FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
-        icon.SetResourceReference(TextBlock.FontFamilyProperty, "IconFont");
-
-        return icon;
-    }
-
     /// <summary>
-    /// Знаки IconFont раздела. Проверены снимком 10.10 (Segoe Fluent Icons);
-    /// «Маршрут», «VPN» и «Десинк» — те же, что у пунктов бокового меню.
-    /// </summary>
-    private static class Glyph
-    {
-        public const string Play = "\uE768";
-        public const string Stop = "\uE71A";
-        public const string Search = "\uE721";
-        public const string Info = "\uE946";
-        public const string Route = "\uE816";
-        public const string Vpn = "\uE774";
-        public const string Desync = "\uE9E9";
-        public const string Direct = "\uE72A";
-        public const string Copy = "\uE8C8";
-        public const string Filter = "\uE71C";
-    }
-
-    private void PickRunning()
-    {
-        var window = new ProgramPickerWindow { Owner = Window.GetWindow(this) };
-
-        if (window.ShowDialog() == true && window.Chosen is { } chosen)
-            Filter(() => _process = chosen.Name);
-    }
-
-    private void PickFile()
-    {
-        var dialog = new Microsoft.Win32.OpenFileDialog
-        {
-            // Иначе диалог меняет рабочую папку, и config/, runtime/, engines/ ищутся не там.
-            RestoreDirectory = true,
-            Title = "Программа",
-            Filter = "Программы|*.exe",
-        };
-
-        if (dialog.ShowDialog(Window.GetWindow(this)) == true)
-            Filter(() => _process = System.IO.Path.GetFileName(dialog.FileName));
-    }
-
-    private void OnProcessClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
-    {
-        if (sender is FrameworkElement { DataContext: WatchRow row })
-            Filter(() => _process = row.Process);
-    }
-
-    /// <summary>
-    /// Меню строки: от соединения к разбору в один щелчок (макет владельца 10.10).
+    /// Меню строки: от соединения к разбору в один щелчок.
     /// </summary>
     private void OnRowMenu(object sender, RoutedEventArgs e)
     {
@@ -1025,40 +625,27 @@ public partial class WatchView : UserControl
 
         var entry = row.Entry;
         var target = entry.Host ?? entry.Ip;
-        bool outside = entry.Mode is not (WatchRoute.Local or WatchRoute.Engine);
         var menu = Menu(button);
 
-        if (outside)
-        {
-            menu.Items.Add(MenuEntry(Glyph.Search, entry.Host is null ? "Проверить адрес" : "Проверить имя",
-                () => _ = CheckAsync(entry)));
-        }
+        menu.Items.Add(MenuEntry("Почему так решено", () => _ = WhyAsync(target)));
+        menu.Items.Add(MenuEntry(entry.Host is null ? "Проверить адрес" : "Проверить сайт", () => _ = CheckAsync(entry)));
 
-        menu.Items.Add(MenuEntry(Glyph.Info, "Почему так решено", () => _ = WhyAsync(target)));
-
-        if (outside && entry.Rule != WatchEntry.FakeRule)
+        if (entry.Rule != WatchEntry.FakeRule)
         {
-            // В «Маршруты», а не правилом отсюда (владелец 12.10: «кнопка
-            // добавить маршрут должна вести на вкладку маршруты»): там видно,
-            // в какой части имя уже лежит, есть выбор маршрута, рецепт и пин.
-            // Имени нет ни в одной части — оно встаёт в поиск с «Добавить»,
-            // адрес — так же, своей подсетью.
+            // В «Маршруты», а не правилом отсюда: там видно, в какой части имя уже
+            // лежит, есть выбор маршрута, рецепт и пин. Имени нет ни в одной части —
+            // оно встаёт в поиск с «Добавить», адрес — так же, своей подсетью.
             var shown = entry.Host is { } host ? WatchEntry.SiteOf(host) : entry.Ip;
 
-            menu.Items.Add(MenuEntry(Glyph.Route, $"Добавить маршрут для {shown}", () =>
+            menu.Items.Add(MenuEntry("Добавить маршрут…", () =>
             {
                 RoutesView.PendingReveal = shown;
                 (Window.GetWindow(this) as MainWindow)?.Open("routes");
             }));
         }
 
-        menu.Items.Add(new Separator());
-
-        if (entry.Host is { } name)
-            menu.Items.Add(MenuEntry(Glyph.Copy, "Копировать имя", () => CopyText(name)));
-
-        menu.Items.Add(MenuEntry(Glyph.Copy, "Копировать адрес", () => CopyText(entry.Ip)));
-        menu.Items.Add(MenuEntry(Glyph.Filter, $"Показать только {entry.Process}", () => Filter(() => _process = entry.Process)));
+        menu.Items.Add(MenuEntry("Копировать имя", () => CopyText(entry.Host ?? entry.Ip)));
+        menu.Items.Add(MenuEntry("Показать только эту программу", () => Filter(() => _process = entry.Process)));
 
         menu.IsOpen = true;
     }
@@ -1068,12 +655,12 @@ public partial class WatchView : UserControl
         try
         {
             Clipboard.SetText(text);
-            Answer(CopyButton, "Копировать", "Скопировано: 1");
+            Say("Скопировано: " + text);
         }
         catch (Exception)
         {
             // Буфер обмена держит другая программа — бывает, и не наша беда.
-            Answer(CopyButton, "Копировать", "Буфер занят, повторите");
+            Say("Буфер занят, повторите.");
         }
     }
 
@@ -1107,7 +694,7 @@ public partial class WatchView : UserControl
     }
 
     /// <summary>
-    /// «Проверить это имя» — тот же разбор, что строка проверки блокировок.
+    /// «Проверить сайт» — тот же разбор, что строка проверки блокировок.
     /// </summary>
     /// <remarks>
     /// Через туннель — если соединение и ушло в туннель: вердикты про DPI
@@ -1122,7 +709,7 @@ public partial class WatchView : UserControl
         _probe = new CancellationTokenSource();
         var token = _probe.Token;
 
-        ShowDetails(title, "Проверяю — до полуминуты, если имя молчит…");
+        ShowDetails(title, "Проверяю — до полуминуты, если сайт молчит…");
 
         try
         {
@@ -1144,92 +731,6 @@ public partial class WatchView : UserControl
         {
             ShowDetails(title, "Не получилось: " + ex.GetBaseException().Message);
         }
-    }
-
-    private void OnJournal(object sender, RoutedEventArgs e)
-    {
-        var path = System.IO.Path.GetFullPath(ConnectionWatch.DefaultJournal);
-
-        if (!System.IO.File.Exists(path))
-        {
-            Answer(JournalButton, "Журнал", "Записей пока нет");
-            return;
-        }
-
-        try
-        {
-            Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true })?.Dispose();
-        }
-        catch (Exception)
-        {
-            Answer(JournalButton, "Журнал", "Не открыть");
-        }
-    }
-
-    /// <summary>
-    /// Одна кнопка с выбором вместо двух (владелец 10.10: «сделаем кнопку
-    /// скопировать где будет выбор сайты домены или айпи»). Сайты первыми:
-    /// копируют, чтобы вписать в маршрут, а там имя и так означает зону.
-    /// </summary>
-    private void OnCopyMenu(object sender, RoutedEventArgs e)
-    {
-        List<WatchEntry> shown;
-
-        lock (Gate)
-            shown = _store.Where(Shows).Select(r => r.Entry).ToList();
-
-        var menu = Menu(CopyButton);
-
-        menu.Items.Add(MenuEntry(string.Empty, $"Сайты — {WatchEntry.SitesOf(shown).Count}",
-            () => Copy(CopyButton, "Копировать", WatchEntry.SitesOf)));
-        menu.Items.Add(MenuEntry(string.Empty, $"Домены целиком — {WatchEntry.HostsOf(shown).Count}",
-            () => Copy(CopyButton, "Копировать", WatchEntry.HostsOf)));
-        menu.Items.Add(MenuEntry(string.Empty, $"IP-адреса — {WatchEntry.AddressesOf(shown).Count}",
-            () => Copy(CopyButton, "Копировать", WatchEntry.AddressesOf)));
-
-        menu.IsOpen = true;
-    }
-
-    /// <summary>
-    /// Кладёт в буфер всё запомненное по нынешнему отбору, а не только
-    /// видимые четыреста строк, и отвечает на самой кнопке.
-    /// </summary>
-    private static void Copy(Button button, string caption, Func<IEnumerable<WatchEntry>, IReadOnlyList<string>> pick)
-    {
-        IReadOnlyList<string> values;
-
-        lock (Gate)
-            values = pick(_store.Where(Shows).Select(r => r.Entry).ToList());
-
-        if (values.Count == 0)
-        {
-            Answer(button, caption, "Копировать нечего");
-            return;
-        }
-
-        try
-        {
-            Clipboard.SetText(string.Join(Environment.NewLine, values));
-            Answer(button, caption, $"Скопировано: {values.Count}");
-        }
-        catch (Exception)
-        {
-            Answer(button, caption, "Буфер занят, повторите");
-        }
-    }
-
-    /// <summary>Ответ на кнопке на две секунды, потом прежняя надпись.</summary>
-    private static void Answer(Button button, string caption, string text)
-    {
-        button.Content = text;
-
-        var back = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
-        back.Tick += (_, _) =>
-        {
-            back.Stop();
-            button.Content = caption;
-        };
-        back.Start();
     }
 
     /// <summary>Сеанс, который гасится в фоне; следующий ждёт его конца.</summary>
@@ -1286,20 +787,13 @@ public partial class WatchView : UserControl
         {
             _store.Clear();
             _pending.Clear();
-            _perProcess.Clear();
-            _perProcessOutside.Clear();
-            _perSite.Clear();
-            _perRule.Clear();
-            _perRoute.Clear();
-            _names.Clear();
-            _addresses.Clear();
+            _sites.Clear();
         }
 
         _totalBase = _watch?.Total ?? 0;
         _matchedBase = _watch?.Matched ?? 0;
-        _startedAt = DateTimeOffset.Now;
 
+        EmptyText.Visibility = Visibility.Visible;
         ShowCounters();
-        ShowSide();
     }
 }

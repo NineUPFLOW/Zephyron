@@ -22,6 +22,9 @@ namespace Zephyron.Gui.Views;
 /// </remarks>
 public sealed record PartRow : INotifyPropertyChanged
 {
+    /// <summary>Имя строки для экранного диктора и UI Automation.</summary>
+    public override string ToString() => Title;
+
     public event PropertyChangedEventHandler? PropertyChanged;
 
     private void Changed() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
@@ -35,53 +38,6 @@ public sealed record PartRow : INotifyPropertyChanged
 
     /// <summary>Полный путь к файлу списка; <c>null</c> — ссылки «список» нет.</summary>
     public string? ListPath { get; init; }
-
-    private bool _showEntries;
-    private string? _entries;
-
-    /// <summary>
-    /// Развёрнут ли список имён и подсетей прямо в строке (просьба пользователя 31.10:
-    /// «14 подсетей», «12 доменов» — посмотреть, какие, не открывая Блокнот).
-    /// </summary>
-    public bool ShowEntries
-    {
-        get => _showEntries;
-        set
-        {
-            _showEntries = value;
-
-            if (value)
-                _entries ??= ReadEntries();
-
-            Changed();
-        }
-    }
-
-    public Visibility ExpandShown => ListPath is not null && System.IO.File.Exists(ListPath) ? Visibility.Visible : Visibility.Collapsed;
-    public Visibility EntriesShown => _showEntries ? Visibility.Visible : Visibility.Collapsed;
-    public string EntriesText => _entries ?? string.Empty;
-    public double ExpandAngle => Chevrons.Angle(_showEntries);
-
-    /// <summary>Строки списка без пустых и комментариев; больше 500 — подсчётом, не перечнем.</summary>
-    private string ReadEntries()
-    {
-        try
-        {
-            var all = System.IO.File.ReadLines(ListPath!)
-                .Select(l => l.Trim())
-                .Where(l => l.Length > 0 && !l.StartsWith('#'))
-                .ToList();
-
-            const int shown = 500;
-            var text = string.Join("   ", all.Take(shown));
-
-            return all.Count > shown ? text + $"{Environment.NewLine}…и ещё {all.Count - shown} — весь список кнопкой «список»." : text;
-        }
-        catch (Exception ex)
-        {
-            return "Список не прочитался: " + ex.GetBaseException().Message;
-        }
-    }
 
     /// <remarks>
     /// У своего домена ссылка есть и без файла: нажатие предлагает его
@@ -208,34 +164,14 @@ public sealed record PartRow : INotifyPropertyChanged
     /// </remarks>
     public bool Own { get; init; }
 
-    public Visibility RemoveShown => Own ? Visibility.Visible : Visibility.Collapsed;
+    /// <summary>Кнопка «рецепт» нужна только маршрутам, которым рецепт вообще назначается.</summary>
+    public Visibility RecipeShown =>
+        Probe is { Length: > 0 } && RouteKeys.Parse(Key) is (var kind, _) && RouteKeys.TakesRecipe(kind)
+            ? Visibility.Visible
+            : Visibility.Hidden;
 
-    /// <summary>
-    /// Что случится по нажатию — словами, в подсказке.
-    /// </summary>
-    /// <remarks>
-    /// Кнопка стала значком, и слово «снять пин» с неё ушло. Значок один
-    /// на оба состояния — их различает только цвет, — и без подсказки
-    /// человек не знает, поставит он пин или снимет уже стоящий.
-    /// Разница велика: одно переписывает системный файл, другое возвращает
-    /// его как было.
-    /// </remarks>
-    public string PinHint => HasPin
-        ? "Снять пин: адрес перестанет быть прибитым в hosts. Маршрут сайта не изменится."
-        : "Прибить адрес в hosts. Маршрут сайта при этом станет «напрямую»: иначе правило сработает поверх адреса и уведёт соединение мимо него."
-            + "";
-
-    /// <summary>
-    /// Цвет значка: прибитое выделено, остальное обычным.
-    /// </summary>
-    /// <remarks>
-    /// Обычным, а не приглушённым. Пин нарисован тонкой обводкой, и на
-    /// четырнадцати точках приглушённый цвет делал его едва различимым —
-    /// у слова «пин», которое здесь стояло раньше, такой беды не было:
-    /// буквы толще линий.
-    /// </remarks>
-    public Brush PinColor =>
-        (Brush)Application.Current.FindResource(HasPin ? "Accent" : "Text");
+    /// <summary>Рецепт выбирается у десинка: у остальных путей кнопка есть, но не нажимается.</summary>
+    public bool RecipeNow => Applied == 1;
 
     public BitmapImage? Icon
     {
@@ -252,20 +188,6 @@ public sealed record PartRow : INotifyPropertyChanged
     public Visibility IconShown => Icon is null ? Visibility.Collapsed : Visibility.Visible;
 
     public Visibility LetterShown => Icon is null ? Visibility.Visible : Visibility.Collapsed;
-
-    /// <summary>
-    /// Поле слева от значка — под ширину колонки со стрелкой.
-    /// </summary>
-    /// <remarks>
-    /// Внутри карточки, а не полем самой карточки. Сдвинув карточку, мы
-    /// выровняли значки, но укоротили строку: у папки она шла во всю ширину,
-    /// а у сервиса без стрелки кончалась на те же двадцать четыре раньше.
-    /// Вложенным частям сдвиг карточки как раз нужен — он и показывает
-    /// вложенность, — а строке верхнего уровня нужно только поле внутри.
-    /// </remarks>
-    public double Lead { get; init; }
-
-    public Thickness IconMargin => new(Lead, 0, 12, 0);
 
     /// <summary>Папка по каталогу; <c>null</c> — маршрут сам по себе.</summary>
     /// <remarks>
@@ -297,7 +219,7 @@ public sealed record PartRow : INotifyPropertyChanged
         0 => "напрямую",
         1 => "десинк",
         Off => "выключено",
-        _ => PoolName is { } pool ? $"VPN · {pool}" : "через VPN",
+        _ => PoolName is { } pool ? $"VPN · {pool}" : "VPN",
     };
 
     /// <summary>Пул серверов, в который ведёт маршрут «через VPN»; <c>null</c> — пул по умолчанию.</summary>
@@ -317,9 +239,6 @@ public sealed record PartRow : INotifyPropertyChanged
 
     /// <summary>Путь без своего правила словом («десинк»); <c>null</c> — у маршрута нет умолчания (свой).</summary>
     public string? DefaultLabel { get; init; }
-
-    /// <summary>Ручка перетаскивания — у того, что можно тянуть.</summary>
-    public Visibility GripShown => Movable ? Visibility.Visible : Visibility.Hidden;
 }
 
 /// <summary>Строка таблицы порядка вычисления.</summary>
@@ -352,6 +271,9 @@ public sealed record RuleRow(
 /// </remarks>
 public sealed record ServiceRow(string Name, IReadOnlyList<PartRow> Parts) : INotifyPropertyChanged
 {
+    /// <summary>Имя строки для экранного диктора и UI Automation.</summary>
+    public override string ToString() => Name;
+
     public event PropertyChangedEventHandler? PropertyChanged;
 
     /// <summary>Перечитать все привязки карточки: раскрытие, значок первой части.</summary>
@@ -449,6 +371,11 @@ public sealed record ServiceRow(string Name, IReadOnlyList<PartRow> Parts) : INo
     /// <summary>Пополняется ли маршрут программы по наблюдению.</summary>
     public bool AutoFill { get; init; }
 
+    /// <summary>Высота шапки: 62 свёрнутой, 57 и черта под ней — раскрытой (.svc).</summary>
+    public double HeaderHeight => Expanded ? 57 : 62;
+
+    public Thickness HeaderLine => new(0, 0, 0, Expanded ? 1 : 0);
+
     public Visibility ProgramShown => Program is null ? Visibility.Collapsed : Visibility.Visible;
 
     /// <summary>Имя папки на экране; переименованная хранит прежнее в <see cref="Name"/>.</summary>
@@ -475,7 +402,7 @@ public sealed record ServiceRow(string Name, IReadOnlyList<PartRow> Parts) : INo
     public Visibility AddShown => IsFolder && Open && !_forced && Program is null ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>Под именем папки: сколько маршрутов и куда идут.</summary>
-    public string Subtitle => Parts.Count == 0 ? "ничего нет" : $"{Count} · {Summary}";
+    public string Subtitle => Parts.Count == 0 ? "ничего нет" : $"{Count} {Summary.Replace("везде: ", "везде ")}";
 
     public string AutoFillHint =>
         "Автодобавление: пока программа запущена, идёт запись соединений, и всё открытое ею дописывается: имена в «Домены», сети /24 в «Адреса». После закрытия программы запись останавливается через полминуты. Маршруты сами не включаются: их выбираете вы."
@@ -500,21 +427,6 @@ public sealed record ServiceRow(string Name, IReadOnlyList<PartRow> Parts) : INo
         (Single || Expanded) && ShownParts.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>
-    /// Отступ строк слева — ровно под ширину колонки со стрелкой.
-    /// </summary>
-    /// <remarks>
-    /// Одинаковый и у вложенных, и у одиночных, и это выравнивает значки
-    /// по всему списку в одну линию. У папки перед значком стоит стрелка
-    /// и сдвигает его вправо; у сервиса без стрелки значок прижимался
-    /// к краю, и список шёл зигзагом.
-    ///
-    /// Вложенность при этом не теряется: карточка части начинается на те же
-    /// двадцать четыре правее карточки папки, и видно её по самой карточке,
-    /// а не по сдвигу значка внутри неё.
-    /// </remarks>
-    public Thickness PartsMargin => Single ? new Thickness(0) : new Thickness(24, 0, 0, 0);
-
-    /// <summary>
     /// Значок сервиса — тот же, что у первой его части.
     /// </summary>
     /// <remarks>
@@ -525,14 +437,11 @@ public sealed record ServiceRow(string Name, IReadOnlyList<PartRow> Parts) : INo
     /// </remarks>
     public BitmapImage? Icon => Parts.Count > 0 ? Parts[0].Icon : null;
 
-    public string Letter => Parts.Count > 0 ? Parts[0].Letter : "·";
+    public string Letter => Made ? (Shown.Length > 0 ? Shown[..1].ToUpperInvariant() : "·") : Parts.Count > 0 ? Parts[0].Letter : "·";
 
     public Visibility IconShown => Icon is null || Made ? Visibility.Collapsed : Visibility.Visible;
 
-    public Visibility LetterShown => Icon is null && !Made ? Visibility.Visible : Visibility.Collapsed;
-
-    /// <summary>Значок папки — у заведённой человеком: своего сайта у неё нет.</summary>
-    public Visibility FolderGlyphShown => Made ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility LetterShown => Icon is null || Made ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>
     /// Поворот значка раскрытия.
@@ -567,8 +476,8 @@ public sealed record ServiceRow(string Name, IReadOnlyList<PartRow> Parts) : INo
     /// <summary>Части, путь которых можно менять, — их и меняет кнопка пути всего сервиса.</summary>
     public IReadOnlyList<PartRow> Routable => Parts.Where(p => p.CanRoute).ToList();
 
-    /// <summary>Кнопка пути всего сервиса — где частей больше одной: у одной есть своя кнопка.</summary>
-    public Visibility GroupRouteShown => Routable.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+    /// <summary>Путь всего сервиса — у каждой шапки, где есть что менять.</summary>
+    public Visibility GroupRouteShown => Routable.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>Путь сервиса словом на кнопке: общий для всех частей или «разные».</summary>
     public string GroupRouteLabel
@@ -596,7 +505,7 @@ public sealed record ServiceRow(string Name, IReadOnlyList<PartRow> Parts) : INo
         return (count % 10) switch
         {
             1 => "маршрут",
-            2 or 3 or 4 => "пути",
+            2 or 3 or 4 => "маршрута",
             _ => "маршрутов",
         };
     }
@@ -781,19 +690,14 @@ public partial class RoutesView : UserControl
             // бы порционный первый целиком (Show).
             Filter();
 
-            ShowOwn();
-
             // Счёт — только если пока читали, никто не написал в строку своего:
             // чтение теперь в фоне (13.10), и «Записано: …» от смены маршрута
             // появляется раньше, чем пересборка закончится.
             if (Status.Text == statusBefore || problems.Count > 0)
             {
+                // Строка пуста, пока всё читается: по макету под полем поиска ничего нет.
                 Status.Text = problems.Count == 0
-                    // Про то, куда пишется выбор, теперь говорит подсказка
-                    // у заголовка: строка эта стояла над списком постоянно,
-                    // а нужна была один раз. Счёт сервисов остался — он
-                    // меняется и отвечает на вопрос «всё ли прочиталось».
-                    ? $"Папок и отдельных маршрутов: {services.Count}, маршрутов всего: {services.Sum(s => s.Parts.Count)}."
+                    ? string.Empty
                     : $"Часть списков не нашлась, и эти правила не действуют: {string.Join("; ", problems.Take(3))}";
             }
 
@@ -836,8 +740,6 @@ public partial class RoutesView : UserControl
             ? Count(part.DomainCount, "подсеть", "подсети", "подсетей")
             : Count(part.DomainCount, "домен", "домена", "доменов");
 
-        if (!part.Explicit)
-            detail += " · по умолчанию";
 
         var (color, choice) = part.Off ? ("Muted", PartRow.Off) : part.Mode switch
         {
@@ -1113,7 +1015,7 @@ public partial class RoutesView : UserControl
             Chevrons.Turn(OrderChevron, true);
 
             Status.Text = $"Порядок записан: {source.Value} встал на место {target.Value}. Вступит в силу после следующего запуска движков.";
-            this.Offer("Порядок правил изменён");
+            RouteChanged("Порядок правил изменён");
         }
         catch (Exception ex)
         {
@@ -1190,8 +1092,6 @@ public partial class RoutesView : UserControl
 
         return System.Net.IPAddress.TryParse(address, out _);
     }
-
-    private void OnReload(object sender, RoutedEventArgs e) => Reload();
 
     /// <summary>
     /// Отмечает части, чьи имена прибиты в hosts.
@@ -1357,7 +1257,6 @@ public partial class RoutesView : UserControl
                 CanPin = true,
                 Own = true,
                 Letter = domain.Length > 0 ? domain[..1].ToUpperInvariant() : "·",
-                Lead = 24,
             };
 
             rows.Add(part);
@@ -1390,7 +1289,6 @@ public partial class RoutesView : UserControl
                 Own = true,
                 Letter = entry.Value.Length > 0 ? entry.Value[..1].ToUpperInvariant() : "·",
                 Icon = ProgramIcon(entry.Value),
-                Lead = 24,
             };
 
             rows.Add(part);
@@ -1421,7 +1319,6 @@ public partial class RoutesView : UserControl
                 CanPin = false,
                 Own = true,
                 Letter = "#",
-                Lead = 24,
             };
 
             rows.Add(part);
@@ -1464,7 +1361,7 @@ public partial class RoutesView : UserControl
 
             if (folder is not null && programs.TryGetValue(folder, out var program))
             {
-                rows.Add(new ServiceRow(folder, parts.Select(p => p with { Lead = 0 }).ToList())
+                rows.Add(new ServiceRow(folder, parts)
                 {
                     IsFolder = true,
                     Program = program.Program,
@@ -1482,12 +1379,12 @@ public partial class RoutesView : UserControl
 
             if (folder is null)
             {
-                var single = parts[0] with { Title = Title(parts[0]), Folder = null, Lead = 0 };
+                var single = parts[0] with { Title = Title(parts[0]), Folder = null };
                 rows.Add(new ServiceRow(single.Title, [single]) { Keys = keys });
                 continue;
             }
 
-            rows.Add(new ServiceRow(folder, parts.Select(p => p with { Title = Title(p), Folder = folder, Lead = 0 }).ToList())
+            rows.Add(new ServiceRow(folder, parts.Select(p => p with { Title = Title(p), Folder = folder }).ToList())
             {
                 IsFolder = true,
                 Keys = keys,
@@ -1760,13 +1657,10 @@ public partial class RoutesView : UserControl
     /// Закрепить значит выбрать чей адрес и переписать системный файл; снять
     /// значит вернуть как было, и переспрашивать об этом незачем.
     /// </remarks>
-    private void OnPin(object sender, RoutedEventArgs e)
+    private void PinRoute(string key)
     {
-        if (sender is not Button { Tag: string key }
-            || key.Split('|', 2) is not [var kind, var value])
-        {
+        if (key.Split('|', 2) is not [var kind, var value])
             return;
-        }
 
         var row = _all.SelectMany(s => s.Parts).FirstOrDefault(p => p.Key == key);
 
@@ -1806,7 +1700,7 @@ public partial class RoutesView : UserControl
     private void Open(PinWindow window, string key, string label)
     {
         window.Owner = Window.GetWindow(this);
-        window.ShowDialog();
+        window.ShowDialogDimmed();
 
         if (!window.Changed)
             return;
@@ -1814,7 +1708,7 @@ public partial class RoutesView : UserControl
         RouteDirectIfPinned(key);
 
         Reload();
-        this.Offer($"«{label}»: маршрут или пин изменены");
+        RouteChanged($"«{label}»: маршрут или пин изменены");
     }
 
 
@@ -1900,7 +1794,7 @@ public partial class RoutesView : UserControl
             Status.Text = $"Снято имён: {ours.Count}. Осталось прибитых: {result.Pinned}. "
                 + "Маршрут не трогали — он остался таким, каким был.";
 
-            this.Offer($"Пин снят: {label}");
+            RouteChanged($"Пин снят: {label}");
         }
         catch (Exception ex)
         {
@@ -1986,55 +1880,31 @@ public partial class RoutesView : UserControl
     /// <summary>Чем раскладывать; подробности — в <see cref="RouteOrder"/>.</summary>
     private RouteOrderBy _order;
 
-    private void OnSort(object sender, SelectionChangedEventArgs e)
-    {
-        // Список поднимает событие прямо при разборе разметки — когда
-        // применяется SelectedIndex="0", — а соседние элементы к этому
-        // мгновению ещё не созданы. Отсюда NullReferenceException
-        // на создании вкладки, который и поймала проверка.
-        if (!IsInitialized || Sort is null || Sort.SelectedIndex < 0)
-            return;
-
-        _order = (RouteOrderBy)Sort.SelectedIndex;
-
-        // Пересобираем показ, не перечитывая правила: порядок — дело показа,
-        // и лезть за ним на диск незачем.
-        Filter();
-    }
-
-    /// <summary>Раскладывает так, как выбрано в списке.</summary>
+    /// <summary>Раскладывает так, как выбрано в «Фильтрах».</summary>
     private IReadOnlyList<ServiceRow> InChosenOrder(IEnumerable<ServiceRow> rows) =>
         RouteOrder.Apply(rows, _order);
 
-    /// <summary>«Настройки маршрутов» — отдельным окном, как у вкладки VPN.</summary>
+    /// <summary>«Параметры» (для опытных) — отдельным окном; маршруты файлом работают через эту страницу.</summary>
     private void OnSettings(object sender, RoutedEventArgs e) =>
-        new RoutesSettingsWindow { Owner = Window.GetWindow(this) }.ShowDialog();
+        new RoutesSettingsWindow { Owner = Window.GetWindow(this), View = this }.ShowDialogDimmed();
 
-    /// <summary>«Автоподбор маршрутов» — модально; записанное окно читается заново, как по «Перечитать».</summary>
+    /// <summary>«Автоподбор маршрутов» — модально; записанное окно читается заново.</summary>
     private void OnAutoPick(object sender, RoutedEventArgs e)
     {
-        new AutoPickWindow { Owner = Window.GetWindow(this) }.ShowDialog();
+        new AutoPickWindow { Owner = Window.GetWindow(this) }.ShowDialogDimmed();
         Reload();
     }
 
-    private void OnExpandAll(object sender, RoutedEventArgs e)
+    /// <summary>«Фильтры»: путь, порядок и показ выключенных — окном, применяется сразу.</summary>
+    private void OnFilters(object sender, RoutedEventArgs e)
     {
-        bool open = ExpandButton.Content as string == "Раскрыть всё";
+        var window = new RoutesFiltersWindow(_route, _order, _showOff) { Owner = Window.GetWindow(this) };
 
-        foreach (var service in _all)
-        {
-            service.Open = open;
-            Remember(service.Name, open);
-        }
+        window.ShowDialogDimmed();
 
-        if (Services.ItemsSource is IEnumerable<ServiceRow> shown)
-        {
-            foreach (var service in shown)
-                service.Open = open;
-        }
-
-        ExpandButton.Content = open ? "Свернуть все" : "Раскрыть всё";
-        Redraw();
+        (_route, _order, _showOff) = (window.Route, window.Order, window.ShowOff);
+        _reveal = null;
+        Filter();
     }
 
     private void OnSearch(object sender, TextChangedEventArgs e) => Filter();
@@ -2042,12 +1912,8 @@ public partial class RoutesView : UserControl
     /// <summary>Отбор по маршруту: <c>null</c> — все, иначе <see cref="PartRow.Applied"/> (0 — напрямую, 1 — десинк, 2 — через VPN).</summary>
     private int? _route;
 
-    private void OnRouteFilter(object sender, RoutedEventArgs e)
-    {
-        _route = sender is FrameworkElement { Tag: string tag } && int.TryParse(tag, out var route) ? route : null;
-        _reveal = null;
-        Filter();
-    }
+    /// <summary>Показывать ли выключенные маршруты (<see cref="PartRow.Off"/>); по умолчанию да.</summary>
+    private bool _showOff = true;
 
     /// <summary>
     /// Имя, чью часть показать при следующей сборке раздела, — заявка из проверки блокировок.
@@ -2077,7 +1943,6 @@ public partial class RoutesView : UserControl
     private void Reveal(string host)
     {
         _route = null;
-        FilterAll.IsChecked = true;
 
         if (_engine is not null
             && _engine.Evaluate(Zephyron.Core.Connections.ConnectionEvent.Describe(host)).Rule is { } rule)
@@ -2104,46 +1969,36 @@ public partial class RoutesView : UserControl
     private static bool SameValue(string a, string b) =>
         string.Equals(a.Replace('\\', '/').Trim(), b.Replace('\\', '/').Trim(), StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Числа на кнопках отбора — частей на каждом маршруте, по всему списку, без поиска.</summary>
-    private void ShowRouteCounts()
-    {
-        var parts = _all.SelectMany(s => s.Parts).ToList();
-
-        CountAll.Text = parts.Count.ToString();
-        CountVpn.Text = parts.Count(p => p.Applied == 2).ToString();
-        CountDesync.Text = parts.Count(p => p.Applied == 1).ToString();
-        CountDirect.Text = parts.Count(p => p.Applied == 0).ToString();
-    }
-
     /// <summary>Узко — отбор под полем поиска, широко — рядом с ним.</summary>
     private void OnSearchRowSize(object sender, SizeChangedEventArgs e)
     {
-        // Порог — чтобы полю рядом с отбором и двумя кнопками осталось место
-        // под подсказку хотя бы наполовину: отбор с кнопками — около семисот точек.
-        bool below = e.NewSize.Width < 1060;
+        // Поле 715 и четыре кнопки рядом — около 1345; уже — кнопки под полем.
+        bool below = e.NewSize.Width < 1345;
 
         Grid.SetRow(SearchTools, below ? 1 : 0);
         Grid.SetColumn(SearchTools, below ? 0 : 1);
-        SearchTools.Margin = below ? new Thickness(0, 8, 0, 0) : new Thickness(10, 0, 0, 0);
+        Grid.SetColumnSpan(SearchTools, below ? 2 : 1);
+        // Под полем кнопки переносятся строками (узкое окно) и встают вровень с полем.
+        SearchTools.Margin = below ? new Thickness(-15, 12, 0, 0) : new Thickness(0);
+
+        foreach (var tool in SearchTools.Children.OfType<FrameworkElement>())
+            tool.Margin = new Thickness(15, 0, 0, below ? 12 : 0);
+
+        // Всё, что под полем, — по ширине колонок списка: две по 715 с промежутком, иначе одна. Полоса
+        // прокрутки списка ложится в его правый отступ 24, а не уезжает к краю окна.
+        double column = e.NewSize.Width >= 1445 ? 1445 : 715;
+        Services.MaxWidth = column + 24;
+        AddOffer.MaxWidth = StatusBox.MaxWidth = BelowList.MaxWidth = column;
     }
 
     /// <summary>«в 1 сервисе», «в 21 сервисе», иначе «сервисах».</summary>
     private static string InServices(int count) =>
         count % 10 == 1 && count % 100 != 11 ? "сервисе" : "сервисах";
 
-    private static string RouteWords(int route) => route switch
-    {
-        0 => "напрямую",
-        1 => "на десинке",
-        _ => "через VPN",
-    };
-
     /// <summary>Показывает то, что подходит под поиск и под отбор по маршруту.</summary>
     private void Filter()
     {
         var needle = Search.Text.Trim();
-
-        ShowRouteCounts();
 
         // Карточки всегда одни и те же — поиск и отбор только сужают их
         // (ServiceRow.Narrow): подмена копиями пересоздавала весь список.
@@ -2170,7 +2025,7 @@ public partial class RoutesView : UserControl
 
         _reveal = null;
 
-        if (needle.Length == 0 && _route is null)
+        if (needle.Length == 0 && _route is null && _showOff)
         {
             AddOffer.Visibility = Visibility.Collapsed;
 
@@ -2191,6 +2046,7 @@ public partial class RoutesView : UserControl
             s.Narrow(s.Parts
                 .Where(p => needle.Length == 0 || Matches(s.Shown, p, needle) || Matches(s.Name, p, needle))
                 .Where(p => _route is null || p.Applied == _route)
+                .Where(p => _showOff || p.Applied != PartRow.Off)
                 .ToList());
         }
 
@@ -2201,8 +2057,8 @@ public partial class RoutesView : UserControl
         {
             AddOffer.Visibility = Visibility.Collapsed;
             Status.Text = found.Count > 0
-                ? $"Маршрутов {RouteWords(_route!.Value)}: {found.Sum(s => s.Found)} — в {found.Count} {InServices(found.Count)}."
-                : $"Ничего не идёт {RouteWords(_route!.Value)}.";
+                ? $"Показано маршрутов: {found.Sum(s => s.Found)} — в {found.Count} {InServices(found.Count)}."
+                : "Под этот отбор маршрутов нет.";
             return;
         }
 
@@ -2286,7 +2142,7 @@ public partial class RoutesView : UserControl
             Owner = Window.GetWindow(this),
         };
 
-        if (window.ShowDialog() != true || window.Chosen is not { } name)
+        if (window.ShowDialogDimmed() != true || window.Chosen is not { } name)
             return;
 
         try
@@ -2454,48 +2310,6 @@ public partial class RoutesView : UserControl
         }
     }
 
-    /// <summary>
-    /// Подпись карточки «Свой домен».
-    /// </summary>
-    /// <remarks>
-    /// Списка добавленных карточка больше не держит: с 0.6.3 свои домены
-    /// стоят в общем списке ниже. Подпись осталась и говорит, сколько их
-    /// и где они, — иначе человек, добавив домен, увидел бы, что карточка
-    /// не изменилась, и добавил бы второй раз.
-    /// </remarks>
-    private void ShowOwn()
-    {
-        // Без звёздочки: правило хранится как «*.example.com», но вводил
-        // человек «example.com», и показывать ему наше устройство хранения
-        // вместо его же имени незачем. В списке ниже они и так без неё.
-        // Свои программы — в том же счёте (с 01.10): они стоят в том же
-        // списке ниже, и счёт без них говорил бы «своих правил нет» тому,
-        // у кого заведена только игра.
-        var own = UserRulesFile.Load().Entries
-            .Where(entry => entry.Match is MatchKind.Domain or MatchKind.Process or MatchKind.Ip
-                || (entry.Match == MatchKind.HostList && OwnLists.IsOwn(entry.Value) && !ProgramRoutes.IsProgramList(entry.Value)))
-            .Select(entry => entry.Match switch
-            {
-                MatchKind.Domain => entry.Value.TrimStart('*', '.'),
-                MatchKind.Process or MatchKind.Ip => entry.Value,
-                _ => OwnLists.NameOf(entry.Value),
-            })
-            // Программа — одной строкой счёта, а не двумя списками.
-            .Concat(AppSettings.Load(AppSettings.DefaultPath).ProgramRoutes.Select(p => p.Program))
-            .ToList();
-
-        OwnSummary.Text = own.Count == 0
-            ? "Впишите сайт в поле ниже: если его нет в списке, появится «Добавить»."
-            : $"Своих правил: {own.Count} — {string.Join(", ", own.Take(3))}"
-              + (own.Count > 3 ? $" и ещё {own.Count - 3}" : string.Empty)
-              + ". Они в списке ниже вместе с сервисами; строки и папки можно перетаскивать.";
-
-        // Снятые правила по программе (Rules.ProgramRulesOff, 04.10) — словами,
-        // а не молча: человек ставил игру «через VPN», и правило пропало.
-        if (AppSettings.Load(AppSettings.DefaultPath).RemovedProgramRules is { Count: > 0 } removed)
-            OwnSummary.Text += $" Прежние правила по программе сняты 04.10: {string.Join(", ", removed)}. Добавьте программу заново — теперь это папка из доменов и адресов.";
-    }
-
     private void OnAddOwn(object sender, RoutedEventArgs e) => AddOwn();
 
     /// <summary>
@@ -2520,6 +2334,8 @@ public partial class RoutesView : UserControl
         menu.Items.Add(new Separator { Style = (Style)FindResource("MenuLine") });
         menu.Items.Add(MenuEntry("", "Программа среди запущенных…", PickRunningProgram));
         menu.Items.Add(MenuEntry("", "Программа из файла…", PickProgramFile));
+        menu.Items.Add(new Separator { Style = (Style)FindResource("MenuLine") });
+        menu.Items.Add(MenuEntry(string.Empty, "Новая папка…", AddFolder));
         menu.IsOpen = true;
     }
 
@@ -2538,7 +2354,7 @@ public partial class RoutesView : UserControl
     {
         var window = new ProgramPickerWindow { Owner = Window.GetWindow(this) };
 
-        if (window.ShowDialog() == true && window.Chosen is { } chosen)
+        if (window.ShowDialogDimmed() == true && window.Chosen is { } chosen)
             AddProgram(chosen.Name);
     }
 
@@ -2635,7 +2451,7 @@ public partial class RoutesView : UserControl
             Reload();
 
             Status.Text = $"Убрана «{program}». Вступит в силу после следующего запуска движков.";
-            this.Offer($"Убран маршрут: {program}");
+            RouteChanged($"Убран маршрут: {program}");
         }
         catch (Exception ex)
         {
@@ -2667,7 +2483,7 @@ public partial class RoutesView : UserControl
         {
             var window = new FolderNameWindow($"Новая папка для «{part.Title}»", ProgramNames()) { Owner = Window.GetWindow(this) };
 
-            if (window.ShowDialog() == true && window.Chosen is { } chosen)
+            if (window.ShowDialogDimmed() == true && window.Chosen is { } chosen)
                 MoveRoute(part, chosen);
         }));
 
@@ -2680,7 +2496,12 @@ public partial class RoutesView : UserControl
                 () => MoveRoute(part, part.HomeFolder ?? string.Empty)));
         }
 
-        // «убрать» стоял кнопкой в строке; по макету 13.10 строка несёт только путь, пин и «⋯».
+        menu.Items.Add(MenuEntry("", "Проверить, открывается ли", () => PickRoute(part.Key)));
+
+        // Пин в hosts — только для опытных: имя прибивается к адресу, и это правка системного файла.
+        if (App.Advanced && part.CanPin)
+            menu.Items.Add(MenuEntry("", part.HasPin ? "Снять пин в hosts" : "Прибить в hosts…", () => PinRoute(part.Key)));
+
         if (part.Own)
         {
             menu.Items.Add(new Separator { Style = (Style)FindResource("MenuLine") });
@@ -2776,7 +2597,7 @@ public partial class RoutesView : UserControl
             Status.Text = $"Записано: {name} → напрямую. Режим меняется в его строке ниже. "
                 + "Вступит в силу после следующего запуска движков.";
 
-            this.Offer($"Добавлен маршрут: {name}");
+            RouteChanged($"Добавлен маршрут: {name}");
         }
         catch (Exception ex)
         {
@@ -2873,7 +2694,7 @@ public partial class RoutesView : UserControl
             Status.Text = $"Записано: {subnet} → напрямую. Режим меняется в его строке ниже. "
                 + "Вступит в силу после следующего запуска движков.";
 
-            this.Offer($"Добавлен маршрут: {subnet}");
+            RouteChanged($"Добавлен маршрут: {subnet}");
         }
         catch (Exception ex)
         {
@@ -2914,7 +2735,7 @@ public partial class RoutesView : UserControl
                 Owner = Window.GetWindow(this),
             };
 
-            if (window.ShowDialog() != true)
+            if (window.ShowDialogDimmed() != true)
                 return false;
 
             recipe = string.IsNullOrEmpty(window.Chosen) ? null : window.Chosen;
@@ -2926,21 +2747,6 @@ public partial class RoutesView : UserControl
             // правила незачем: без рецепта оно ведёт себя как прежде.
             return true;
         }
-    }
-
-    /// <summary>
-    /// Убирает своё доменное правило.
-    /// </summary>
-    /// <remarks>
-    /// Кнопка переехала из карточки «Свой домен» в строку общего списка,
-    /// поэтому в <c>Tag</c> теперь ключ строки, а не голое имя. Разбирается
-    /// он тем же способом, что у пина и выбора маршрута: один вид ключа
-    /// на все действия над строкой.
-    /// </remarks>
-    private void OnRemoveOwn(object sender, RoutedEventArgs e)
-    {
-        if (sender is Button { Tag: string key })
-            RemoveOwn(key);
     }
 
     private void RemoveOwn(string key)
@@ -2970,7 +2776,7 @@ public partial class RoutesView : UserControl
             Status.Text = kind == RouteKeys.Own
                 ? $"Убрано: {name} вместе с его списком. Применится при следующем запуске движков."
                 : $"Убрано: {name}. Применится при следующем запуске движков.";
-            this.Offer($"Убран маршрут: {name}");
+            RouteChanged($"Убран маршрут: {name}");
         }
         catch (Exception ex)
         {
@@ -3040,10 +2846,10 @@ public partial class RoutesView : UserControl
         {
             Owner = Window.GetWindow(this),
             PoolsHint = _path == TunnelPath.Warp ? "Туннель идёт через WARP: пулы серверов работают с VPN."
-                : !_tunnelOn ? "Режим «Десинк»: туннеля нет, пока режим не сменён на «Главной», такой маршрут идёт через десинк." : null,
+                : !_tunnelOn ? "Режим «Десинк»: туннеля нет, пока режим не сменён на «Обзоре», такой маршрут идёт через десинк." : null,
         };
 
-        if (window.ShowDialog() != true || parsed is not var (routeKind, value))
+        if (window.ShowDialogDimmed() != true || parsed is not var (routeKind, value))
             return;
 
         var match = RouteKeys.MatchOf(routeKind, value);
@@ -3100,7 +2906,7 @@ public partial class RoutesView : UserControl
             Reload();
 
             Status.Text = $"«{row.Title}» — по умолчанию: {row.DefaultLabel}. Вступит в силу после следующего запуска движков.";
-            this.Offer("Маршрут изменён");
+            RouteChanged("Маршрут изменён");
         }
         catch (Exception ex)
         {
@@ -3245,7 +3051,7 @@ public partial class RoutesView : UserControl
                 Status.Text += "  " + pinNote;
             }
 
-            this.Offer("Маршрут изменён");
+            RouteChanged("Маршрут изменён");
         }
         catch (Exception ex)
         {
@@ -3279,7 +3085,7 @@ public partial class RoutesView : UserControl
             Status.Text = $"Выключено: {parts[1]}. Его имена теперь решают другие правила, "
                 + "а нет таких — умолчание режима. Вступит в силу после следующего запуска движков.";
 
-            this.Offer("Маршрут изменён");
+            RouteChanged("Маршрут изменён");
         }
         catch (Exception ex)
         {

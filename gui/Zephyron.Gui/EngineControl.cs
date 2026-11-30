@@ -12,7 +12,7 @@ internal sealed record EngineOutcome(bool Ok, string Message);
 /// Запуск, остановка и перезапуск движков — одним путём для всего окна.
 /// </summary>
 /// <remarks>
-/// Прежде это лежало в трёх местах: на «Главной», в «VPN» и в уведомлении
+/// Прежде это лежало в трёх местах: на «Обзоре», в «VPN» и в уведомлении
 /// главного окна. Каждое звало консольную программу само, и когда сборка
 /// конфига появилась перед запуском, добавить её пришлось бы во все три —
 /// то есть однажды забыть в одном и получить движки со старым конфигом
@@ -98,6 +98,23 @@ internal static class EngineControl
     /// и остановки движков: надзор, поднятый до включения настройки, держит свой
     /// прокси, и пока он жив, второй на тот же порт не встанет.
     /// </remarks>
+    /// <summary>
+    /// Применить выключатель прокси Telegram сразу. Пока движки работают, прокси держит их надзор,
+    /// и новая настройка встаёт только с перезапуском: делаем его сами, а не просим человека —
+    /// иначе кнопка показывала «выключено» при работающем прокси (30.11).
+    /// </summary>
+    public static async Task ApplyTelegramProxyAsync(string who)
+    {
+        if (!IsRunning)
+        {
+            SyncTelegramProxy();
+            return;
+        }
+
+        await RestartAsync(who, CancellationToken.None);
+        SyncTelegramProxy();
+    }
+
     public static void SyncTelegramProxy() => _ = Task.Run(() =>
     {
         // Выход гасит движки той же остановкой — поднимать прокси посреди
@@ -392,6 +409,45 @@ internal static class EngineControl
         {
             Interlocked.Decrement(ref _stopping);
         }
+    }
+
+    /// <summary>
+    /// Кнопка обхода: движки идут — остановить, стоят — запустить. Одно место для трея,
+    /// бокового меню и Ctrl+Enter.
+    /// </summary>
+    /// <remarks>
+    /// Остановка, не выгрузившая драйвер перехвата, — <c>Ok: false</c> с пояснением:
+    /// файлы движка заняты, и обновление или удаление упрутся в них.
+    /// </remarks>
+    public static async Task<EngineOutcome> ToggleAsync(string who, CancellationToken cancellationToken)
+    {
+        if (!IsRunning)
+            return await StartAsync(who, cancellationToken);
+
+        var result = await StopAsync(who, cancellationToken);
+
+        return new EngineOutcome(!result.Contains("не выгружен", StringComparison.Ordinal), result);
+    }
+
+    /// <summary>
+    /// Режим работы: записать его и сразу применить — перезапуском, а остановленные движки поднять.
+    /// Тот же режим или недоступный — ничего не трогает (<c>Ok: true</c>, сообщение пустое).
+    /// </summary>
+    public static async Task<EngineOutcome> ChooseModeAsync(Zephyron.Core.Rules.WorkMode mode, string who, CancellationToken cancellationToken)
+    {
+        var settings = AppSettings.Load(AppSettings.DefaultPath);
+
+        if (Zephyron.Core.Rules.WorkModes.Of(settings.Engines) == mode
+            || !Zephyron.Core.Rules.WorkModes.CanChoose(settings, mode))
+            return new EngineOutcome(true, string.Empty);
+
+        Zephyron.Core.Rules.WorkModes.Choose(settings, mode).Save(AppSettings.DefaultPath);
+
+        who = $"{who}: режим «{Zephyron.Core.Rules.WorkModes.Name(mode)}»";
+
+        return IsRunning
+            ? await RestartAsync(who, cancellationToken)
+            : await StartAsync(who, cancellationToken);
     }
 
     public static async Task<EngineOutcome> RestartAsync(string who, CancellationToken cancellationToken)

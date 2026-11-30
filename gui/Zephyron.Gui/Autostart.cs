@@ -3,7 +3,7 @@ using Zephyron.Supervisor;
 
 namespace Zephyron.Gui;
 
-/// <summary>Задача автозапуска — одним кодом для выключателя на «Главной» и мастера первого запуска.</summary>
+/// <summary>Задача автозапуска — одним кодом для выключателя на «Обзоре» и мастера первого запуска.</summary>
 internal static class Autostart
 {
     /// <summary>

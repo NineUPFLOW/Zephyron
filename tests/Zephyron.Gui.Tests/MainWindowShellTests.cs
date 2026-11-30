@@ -135,16 +135,15 @@ public sealed class MainWindowShellTests
         Motion.Use(new AppSettings { Effects = EffectsProfile.Full });
 
         var window = new MainWindow { ShowActivated = false };
-        var field = (ParticleField)window.FindName("Field");
 
         try
         {
             window.FieldPulse(FieldMode.Starting);
-            Assert.Equal(FieldMode.Starting, field.Mode);
+            Assert.True(((System.Windows.Controls.Primitives.ToggleButton)window.FindName("PowerButton")).IsChecked == true);
 
             // null — вернуть режим по файлу состояния (здесь — «выключен»).
             window.FieldPulse(null);
-            Assert.NotEqual(FieldMode.Starting, field.Mode);
+            Assert.False(((System.Windows.Controls.Primitives.ToggleButton)window.FindName("PowerButton")).IsChecked == true);
         }
         finally
         {

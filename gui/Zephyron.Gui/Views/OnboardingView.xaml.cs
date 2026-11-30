@@ -1,684 +1,486 @@
+using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
-using System.Windows.Shapes;
 using Zephyron.Core;
 using Zephyron.Core.Rules;
 using Zephyron.Core.Themes;
+using Zephyron.Proxy;
 using Zephyron.Subscriptions;
 using Zephyron.Supervisor;
+using Zephyron.Zapret;
 
 namespace Zephyron.Gui.Views;
 
 /// <summary>
-/// Сценарий первого запуска: знакомство, оформление, режим работы, подписка.
+/// Первое знакомство (прототип #w-welcome): шаги 0–6, слева список из шести дел.
+/// Каждый шаг пишет в настройки то, что человек выбрал, настоящим кодом программы.
 /// </summary>
 /// <remarks>
-/// <para>
-/// До этой правки программа не вела нового человека вовсе — он попадал
-/// на «Главную» с кнопкой запуска и остальным «найдите сами». Разбор
-/// был в брифе для дизайнеров (удалён 12.10): человек не знает, что для VPN
-/// нужна своя подписка, что после смены маршрута нужен перезапуск и что
-/// проверка рецептов требует остановленных движков. Мастер закрывает ровно
-/// это — называет вслух то, что раньше узнавали методом тыка.
-/// </para>
-/// <para>
-/// 28.09 по просьбе владельца мастер вырос с трёх шагов до пяти: первым —
-/// живая схема того, что программа делает (точки бегут двумя дорогами:
-/// сквозь ТСПУ десинком и через туннель), вторым — выбор темы, последним —
-/// телеграм-канал. Схема рисуется кодом, а не картинкой: она берёт цвета
-/// темы и перекрашивается вместе с ней.
-/// </para>
-/// <para>
-/// 05.10 (владелец) — шестой шаг, четвёртым: режим работы с объяснением
-/// каждого. После подписки — «Туннелю» нужен выход, — до пробного запуска,
-/// который поднимает ровно выбранное.
-/// </para>
-/// <para>
-/// 07.10 (владелец: «шаги 5 и 6 в мастере стоит объединить») — снова пять:
-/// пробный запуск и результат стали одним шагом «Запуск и проверка».
-/// </para>
-/// <para>
-/// 21.10 (владелец: «3 вкладку есть ли впн перенеси на 4 вкладку, а 5 вкладку
-/// удали») — четыре: режим третьим, подписка последней, «Запуск и проверка»
-/// убрана вместе с карточкой телеграм-канала. Движки поднимаются на «Главной».
-/// Режим теперь выбирают до подписки, поэтому «Туннель» без неё доступен:
-/// до подписки стоит «Десинк», а подключили её — встаёт «Туннель»
-/// (<see cref="_wantsTunnel"/>).
-/// </para>
-/// <para>
-/// Шага «что у вас не работает» здесь нет — он был первым в исходном
-/// варианте и просил выбрать сервис из полусотни, ничего не решая.
-/// </para>
-/// <para>
-/// Показывается вместо «Главной» ровно один раз, пока в настройках не стоит
-/// <see cref="AppSettings.OnboardingDone"/>. Не окно, а обычный раздел:
-/// мастер должен позволять уйти в любой другой раздел в любой момент.
-/// Повторно его можно открыть из «Ещё».
-/// </para>
+/// Показывается один раз, пока в настройках не стоит <see cref="AppSettings.OnboardingDone"/>;
+/// повторно — из «Настроек». Закрытие (готово, пропуск, уход в другой раздел) отмечает его пройденным.
 /// </remarks>
 public partial class OnboardingView : UserControl
 {
-    private const int LastStep = 4;
+    private static readonly string[] Titles =
+    [
+        "Покажу тебе принцип работы",
+        "Проверю блокировки твоего оператора",
+        "Подберу пресет под тебя",
+        "Вставлю твою VPN подписку",
+        "Поставим тебе красивую тему",
+        "Покажу важные настройки",
+    ];
+
+    private static readonly string[] Sites = ["youtube.com", "discord.com", "instagram.com", "x.com", "chatgpt.com", "twitch.tv"];
 
     /// <summary>Мастер закрыт — завершением или пропуском.</summary>
     public event EventHandler? Completed;
 
-    private int _step = 1;
+    private int _step;
+    private bool _wantsTunnel;
+    private CancellationTokenSource? _work;
+    private UIElement[] _panels = [];
 
     public OnboardingView()
     {
         InitializeComponent();
 
-        Unloaded += (_, _) => StopHero();
-
-        for (int i = 0; i < LastStep; i++)
-        {
-            var segment = new Border { CornerRadius = new CornerRadius(2), Margin = new Thickness(0, 0, i < LastStep - 1 ? 6 : 0, 0) };
-            Progress.Children.Add(segment);
-        }
-
+        _panels = [Step0, Step1, Step2, Step3, Step4, Step5, Step6];
+        Unloaded += (_, _) => StopWork();
         Loaded += (_, _) => Show(_step);
     }
 
-    private StackPanel Panel(int step) => step switch
-    {
-        1 => Step1,
-        2 => Step2,
-        3 => StepMode,
-        _ => StepVpn,
-    };
-
-    /// <summary>Кнопки шага — внизу, вне прокрутки, чтобы не уходили под край.</summary>
-    private StackPanel Buttons(int step) => step switch
-    {
-        1 => Step1Buttons,
-        2 => Step2Buttons,
-        3 => StepModeButtons,
-        _ => StepVpnButtons,
-    };
-
     private void Show(int step)
     {
+        StopWork();
         _step = step;
 
-        for (int i = 1; i <= LastStep; i++)
+        for (int i = 0; i < _panels.Length; i++)
+            _panels[i].Visibility = i == step ? Visibility.Visible : Visibility.Collapsed;
+
+        HelloPanel.Visibility = step == 0 ? Visibility.Visible : Visibility.Collapsed;
+        StepPanel.Visibility = step == 0 ? Visibility.Collapsed : Visibility.Visible;
+
+        if (step > 0)
         {
-            Panel(i).Visibility = i == step ? Visibility.Visible : Visibility.Collapsed;
-            Buttons(i).Visibility = i == step ? Visibility.Visible : Visibility.Collapsed;
+            StepCount.Text = $"Шаг {step} из {Titles.Length}";
+            StepTitle.Text = Titles[step - 1];
         }
 
-        for (int i = 0; i < LastStep; i++)
+        StepList.Children.Clear();
+
+        for (int i = 0; i < Titles.Length; i++)
         {
-            ((Border)Progress.Children[i]).SetResourceReference(
-                Border.BackgroundProperty, i < step ? "Accent" : "Border");
+            int n = i + 1;
+            var row = new TextBlock { FontSize = 16, Margin = new Thickness(0, 0, 0, 8), TextWrapping = TextWrapping.Wrap };
+            row.Inlines.Add(new System.Windows.Documents.Run(n < step ? "✓  " : $"{n}.  "));
+            row.Inlines.Add(new System.Windows.Documents.Run(Titles[i]));
+            row.SetResourceReference(TextBlock.ForegroundProperty, n == step ? "Text" : n < step ? "Accent" : "Muted");
+            StepList.Children.Add(row);
         }
 
-        PageHead.SetSubtitle(Head, $"Шаг {step} из {LastStep}");
+        BackButton.Visibility = step == 0 ? Visibility.Collapsed : Visibility.Visible;
+        NextButton.Content = step == 0 ? "Приступим" : step == Titles.Length ? "Готово" : "Дальше";
+        ApplyWidths();
 
-        // Подпись меняется по шагу: на последнем «пропустить» пропускать
-        // уже нечего, и кнопка честно называется «Готово».
-        HeaderSkip.Content = step == LastStep ? "Готово" : "Пропустить мастер";
-
-        Arrive(Panel(step));
-
-        if (step == 1)
-            StartHero();
-        else
-            StopHero();
-
-        if (step == 2)
-            ShowThemes();
-
-        if (step == 3)
-            ShowModeStep();
-
-        if (step == 4)
-            ShowVpnStep();
+        switch (step)
+        {
+            case 1: ShowModes(); break;
+            case 2: _ = CheckSitesAsync(); break;
+            case 3: ShowPresets(); break;
+            case 4: VpnStatus.Text = string.Empty; break;
+            case 5: ShowThemes(); break;
+            case 6: ShowSettings(); break;
+        }
     }
 
-    /// <summary>
-    /// Пропускает текущий шаг, а не весь мастер.
-    /// </summary>
-    /// <remarks>
-    /// Раньше эта кнопка закрывала мастер целиком с любого шага — человек,
-    /// нажавший её случайно, терял следующие шаги. На последнем, подписке,
-    /// она «Готово» — то же, что «Нет подписки».
-    /// </remarks>
-    private void OnHeaderSkip(object sender, RoutedEventArgs e)
+    private bool _compact;
+
+    private void ApplyWidths() =>
+        NextButton.Width = _step == 0 ? (_compact ? 256 : 400) : (_compact ? 150 : 290);
+
+    /// <summary>Узкое окно: левая часть уже и плотнее, иначе правая сжимается до столбика из обрубков слов.</summary>
+    private bool _short;
+
+    /// <summary>Невысокое окно: карточка по высоте окна, поля и отступы теснее — «Дальше» остаётся на виду.</summary>
+    private void OnOuterSize(object sender, SizeChangedEventArgs e)
     {
-        if (_step == LastStep)
-            Finish();
-        else
-            Show(_step + 1);
-    }
+        bool shortWindow = e.NewSize.Height < 800;
+        Shell.Height = shortWindow ? Math.Max(620, e.NewSize.Height - 40) : 750;
 
-    private void OnBack(object sender, RoutedEventArgs e) => Show(Math.Max(1, _step - 1));
-
-    // --- Движение ------------------------------------------------------------
-
-    /// <summary>Анимировать ли: выключатель в «Оформлении» и сама Windows.</summary>
-    private static bool Moving => Motion.Enabled;
-
-    /// <summary>Шаг въезжает справа и проявляется.</summary>
-    private static void Arrive(FrameworkElement panel) => Motion.Arrive(panel, dx: 18, dy: 0, ms: 320);
-
-    // --- Шаг 1: знакомство ---------------------------------------------------
-
-    private void OnIntroNext(object sender, RoutedEventArgs e) => Show(2);
-
-    /// <summary>
-    /// Рисует схему и пускает по ней пакеты.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Четыре дороги — как четыре пути в программе (владелец 05.10, по своему
-    /// макету: «интереснее и понятнее, но не нарушай логику»; пин и порядок
-    /// «напрямую, десинк, VPN, пин» — его же поправка). Пакеты выходят
-    /// из компьютера одинаковыми, «Маршруты» раскладывают их по правилам —
-    /// у человека на машине, а не у провайдера, — и дальше каждый идёт
-    /// своим путём сквозь ТСПУ. Напрямую: сайт не заблокирован, трогать
-    /// нечего. Десинк: пакет разрезан надвое, и ТСПУ пропускает его
-    /// неузнанным. VPN — против бана по IP: пакет завёрнут в туннель
-    /// до сервера VPN, и ТСПУ видит адрес сервера, а не забаненный. Пин —
-    /// против закрытого по стране: hosts даёт имени адрес посредника, пакет
-    /// идёт к нему как есть (щит пропускает его мимо десинка), и сайт видит
-    /// адрес посредника — без подписки.
-    /// </para>
-    /// <para>
-    /// Из макета не взято «Анализ трафика» посередине: в пакеты смотрит ТСПУ,
-    /// а программа раскладывает их по правилам, — поэтому лупа стоит у ТСПУ.
-    /// И десинк там вёл к «обычному сайту напрямую», а он нужен как раз
-    /// заблокированному.
-    /// </para>
-    /// <para>
-    /// Вспышки у «Маршрутов», у ТСПУ и у сайта приходятся ровно на проход
-    /// пакета: период у них тот же, что у пакета, а начало сдвинуто на долю
-    /// пути до этой точки. Цвета — ресурсами темы, не числами: смена темы
-    /// на следующем шаге перекрасит схему, если вернуться.
-    /// </para>
-    /// </remarks>
-    private void StartHero()
-    {
-        StopHero();
-
-        // Холст 700 точек: подписи на нём рассчитаны на этот размер — холст
-        // в 880 ужимался вместе с ними до 8 точек. Мастер с 07.10 во всю ширину
-        // окна, а схема — в Viewbox до 300 по высоте: на широком окне она
-        // стоит посередине своей карточки, а не растягивается.
-        const double pcX = 44, sortX = 150, wallX = 382, relayX = 466, siteX = 536, mid = 160;
-        double[] lane = [64, 128, 192, 256];
-
-        // Порядок дорог и чему какая служит — владелец 05.10: напрямую, десинк,
-        // VPN, пин; VPN — против бана по IP, пин — против закрытого по стране.
-        // У сайта в конце дороги — род блокировки и примеры.
-        HeroLane[] lanes =
-        [
-            new(HeroWay.Direct, "Muted", "Напрямую", "Zephyron его не трогает",
-                Glyph(0xE825), "Большинство сайтов", "банки, игры, российские сайты"),
-            new(HeroWay.Desync, "Accent", "Десинк", "пакеты разрезаны, ТСПУ не узнаёт сайт",
-                Glyph(0xE774), "Заблокированные", "YouTube, Discord"),
-            new(HeroWay.Tunnel, "Text", "VPN", "внутри шифрованного туннеля",
-                Glyph(0xE774), "Закрыто по IP", "Telegram, Instagram"),
-            new(HeroWay.Pin, "Warn", "Пин", "hosts ведёт к посреднику",
-                Glyph(0xE774), "Закрыто по стране", "ChatGPT, Claude"),
-        ];
-
-        // Ствол: от компьютера до «Маршрутов» пакеты идут вперемешку.
-        Stroke(new Point(pcX + 32, mid), new Point(sortX - 17, mid), "Border", 2, dashed: true);
-
-        for (int i = 0; i < lanes.Length; i++)
-        {
-            var y = lane[i];
-            var way = lanes[i];
-
-            switch (way.Way)
-            {
-                case HeroWay.Tunnel:
-                {
-                    // Туннель — трубой до сервера VPN: ТСПУ видит трубу, но не то, что в ней.
-                    double from = sortX + 17, to = relayX - 18;
-
-                    var fill = new Rectangle { Width = to - from, Height = 16, RadiusX = 8, RadiusY = 8, Opacity = 0.08 };
-                    fill.SetResourceReference(Shape.FillProperty, way.Color);
-                    Place(fill, from, y - 8, z: 0);
-
-                    var shell = new Rectangle { Width = to - from, Height = 16, RadiusX = 8, RadiusY = 8, StrokeThickness = 1.2, Opacity = 0.45 };
-                    shell.SetResourceReference(Shape.StrokeProperty, way.Color);
-                    Place(shell, from, y - 8, z: 0);
-
-                    Stroke(new Point(relayX + 18, y), new Point(siteX - 25, y), way.Color, 1.5, opacity: 0.45);
-                    Box(new Point(relayX, y), 36, 36, way.Color, Glyph(0xE72E), 14, round: true);
-                    Label("VPN-сервер", relayX, y + 22, "Muted", size: 11);
-                    break;
-                }
-
-                case HeroWay.Pin:
-                    // Пин: имя в hosts указывает на посредника, и пакет идёт к нему
-                    // как есть — щит пропускает его мимо десинка, а посредник
-                    // открывает сайт со своего адреса.
-                    Stroke(new Point(sortX + 17, y), new Point(relayX - 18, y), way.Color, 8, opacity: 0.08);
-                    Stroke(new Point(sortX + 17, y), new Point(relayX - 18, y), way.Color, 2, opacity: 0.6);
-                    Stroke(new Point(relayX + 18, y), new Point(siteX - 25, y), way.Color, 1.5, opacity: 0.45);
-                    Box(new Point(relayX, y), 36, 36, way.Color, Glyph(0xE968), 14, round: true);
-                    Label("посредник", relayX, y + 22, "Muted", size: 11);
-                    break;
-
-                default:
-                    // Мягкое свечение — толстой полупрозрачной линией, а не эффектом:
-                    // эффект на дороге, по которой бегут пакеты, перерисовывался бы
-                    // с каждым кадром.
-                    Stroke(new Point(sortX + 17, y), new Point(siteX - 25, y), way.Color, 8, opacity: 0.08);
-                    Stroke(new Point(sortX + 17, y), new Point(siteX - 25, y), way.Color, 2, opacity: 0.6, dashed: way.Way == HeroWay.Direct);
-                    break;
-            }
-
-            Chip(way.Name, (sortX + 17 + wallX) / 2, y - 32, way.Color, glyph: way.Way == HeroWay.Pin ? Glyph(0xE718) : null);
-            Label(way.Hint, (sortX + 17 + wallX) / 2, y + 11, "Muted", size: 11);
-
-            Box(new Point(siteX, y), 46, 46, way.Color, way.Glyph, 20);
-            Label(way.Site, siteX + 31, y - 18, "Text", bold: true, left: true);
-            Label(way.SiteHint, siteX + 31, y + 1, "Muted", size: 11, left: true);
-        }
-
-        Box(new Point(pcX, mid), 64, 56, "Border", Glyph(0xE7F8), 24, glyphColor: "Text");
-        Label("Ваш компьютер", pcX, mid + 33, "Text", bold: true);
-
-        // «Маршруты» — раскладка по правилам; гнёзда окрашены цветом своей дороги.
-        var sorter = new Border { Width = 34, Height = 244, CornerRadius = new CornerRadius(17), BorderThickness = new Thickness(1.5) };
-        sorter.SetResourceReference(Border.BackgroundProperty, "Surface");
-        sorter.SetResourceReference(Border.BorderBrushProperty, "Border");
-        Place(Opaque(sorter), sortX - 17, 38);
-        Chip("Маршруты", sortX, 8, "Muted");
-
-        for (int i = 0; i < lanes.Length; i++)
-            Place(Slot(lanes[i].Color, 0.35), sortX - 10, lane[i] - 10, z: 3);
-
-        var wall = new Rectangle { Width = 10, Height = 244, RadiusX = 4, RadiusY = 4 };
-        wall.SetResourceReference(Shape.FillProperty, "Danger");
-        Place(wall, wallX - 5, 38);
-        Chip("ТСПУ", wallX, 8, "Danger", glyph: Glyph(0xE721));
-
-        if (!Moving)
-        {
-            // Без движения — по пакету на дороге, уже за «Маршрутами».
-            Still(Packet("Text"), (pcX + sortX) / 2 + 10, mid);
-
-            for (int i = 0; i < lanes.Length; i++)
-            {
-                if (lanes[i].Way == HeroWay.Desync)
-                {
-                    Still(Half(lanes[i].Color), wallX - 46, lane[i]);
-                    Still(Half(lanes[i].Color), wallX - 36, lane[i]);
-                }
-                else
-                {
-                    Still(lanes[i].Way == HeroWay.Tunnel ? Wrapped(lanes[i].Color) : Packet(lanes[i].Color), wallX - 40, lane[i]);
-                }
-            }
-
-            foreach (UIElement card in Features.Children)
-                card.Opacity = 1;
-
+        if (shortWindow == _short)
             return;
-        }
 
-        for (int i = 0; i < lanes.Length; i++)
+        _short = shortWindow;
+        Shell.Margin = shortWindow ? new Thickness(40, 16, 40, 24) : new Thickness(40, 24, 40, 74);
+        AskLabel.Margin = shortWindow ? new Thickness(0, 22, 0, 12) : new Thickness(0, 40, 0, 18);
+        Actions.Margin = new Thickness(0, shortWindow ? 22 : 56, 0, 0);
+    }
+
+    private void OnShellSize(object sender, SizeChangedEventArgs e)
+    {
+        bool compact = e.NewSize.Width < 1250;
+
+        if (compact == _compact)
+            return;
+
+        _compact = compact;
+        LeftColumn.Width = new GridLength(compact ? 320 : 500);
+        LeftPane.Padding = new Thickness(compact ? 32 : 50);
+        RightPane.Padding = compact ? new Thickness(28, 68, 28, 32) : new Thickness(50, 68, 50, 32);
+        ApplyWidths();
+    }
+
+    private void StopWork()
+    {
+        _work?.Cancel();
+        _work = null;
+    }
+
+    private void OnBack(object sender, RoutedEventArgs e) => Show(Math.Max(0, _step - 1));
+
+    /// <summary>«Пропустить настройку» — закрывает мастер целиком, выбранное уже записано.</summary>
+    private void OnSkip(object sender, RoutedEventArgs e) => Finish(applySettings: false);
+
+    private async void OnNext(object sender, RoutedEventArgs e)
+    {
+        switch (_step)
         {
-            Point[] route = [new(pcX + 32, mid), new(sortX, mid), new(sortX, lane[i]), new(siteX - 25, lane[i])];
-            var trip = TimeSpan.FromSeconds(Length(route) / HeroSpeed);
-            var color = lanes[i].Color;
+            case 1:
+                SaveMode();
+                break;
 
-            // Доли пути: вошёл в «Маршруты», вышел из них, дошёл до ТСПУ, до сервера VPN или посредника.
-            double inside = FractionAtX(route, sortX);
-            double sorted = FractionAtX(route, sortX + 17);
-            double tspu = FractionAtX(route, wallX);
-            double relay = FractionAtX(route, relayX);
-
-            for (int k = 0; k < 2; k++)
-            {
-                var start = TimeSpan.FromSeconds(0.5 * i + k * trip.TotalSeconds / 2);
-
-                // До «Маршрутов» все пакеты одинаковы — раскладка ещё не случилась.
-                // Подмена вида — внутри «Маршрутов» и узлов, за их телом, и её не видно.
-                switch (lanes[i].Way)
+            case 4:
+                // Ссылку вставили, но не добавили — «Дальше» добавляет её; не вышло — остаёмся.
+                if (SubLink.Password.Trim().Length > 0)
                 {
-                    case HeroWay.Desync:
-                        Runner(route, trip, start, Packet("Text"), (0, inside));
-                        Runner(route, trip, start, Half(color), (inside, 1));
-                        Runner(route, trip, start + TimeSpan.FromMilliseconds(70), Half(color), (inside, 1));
-                        break;
+                    NextButton.IsEnabled = false;
+                    bool ok = await AddSubscriptionAsync();
+                    NextButton.IsEnabled = true;
 
-                    case HeroWay.Tunnel:
-                        Runner(route, trip, start, Packet("Text"), (0, inside), (relay, 1));
-                        Runner(route, trip, start, Wrapped(color), (inside, relay));
-                        break;
-
-                    case HeroWay.Pin:
-                        Runner(route, trip, start, Packet("Text"), (0, inside), (relay, 1));
-                        Runner(route, trip, start, Packet(color), (inside, relay));
-                        break;
-
-                    default:
-                        Runner(route, trip, start, Packet("Text"), (0, inside));
-                        Runner(route, trip, start, Packet(color), (inside, 1));
-                        break;
+                    if (!ok)
+                        return;
                 }
 
-                var slot = Slot(color, 0);
-                Place(slot, sortX - 10, lane[i] - 10, z: 3);
-                Flash(slot, trip, start + trip * sorted, 1);
+                break;
 
-                var pass = new Ellipse { Width = 30, Height = 30, Opacity = 0 };
-                pass.SetResourceReference(Shape.FillProperty, color);
-                Place(pass, wallX - 15, lane[i] - 15, z: 3);
-                Flash(pass, trip, start + trip * tspu, 0.55);
+            case 6:
+                Finish(applySettings: true);
+                return;
+        }
 
-                var glow = new Border { Width = 60, Height = 60, CornerRadius = new CornerRadius(17), Opacity = 0 };
-                glow.SetResourceReference(Border.BackgroundProperty, color);
-                Place(glow, siteX - 30, lane[i] - 30, z: 1);
-                Flash(glow, trip, start + trip * 0.96, 0.35);
+        Show(_step + 1);
+    }
+
+    // --- Шаг 0: проверка адреса ---------------------------------------------
+
+    private void OnCheckKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+            OnCheckAddress(sender, e);
+    }
+
+    private async void OnCheckAddress(object sender, RoutedEventArgs e)
+    {
+        var host = CheckHost.Text.Trim().Trim('/').ToLowerInvariant();
+
+        if (host.Length == 0)
+            return;
+
+        CheckButton.IsEnabled = false;
+        CheckCard.Visibility = Visibility.Visible;
+        CheckRows.Children.Clear();
+        CheckRows.Children.Add(Line(host, "проверяю…", "Muted"));
+
+        try
+        {
+            var report = await BlockCheck.CheckAsync(host, null, CancellationToken.None);
+
+            CheckRows.Children.Clear();
+            CheckRows.Children.Add(Line(host, report.Describe(), report.Kind == BlockKind.None ? "Accent" : "Danger"));
+        }
+        catch (Exception ex)
+        {
+            CheckRows.Children.Clear();
+            CheckRows.Children.Add(Line(host, "не проверилось: " + ex.GetBaseException().Message, "Danger"));
+        }
+        finally
+        {
+            CheckButton.IsEnabled = true;
+        }
+    }
+
+    private static Grid Line(string name, string verdict, string brush)
+    {
+        var row = new Grid { Margin = new Thickness(0, 0, 0, 8) };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        row.Children.Add(new TextBlock { Text = name });
+
+        var result = new TextBlock { Text = verdict, TextWrapping = TextWrapping.Wrap };
+        result.SetResourceReference(TextBlock.ForegroundProperty, brush);
+        Grid.SetColumn(result, 1);
+        row.Children.Add(result);
+
+        return row;
+    }
+
+    // --- Шаг 1: режим --------------------------------------------------------
+
+    private void ShowModes()
+    {
+        var settings = AppSettings.Load(AppSettings.DefaultPath);
+        var current = _wantsTunnel ? WorkMode.Tunnel
+            : WorkModes.Of(settings.Engines) is { } mode && WorkModes.CanChoose(settings, mode) ? mode
+            : WorkMode.Route;
+
+        PickDesync.IsChecked = current == WorkMode.Desync;
+        PickRoute.IsChecked = current == WorkMode.Route;
+        PickTunnel.IsChecked = current == WorkMode.Tunnel;
+        TunnelNote.Visibility = settings.HasTunnelExit ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>
+    /// «Туннель» без выхода записать нельзя (<see cref="WorkModes.CanChoose"/>): пишется «Десинк»,
+    /// а когда подписка подключена — «Туннель» (<see cref="ChooseWantedTunnel"/>).
+    /// </summary>
+    private void SaveMode()
+    {
+        try
+        {
+            var settings = AppSettings.Load(AppSettings.DefaultPath);
+            var picked = new[] { PickDesync, PickTunnel, PickRoute }.FirstOrDefault(p => p.IsChecked == true)?.Tag as string;
+
+            if (!Enum.TryParse<WorkMode>(picked, out var mode))
+                return;
+
+            _wantsTunnel = mode == WorkMode.Tunnel && !WorkModes.CanChoose(settings, WorkMode.Tunnel);
+
+            var next = WorkModes.Choose(settings, _wantsTunnel ? WorkMode.Desync : mode);
+
+            if (next != settings)
+                next.Save(AppSettings.DefaultPath);
+        }
+        catch (Exception ex)
+        {
+            // Мастер идёт дальше со старым режимом, но человек должен знать, что выбранное не записалось.
+            MessageBox.Show(Window.GetWindow(this),
+                "Режим не записался: " + ex.GetBaseException().Message + " — выберите его в меню режима.",
+                "Zephyron", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    // --- Шаг 2: что открывается ---------------------------------------------
+
+    private async Task CheckSitesAsync()
+    {
+        var cts = _work = new CancellationTokenSource();
+        int open = 0;
+
+        SiteRows.Children.Clear();
+        SiteSummary.Text = "Проверяю…";
+
+        var rows = Sites.Select(s => (Host: s, Verdict: new TextBlock { Text = "жду", TextWrapping = TextWrapping.Wrap })).ToList();
+
+        foreach (var (host, verdict) in rows)
+        {
+            verdict.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+
+            var line = new Grid { Margin = new Thickness(0, 0, 0, 8) };
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            line.Children.Add(new TextBlock { Text = host });
+            Grid.SetColumn(verdict, 1);
+            line.Children.Add(verdict);
+            SiteRows.Children.Add(line);
+        }
+
+        foreach (var (host, verdict) in rows)
+        {
+            try
+            {
+                var report = await BlockCheck.CheckAsync(host, null, cts.Token);
+                bool ok = report.Kind == BlockKind.None;
+
+                if (ok)
+                    open++;
+
+                verdict.Text = ok ? "открывается" : "закрыт — " + report.Describe();
+                verdict.SetResourceReference(TextBlock.ForegroundProperty, ok ? "Accent" : "Danger");
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch (Exception)
+            {
+                verdict.Text = "не проверилось";
             }
         }
 
-        // Карточки под схемой проявляются по очереди.
-        int n = 0;
+        SiteSummary.Text = $"{open} из {Sites.Length} открываются"
+            + (open < Sites.Length ? ". Остальным поможет VPN — включу сам, когда он будет." : ".");
+    }
 
-        foreach (UIElement card in Features.Children)
+    // --- Шаг 3: пресет -------------------------------------------------------
+
+    private void ShowPresets()
+    {
+        PresetList.Children.Clear();
+
+        try
         {
-            card.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(420))
+            var settings = AppSettings.Load(AppSettings.DefaultPath);
+            var current = settings.PresetName ?? AppSettings.DefaultPresetName;
+
+            var names = ZapretPaths.PresetFiles
+                .Select(f => Path.GetFileNameWithoutExtension(f))
+                .Where(n => n.StartsWith("Zephyron", StringComparison.OrdinalIgnoreCase) || n.StartsWith("Universal", StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(n => string.Equals(n, AppSettings.DefaultPresetName, StringComparison.OrdinalIgnoreCase))
+                .ThenBy(n => n, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            if (names.Count == 0)
+                PresetStatus.Text = "Пресеты не найдены — останется то, что стоит сейчас.";
+
+            foreach (var name in names)
             {
-                BeginTime = TimeSpan.FromMilliseconds(250 + 170 * n++),
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-            });
-        }
-    }
+                var head = new StackPanel { Orientation = Orientation.Horizontal };
+                head.Children.Add(new TextBlock { Text = name, FontWeight = FontWeights.SemiBold });
 
-    /// <summary>Знак шрифта значков по коду — в исходнике видно, какой именно.</summary>
-    private static string Glyph(int code) => ((char)code).ToString();
+                if (string.Equals(name, AppSettings.DefaultPresetName, StringComparison.OrdinalIgnoreCase))
+                {
+                    var pill = new ContentControl { Content = "советую", Margin = new Thickness(8, 0, 0, 0) };
+                    pill.SetResourceReference(StyleProperty, "PillAcc");
+                    head.Children.Add(pill);
+                }
 
-    /// <summary>Как дорога проходит ТСПУ.</summary>
-    private enum HeroWay { Direct, Desync, Tunnel, Pin }
+                var text = new StackPanel();
+                text.Children.Add(head);
 
-    /// <summary>Скорость пакета, точек в секунду: у всех дорог одна, длина у них разная.</summary>
-    private const double HeroSpeed = 160;
+                var note = new TextBlock { Text = PresetRow.Describe(name), TextWrapping = TextWrapping.Wrap };
+                note.SetResourceReference(StyleProperty, "Caption");
+                text.Children.Add(note);
 
-    /// <summary>Дорога схемы: цвет, подпись на ней и сайт в её конце.</summary>
-    private sealed record HeroLane(HeroWay Way, string Color, string Name, string Hint, string Glyph, string Site, string SiteHint);
-
-    /// <summary>
-    /// Запущенные анимации схемы — чтобы остановить их, уходя с шага.
-    /// </summary>
-    /// <remarks>
-    /// Убрать элементы из холста мало: часы анимаций идут и без него, и окно
-    /// перерисовывалось бы каждый кадр, пока мастер стоит на другом шаге
-    /// (тот же род ошибки, что с «Замером скорости» 30.09).
-    /// </remarks>
-    private readonly List<(IAnimatable Target, DependencyProperty Property)> _heroClocks = [];
-
-    private void Animate(IAnimatable target, DependencyProperty property, AnimationTimeline animation)
-    {
-        target.BeginAnimation(property, animation);
-        _heroClocks.Add((target, property));
-    }
-
-    private void StopHero()
-    {
-        foreach (var (target, property) in _heroClocks)
-            target.BeginAnimation(property, null);
-
-        _heroClocks.Clear();
-        Hero.Children.Clear();
-    }
-
-    private void Stroke(Point from, Point to, string color, double thickness, double opacity = 1, bool dashed = false)
-    {
-        var line = new System.Windows.Shapes.Line
-        {
-            X1 = from.X, Y1 = from.Y, X2 = to.X, Y2 = to.Y,
-            StrokeThickness = thickness, Opacity = opacity,
-            StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
-        };
-
-        if (dashed)
-            line.StrokeDashArray = [3, 3];
-
-        line.SetResourceReference(Shape.StrokeProperty, color);
-        Place(line, 0, 0, z: 0);
-    }
-
-    /// <summary>Узел схемы: плитка со значком, как плитки окна.</summary>
-    private void Box(Point at, double width, double height, string color, string glyph, double size, string? glyphColor = null, bool round = false)
-    {
-        var icon = new TextBlock
-        {
-            Text = glyph, FontSize = size,
-            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-        };
-        icon.SetResourceReference(TextBlock.FontFamilyProperty, "IconFont");
-        icon.SetResourceReference(TextBlock.ForegroundProperty, glyphColor ?? color);
-
-        var box = new Border
-        {
-            Width = width, Height = height, BorderThickness = new Thickness(1.5),
-            CornerRadius = new CornerRadius(round ? width / 2 : 13), Child = icon,
-        };
-        box.SetResourceReference(Border.BackgroundProperty, "Surface");
-        box.SetResourceReference(Border.BorderBrushProperty, color);
-
-        Place(Opaque(box), at.X - width / 2, at.Y - height / 2);
-    }
-
-    /// <summary>
-    /// Узел на непрозрачной подложке цвета фона окна.
-    /// </summary>
-    /// <remarks>
-    /// У тем с картинкой Surface полупрозрачен (у «Слойки 1» — на 60 %),
-    /// и пакет, меняющий вид внутри «Маршрутов» или узла, просвечивал
-    /// сквозь него (снимок 05.10) — подмена вида выходила на виду.
-    /// </remarks>
-    private static Border Opaque(Border node)
-    {
-        var under = new Border { CornerRadius = node.CornerRadius, Child = node };
-        under.SetResourceReference(Border.BackgroundProperty, "Backdrop");
-        return under;
-    }
-
-    private void Chip(string text, double centerX, double top, string color, string? glyph = null)
-    {
-        var row = new StackPanel { Orientation = Orientation.Horizontal };
-
-        if (glyph is not null)
-        {
-            var icon = new TextBlock { Text = glyph, FontSize = 11, Margin = new Thickness(0, 0, 5, 0), VerticalAlignment = VerticalAlignment.Center };
-            icon.SetResourceReference(TextBlock.FontFamilyProperty, "IconFont");
-            icon.SetResourceReference(TextBlock.ForegroundProperty, color);
-            row.Children.Add(icon);
-        }
-
-        var word = new TextBlock { Text = text, FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
-        word.SetResourceReference(TextBlock.FontFamilyProperty, "UiFont");
-        word.SetResourceReference(TextBlock.ForegroundProperty, color);
-        row.Children.Add(word);
-
-        var chip = new Border
-        {
-            CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1.5),
-            Padding = new Thickness(9, 2, 9, 3), Child = row,
-        };
-        chip.SetResourceReference(Border.BackgroundProperty, "Surface");
-        chip.SetResourceReference(Border.BorderBrushProperty, color);
-        chip.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-
-        Place(chip, centerX - chip.DesiredSize.Width / 2, top, z: 3);
-    }
-
-    private static Border Slot(string color, double opacity)
-    {
-        var slot = new Border { Width = 20, Height = 20, CornerRadius = new CornerRadius(6), Opacity = opacity };
-        slot.SetResourceReference(Border.BackgroundProperty, color);
-        return slot;
-    }
-
-    /// <summary>Пакет целиком.</summary>
-    private static FrameworkElement Packet(string color)
-    {
-        var packet = new Rectangle { Width = 12, Height = 12, RadiusX = 3, RadiusY = 3 };
-        packet.SetResourceReference(Shape.FillProperty, color);
-        return packet;
-    }
-
-    /// <summary>Половина разрезанного пакета — их идёт две, одна за другой.</summary>
-    private static FrameworkElement Half(string color)
-    {
-        var half = new Rectangle { Width = 6, Height = 12, RadiusX = 2, RadiusY = 2 };
-        half.SetResourceReference(Shape.FillProperty, color);
-        return half;
-    }
-
-    /// <summary>Пакет в туннеле: тот же пакет, завёрнутый в оболочку.</summary>
-    private static FrameworkElement Wrapped(string color)
-    {
-        var core = new Rectangle { Width = 6, Height = 6, RadiusX = 1.5, RadiusY = 1.5 };
-        core.SetResourceReference(Shape.FillProperty, color);
-
-        var shell = new Border
-        {
-            Width = 16, Height = 16, CornerRadius = new CornerRadius(5),
-            BorderThickness = new Thickness(2), Child = core,
-        };
-        shell.SetResourceReference(Border.BorderBrushProperty, color);
-        shell.SetResourceReference(Border.BackgroundProperty, "Surface");
-        return shell;
-    }
-
-    private void Still(FrameworkElement packet, double x, double y) =>
-        Place(packet, x - packet.Width / 2, y - packet.Height / 2, z: 1);
-
-    /// <summary>
-    /// Пакет на дороге; виден только на отрезках <paramref name="shown"/> (доли пути).
-    /// </summary>
-    /// <remarks>
-    /// Вид пакета меняется по дороге — одинаковый до «Маршрутов», разрезанный
-    /// или завёрнутый после, — и каждый вид бежит своим элементом тем же
-    /// путём и в такт, а виден лишь на своём отрезке.
-    /// </remarks>
-    private void Runner(Point[] route, TimeSpan trip, TimeSpan start, FrameworkElement packet, params (double From, double To)[] shown)
-    {
-        var road = new PathGeometry([new PathFigure(route[0], [new PolyLineSegment(route.Skip(1), true)], false)]);
-
-        var move = new TranslateTransform();
-        packet.RenderTransform = move;
-        packet.Opacity = 0;
-        Place(packet, -packet.Width / 2, -packet.Height / 2, z: 1);
-
-        Animate(move, TranslateTransform.XProperty, new DoubleAnimationUsingPath
-        {
-            PathGeometry = road, Source = PathAnimationSource.X, Duration = trip,
-            BeginTime = start, RepeatBehavior = RepeatBehavior.Forever,
-        });
-
-        Animate(move, TranslateTransform.YProperty, new DoubleAnimationUsingPath
-        {
-            PathGeometry = road, Source = PathAnimationSource.Y, Duration = trip,
-            BeginTime = start, RepeatBehavior = RepeatBehavior.Forever,
-        });
-
-        // Проявляется в начале пути и гаснет у сайта: иначе пакет
-        // висел бы в углу, пока не пришло его время.
-        var seen = new DoubleAnimationUsingKeyFrames { Duration = trip, BeginTime = start, RepeatBehavior = RepeatBehavior.Forever };
-        seen.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromPercent(0)));
-
-        foreach (var (from, to) in shown)
-        {
-            seen.KeyFrames.Add(from <= 0
-                ? new LinearDoubleKeyFrame(1, KeyTime.FromPercent(0.04))
-                : new DiscreteDoubleKeyFrame(1, KeyTime.FromPercent(from)));
-
-            if (to >= 1)
-            {
-                seen.KeyFrames.Add(new LinearDoubleKeyFrame(1, KeyTime.FromPercent(0.95)));
-                seen.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(1)));
-            }
-            else
-            {
-                seen.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromPercent(to)));
+                var item = new RadioButton
+                {
+                    GroupName = "OnboardingPreset",
+                    Content = text,
+                    Tag = name,
+                    IsChecked = string.Equals(name, current, StringComparison.OrdinalIgnoreCase),
+                };
+                item.SetResourceReference(StyleProperty, "Option");
+                item.Checked += OnPresetPicked;
+                PresetList.Children.Add(item);
             }
         }
-
-        Animate(packet, OpacityProperty, seen);
-    }
-
-    /// <summary>Вспышка раз в период, начиная с <paramref name="at"/>, — в такт пакету.</summary>
-    private void Flash(UIElement target, TimeSpan trip, TimeSpan at, double peak)
-    {
-        var flash = new DoubleAnimationUsingKeyFrames { Duration = trip, BeginTime = at, RepeatBehavior = RepeatBehavior.Forever };
-        flash.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
-        flash.KeyFrames.Add(new LinearDoubleKeyFrame(peak, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(90))));
-        flash.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(650))));
-
-        Animate(target, OpacityProperty, flash);
-    }
-
-    private static double Length(Point[] route)
-    {
-        double length = 0;
-
-        for (int i = 1; i < route.Length; i++)
-            length += (route[i] - route[i - 1]).Length;
-
-        return length;
-    }
-
-    /// <summary>Доля пути, на которой пакет впервые доходит до <paramref name="x"/>.</summary>
-    private static double FractionAtX(Point[] route, double x)
-    {
-        double total = Length(route), walked = 0;
-
-        for (int i = 1; i < route.Length; i++)
+        catch (Exception ex)
         {
-            Point a = route[i - 1], b = route[i];
-
-            if (a.X >= x)
-                return walked / total;
-
-            var segment = (b - a).Length;
-
-            if (b.X >= x)
-                return (walked + segment * (x - a.X) / (b.X - a.X)) / total;
-
-            walked += segment;
+            PresetStatus.Text = "Не удалось прочитать пресеты: " + ex.GetBaseException().Message;
         }
-
-        return 1;
     }
 
-    private void Label(string text, double x, double top, string color, double size = 12, bool bold = false, bool left = false)
+    private void OnPresetPicked(object sender, RoutedEventArgs e)
     {
-        var label = new TextBlock { Text = text, FontSize = size, FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal };
-        label.SetResourceReference(TextBlock.ForegroundProperty, color);
-        label.SetResourceReference(TextBlock.FontFamilyProperty, "UiFont");
-        label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        Place(label, left ? x : x - label.DesiredSize.Width / 2, top, z: 3);
+        if (sender is not RadioButton { Tag: string name })
+            return;
+
+        try
+        {
+            (AppSettings.Load(AppSettings.DefaultPath) with { PresetName = name }).Save(AppSettings.DefaultPath);
+            PresetStatus.Text = string.Empty;
+        }
+        catch (Exception ex)
+        {
+            PresetStatus.Text = "Пресет не записался: " + ex.GetBaseException().Message;
+        }
     }
+
+    // --- Шаг 4: подписка -----------------------------------------------------
 
     /// <summary>
-    /// На холст; <paramref name="z"/> — слой: дороги, пакеты, узлы, подписи и вспышки.
+    /// Проверяет ссылку и подключает подписку — тот же путь, что в разделе VPN.
+    /// Ссылка равносильна паролю: поле — <see cref="PasswordBox"/>, значение нигде не печатается
+    /// и после использования очищается.
     /// </summary>
-    /// <remarks>
-    /// Пакеты ниже узлов намеренно: смена вида пакета случается внутри
-    /// «Маршрутов» и сервера VPN, и тело узла её прячет.
-    /// </remarks>
-    private void Place(UIElement element, double left, double top, int z = 2)
+    private async Task<bool> AddSubscriptionAsync()
     {
-        Canvas.SetLeft(element, left);
-        Canvas.SetTop(element, top);
-        Canvas.SetZIndex(element, z);
-        Hero.Children.Add(element);
+        var raw = SubLink.Password.Trim();
+
+        if (!Uri.TryCreate(raw, UriKind.Absolute, out var parsed))
+        {
+            VpnStatus.Text = "Здесь нет похожего на адрес.";
+            return false;
+        }
+
+        parsed = SubscriptionClient.Unwrap(parsed);
+
+        if (parsed.Scheme != Uri.UriSchemeHttp && parsed.Scheme != Uri.UriSchemeHttps)
+        {
+            VpnStatus.Text = "Это не похоже на ссылку подписки: нужна ссылка вида https://… или «Открыть в Happ / Clash» (happ://add/…, clash://…).";
+            return false;
+        }
+
+        VpnStatus.Text = "Получаю список серверов…";
+
+        try
+        {
+            using var client = new SubscriptionClient();
+            var info = await client.FetchAsync(parsed, CancellationToken.None);
+
+            var book = SubscriptionBook.Load();
+
+            // Та же ссылка уже в списке (мастер заново после сброса) — берём её, а не заводим вторую.
+            var entry = book.Entries.FirstOrDefault(e => SubscriptionBook.Same(e.Url, parsed.ToString()));
+
+            if (entry is null)
+            {
+                entry = new SubscriptionEntry { Name = book.FreeName(), Url = parsed.ToString() };
+                book.Entries.Add(entry);
+                book.Save();
+            }
+
+            SubscriptionBook.MakeActive(entry);
+            SubLink.Clear();
+
+            VpnStatus.Text = $"Подписка подключена, серверов: {info.Servers.Count(s => s.IsUsableOutbound)}.";
+
+            if (_wantsTunnel)
+                ChooseWantedTunnel();
+
+            return true;
+        }
+        catch (Exception ex)
+        {
+            VpnStatus.Text = "Загрузить не вышло: " + ex.GetBaseException().Message;
+            return false;
+        }
     }
 
-    // --- Шаг 2: оформление ---------------------------------------------------
+    /// <summary>Выход появился — ставит «Туннель», выбранный шагом раньше.</summary>
+    private void ChooseWantedTunnel()
+    {
+        try
+        {
+            var settings = AppSettings.Load(AppSettings.DefaultPath);
+
+            if (WorkModes.CanChoose(settings, WorkMode.Tunnel))
+            {
+                WorkModes.Choose(settings, WorkMode.Tunnel).Save(AppSettings.DefaultPath);
+                _wantsTunnel = false;
+            }
+        }
+        catch (Exception)
+        {
+            // Не записалось — остаётся «Десинк»; режим меняется в меню режима.
+        }
+    }
+
+    // --- Шаг 5: тема ---------------------------------------------------------
 
     private void ShowThemes()
     {
@@ -724,368 +526,51 @@ public partial class OnboardingView : UserControl
         }
     }
 
-    private void OnThemeNext(object sender, RoutedEventArgs e) => Show(3);
+    // --- Шаг 6: интерфейс и важные настройки --------------------------------
 
-    // --- Шаг 3: режим работы -------------------------------------------------
-
-    /// <summary>
-    /// «Туннель» выбран без выхода — подписку спросит следующий шаг.
-    /// </summary>
-    /// <remarks>
-    /// Записать его сразу нельзя (<see cref="WorkModes.CanChoose"/>): у движков
-    /// не было бы ни одного движка. До подписки пишется «Десинк» — ушёл
-    /// человек из мастера, не подключив её, у него работает хотя бы он, — а
-    /// загрузилась подписка — «Туннель» (<see cref="ChooseWantedTunnel"/>).
-    /// </remarks>
-    private bool _wantsTunnel;
-
-    /// <summary>
-    /// Три режима с объяснением; выбран тот, что стоит сейчас.
-    /// </summary>
-    /// <remarks>
-    /// «Туннель» доступен и без подписки и WARP: подписка — следующий шаг.
-    /// Выхода нет — под карточкой сказано, что без подписки останется «Десинк».
-    /// </remarks>
-    private void ShowModeStep()
+    private void ShowSettings()
     {
         var settings = AppSettings.Load(AppSettings.DefaultPath);
 
-        PickDesyncName.Text = WorkModes.Name(WorkMode.Desync);
-        PickTunnelName.Text = WorkModes.Name(WorkMode.Tunnel);
-        PickRouteName.Text = WorkModes.Name(WorkMode.Route);
+        PickSimple.IsChecked = !settings.AdvancedUi;
+        PickAdvanced.IsChecked = settings.AdvancedUi;
 
-        PickTunnelNote.Visibility = settings.HasTunnelExit ? Visibility.Collapsed : Visibility.Visible;
+        // Прокси нет в поставке (сборка без tg-ws-proxy.exe) — включать нечего.
+        TelegramSwitch.IsChecked = settings.TelegramProxy;
+        TelegramSwitch.IsEnabled = settings.TelegramProxy || File.Exists(TgWsProxy.Executable());
 
-        var current = _wantsTunnel ? WorkMode.Tunnel
-            : WorkModes.Of(settings.Engines) is { } mode && WorkModes.CanChoose(settings, mode) ? mode
-            : WorkMode.Desync;
-
-        // Путь DNS — какой стоит сейчас; выбор списка не пишется до «Дальше».
-        DnsPick.SelectedIndex = settings.DnsVia switch
-        {
-            DnsRoute.Direct => 1,
-            DnsRoute.Tunnel => 2,
-            _ => 0,
-        };
-
-        PickDesync.IsChecked = current == WorkMode.Desync;
-        PickTunnel.IsChecked = current == WorkMode.Tunnel;
-        PickRoute.IsChecked = current == WorkMode.Route;
-
-        // Прокси нет в поставке (сборка без tools\…\tg-ws-proxy.exe) — включать
-        // нечего; уже включённый можно выключить.
-        TgPick.IsChecked = settings.TelegramProxy;
-        TgPick.IsEnabled = settings.TelegramProxy || System.IO.File.Exists(TgWsProxy.Executable());
-
-        if (!TgPick.IsEnabled)
-            TgPick.ToolTip = "В этой сборке нет прокси для Telegram.";
-
-        ShowTgState();
-        ShowDnsHint();
+        if (!TelegramSwitch.IsEnabled)
+            TelegramSwitch.ToolTip = "В этой сборке нет прокси для Telegram.";
     }
 
-    /// <summary>Подпись на подложке выключателя прокси — что сейчас выбрано.</summary>
-    private void ShowTgState() =>
-        TgPickState.Text = !TgPick.IsEnabled ? "в этой сборке отсутствует"
-            : TgPick.IsChecked == true ? "включено"
-            : "не включено";
-
-    // Поднимается и при разборе разметки, когда подписи ещё нет.
-    private void OnTgPicked(object sender, RoutedEventArgs e)
+    private void OnUiPicked(object sender, RoutedEventArgs e)
     {
-        if (IsInitialized && TgPickState is not null)
-            ShowTgState();
+        if (IsLoaded && _step == 6)
+            App.SetAdvanced(PickAdvanced.IsChecked == true);
     }
 
-    private WorkMode? PickedMode() =>
-        Enum.TryParse<WorkMode>(new[] { PickDesync, PickTunnel, PickRoute }
-            .FirstOrDefault(p => p.IsChecked == true)?.Tag as string, out var mode)
-            ? mode
-            : null;
-
-    private DnsRoute? PickedDns() =>
-        DnsPick.SelectedItem is ComboBoxItem { Tag: string tag } && Enum.TryParse<DnsRoute>(tag, out var route)
-            ? route
-            : null;
+    // --- Завершение ----------------------------------------------------------
 
     /// <summary>
-    /// Цена выбранного пути DNS — при выбранном режиме: без туннеля «через
-    /// туннель» значит «через движок», и пояснение другое.
+    /// Отмечает мастер пройденным и уступает место «Обзору». «Пропустить» — тоже решение человека,
+    /// показывать мастер второй раз значило бы не уважать его; тогда настройки шага 6 не трогаются,
+    /// а автозапуск и автообновление включаются, как у любого нового человека (владелец 14.11).
     /// </summary>
-    private void ShowDnsHint()
+    private void Finish(bool applySettings)
     {
-        try
-        {
-            var settings = AppSettings.Load(AppSettings.DefaultPath);
-
-            if (PickedMode() is { } mode && WorkModes.CanChoose(settings, mode))
-                settings = WorkModes.Choose(settings, mode);
-
-            if (PickedDns() is { } route)
-                settings = settings with { DnsVia = route };
-
-            DnsInfo.Content = DnsRoutes.Explain(settings);
-        }
-        catch (Exception)
-        {
-            // Настройки не прочитались — пояснения нет, выбор остаётся.
-            DnsInfo.Content = null;
-        }
-
-        // Нужен ли прокси Telegram — тоже по выбранному режиму и маршруту Telegram.
-        try
-        {
-            var picked = AppSettings.Load(AppSettings.DefaultPath);
-
-            if (PickedMode() is { } chosen)
-                picked = WorkModes.Choose(picked, chosen);
-
-            TgInfo.Content = TgWsProxy.Explain(picked, RouteWhy.ModeOf("telegram.org", picked));
-        }
-        catch (Exception)
-        {
-            TgInfo.Content = null;
-        }
-    }
-
-    // Список и карточки поднимают события, пока ShowModeStep их заполняет, —
-    // и при разборе разметки, когда соседних элементов ещё нет.
-    private void OnModePicked(object sender, RoutedEventArgs e)
-    {
-        if (IsInitialized && DnsInfo is not null)
-            ShowDnsHint();
-    }
-
-    /// <summary>Показывает или прячет путь DNS: значение по умолчанию пишется и свёрнутым.</summary>
-    private void OnDnsMore(object sender, RoutedEventArgs e)
-    {
-        var show = DnsPick.Visibility != Visibility.Visible;
-        var visibility = show ? Visibility.Visible : Visibility.Collapsed;
-
-        DnsLabel.Visibility = visibility;
-        DnsPick.Visibility = visibility;
-        DnsInfo.Visibility = visibility;
-
-        var name = show ? "Скрыть путь DNS" : "Дополнительно: путь DNS";
-        DnsMore.Content = name;
-        System.Windows.Automation.AutomationProperties.SetName(DnsMore, name);
-    }
-
-    private void OnDnsPicked(object sender, SelectionChangedEventArgs e)
-    {
-        if (IsInitialized && DnsInfo is not null)
-            ShowDnsHint();
-    }
-
-    private void OnModeNext(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            var settings = AppSettings.Load(AppSettings.DefaultPath);
-            var next = settings;
-
-            var mode = PickedMode();
-            _wantsTunnel = mode == WorkMode.Tunnel && !WorkModes.CanChoose(next, WorkMode.Tunnel);
-
-            if (_wantsTunnel)
-                next = WorkModes.Choose(next, WorkMode.Desync);
-            else if (mode is { } picked)
-                next = WorkModes.Choose(next, picked);
-
-            if (PickedDns() is { } route)
-                next = next with { DnsVia = route };
-
-            if (TgPick.IsChecked is bool telegram && telegram != next.TelegramProxy)
-                next = TgWsProxy.Switch(next, telegram);
-
-            if (next != settings)
-                next.Save(AppSettings.DefaultPath);
-        }
-        catch (Exception ex)
-        {
-            // Мастер идёт дальше со старым режимом, DNS и прокси, но человек
-            // должен знать, что выбранное не записалось.
-            MessageBox.Show(Window.GetWindow(this),
-                "Режим не записался: " + ex.GetBaseException().Message + " — выберите его на «Главной».",
-                "Zephyron", MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
-
-        Show(4);
-    }
-
-    // --- Шаг 4: подписка на VPN ----------------------------------------------
-
-    /// <summary>
-    /// Что подписка значит для режима, выбранного шагом раньше, — и кнопки
-    /// в исходном виде: вернулись сюда снова — можно загрузить ещё одну.
-    /// </summary>
-    private void ShowVpnStep()
-    {
-        var settings = AppSettings.Load(AppSettings.DefaultPath);
-        var mode = _wantsTunnel ? WorkMode.Tunnel : WorkModes.Of(settings.Engines) ?? WorkMode.Desync;
-
-        VpnForMode.Text = mode switch
-        {
-            WorkMode.Tunnel when !settings.HasTunnelExit =>
-                $"Режиму «{WorkModes.Name(WorkMode.Tunnel)}» нужна подписка, ключ или WARP (WARP работает без подписки — включите его на вкладке «VPN»). Пока выхода нет, останется «{WorkModes.Name(WorkMode.Desync)}».",
-
-            WorkMode.Route when !settings.HasTunnelExit =>
-                $"«{WorkModes.Name(WorkMode.Route)}» без подписки работает как «{WorkModes.Name(WorkMode.Desync)}»: вести в туннель нечего.",
-
-            WorkMode.Desync =>
-                $"Режиму «{WorkModes.Name(WorkMode.Desync)}» подписка не нужна. Подключённая пригодится, если режим потом сменить на «Главной».",
-
-            _ => string.Empty,
-        };
-
-        VpnForMode.Visibility = VpnForMode.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-        VpnStatus.Text = string.Empty;
-
-        ShowVpnButtons(subscribed: false);
-    }
-
-    /// <summary>
-    /// Подписка загрузилась — остаётся «Готово»: число серверов видно
-    /// до ухода на «Главную».
-    /// </summary>
-    private void ShowVpnButtons(bool subscribed)
-    {
-        NoSubscription.Visibility = subscribed ? Visibility.Collapsed : Visibility.Visible;
-        VpnLoad.Visibility = subscribed ? Visibility.Collapsed : Visibility.Visible;
-        VpnDone.Visibility = subscribed ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    /// <summary>Без подписки мастер заканчивается: режим уже выбран шагом раньше.</summary>
-    private void OnNoSubscription(object sender, RoutedEventArgs e) => Finish();
-
-    /// <summary>
-    /// Проверяет ссылку и подключает подписку — тот же путь, что в разделе VPN.
-    /// </summary>
-    /// <remarks>
-    /// Ссылка на подписку равносильна паролю: поле — <see cref="PasswordBox"/>,
-    /// значение нигде не печатается и не остаётся в журнале, а после
-    /// использования очищается.
-    /// </remarks>
-    private async void OnAddSubscription(object sender, RoutedEventArgs e)
-    {
-        var raw = SubLink.Password.Trim();
-
-        if (raw.Length == 0)
-        {
-            VpnStatus.Text = "Ссылку никто не вставил — нажмите «Нет подписки», если её нет.";
-            return;
-        }
-
-        if (!Uri.TryCreate(raw, UriKind.Absolute, out var parsed))
-        {
-            VpnStatus.Text = "Здесь нет похожего на адрес.";
-            return;
-        }
-
-        parsed = SubscriptionClient.Unwrap(parsed);
-
-        if (parsed.Scheme != Uri.UriSchemeHttp && parsed.Scheme != Uri.UriSchemeHttps)
-        {
-            VpnStatus.Text = "Это не похоже на ссылку подписки: нужна ссылка вида https://… или кнопка «Открыть в Happ / Clash» (happ://add/…, clash://…).";
-
-            return;
-        }
-
-        VpnLoad.IsEnabled = false;
-        VpnStatus.Text = "Получаю список серверов…";
-
-        try
-        {
-            using var client = new SubscriptionClient();
-            var info = await client.FetchAsync(parsed, CancellationToken.None);
-
-            var book = SubscriptionBook.Load();
-
-            // Та же ссылка уже в списке (мастер заново после сброса) — берём её, а не заводим вторую.
-            var entry = book.Entries.FirstOrDefault(e => SubscriptionBook.Same(e.Url, parsed.ToString()));
-
-            if (entry is null)
-            {
-                entry = new SubscriptionEntry { Name = book.FreeName(), Url = parsed.ToString() };
-                book.Entries.Add(entry);
-                book.Save();
-            }
-
-            SubscriptionBook.MakeActive(entry);
-
-            SubLink.Clear();
-
-            int usable = info.Servers.Count(s => s.IsUsableOutbound);
-            VpnStatus.Text = $"Подписка подключена, серверов: {usable}. Осталось нажать «Включить» на «Главной».";
-
-            if (_wantsTunnel)
-                ChooseWantedTunnel();
-
-            ShowVpnButtons(subscribed: true);
-        }
-        catch (Exception ex)
-        {
-            VpnStatus.Text = "Загрузить не вышло: " + ex.GetBaseException().Message;
-        }
-        finally
-        {
-            VpnLoad.IsEnabled = true;
-        }
-    }
-
-    /// <summary>Выход появился — ставит «Туннель», выбранный шагом раньше.</summary>
-    private void ChooseWantedTunnel()
-    {
-        try
-        {
-            var settings = AppSettings.Load(AppSettings.DefaultPath);
-
-            if (WorkModes.CanChoose(settings, WorkMode.Tunnel))
-            {
-                WorkModes.Choose(settings, WorkMode.Tunnel).Save(AppSettings.DefaultPath);
-                _wantsTunnel = false;
-                VpnStatus.Text += $" Режим — «{WorkModes.Name(WorkMode.Tunnel)}».";
-            }
-        }
-        catch (Exception)
-        {
-            // Не записалось — остаётся «Десинк»; режим меняется на «Главной».
-        }
-    }
-
-    // --- Завершение -----------------------------------------------------------
-
-    private void OnFinish(object sender, RoutedEventArgs e) => Finish();
-
-    /// <summary>
-    /// Отмечает мастер закрытым и уступает место «Главной».
-    /// </summary>
-    /// <remarks>
-    /// Ставится и при пропуске: «пропустить» тоже решение человека,
-    /// и показывать мастер второй раз значило бы не уважать его.
-    /// </remarks>
-    private void Finish()
-    {
-        MarkDone();
+        MarkDone(applySettings ? this : null);
         Completed?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>
-    /// Мастер покинут уходом в другой раздел — это тоже его закрытие.
-    /// </summary>
-    /// <remarks>
-    /// До 07.10 отметку ставили только «Готово» и «Пропустить», и ушедший
-    /// в другой раздел встречал мастер при каждом следующем запуске, хотя
-    /// с экрана он уходил «навсегда». Открыть его снова можно из «Ещё».
-    /// </remarks>
+    /// <summary>Мастер покинут уходом в другой раздел — это тоже его закрытие.</summary>
     public void Leave()
     {
-        if (MarkDone())
+        if (MarkDone(null))
             Journal.Write("окно", "мастер первого запуска закрыт уходом в другой раздел");
     }
 
     /// <summary>Ставит отметку «пройден»; <c>true</c> — её не было и она записана.</summary>
-    private static bool MarkDone()
+    private static bool MarkDone(OnboardingView? chosen)
     {
         try
         {
@@ -1094,14 +579,24 @@ public partial class OnboardingView : UserControl
             if (settings.OnboardingDone)
                 return false;
 
-            // Новый человек (владелец 14.11): автозапуск и автообновление — включены. Прежде о них
-            // не знали: после перезагрузки обход не поднимался, пока программу не откроют руками.
-            (settings with { OnboardingDone = true, AutoInstallUpdates = true }).Save(AppSettings.DefaultPath);
+            bool autostart = chosen?.AutostartSwitch.IsChecked ?? true;
+            bool updates = chosen?.UpdatesSwitch.IsChecked ?? true;
+            bool defender = chosen?.DefenderSwitch.IsChecked == true;
+
+            var next = settings with { OnboardingDone = true, AutoInstallUpdates = updates };
+
+            if (chosen?.TelegramSwitch.IsChecked is bool telegram && telegram != next.TelegramProxy)
+                next = TgWsProxy.Switch(next, telegram);
+
+            next.Save(AppSettings.DefaultPath);
 
             _ = Task.Run(() =>
             {
-                var (ok, output) = Autostart.TurnOn();
-                Journal.Write("окно", ok ? "автозапуск включён после мастера первого запуска" : "автозапуск не включился: " + output);
+                var (ok, output) = autostart ? Autostart.TurnOn() : Autostart.TurnOff();
+                Journal.Write("окно", ok ? "автозапуск настроен после мастера первого запуска" : "автозапуск не настроился: " + output);
+
+                if (defender)
+                    ExcludeFromDefender();
             });
 
             return true;
@@ -1110,6 +605,30 @@ public partial class OnboardingView : UserControl
         {
             // Не записалось — мастер покажется снова при следующем запуске.
             return false;
+        }
+    }
+
+    /// <summary>Папка программы в исключения Защитника — та же команда, что в «Настройках».</summary>
+    private static void ExcludeFromDefender()
+    {
+        try
+        {
+            var path = Path.GetFullPath(".").Replace("'", "''");
+
+            using var process = Process.Start(new ProcessStartInfo
+            {
+                FileName = "powershell",
+                Arguments = $"-NoProfile -Command \"Add-MpPreference -ExclusionPath '{path}'\"",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            });
+
+            process?.WaitForExit(15_000);
+            Journal.Write("окно", "папка программы добавлена в исключения Защитника после мастера");
+        }
+        catch (Exception)
+        {
+            // Защитник выключен или заменён другим антивирусом — не повод ломать завершение мастера.
         }
     }
 }

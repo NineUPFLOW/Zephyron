@@ -29,13 +29,12 @@ public sealed class TrayMenuTests
                 Desync: ServiceHealth.Healthy,
                 Busy: false));
 
-            // Знак состояния (StateMark) — формой по Tag, цвет ему даёт тема.
-            var mark = (Control)menu.FindName("Mark");
+            // Кнопка питания — видом по Tag (On — ровное кольцо, Off — бегущий блик).
             var toggle = (Button)menu.FindName("Toggle");
 
-            Assert.Equal("Running", mark.Tag);
+            Assert.Equal("On", toggle.Tag);
             Assert.Equal("Выключить обход", System.Windows.Automation.AutomationProperties.GetName(toggle));
-            Assert.Equal("Обход включён", ((TextBlock)menu.FindName("State")).Text);
+            Assert.Equal("Обход работает", ((TextBlock)menu.FindName("State")).Text);
 
             menu.Render(new TrayStatus(
                 Running: true,
@@ -45,7 +44,7 @@ public sealed class TrayMenuTests
                 Busy: true,
                 Stopping: true));
 
-            Assert.Equal("Starting", mark.Tag);
+            Assert.Equal("Off", toggle.Tag);
             Assert.Equal("Выключаю…", ((TextBlock)menu.FindName("State")).Text);
             Assert.False(toggle.IsEnabled);
 
@@ -94,7 +93,7 @@ public sealed class TrayMenuTests
 
             Assert.Equal("Выключить обход", System.Windows.Automation.AutomationProperties.GetName(toggle));
             Assert.True(toggle.IsEnabled);
-            Assert.Equal("Запускаю…", ((TextBlock)menu.FindName("State")).Text);
+            Assert.Equal("Проверяю…", ((TextBlock)menu.FindName("State")).Text);
 
             menu.Render(status with { Busy = true });
             Assert.False(toggle.IsEnabled);
@@ -113,9 +112,9 @@ public sealed class TrayMenuTests
             var menu = new TrayMenu(() => { }, mode => chosen = mode, () => { }, _ => { });
             menu.Render(new TrayStatus(Running: false, AllHealthy: false, Tunnel: null, Desync: null, Busy: false));
 
-            Assert.Equal(WorkModes.RouteName, ((TextBlock)menu.FindName("ModeRouteName")).Text);
+            Assert.StartsWith(WorkModes.RouteName, (string)((Button)menu.FindName("ModeRoute")).Content);
 
-            ((RadioButton)menu.FindName("ModeRoute")).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            ((Button)menu.FindName("ModeRoute")).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             Assert.Equal(WorkMode.Route, chosen);
 
             menu.Close();

@@ -1,7 +1,7 @@
 namespace Zephyron.Core.Themes;
 
 /// <summary>
-/// Где лежит картинка темы на «Главной».
+/// Где лежит картинка темы на «Обзоре».
 /// </summary>
 /// <remarks>
 /// <para>

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -14,53 +13,33 @@ public enum UpdateChoice
     /// <summary>«Позже» или крестик: напомнить при следующем запуске.</summary>
     Later,
 
-    /// <summary>«Пропустить версию»: о ней больше не напоминать.</summary>
+    /// <summary>«Пропустить эту версию»: о ней больше не напоминать.</summary>
     Skip,
 
-    /// <summary>«Обновить».</summary>
+    /// <summary>«Обновить сейчас».</summary>
     Install,
 }
 
 /// <summary>
-/// «Доступно обновление» — по образцу окна Zapret GUI (владелец, 06.10).
+/// «Обновление Zephyron» (прототип #w-update): чейнджлог выбранной версии и лента версий.
 /// </summary>
 /// <remarks>
-/// <para>
-/// Само ничего не ставит: возвращает выбор, а установку ведёт карточка
-/// «Обновление» на «Главной» (<see cref="UpdatePanel"/>) — там прогресс
-/// закачки и ошибки, и путь установки остаётся один.
-/// </para>
-/// <para>
-/// «Что нового» — за каждую версию между установленной и новой. Список
-/// выпусков спрашивается у GitHub уже при открытом окне; пока он не пришёл
-/// или не пришёл вовсе, показаны примечания одной найденной версии.
-/// </para>
+/// Само ничего не ставит: возвращает выбор, а установку ведёт <see cref="UpdatePanel"/>.
+/// Список выпусков спрашивается у GitHub уже при открытом окне; пока он не пришёл —
+/// показана одна найденная версия. Открывается и при последней версии (кнопкой
+/// «Проверить»): тогда «Обновить» погашена, пропускать нечего, «Позже» — «Закрыть».
 /// </remarks>
 public partial class UpdateWindow : Window
 {
-    /// <summary>Канал проекта — тот же, что в README.</summary>
-    public const string Telegram = "https://t.me/zephyron0";
-
     private static readonly CultureInfo Russian = CultureInfo.GetCultureInfo("ru-RU");
 
     private readonly ReleaseInfo _latest;
     private readonly CancellationTokenSource _work = new();
-
-    /// <summary>
-    /// Выпуск новее установленного; <c>false</c> — окно открыто кнопкой
-    /// «Проверить» при последней версии.
-    /// </summary>
     private readonly bool _newer;
+    private IReadOnlyList<ReleaseInfo> _releases = [];
 
     public UpdateChoice Choice { get; private set; } = UpdateChoice.Later;
 
-    /// <remarks>
-    /// Открывается и при последней версии — кнопкой «Проверить» (владелец,
-    /// 06.10: «там такой же чейнджлог, только кнопка обновить некликабельная»).
-    /// Тогда в «Что нового» — примечания последнего выпуска, а «Обновить» погашена.
-    /// «Пропустить версию» тогда нет, а «Позже» — «Закрыть» (владелец, 06.10, по
-    /// снимку сборки 7): пропускать нечего, и напоминать не о чем.
-    /// </remarks>
     public UpdateWindow(ReleaseInfo latest)
     {
         InitializeComponent();
@@ -72,23 +51,13 @@ public partial class UpdateWindow : Window
 
         if (!_newer)
         {
-            Title = "Новых версий нет";
-            Heading.Text = "У вас последняя версия";
             InstallButton.IsEnabled = false;
             InstallButton.ToolTip = "Ставить нечего: версии новее на GitHub нет.";
             SkipButton.Visibility = Visibility.Collapsed;
-            LaterButton.Content = "Закрыть окно";
+            LaterButton.Content = "Закрыть";
         }
 
-        BadgeVersion.Text = "v" + latest.Version;
-        BadgeDate.Text = latest.Published is { } published
-            ? published.ToLocalTime().ToString("d MMMM yyyy", Russian)
-            : string.Empty;
-        BadgeDate.Visibility = BadgeDate.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-
-        ShowSubtitle(_newer ? 1 : 0);
         ShowReleases([latest]);
-        ShowDetails();
 
         Loaded += async (_, _) =>
         {
@@ -97,520 +66,124 @@ public partial class UpdateWindow : Window
             if (all.Count == 0 || !IsLoaded)
                 return;
 
-            if (_newer)
-                ShowSubtitle(UpdateCheck.Between(all, UpdateCheck.Current, latest.Version).Count);
-
-            // В ленте — все прошлые выпуски, листаются они (владелец 06.10:
-            // «чтобы кликами на версии можно было читать чейнджлоги, и мотать
-            // можно было как раз эти версии»). Новее найденной — нет: окно о ней.
+            // В ленте — найденная и прошлые; новее найденной нет: окно о ней.
             ShowReleases(all.Where(r => !UpdateCheck.IsNewer(r.Version, latest.Version)).ToList());
         };
 
         Closed += (_, _) => _work.Cancel();
     }
 
-    /// <summary>Установка доступна — окно предлагает новее установленного.</summary>
+    /// <summary>Установка доступна — окно предлагает версию новее установленной.</summary>
     internal bool OffersInstall => InstallButton.IsEnabled;
 
-    private void ShowSubtitle(int versions)
-    {
-        Subtitle.Text = !_newer
-            ? string.Equals(_latest.Version, UpdateCheck.Current, StringComparison.OrdinalIgnoreCase)
-                ? $"{UpdateCheck.Current} — последняя версия  ·  источник: GitHub"
-                : $"Установлена {UpdateCheck.Current}  ·  последняя на GitHub — {_latest.Version}  ·  источник: GitHub"
-            : $"{UpdateCheck.Current} → {_latest.Version}  ·  версий в обновлении: {Math.Max(versions, 1)}"
-                + "  ·  источник: GitHub";
-    }
+    /// <summary>Выбранная в ленте версия — для проверок.</summary>
+    internal string? Selected { get; private set; }
 
-    /// <summary>Лента версий и чейнджлог выбранной в ней — сперва найденной.</summary>
+    private static bool Is(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Лента версий справа, новые сверху; выбрана найденная.</summary>
     private void ShowReleases(IReadOnlyList<ReleaseInfo> releases)
     {
-        _releases = releases
-            .OrderByDescending(r => r.Version, UpdateCheck.Order)
-            .ToList();
+        _releases = releases.OrderByDescending(r => r.Version, UpdateCheck.Order).ToList();
+        Timeline.Children.Clear();
 
-        ShowTimeline(_releases);
+        var option = (Style)FindResource("Option");
+        var start = _releases.FirstOrDefault(r => Is(r.Version, _latest.Version)) ?? _releases.FirstOrDefault();
 
-        var start = _releases.FirstOrDefault(r => string.Equals(r.Version, _latest.Version, StringComparison.OrdinalIgnoreCase))
-            ?? _releases.FirstOrDefault();
-
-        if (start is not null)
-            Select(start.Version);
-    }
-
-    /// <summary>Выпуски в ленте, новые сверху.</summary>
-    private IReadOnlyList<ReleaseInfo> _releases = [];
-
-    /// <summary>
-    /// Чейнджлог одной версии — той, что выбрана в ленте.
-    /// </summary>
-    /// <remarks>
-    /// Версия новее установленной — цветом темы, установленная помечена:
-    /// видно, принесёт ли её обновление.
-    /// </remarks>
-    private void ShowNotes(ReleaseInfo release)
-    {
-        Notes.Children.Clear();
-
-        var head = new TextBlock { Margin = new Thickness(0, 0, 0, 4) };
-
-        var version = new Run("v" + release.Version) { FontSize = 22, FontWeight = FontWeights.SemiBold };
-        version.SetResourceReference(
-            TextElement.ForegroundProperty,
-            UpdateCheck.IsNewer(release.Version, UpdateCheck.Current) ? "Accent" : "Text");
-        head.Inlines.Add(version);
-
-        var tail = release.Published is { } when
-            ? "  ·  " + when.ToLocalTime().ToString("d MMMM yyyy", Russian)
-            : string.Empty;
-
-        if (string.Equals(release.Version, UpdateCheck.Current, StringComparison.OrdinalIgnoreCase))
-            tail += "  ·  установлена";
-
-        if (tail.Length > 0)
+        foreach (var release in _releases)
         {
-            var date = new Run(tail);
-            date.SetResourceReference(TextElement.ForegroundProperty, "Muted");
-            head.Inlines.Add(date);
+            bool installed = Is(release.Version, UpdateCheck.Current);
+            bool found = _newer && Is(release.Version, _latest.Version);
+
+            var note = new List<string>();
+
+            if (release.Published is { } when)
+                note.Add(when.ToLocalTime().ToString("d MMMM", Russian));
+
+            if (found)
+                note.Add("новая");
+            else if (installed)
+                note.Add("стоит сейчас");
+
+            var text = new StackPanel();
+            text.Children.Add(new TextBlock { Text = release.Version, FontSize = 14, FontWeight = FontWeights.SemiBold });
+            text.Children.Add(Caption(string.Join(" · ", note), 12));
+
+            var item = new RadioButton
+            {
+                Style = option,
+                GroupName = "ver",
+                Padding = new Thickness(12, 10, 12, 10),
+                Margin = new Thickness(0, 0, 0, 8),
+                Content = text,
+                Tag = release,
+                IsChecked = ReferenceEquals(release, start),
+            };
+
+            item.Checked += (_, _) => ShowNotes(release);
+            Timeline.Children.Add(item);
         }
 
-        Notes.Children.Add(head);
+        if (start is not null)
+            ShowNotes(start);
+    }
 
-        var sections = ReleaseNotesText.Sections(release.Notes);
+    private static TextBlock Caption(string text, double size)
+    {
+        var block = new TextBlock { Text = text, FontSize = size, TextWrapping = TextWrapping.Wrap };
+        block.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+        return block;
+    }
 
+    /// <summary>Заголовок, подзаголовок и чейнджлог выбранной версии.</summary>
+    private void ShowNotes(ReleaseInfo release)
+    {
+        Selected = release.Version;
+
+        bool found = Is(release.Version, _latest.Version);
+
+        Heading.Text = found
+            ? _newer ? $"Вышла версия {release.Version}" : "У вас последняя версия"
+            : Is(release.Version, UpdateCheck.Current) ? $"Версия {release.Version} — стоит сейчас"
+            : $"Версия {release.Version}";
+
+        if (found && _newer)
+        {
+            var size = release.ArchiveSize > 0 ? $" · скачать {release.ArchiveSize / 1024.0 / 1024.0:0} МБ" : string.Empty;
+            Subtitle.Text = $"У вас {UpdateCheck.Current}{size} · займёт около минуты";
+        }
+        else
+        {
+            Subtitle.Text = release.Published is { } when ? "Вышла " + when.ToLocalTime().ToString("d MMMM", Russian) : string.Empty;
+        }
+
+        Notes.Children.Clear();
+        Fill(Notes, ReleaseNotesText.Sections(release.Notes));
+        NotesScroll.ScrollToTop();
+    }
+
+    // ---- Отрисовка чейнджлога (её же берёт окно «Zephyron обновлён») ----
+
+    /// <summary>
+    /// «НОВОЕ» / «ИСПРАВЛЕНО» акцентом, пункты с жирной фразой — карточками-вариантами.
+    /// Раздел программы (Десинк, Маршруты…) подписан бледной строкой.
+    /// </summary>
+    internal static void Fill(Panel host, IReadOnlyList<NotesSection> sections)
+    {
         if (sections.Count == 0)
         {
-            var none = new TextBlock { Text = "К этой версии нет описания.", TextWrapping = TextWrapping.Wrap };
-            none.SetResourceReference(StyleProperty, "Caption");
-            Notes.Children.Add(none);
+            host.Children.Add(Caption("К этой версии нет описания.", 14));
+            return;
         }
 
         foreach (var section in sections)
         {
             if (section.Category is { } category)
-            {
-                Notes.Children.Add(Card(category, section.Blocks));
-                continue;
-            }
+                host.Children.Add(Caption(category.Name, 12));
 
             foreach (var block in section.Blocks)
-                Notes.Children.Add(Render(block));
+                host.Children.Add(Render(block));
         }
-
-        NotesScroll.ScrollToTop();
-    }
-
-    /// <summary>
-    /// Значки разделов чейнджлога — те же, что у пунктов бокового меню.
-    /// </summary>
-    /// <remarks>
-    /// Ключ — <c>Tag</c> пункта меню. Окно обновления открывается и без главного
-    /// окна, поэтому знаки повторены здесь; что они совпадают с меню, сверяет тест.
-    /// </remarks>
-    internal static IReadOnlyDictionary<string, string> Glyphs { get; } = new Dictionary<string, string>
-    {
-        ["status"] = "",
-        ["vpn"] = "",
-        ["desync"] = "",
-        ["routes"] = "",
-        ["check"] = "",
-        ["speed"] = "",
-        ["dns"] = "",
-        ["hosts"] = "",
-        ["watch"] = "",
-        ["doctor"] = "",
-        ["look"] = "",
-        ["more"] = "",
-        ["general"] = "",
-    };
-
-    /// <summary>
-    /// Значки-фигуры — у пунктов меню, где значок не знак шрифта, а фигура
-    /// (<see cref="MenuIcon"/>.Shape): ключ ресурса. Самолётик Telegram у «TG Proxy»
-    /// (владелец 22.10: «везде»).
-    /// </summary>
-    internal static IReadOnlyDictionary<string, string> Shapes { get; } = new Dictionary<string, string>
-    {
-        ["tgproxy"] = "TelegramPlane",
-    };
-
-    /// <summary>
-    /// Раздел программы карточкой: значок плиткой, как в меню, название
-    /// и под ним его «Новое», «Исправления», «Удаления».
-    /// </summary>
-    /// <remarks>По макету владельца 07.10: карточки со значками в плитках.</remarks>
-    private static Border Card(NotesCategory category, IReadOnlyList<NotesBlock> blocks)
-    {
-        var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition());
-
-        FrameworkElement mark;
-
-        if (Shapes.TryGetValue(category.Key, out var shape))
-        {
-            var figure = new System.Windows.Shapes.Path
-            {
-                Width = 18, Height = 18, Stretch = Stretch.Uniform,
-                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-            };
-
-            figure.SetResourceReference(System.Windows.Shapes.Path.DataProperty, shape);
-            figure.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "Accent");
-            mark = figure;
-        }
-        else
-        {
-            var glyph = new TextBlock { Text = Glyphs.TryGetValue(category.Key, out var known) ? known : Glyphs["general"] };
-            glyph.SetResourceReference(StyleProperty, "TileGlyph");
-            glyph.SetResourceReference(TextBlock.ForegroundProperty, "Accent");
-            mark = glyph;
-        }
-
-        var tile = new Border { Child = mark, Margin = new Thickness(0, 0, 14, 0) };
-        tile.SetResourceReference(StyleProperty, "IconTile");
-        grid.Children.Add(tile);
-
-        var body = new StackPanel();
-
-        // Высота плитки 44: название посередине её, а не у верхнего края.
-        var name = new TextBlock
-        {
-            Text = category.Name,
-            FontSize = 17,
-            FontWeight = FontWeights.SemiBold,
-            Margin = new Thickness(0, 10, 0, 6),
-        };
-        body.Children.Add(name);
-
-        foreach (var block in blocks)
-            body.Children.Add(Render(block));
-
-        Grid.SetColumn(body, 1);
-        grid.Children.Add(body);
-
-        var card = new Border
-        {
-            Child = grid,
-            CornerRadius = new CornerRadius(12),
-            Padding = new Thickness(14, 14, 16, 4),
-            Margin = new Thickness(0, 6, 0, 8),
-            BorderThickness = new Thickness(1.5),
-            Background = Brushes.Transparent,
-        };
-        card.SetResourceReference(Border.BorderBrushProperty, "Border");
-        return card;
-    }
-
-    /// <summary>
-    /// «Новое», «Исправления», «Удаления» — плашкой, как метки в макете;
-    /// «Новое» цветом темы: ради него и обновляются.
-    /// </summary>
-    private static Border ChangeTag(string text, NotesChange change)
-    {
-        bool fresh = change == NotesChange.Added;
-
-        var label = new TextBlock { Text = text, FontSize = 12, FontWeight = FontWeights.SemiBold };
-        label.SetResourceReference(TextBlock.ForegroundProperty, fresh ? "Accent" : "Text");
-
-        var tag = new Border
-        {
-            Child = label,
-            CornerRadius = new CornerRadius(7),
-            Padding = new Thickness(9, 2, 9, 3),
-            Margin = new Thickness(0, 4, 0, 8),
-            HorizontalAlignment = HorizontalAlignment.Left,
-        };
-        tag.SetResourceReference(Border.BackgroundProperty, fresh ? "AccentSoft" : "Raised");
-        return tag;
-    }
-
-    /// <summary>Пункты ленты версий по номеру.</summary>
-    private readonly Dictionary<string, Border> _items = new(StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>Подсвеченная в ленте версия.</summary>
-    private string? _shown;
-
-    /// <summary>
-    /// Лента версий справа: точка на линии, номер, пометка, дата и счёт пунктов.
-    /// </summary>
-    private void ShowTimeline(IReadOnlyList<ReleaseInfo> ordered)
-    {
-        Timeline.Children.Clear();
-        _items.Clear();
-        _dots.Clear();
-        _shown = null;
-
-        for (int i = 0; i < ordered.Count; i++)
-        {
-            var release = ordered[i];
-            bool newer = UpdateCheck.IsNewer(release.Version, UpdateCheck.Current);
-            bool installed = string.Equals(release.Version, UpdateCheck.Current, StringComparison.OrdinalIgnoreCase);
-            bool found = string.Equals(release.Version, _latest.Version, StringComparison.OrdinalIgnoreCase) && _newer;
-
-            var row = new Grid();
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(26) });
-            row.ColumnDefinitions.Add(new ColumnDefinition());
-
-            // Линия — двумя кусками: сверху до точки и от точки вниз. У первой
-            // нет верхнего, у последней — нижнего, и лента не торчит за края.
-            //
-            // Без округления по пикселям: при масштабе Windows 125 % (у владельца
-            // окно в 1000 точек — ~1220 пикселей) округление ставило точку,
-            // обводку и линию разной ширины с разницей до пикселя, и кружок
-            // съезжал с линии (снимок 07.10). Неокруглённые фигуры сглаживаются,
-            // зато центры у всех одни.
-            var rail = new Grid { UseLayoutRounding = false, SnapsToDevicePixels = false };
-
-            if (i > 0)
-                rail.Children.Add(Line(top: true));
-
-            if (i < ordered.Count - 1)
-                rail.Children.Add(Line(top: false));
-
-            // Круглые версии (0.12.0, 0.13.0) — крупной меткой, вехами
-            // (владелец 06.10); новая и установленная — ещё и в обводке.
-            bool round = IsRound(release.Version);
-            bool marked = found || installed;
-            double size = round ? 14 : 8;
-
-            var dot = new System.Windows.Shapes.Rectangle
-            {
-                RadiusX = 2,
-                RadiusY = 2,
-                Width = size,
-                Height = size,
-                VerticalAlignment = VerticalAlignment.Top,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(0, Center - size / 2, 0, 0),
-            };
-            dot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, newer || installed ? "Accent" : "Muted");
-
-            if (marked)
-            {
-                double ring = size + 10;
-
-                var halo = new System.Windows.Shapes.Rectangle
-                {
-                    RadiusX = 4,
-                    RadiusY = 4,
-                    Width = ring,
-                    Height = ring,
-                    VerticalAlignment = VerticalAlignment.Top,
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    Margin = new Thickness(0, Center - ring / 2, 0, 0),
-                    StrokeThickness = 1.5,
-                };
-                halo.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "Accent");
-                halo.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "Surface");
-                rail.Children.Add(halo);
-            }
-
-            rail.Children.Add(dot);
-            row.Children.Add(rail);
-
-            var text = new StackPanel { Margin = new Thickness(4, 4, 8, 10) };
-
-            var top = new StackPanel { Orientation = Orientation.Horizontal };
-
-            var number = new TextBlock { Text = "v" + release.Version, FontSize = round ? 16 : 14, FontWeight = FontWeights.SemiBold };
-            number.SetResourceReference(TextBlock.ForegroundProperty, newer ? "Accent" : "Text");
-            top.Children.Add(number);
-
-            if (found || installed)
-                top.Children.Add(Pill(found ? "Свежая" : "Стоит сейчас", accent: found));
-
-            text.Children.Add(top);
-
-            if (release.Published is { } when)
-            {
-                var date = new TextBlock { Text = when.ToLocalTime().ToString("d MMMM yyyy", Russian), Margin = new Thickness(0, 2, 0, 0) };
-                date.SetResourceReference(StyleProperty, "Caption");
-                text.Children.Add(date);
-            }
-
-            var tally = ReleaseNotesText.Count(release.Notes);
-            var counts = Summary(tally.Added, tally.Fixed, tally.Removed);
-
-            if (counts.Length > 0)
-            {
-                var line = new TextBlock { Text = counts, Margin = new Thickness(0, 2, 0, 0), FontSize = 11.5, TextWrapping = TextWrapping.Wrap };
-                line.SetResourceReference(TextBlock.ForegroundProperty, "Faint");
-                text.Children.Add(line);
-            }
-
-            Grid.SetColumn(text, 1);
-            row.Children.Add(text);
-
-            // Рамка есть у всех пунктов, у невыбранных прозрачная. Прежде она
-            // появлялась только у выбранного, и его содержимое съезжало на точку
-            // вбок — линия ленты на нём косила (снимок владельца 06.10).
-            var item = new Border
-            {
-                Child = row,
-                CornerRadius = new CornerRadius(10),
-                Padding = new Thickness(6, 0, 0, 0),
-                Background = Brushes.Transparent,
-                BorderBrush = Brushes.Transparent,
-                BorderThickness = new Thickness(1.5),
-                Cursor = System.Windows.Input.Cursors.Hand,
-                ToolTip = "Открыть список изменений этой версии",
-            };
-
-            var version = release.Version;
-            _dots[version] = (dot, newer || installed ? "Accent" : "Muted", size);
-            item.MouseLeftButtonUp += (_, _) => Select(version);
-            item.MouseEnter += (_, _) => { if (_shown != version) item.SetResourceReference(Border.BackgroundProperty, "WashHover"); };
-            item.MouseLeave += (_, _) => { if (_shown != version) item.Background = Brushes.Transparent; };
-
-            _items[version] = item;
-            Timeline.Children.Add(item);
-        }
-    }
-
-    /// <summary>Середина точки от верха пункта — по ней ставятся точка, обводка и линия.</summary>
-    private const double Center = 15;
-
-    /// <summary>Круглая версия — x.y.0: веха, крупный кружок в ленте.</summary>
-    internal static bool IsRound(string version)
-    {
-        var parts = version.Trim().TrimStart('v', 'V').Split('.');
-
-        return parts.Length >= 3 && parts[2] == "0" && parts.Skip(3).All(p => p == "0");
-    }
-
-    private static Border Line(bool top)
-    {
-        var line = new Border
-        {
-            Width = 2,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = top ? VerticalAlignment.Top : VerticalAlignment.Stretch,
-            Height = top ? Center : double.NaN,
-            Margin = top ? new Thickness(0) : new Thickness(0, Center, 0, 0),
-        };
-        line.SetResourceReference(Border.BackgroundProperty, "Border");
-        return line;
-    }
-
-    private static Border Pill(string text, bool accent)
-    {
-        var label = new TextBlock { Text = text, FontSize = 11 };
-        label.SetResourceReference(TextBlock.ForegroundProperty, accent ? "Accent" : "Text");
-
-        var pill = new Border
-        {
-            Child = label,
-            CornerRadius = new CornerRadius(6),
-            Padding = new Thickness(7, 1, 7, 2),
-            Margin = new Thickness(8, 1, 0, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        pill.SetResourceReference(Border.BackgroundProperty, accent ? "AccentSoft" : "Raised");
-        return pill;
-    }
-
-    /// <summary>«3 новых · 2 исправления · 1 удаление» — что внутри версии, без чтения её целиком.</summary>
-    /// <remarks>
-    /// Число со словом — через неразрывный пробел: в ленте шириной 262 три
-    /// счёта не влезают в строку, и перенос шёл между «1» и «удаление» (снимок 07.10).
-    /// </remarks>
-    internal static string Summary(int added, int fixedCount, int removed = 0)
-    {
-        var parts = new List<string>();
-
-        if (added > 0)
-            parts.Add($"{added} {Plural(added, "новое", "новых", "новых")}");
-
-        if (fixedCount > 0)
-            parts.Add($"{fixedCount} {Plural(fixedCount, "исправление", "исправления", "исправлений")}");
-
-        if (removed > 0)
-            parts.Add($"{removed} {Plural(removed, "удаление", "удаления", "удалений")}");
-
-        return string.Join(" · ", parts);
-    }
-
-    private static string Plural(int n, string one, string few, string many)
-    {
-        int tens = n % 100, ones = n % 10;
-
-        return tens is >= 11 and <= 14 ? many
-            : ones == 1 ? one
-            : ones is >= 2 and <= 4 ? few
-            : many;
-    }
-
-    /// <summary>Показывает чейнджлог версии и отмечает её в ленте — с «Подробностей» тоже.</summary>
-    private void Select(string version)
-    {
-        if (_releases.FirstOrDefault(r => string.Equals(r.Version, version, StringComparison.OrdinalIgnoreCase)) is not { } release)
-            return;
-
-        if (NotesTab.IsChecked != true)
-        {
-            NotesTab.IsChecked = true;
-            OnTab(NotesTab, new RoutedEventArgs());
-        }
-
-        ShowNotes(release);
-        Highlight(version);
-    }
-
-    /// <summary>Выбранная в ленте версия — для проверок.</summary>
-    internal string? Selected => _shown;
-
-    /// <summary>Точка каждой версии и её обычный цвет — чтобы погасить свечение при смене выбора.</summary>
-    private readonly Dictionary<string, (System.Windows.Shapes.Rectangle Dot, string Fill, double Size)> _dots =
-        new(StringComparer.OrdinalIgnoreCase);
-
-    private void Highlight(string version)
-    {
-        if (string.Equals(version, _shown, StringComparison.OrdinalIgnoreCase))
-            return;
-
-        if (_shown is not null)
-        {
-            if (_items.TryGetValue(_shown, out var was))
-            {
-                was.Background = Brushes.Transparent;
-                was.BorderBrush = Brushes.Transparent;
-            }
-
-            if (_dots.TryGetValue(_shown, out var dim))
-            {
-                dim.Dot.Effect = null;
-                dim.Dot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, dim.Fill);
-                Size(dim.Dot, dim.Size);
-            }
-        }
-
-        _shown = version;
-
-        if (_items.TryGetValue(version, out var now))
-        {
-            // Выбранное — AccentSoft + AccentLine; не-цветовой признак даёт крупная точка ленты.
-            now.SetResourceReference(Border.BackgroundProperty, "AccentSoft");
-            now.SetResourceReference(Border.BorderBrushProperty, "AccentLine");
-            now.BringIntoView();
-        }
-
-        // Точка выбранной версии — цветом темы (владелец 06.10) и чуть
-        // крупнее своей. Без свечения с 0.16: размытое пятно читалось овалом.
-        if (_dots.TryGetValue(version, out var lit))
-        {
-            lit.Dot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "Accent");
-            Size(lit.Dot, lit.Size + 4);
-
-        }
-    }
-
-    /// <summary>Размер точки — с тем же центром на линии.</summary>
-    private static void Size(System.Windows.Shapes.Rectangle dot, double size)
-    {
-        dot.Width = size;
-        dot.Height = size;
-        dot.Margin = new Thickness(0, Center - size / 2, 0, 0);
     }
 
     /// <summary>Строка из кусков: полужирное, код моноширинным на подложке.</summary>
@@ -625,7 +198,7 @@ public partial class UpdateWindow : Window
             if (span.Code)
             {
                 run.SetResourceReference(TextElement.FontFamilyProperty, "MonoFont");
-                run.SetResourceReference(TextElement.BackgroundProperty, "Raised");
+                run.SetResourceReference(TextElement.BackgroundProperty, "Chip");
                 run.FontSize = 12;
             }
 
@@ -635,40 +208,34 @@ public partial class UpdateWindow : Window
         return text;
     }
 
+    private static Border Card(UIElement content)
+    {
+        var card = new Border
+        {
+            Child = content,
+            CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(16, 12, 16, 12),
+            Margin = new Thickness(0, 0, 0, 8),
+            BorderThickness = new Thickness(1),
+        };
+        card.SetResourceReference(Border.BackgroundProperty, "Wash");
+        card.SetResourceReference(Border.BorderBrushProperty, "Divider");
+        return card;
+    }
+
     private static FrameworkElement Render(NotesBlock block)
     {
         switch (block.Kind)
         {
-            case NotesBlockKind.Heading when NotesCategories.ChangeOf(block.Plain) is not NotesChange.None and var change:
-                return ChangeTag(block.Plain, change);
-
-            // Прочие заголовки — как заголовки групп в окнах настроек: малыми прописными.
             case NotesBlockKind.Heading:
-                var heading = new TextBlock { Text = block.Plain, Margin = new Thickness(0, 14, 0, 8) };
-                heading.SetResourceReference(StyleProperty, "GroupHead");
+                var heading = new TextBlock { Text = block.Plain.TrimEnd(':').ToUpperInvariant(), FontSize = 12, Margin = new Thickness(0, 14, 0, 8) };
+                heading.SetResourceReference(TextBlock.ForegroundProperty, "Accent");
                 return heading;
 
             case NotesBlockKind.Code:
-                var code = new TextBlock
-                {
-                    Text = block.Plain,
-                    TextWrapping = TextWrapping.Wrap,
-                    FontSize = 12,
-                    LineHeight = 19,
-                };
+                var code = new TextBlock { Text = block.Plain, TextWrapping = TextWrapping.Wrap, FontSize = 12, LineHeight = 19 };
                 code.SetResourceReference(TextBlock.FontFamilyProperty, "MonoFont");
-
-                var frame = new Border
-                {
-                    Child = code,
-                    CornerRadius = new CornerRadius(8),
-                    Padding = new Thickness(12, 8, 12, 8),
-                    Margin = new Thickness(0, 2, 0, 10),
-                    BorderThickness = new Thickness(1.5),
-                };
-                frame.SetResourceReference(Border.BackgroundProperty, "Raised");
-                frame.SetResourceReference(Border.BorderBrushProperty, "Border");
-                return frame;
+                return Card(code);
 
             case NotesBlockKind.Bullet:
                 var row = new Grid { Margin = new Thickness(2, 0, 0, 6) };
@@ -685,21 +252,11 @@ public partial class UpdateWindow : Window
                 return row;
 
             default:
-                // «**Что изменилось.** Пояснение» — фраза строкой над пояснением:
-                // в Comfortaa полужирное на глаз почти не отличить (снимок
-                // владельца 06.10), а заголовок пункта — сразу.
+                // «**Что изменилось.** Пояснение» — карточка: фраза строкой над пояснением.
                 if (block.Lead is { } lead)
                 {
-                    var pair = new StackPanel { Margin = new Thickness(0, 2, 0, 12) };
-
-                    var title = new TextBlock
-                    {
-                        Text = lead,
-                        TextWrapping = TextWrapping.Wrap,
-                        FontSize = 14,
-                        FontWeight = FontWeights.SemiBold,
-                    };
-                    pair.Children.Add(title);
+                    var pair = new StackPanel();
+                    pair.Children.Add(new TextBlock { Text = lead, TextWrapping = TextWrapping.Wrap, FontSize = 14, FontWeight = FontWeights.SemiBold });
 
                     var body = block.Body.Where(s => s.Text.Trim().Length > 0).ToList();
 
@@ -707,11 +264,12 @@ public partial class UpdateWindow : Window
                     {
                         var rest = Inline(body.Select((s, i) => i == 0 ? s with { Text = s.Text.TrimStart() } : s));
                         rest.Margin = new Thickness(0, 3, 0, 0);
+                        rest.FontSize = 13;
                         rest.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
                         pair.Children.Add(rest);
                     }
 
-                    return pair;
+                    return Card(pair);
                 }
 
                 var paragraph = Inline(block.Spans);
@@ -719,67 +277,6 @@ public partial class UpdateWindow : Window
                 return paragraph;
         }
     }
-
-    /// <summary>«Подробности»: что скачается и что будет с настройками.</summary>
-    private void ShowDetails()
-    {
-        void Line(string label, string value)
-        {
-            var row = new Grid { Margin = new Thickness(0, 0, 0, 10) };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(170) });
-            row.ColumnDefinitions.Add(new ColumnDefinition());
-
-            var name = new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap };
-            name.SetResourceReference(StyleProperty, "Caption");
-            row.Children.Add(name);
-
-            var said = new TextBlock { Text = value, TextWrapping = TextWrapping.Wrap };
-            Grid.SetColumn(said, 1);
-            row.Children.Add(said);
-
-            Details.Children.Add(row);
-        }
-
-        Line("Стоит сейчас", UpdateCheck.Current);
-        Line(_newer ? "Свежая" : "Свежая версия на GitHub", _latest.Version
-            + (_latest.Published is { } when ? ", вышла " + when.ToLocalTime().ToString("d MMMM yyyy", Russian) : string.Empty));
-
-        var archive = Uri.TryCreate(_latest.ArchiveUrl, UriKind.Absolute, out var url)
-            ? Uri.UnescapeDataString(url.Segments[^1])
-            : "архив выпуска";
-
-        Line("Файл архива", _latest.ArchiveSize > 0
-            ? $"{archive}, {_latest.ArchiveSize / 1024.0 / 1024.0:0} МБ"
-            : archive);
-
-        Line("Откуда", $"GitHub, {UpdateCheck.Repository}");
-
-        Line("Как это пройдёт", "Сперва скачается архив — обход в это время работает, а если поднят туннель, "
-            + "архив идёт через него. Потом движки остановятся, программа закроется, файлы заменятся, "
-            + "и она откроется снова. Соединения оборвутся на эти секунды.");
-
-        Line("Что останется", "Настройки и подписки, свои маршруты, подставленные адреса (addresses.yaml), "
-            + "свой каталог адресов (catalog.yaml). Строки, дописанные вами в списки, переносятся в новые списки.");
-
-        Line("Что будет заменено", "Программа, движки, пресеты, списки, базовые правила, снимок каталога Zapret "
-            + "и пины напрямую.");
-    }
-
-    private void OnTab(object sender, RoutedEventArgs e)
-    {
-        bool notes = NotesTab.IsChecked == true;
-
-        NotesScroll.Visibility = notes ? Visibility.Visible : Visibility.Collapsed;
-        DetailsScroll.Visibility = notes ? Visibility.Collapsed : Visibility.Visible;
-    }
-
-    private void OnBrowser(object sender, RoutedEventArgs e) => Open(UpdateNotice.PageOf(_latest));
-
-    private void OnTelegram(object sender, RoutedEventArgs e) => Open(Telegram);
-
-    private void OnDonate(object sender, RoutedEventArgs e) => DonateMenu.Show(sender);
-
-    private static void Open(string address) => Links.Open(address);
 
     private void OnSkip(object sender, RoutedEventArgs e) => Finish(UpdateChoice.Skip);
 

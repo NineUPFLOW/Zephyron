@@ -245,7 +245,7 @@ public static class Motion
         element.BeginAnimation(UIElement.OpacityProperty, Held(0, 1, delay, ms, time));
 
         // Свой сдвиг — только если элементу не назначен чужой: у полосы
-        // запуска на «Главной» трансформ живёт своей анимацией, и затереть
+        // запуска на «Обзоре» трансформ живёт своей анимацией, и затереть
         // его значило бы сломать её.
         if (element.RenderTransform is not (null or MatrixTransform { Matrix.IsIdentity: true } or TranslateTransform))
             return;

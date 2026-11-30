@@ -4,53 +4,58 @@
         xmlns:local="clr-namespace:Zephyron.Gui"
         Title="Zephyron" WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="Transparent"
         ShowInTaskbar="False" Topmost="True" SizeToContent="WidthAndHeight"
+        FontFamily="{DynamicResource UiFont}"
         ShowActivated="True" Deactivated="OnDeactivated" KeyDown="OnKeyDown"
 >
 
     <!--
-        Меню значка в трее — карточкой в стиле окна, а не системным меню
-        WinForms (владелец 24.09: «дать ему нашего стиля»). Всё на
-        DynamicResource — те же ключи, что у карточек окна.
+        Меню значка в трее по прототипу (#traym): карточка 340, радиус 15, рамка Divider,
+        отсвет акцента CardGlow, заголовок 49, блок питания, строки Режим / Сервер / Задержка,
+        список действий. Тени и живых эффектов нет: окно слоистое (AllowsTransparency), каждый
+        лишний слой перерисовывается при каждом показе.
 
-        «Сигнал»: меню как всплывающий слой окна — Raised, рамка LineStrong,
-        RLg, тень. Ни частиц, ни свечения, ни срезов: окно слоистое
-        (AllowsTransparency), и каждый лишний слой перерисовывается при каждом показе.
-
-        Подложка — размытый снимок того, что под меню, а не прозрачность
-        (владелец 24.09). Системное размытие Windows под этим окном давало
-        сплошной тёмный слой, поэтому размытие своё: снимок в миг открытия
-        (Themes.RenderLayer). Подробности — TrayMenu.Blurred.
+        Подложка — размытый снимок того, что под меню (Themes.RenderLayer-подход, TrayMenu.Blurred),
+        а не системное размытие: оно под этим окном давало сплошной тёмный слой (24.09).
+        Бесконечная анимация одна — блик по краю кнопки питания, пока обход выключен;
+        стоит, когда окно не активно (Motion.Still), то есть пока меню спрятано.
     -->
     <Window.Resources>
-        <!-- Строка выхода: значок и подпись, подсветка WashHover при наведении. -->
-        <Style x:Key="MenuRow" TargetType="Button">
-            <Setter Property="Foreground" Value="{DynamicResource Text}" />
-            <Setter Property="Background" Value="Transparent" />
+        <!-- Пункт списка (.tm-list div): 40, радиус 10, значок 16 + текст 14; справа Slots.Value (›). -->
+        <Style x:Key="TrayItem" TargetType="Button">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Foreground" Value="{DynamicResource Muted}" />
             <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Padding" Value="10,5" />
-            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
             <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Grid>
-                            <Border x:Name="Plate" Background="{TemplateBinding Background}"
-                                    CornerRadius="{StaticResource RMd}" Padding="{TemplateBinding Padding}">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Width="18" Margin="0,0,10,0" TextAlignment="Center" VerticalAlignment="Center"
-                                               FontFamily="{DynamicResource IconFont}" FontSize="13"
-                                               Text="{TemplateBinding Tag}" Foreground="{TemplateBinding Foreground}" />
-                                    <TextBlock Text="{TemplateBinding Content}" VerticalAlignment="Center"
-                                               Foreground="{TemplateBinding Foreground}" />
-                                </StackPanel>
-                            </Border>
-                        </Grid>
+                        <Border x:Name="Plate" Height="40" Background="Transparent" CornerRadius="10" Padding="14,0">
+                            <DockPanel LastChildFill="True">
+                                <ContentPresenter DockPanel.Dock="Right" VerticalAlignment="Center"
+                                                  Content="{TemplateBinding local:Slots.Value}"
+                                                  TextElement.Foreground="{DynamicResource Faint}" />
+                                <Path x:Name="Icon" DockPanel.Dock="Left" Width="16" Height="16" Stretch="Uniform" Margin="0,0,12,0"
+                                      VerticalAlignment="Center" Data="{TemplateBinding local:Slots.Icon}"
+                                      Fill="{TemplateBinding Foreground}" />
+                                <ContentPresenter VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}" />
+                            </DockPanel>
+                        </Border>
                         <ControlTemplate.Triggers>
+                            <Trigger Property="local:Slots.Icon" Value="{x:Null}">
+                                <Setter TargetName="Icon" Property="Visibility" Value="Collapsed" />
+                            </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Plate" Property="Background" Value="{DynamicResource WashHover}" />
+                                <Setter TargetName="Plate" Property="Background" Value="{DynamicResource Chip}" />
+                                <Setter Property="Foreground" Value="{DynamicResource Text}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Plate" Property="Background" Value="{DynamicResource Chip}" />
+                                <Setter Property="Foreground" Value="{DynamicResource Text}" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Plate" Property="Opacity" Value="0.5" />
+                                <Setter TargetName="Plate" Property="Opacity" Value="0.45" />
+                                <Setter Property="Cursor" Value="Arrow" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -59,130 +64,74 @@
         </Style>
 
         <!--
-            Сегмент режима — ячейка общей ленты (рамку и подложку даёт лента):
-            выбранный — AccentSoft и AccentLine, текст Accent; без свечения.
+            Круглая кнопка питания 44 (.pw): Tag = Off / On / Failed (ставит код). Включено — ровное
+            кольцо акцента, без движения; выключено — по краю бежит блик (3 с по кругу), пока
+            Motion.Still ложен; сбой — рамка Danger.
         -->
-        <Style x:Key="ModeSegment" TargetType="RadioButton">
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Foreground" Value="{DynamicResource Text}" />
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="Shape" Background="Transparent" BorderBrush="Transparent"
-                                BorderThickness="1" Height="26" CornerRadius="{StaticResource RSm}" Padding="4,0">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Shape" Property="Background" Value="{DynamicResource WashHover}" />
-                            </Trigger>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Shape" Property="BorderBrush" Value="{DynamicResource AccentLine}" />
-                                <Setter TargetName="Shape" Property="Background" Value="{DynamicResource AccentSoft}" />
-                                <Setter Property="Foreground" Value="{DynamicResource Accent}" />
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Shape" Property="Opacity" Value="0.45" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- Круглая кнопка питания; вид по Tag: Off / On / Failed (его ставит код). -->
         <Style x:Key="TrayPower" TargetType="Button">
-            <Setter Property="Width" Value="36" />
-            <Setter Property="Height" Value="36" />
+            <Setter Property="Width" Value="44" />
+            <Setter Property="Height" Value="44" />
             <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="FontFamily" Value="{DynamicResource IconFont}" />
-            <Setter Property="FontSize" Value="16" />
             <Setter Property="Foreground" Value="{DynamicResource Text}" />
-            <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
             <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Disc" CornerRadius="18" Background="{DynamicResource Wash}"
-                                BorderBrush="{DynamicResource Border}" BorderThickness="{StaticResource Stroke}">
-                            <!-- Шрифт явно: неявный стиль TextBlock темы перебивал IconFont, и значок питания был квадратом. -->
-                            <TextBlock Text="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                       FontFamily="{TemplateBinding FontFamily}" FontSize="{TemplateBinding FontSize}"
-                                       Foreground="{TemplateBinding Foreground}" />
-                        </Border>
+                        <Grid Background="Transparent" SnapsToDevicePixels="True">
+                            <Ellipse x:Name="Disc" Fill="{DynamicResource Chip}" Stroke="{DynamicResource Divider}"
+                                     StrokeThickness="1" />
+                            <Ellipse x:Name="Calm" Stroke="{DynamicResource Accent}" StrokeThickness="1.5" Opacity="0.35"
+                                     Visibility="Collapsed" IsHitTestVisible="False" />
+                            <Ellipse x:Name="Orbit" StrokeThickness="1.5" Opacity="0.6" IsHitTestVisible="False">
+                                <Ellipse.Stroke>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                        <LinearGradientBrush.RelativeTransform>
+                                            <RotateTransform x:Name="Spin" CenterX="0.5" CenterY="0.5" Angle="0" />
+                                        </LinearGradientBrush.RelativeTransform>
+                                        <GradientStop Color="#007DB4FF" Offset="0" />
+                                        <GradientStop Color="#007DB4FF" Offset="0.6" />
+                                        <GradientStop Color="#FF7DB4FF" Offset="0.95" />
+                                        <GradientStop Color="#007DB4FF" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Ellipse.Stroke>
+                            </Ellipse>
+                            <Path Width="20" Height="20" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                  Data="{StaticResource IcoOutlinePowerSettingsNew}" Fill="{TemplateBinding Foreground}" />
+                        </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="Tag" Value="On">
-                                <Setter TargetName="Disc" Property="Background" Value="{DynamicResource Accent}" />
-                                <Setter TargetName="Disc" Property="BorderBrush" Value="{DynamicResource Accent}" />
-                                <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
+                                <Setter TargetName="Orbit" Property="Visibility" Value="Collapsed" />
+                                <Setter TargetName="Calm" Property="Visibility" Value="Visible" />
+                                <Setter Property="Foreground" Value="{DynamicResource Accent}" />
                             </Trigger>
                             <Trigger Property="Tag" Value="Failed">
-                                <Setter TargetName="Disc" Property="BorderBrush" Value="{DynamicResource Danger}" />
+                                <Setter TargetName="Orbit" Property="Visibility" Value="Collapsed" />
+                                <Setter TargetName="Disc" Property="Stroke" Value="{DynamicResource Danger}" />
                                 <Setter Property="Foreground" Value="{DynamicResource Danger}" />
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Disc" Property="Opacity" Value="0.9" />
+                                <Setter TargetName="Disc" Property="Stroke" Value="{DynamicResource LineStrong}" />
                             </Trigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="Tag" Value="Off" />
+                                    <Condition Property="local:Motion.Still" Value="False" />
+                                </MultiTrigger.Conditions>
+                                <MultiTrigger.EnterActions>
+                                    <BeginStoryboard x:Name="OrbitRun">
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Spin" Storyboard.TargetProperty="Angle"
+                                                             From="0" To="360" Duration="0:0:3" RepeatBehavior="Forever" />
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </MultiTrigger.EnterActions>
+                                <MultiTrigger.ExitActions>
+                                    <RemoveStoryboard BeginStoryboardName="OrbitRun" />
+                                </MultiTrigger.ExitActions>
+                            </MultiTrigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Disc" Property="Opacity" Value="0.6" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- Плашка-кнопка (выход): Wash, наведение WashHover. -->
-        <Style x:Key="TrayCard" TargetType="Button">
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Foreground" Value="{DynamicResource Text}" />
-            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Plate" Background="{DynamicResource Wash}" BorderBrush="{DynamicResource Border}"
-                                BorderThickness="{StaticResource Stroke}" CornerRadius="{StaticResource RMd}" Padding="10,7">
-                            <ContentPresenter />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Plate" Property="Background" Value="{DynamicResource WashHover}" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- Быстрое действие: значок (Tag) сверху, подпись снизу; высота 48. -->
-        <Style x:Key="TrayQuick" TargetType="Button">
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Foreground" Value="{DynamicResource Text}" />
-            <Setter Property="Height" Value="48" />
-            <Setter Property="FontSize" Value="11" />
-            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Plate" Background="{DynamicResource Wash}" BorderBrush="{DynamicResource Border}"
-                                BorderThickness="{StaticResource Stroke}" CornerRadius="{StaticResource RMd}">
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock HorizontalAlignment="Center" FontFamily="{DynamicResource IconFont}" FontSize="15"
-                                           Text="{TemplateBinding Tag}" Foreground="{TemplateBinding Foreground}" />
-                                <TextBlock HorizontalAlignment="Center" Margin="0,3,0,0" Text="{TemplateBinding Content}"
-                                           Foreground="{TemplateBinding Foreground}" />
-                            </StackPanel>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Plate" Property="Background" Value="{DynamicResource WashHover}" />
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Plate" Property="Opacity" Value="0.5" />
+                                <Setter Property="Opacity" Value="0.45" />
+                                <Setter Property="Cursor" Value="Arrow" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -191,163 +140,105 @@
         </Style>
     </Window.Resources>
 
-    <!--
-        Поля под тень: у окна без рамки она иначе обрезается по краю.
-        Подложку карточки (Card.Background) и оттенок (Plate.Background) ставит
-        код при каждом показе — по настройкам «Меню в трее» в оформлении.
-    -->
-    <Border x:Name="Card" Margin="14" CornerRadius="{StaticResource RLg}" BorderThickness="{StaticResource Stroke}"
-            BorderBrush="{DynamicResource LineStrong}" Background="{DynamicResource Raised}"
+    <!-- Подложку карточки (Card.Background) и оттенок (Plate.Background) ставит код при каждом показе — по настройкам «Меню в трее». -->
+    <Border x:Name="Card" Width="340" CornerRadius="{StaticResource RXL}" BorderThickness="{StaticResource Stroke}"
+            BorderBrush="{DynamicResource Divider}" Background="{DynamicResource Raised}"
             LayoutTransform="{DynamicResource UiScaleTransform}">
-        <Border.Effect>
-            <DropShadowEffect BlurRadius="16" ShadowDepth="4" Direction="270" Opacity="0.45" Color="Black" RenderingBias="Performance" />
-        </Border.Effect>
 
-        <!-- Оттенок темы над размытым: сквозь него видно, текст на нём читается. -->
-        <Border x:Name="Plate" Width="300" CornerRadius="7">
+        <Border x:Name="Plate" CornerRadius="14">
             <Grid>
-                <StackPanel Margin="14,12,14,10" TextElement.FontSize="12.5">
-                    <DockPanel Height="24">
-                        <TextBlock x:Name="Version" DockPanel.Dock="Right" VerticalAlignment="Center"
-                                   Style="{StaticResource MonoTag}" />
-                        <Image Width="18" Height="18" Margin="0,0,8,0" VerticalAlignment="Center"
-                               Source="pack://application:,,,/Zephyron;component/Assets/logo.png"
-                               RenderOptions.BitmapScalingMode="HighQuality" />
-                        <TextBlock Text="Zephyron" FontFamily="{DynamicResource UiFont}" VerticalAlignment="Center"
-                                   FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Text}" />
-                    </DockPanel>
+                <Border Background="{DynamicResource CardGlow}" CornerRadius="14" IsHitTestVisible="False" />
 
-                    <!-- Главное — идёт ли обход; ради этого меню и открывают. Состояние — формой знака, цветом кольца и словом. -->
-                    <Grid Margin="0,12,0,0">
+                <StackPanel TextElement.FontSize="14">
+                    <!-- Заголовок 49: логотип 20, «Zephyron» акцентом 16, справа время работы. -->
+                    <Border Height="49" Padding="20,0" BorderBrush="{DynamicResource Divider}" BorderThickness="0,0,0,1">
+                        <DockPanel>
+                            <TextBlock x:Name="Uptime" DockPanel.Dock="Right" VerticalAlignment="Center" FontSize="14"
+                                       Foreground="{DynamicResource Faint}" />
+                            <Image Width="20" Height="20" Margin="0,0,10,0" VerticalAlignment="Center"
+                                   Source="pack://application:,,,/Zephyron;component/Assets/logo.png"
+                                   RenderOptions.BitmapScalingMode="HighQuality" />
+                            <TextBlock Text="Zephyron" VerticalAlignment="Center" FontSize="16" Foreground="{DynamicResource Accent}" />
+                        </DockPanel>
+                    </Border>
+
+                    <!-- Блок питания: состояние 18, строка под ним, круглая кнопка справа. -->
+                    <Grid Margin="20,16,20,6">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="28" />
                             <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="36" />
+                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
 
-                        <Grid Width="28" Height="28" VerticalAlignment="Center">
-                            <Ellipse x:Name="Ring" Stroke="{DynamicResource Muted}" StrokeThickness="2" Opacity="0.35" />
-                            <Control x:Name="Mark" Style="{StaticResource StateMark}" Width="14" Height="14" Tag="Off"
-                                     HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Grid>
-
-                        <StackPanel Grid.Column="1" Margin="10,0,8,0" VerticalAlignment="Center">
-                            <TextBlock x:Name="State" FontFamily="{DynamicResource DisplayFont}" TextTrimming="CharacterEllipsis"
-                                       FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Text}" Text="Проверяю…" />
-                            <TextBlock x:Name="Uptime" FontSize="11.5" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock x:Name="State" FontSize="18" TextTrimming="CharacterEllipsis" Margin="0,0,0,2"
+                                       Foreground="{DynamicResource Text}" Text="Проверяю…" />
+                            <TextBlock x:Name="Sub" FontSize="13" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Faint}" />
                         </StackPanel>
 
-                        <Button x:Name="Toggle" Grid.Column="2" Style="{StaticResource TrayPower}" Content="&#xE7E8;"
+                        <Button x:Name="Toggle" Grid.Column="1" Style="{StaticResource TrayPower}" Tag="Off"
                                 IsEnabled="False" Click="OnToggle" />
                     </Grid>
 
-                    <!-- Куда сейчас идёт туннель; нажатие открывает окно на вкладке VPN. -->
-                    <Button x:Name="ExitCard" Style="{StaticResource TrayCard}" Margin="0,10,0,0" Visibility="Collapsed"
-                            Click="OnExit">
-                        <StackPanel>
-                            <DockPanel>
-                                <TextBlock x:Name="ExitPing" DockPanel.Dock="Right" FontSize="12" FontFamily="{DynamicResource MonoFont}"
-                                           Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Text="—" />
-                                <Image x:Name="ExitFlag" DockPanel.Dock="Left" Width="16" Height="12" Margin="0,0,8,0" VerticalAlignment="Center"
-                                       Visibility="Collapsed" RenderOptions.BitmapScalingMode="HighQuality" />
-                                <TextBlock x:Name="ExitName" FontSize="12.5" FontWeight="SemiBold" MaxWidth="170" HorizontalAlignment="Left"
-                                           TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Text}" />
-                            </DockPanel>
-                            <TextBlock x:Name="ExitMode" Margin="0,2,0,0" FontSize="11" Foreground="{DynamicResource Muted}"
-                                       TextTrimming="CharacterEllipsis" />
-                            <TextBlock x:Name="ExitWarn" Margin="0,2,0,0" FontSize="11" Foreground="{DynamicResource Danger}"
-                                       TextTrimming="CharacterEllipsis" Visibility="Collapsed" />
-                        </StackPanel>
-                    </Button>
+                    <!-- Режим (меню из трёх), сервер (открывает окно на VPN), задержка. -->
+                    <StackPanel Margin="20,6,20,12">
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="Режим">
+                            <Button x:Name="ModeDrop" Style="{StaticResource Drop}" Click="OnModeDrop"
+                                    AutomationProperties.Name="Режим работы">
+                                <TextBlock x:Name="ModeValue" />
+                            </Button>
+                        </HeaderedContentControl>
 
-                    <!--
-                        Режим работы — тем же выбором из трёх, что на «Главной» (владелец 04.10).
-                        Выбор сам перезапускает движки (TrayIcon.ChooseMode): ради этого
-                        переключатель в трее и просили — не открывать окно. Подсказка — в ToolTip.
-                    -->
-                    <Border Margin="0,10,0,0" Padding="2" Background="{DynamicResource Wash}" BorderBrush="{DynamicResource Border}"
-                            BorderThickness="{StaticResource Stroke}" CornerRadius="{StaticResource RMd}">
-                        <Grid x:Name="Modes" AutomationProperties.Name="Режим работы">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-
-                            <RadioButton x:Name="ModeDesync" Grid.Column="0" Style="{StaticResource ModeSegment}"
-                                         GroupName="TrayMode" Tag="Desync" Click="OnMode">
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                    <TextBlock Style="{StaticResource LineGlyph}" FontSize="12" Text="&#xE9E9;"
-                                               Foreground="{DynamicResource Accent}" Margin="0,0,5,0" />
-                                    <TextBlock x:Name="ModeDesyncName" VerticalAlignment="Center" />
+                        <HeaderedContentControl x:Name="ServerRow" Style="{StaticResource Row}" Header="Сервер" Visibility="Collapsed">
+                            <Button Style="{StaticResource Drop}" Click="OnExit" AutomationProperties.Name="Сервер: открыть VPN">
+                                <StackPanel Orientation="Horizontal">
+                                    <Image x:Name="ExitFlag" Width="16" Height="12" Margin="0,0,6,0" VerticalAlignment="Center"
+                                           Visibility="Collapsed" RenderOptions.BitmapScalingMode="HighQuality" />
+                                    <TextBlock x:Name="ExitName" MaxWidth="150" Text="—" />
                                 </StackPanel>
-                            </RadioButton>
-                            <RadioButton x:Name="ModeTunnel" Grid.Column="1" Style="{StaticResource ModeSegment}"
-                                         GroupName="TrayMode" Tag="Tunnel" Click="OnMode">
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                    <TextBlock Style="{StaticResource LineGlyph}" FontSize="12" Text="&#xE774;"
-                                               Foreground="{DynamicResource Accent}" Margin="0,0,5,0" />
-                                    <TextBlock x:Name="ModeTunnelName" VerticalAlignment="Center" />
-                                </StackPanel>
-                            </RadioButton>
-                            <RadioButton x:Name="ModeRoute" Grid.Column="2" Style="{StaticResource ModeSegment}"
-                                         GroupName="TrayMode" Tag="Route" Click="OnMode">
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                    <TextBlock Style="{StaticResource LineGlyph}" FontSize="12" Text="&#xE8AB;"
-                                               Foreground="{DynamicResource Accent}" Margin="0,0,5,0" />
-                                    <TextBlock x:Name="ModeRouteName" VerticalAlignment="Center" />
-                                </StackPanel>
-                            </RadioButton>
-                        </Grid>
-                    </Border>
+                            </Button>
+                        </HeaderedContentControl>
 
-                    <Grid Margin="0,10,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="6" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="6" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Button Style="{StaticResource TrayQuick}" Content="Окно" Tag="&#xE8A7;" Click="OnShowWindow"
-                                AutomationProperties.Name="Показать окно" />
-                        <Button Grid.Column="2" Style="{StaticResource TrayQuick}" Content="Блокировки" Tag="&#xE721;" Click="OnCheck"
-                                AutomationProperties.Name="Что заблокировано?" ToolTip="Что заблокировано?" />
-                        <Button x:Name="Restart" Grid.Column="4" Style="{StaticResource TrayQuick}" Content="Перезапуск" Tag="&#xE72C;"
-                                Click="OnRestart" AutomationProperties.Name="Перезапустить движки" ToolTip="Перезапустить движки" />
-                    </Grid>
+                        <HeaderedContentControl x:Name="PingRow" Style="{StaticResource Row}" Header="Задержка" Visibility="Collapsed">
+                            <TextBlock x:Name="ExitPing" Foreground="{DynamicResource Text}" Text="—" />
+                        </HeaderedContentControl>
+                    </StackPanel>
 
-                    <Border Height="1" Margin="-2,10,-2,0" Background="{DynamicResource Border}" />
+                    <Border Height="1" Background="{DynamicResource Divider}" />
 
-                    <!-- Подвал: слева только ошибка (иначе пусто), справа ⋯ с двумя выходами. -->
-                    <Grid Height="36">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="28" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock x:Name="Problem" FontSize="11" Foreground="{DynamicResource Danger}" VerticalAlignment="Center"
-                                   TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
-                        <Button x:Name="More" Grid.Column="1" Style="{StaticResource IconGhost}" Content="&#xE712;" Width="28" Height="28"
-                                MinWidth="28" MinHeight="28" FontSize="14" VerticalAlignment="Center" Click="OnMore"
-                                AutomationProperties.Name="Выход" ToolTip="Выход" />
-                    </Grid>
+                    <StackPanel Margin="6">
+                        <Button Style="{StaticResource TrayItem}" Content="Открыть Zephyron" local:Slots.Icon="{StaticResource IcoApps2Line}"
+                                Click="OnShowWindow" />
+                        <Button Style="{StaticResource TrayItem}" Content="Что заблокировано?" local:Slots.Icon="{StaticResource IcoSearchLine}"
+                                Click="OnCheck" />
+                        <Button x:Name="Restart" Style="{StaticResource TrayItem}" Content="Перезапустить обход"
+                                local:Slots.Icon="{StaticResource IcoAutoGraph}" Click="OnRestart" />
+                        <Button x:Name="More" Style="{StaticResource TrayItem}" Content="Выход" local:Slots.Icon="{StaticResource IcoClose}"
+                                local:Slots.Value="›" Click="OnMore" />
+                    </StackPanel>
                 </StackPanel>
 
-                <!--
-                    Два выхода, а не один с оговоркой: «убрать значок» и «выключить
-                    обход» — разные желания, и ошибка в любую сторону дорогая. Поверх
-                    меню, а не отдельным окном: фокус не уходит, меню не прячется,
-                    а размер окна (и снимок размытия под ним) остаётся прежним.
-                -->
+                <!-- Два выхода, а не один с оговоркой: «убрать окно» и «выключить обход» — разные желания. Поверх меню: фокус не уходит. -->
                 <Border x:Name="Overflow" Visibility="Collapsed" VerticalAlignment="Bottom" HorizontalAlignment="Right"
-                        Margin="0,0,14,44" Width="260" Padding="4" Background="{DynamicResource Raised}"
-                        BorderBrush="{DynamicResource LineStrong}" BorderThickness="{StaticResource Stroke}"
-                        CornerRadius="{StaticResource RLg}">
+                        Margin="0,0,10,50" Padding="6" Background="{DynamicResource Raised}"
+                        BorderBrush="{DynamicResource Divider}" BorderThickness="{StaticResource Stroke}"
+                        CornerRadius="{StaticResource RXL}">
                     <StackPanel>
-                        <Button x:Name="QuitKeep" Style="{StaticResource MenuRow}" Click="OnQuitKeep" Tag="&#xE8BB;"
-                                Content="Выйти, движки продолжат работу" />
-                        <Button Style="{StaticResource MenuRow}" Click="OnQuitStop" Tag="&#xE7E8;"
-                                Foreground="{DynamicResource Danger}" Content="Выйти и выключить движки" />
+                        <Button x:Name="QuitKeep" Style="{StaticResource TrayItem}" Click="OnQuitKeep"
+                                Content="Закрыть окно, обход продолжит работу" />
+                        <Button Style="{StaticResource TrayItem}" Click="OnQuitStop" Foreground="{DynamicResource Danger}"
+                                Content="Выйти и выключить обход" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Выбор режима: тот же слой поверх, под строкой «Режим». -->
+                <Border x:Name="ModeList" Visibility="Collapsed" VerticalAlignment="Top" HorizontalAlignment="Right"
+                        Margin="0,152,20,0" Padding="6" Background="{DynamicResource Raised}"
+                        BorderBrush="{DynamicResource Divider}" BorderThickness="{StaticResource Stroke}"
+                        CornerRadius="{StaticResource RXL}">
+                    <StackPanel x:Name="Modes" AutomationProperties.Name="Режим работы">
+                        <Button x:Name="ModeDesync" Style="{StaticResource TrayItem}" Tag="Desync" Click="OnMode" Content="Десинк — без VPN" />
+                        <Button x:Name="ModeTunnel" Style="{StaticResource TrayItem}" Tag="Tunnel" Click="OnMode" Content="Туннель — всё через VPN" />
+                        <Button x:Name="ModeRoute" Style="{StaticResource TrayItem}" Tag="Route" Click="OnMode" Content="Гибрид — по маршрутам" />
                     </StackPanel>
                 </Border>
             </Grid>

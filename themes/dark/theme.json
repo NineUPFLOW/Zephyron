@@ -2,27 +2,36 @@
   // «Сигнал» — основная тёмная тема Zephyron и основа для чужих: "base": "dark".
   // Значения — те же, что в gui/Zephyron.Gui/Theme/Palette.xaml;
   // расхождение ловит тест ThemeFilesMatchXamlPalettes.
+  // Цвета прототипа: фон #171717, акцент #3D91FF, приглушённый — белый 50 %,
+  // бледный — чуть светлее белого 25 %, чтобы пройти порог 3:1 (ThemeContrast).
   "name": "Сигнал",
   "author": "Zephyron",
   "colors": {
-    "backdrop": "#0B0C0E",
-    "surface": "#14161A",
-    "raised": "#1C1F24",
-    "border": "#2A2D33",
-    "text": "#ECEEF2",
-    "muted": "#A0A6B1",
-    "faint": "#858C99",
-    "accent": "#4CB8FF",
-    "accent-dim": "#12324A",
-    "danger": "#FF6B6B",
-    "warn": "#F5B14A",
-    "accent-fill": "#3AA8F5",
+    "backdrop": "#171717",
+    "surface": "#1C1C1C",
+    "raised": "#1F1F21",
+    "border": "#2B2B2B",
+    "text": "#FFFFFF",
+    "muted": "#949494",
+    "faint": "#6E6E6E",
+    "accent": "#3D91FF",
+    "accent-dim": "#14304F",
+    "danger": "#FF5C5C",
+    "warn": "#FFB23D",
+    "accent-fill": "#3D91FF",
     "on-accent": "#04131F",
-    "warn-fill": "#F5B14A"
+    "warn-fill": "#FFB23D"
   },
   "fonts": {
-    "ui": "Segoe UI Variable Text, Segoe UI",
+    "ui": "Onest, Segoe UI",
     "mono": "Cascadia Mono, Consolas",
-    "display": "Segoe UI Variable Display, Segoe UI"
+    "display": "Onest, Segoe UI"
+  },
+  // Рисунок из макета: еле заметен; под карточками и меню — размытым стеклом, как в референсе.
+  "background": {
+    "image": "background.jpg",
+    "fit": "cover",
+    "dim": 0.9,
+    "blur": 24
   }
 }

@@ -60,7 +60,6 @@ public partial class LogView : UserControl
 
         Loaded += (_, _) =>
         {
-            LogsSwitch.IsChecked = Core.AppSettings.Load(Core.AppSettings.DefaultPath).LogsEnabled;
             Reload();
             _follow.Start();
         };
@@ -68,31 +67,24 @@ public partial class LogView : UserControl
         Unloaded += (_, _) => _follow.Stop();
     }
 
-    /// <summary>«Вести журнал» — записать и предложить перезапуск: движки читают её при запуске.</summary>
-    private void OnLogsSwitch(object sender, RoutedEventArgs e)
+    /// <summary>Файлы журнала: 0 — все, 1 — обход (winws2), 2 — VPN (sing-box), 3 — программа (надзор и окно).</summary>
+    private (string Name, string Path)[] Files(int source)
     {
-        try
-        {
-            var settings = Core.AppSettings.Load(Core.AppSettings.DefaultPath);
-            var next = settings with { LogsEnabled = LogsSwitch.IsChecked == true };
+        (string, string) Of(string name, string file) => (name, System.IO.Path.Combine(Root, file));
 
-            next.Save(Core.AppSettings.DefaultPath);
-            this.Offer(next.LogsEnabled ? "Запись журнала включена" : "Запись журнала выключена");
-        }
-        catch (Exception ex)
+        var bypass = Of("Обход", System.IO.Path.Combine("runtime", "winws2.log"));
+        var vpn = Of("VPN", System.IO.Path.Combine("runtime", "sing-box.log"));
+        var supervisor = Of("Программа", System.IO.Path.Combine("runtime", "supervisor.log"));
+        var window = Of("Окно", System.IO.Path.Combine("logs", "gui.log"));
+
+        return source switch
         {
-            LogsSwitch.IsChecked = !LogsSwitch.IsChecked;
-            Status.Text = "Не записалось: " + ex.GetBaseException().Message;
-        }
+            1 => [bypass],
+            2 => [vpn],
+            3 => [supervisor, window],
+            _ => [bypass, vpn, supervisor, window],
+        };
     }
-
-    private string Path(int source) => System.IO.Path.Combine(Root, source switch
-    {
-        0 => System.IO.Path.Combine("runtime", "sing-box.log"),
-        1 => System.IO.Path.Combine("runtime", "winws2.log"),
-        2 => System.IO.Path.Combine("runtime", "supervisor.log"),
-        _ => System.IO.Path.Combine("logs", "gui.log"),
-    });
 
     /// <summary>Строка с ошибкой или предупреждением — для «Только ошибки».</summary>
     /// <remarks>
@@ -162,28 +154,42 @@ public partial class LogView : UserControl
     /// <param name="follow">Перечитывание по таймеру: без лишней работы, когда ничего не изменилось, и без рывка к концу, если человек читает выше.</param>
     internal void Reload(bool follow = false)
     {
-        var path = Path(Source.SelectedIndex);
+        var files = Files(_source);
+        var existing = files.Where(f => File.Exists(f.Path)).ToArray();
 
-        if (!File.Exists(path))
+        if (existing.Length == 0)
         {
             Text.Text = string.Empty;
-            // Окно пишет в gui.log только свои сбои (App.Show), а не работу движка.
-            Status.Text = Source.SelectedIndex == 3
-                ? $"Журнала нет: {path}. Окно пишет сюда только свои сбои — их не было."
-                : $"Журнала нет: {path}. Он появится, когда движок запустится.";
+            Status.Text = $"Журнала нет: {files[0].Path}. Он появится, когда движок запустится.";
 
             return;
         }
 
         try
         {
-            var lines = ReadTail(path, Tail).Select(Strip);
+            var all = new List<string>();
+            int hidden = 0;
+            long bytes = 0;
 
-            if (_errorsOnly)
-                lines = lines.Where(IsTrouble);
+            foreach (var (name, path) in existing)
+            {
+                var lines = ReadTail(path, Tail).Select(Strip);
 
-            var (shown, hidden) = Tidy(lines);
-            var text = string.Join('\n', shown);
+                if (_errorsOnly)
+                    lines = lines.Where(IsTrouble);
+
+                var (shown, skipped) = Tidy(lines);
+                hidden += skipped;
+                bytes += new FileInfo(path).Length;
+
+                // Несколько файлов в одном листе — каждый под своей строкой-заголовком.
+                if (files.Length > 1 && shown.Count > 0)
+                    all.Add($"── {name} ──");
+
+                all.AddRange(shown);
+            }
+
+            var text = string.Join('\n', all);
 
             if (follow && text == Text.Text)
                 return;
@@ -193,8 +199,7 @@ public partial class LogView : UserControl
 
             Text.Text = text;
 
-            var size = new FileInfo(path).Length / 1024.0;
-            Status.Text = $"{path} — {size:N0} КБ, показаны последние {shown.Count} строк"
+            Status.Text = $"{(existing.Length == 1 ? existing[0].Path : "журналы")} — {bytes / 1024.0:N0} КБ, показаны последние {all.Count} строк"
                 + (_errorsOnly ? " с ошибками" : string.Empty)
                 + (hidden > 0 ? $"; повторов и служебного шума скрыто: {hidden}." : ".");
 
@@ -251,111 +256,63 @@ public partial class LogView : UserControl
     private static string Strip(string line) =>
         Regex.Replace(line, @"\x1B\[[0-9;]*m", string.Empty);
 
-    /// <summary>Показать крестик «Свернуть» — у панели журнала в главном окне.</summary>
-    public bool ShowClose
-    {
-        get => CloseButton.Visibility == Visibility.Visible;
-        set => CloseButton.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    /// <summary>Нажат крестик «Свернуть».</summary>
-    public event EventHandler? CloseRequested;
-
-    private void OnClose(object sender, RoutedEventArgs e) => CloseRequested?.Invoke(this, EventArgs.Empty);
-
-    /// <summary>Перечитать хвост — панель зовёт при каждом открытии: журнал растёт и пока она свёрнута.</summary>
+    /// <summary>Перечитать хвост — вкладка зовёт при каждом показе: журнал растёт и пока она скрыта.</summary>
     public void Refresh()
     {
         if (IsLoaded)
             Reload();
     }
 
-    /// <summary>Выбранный журнал: 0 — sing-box, 1 — winws2, 2 — супервизор, 3 — окно.</summary>
+    private int _source;
+
+    /// <summary>Выбранный журнал: 0 — все, 1 — обход, 2 — VPN, 3 — программа.</summary>
     internal int Journal
     {
-        get => Source.SelectedIndex;
-        set => Source.SelectedIndex = value;
+        get => _source;
+        set
+        {
+            _source = value;
+
+            foreach (var radio in SrcAll.Parent is Panel panel ? panel.Children.OfType<RadioButton>() : Enumerable.Empty<RadioButton>())
+                radio.IsChecked = int.Parse((string)radio.Tag) == value;
+        }
     }
 
-    /// <summary>Показывать только строки с ошибками — то же, что кнопка «Только ошибки».</summary>
+    /// <summary>Показывать только строки с ошибками — то же, что «Только ошибки».</summary>
     internal bool ErrorsOnly
     {
         get => _errorsOnly;
         set
         {
-            if (value != _errorsOnly)
-                OnErrors(this, new RoutedEventArgs());
-        }
-    }
-
-    /// <summary>Журналы движков в runtime, которые чистит «Очистить».</summary>
-    private static readonly string[] ClearNames = ["supervisor.log", "sing-box.log", "winws2.log", "tg-ws-proxy.log"];
-
-    /// <summary>
-    /// Обнуляет файлы журналов, не удаляя их: движок держит файл открытым, и удалённый
-    /// он продолжил бы писать в безымянный. Возвращает сколько очищено и что не вышло.
-    /// </summary>
-    internal static (int Cleared, List<string> Failed) ClearLogs(string root)
-    {
-        var failed = new List<string>();
-        int cleared = 0;
-
-        foreach (var name in ClearNames)
-        {
-            var path = System.IO.Path.Combine(root, "runtime", name);
-
-            if (!File.Exists(path))
-                continue;
-
-            try
-            {
-                // Share Delete|ReadWrite: не мешаем движку, который пишет в тот же файл.
-                using var stream = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
-                stream.SetLength(0);
-                cleared++;
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                failed.Add($"{name}: {ex.Message}");
-            }
-        }
-
-        return (cleared, failed);
-    }
-
-    private void OnClear(object sender, RoutedEventArgs e)
-    {
-        var answer = ConfirmDialog.Show(
-            "Очистить журналы движков (sing-box, winws2, супервизор, tg-ws-proxy)?\n\n"
-            + "Файлы останутся, пропадёт только записанное. Вернуть нельзя.",
-            "Zephyron", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
-
-        if (answer != MessageBoxResult.Yes)
-            return;
-
-        var (cleared, failed) = ClearLogs(Root);
-
-        Reload();
-
-        if (failed.Count > 0)
-            Status.Text = "Не все журналы очищены (файл занят или нет прав): " + string.Join("; ", failed);
-        else if (cleared > 0)
-            Status.Text = $"Очищено журналов: {cleared}.";
-    }
-
-    private void OnReload(object sender, RoutedEventArgs e) => Reload();
-
-    private void OnSource(object sender, SelectionChangedEventArgs e)
-    {
-        if (IsLoaded)
+            _errorsOnly = value;
+            (value ? FilterErrors : FilterAll).IsChecked = true;
             Reload();
+        }
     }
 
-    private void OnErrors(object sender, RoutedEventArgs e)
+    private void OnSource(object sender, RoutedEventArgs e)
     {
-        _errorsOnly = !_errorsOnly;
-        ErrorsButton.Content = _errorsOnly ? "Показать всё" : "Только ошибки";
-
+        _source = int.Parse((string)((FrameworkElement)sender).Tag);
         Reload();
+    }
+
+    private void OnFilter(object sender, RoutedEventArgs e)
+    {
+        _errorsOnly = ReferenceEquals(sender, FilterErrors);
+        Reload();
+    }
+
+    private void OnCopy(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Clipboard.SetText(Text.Text);
+            (Window.GetWindow(this) as MainWindow)?.Notify("Журнал скопирован");
+        }
+        catch (Exception)
+        {
+            // Буфер занят другой программой — повторить можно сразу.
+            (Window.GetWindow(this) as MainWindow)?.Notify("Скопировать не удалось: буфер обмена занят");
+        }
     }
 }

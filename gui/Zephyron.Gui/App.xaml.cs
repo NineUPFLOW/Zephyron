@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Threading;
 using Zephyron.Core;
 using Zephyron.Supervisor;
@@ -43,6 +44,10 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        // Крестик шапки диалогов (стиль DialogWindow) шлёт системную команду; без привязки он молчит.
+        CommandManager.RegisterClassCommandBinding(typeof(Window), new CommandBinding(SystemCommands.CloseWindowCommand,
+            (sender, _) => SystemCommands.CloseWindow((Window)sender)));
+
         base.OnStartup(e);
 
         // «Сигнал»: подсказка через 400 мс (по умолчанию 1000), глобально; и
@@ -257,7 +262,9 @@ public partial class App : Application
         // автозапуске (--tray) её не ставил никто: окно, открытое из трея,
         // выходило в палитре по умолчанию, какую бы тему человек ни выбрал.
         // Найдено 24.09, когда меню трея стало брать цвета темы.
-        Themes.Apply(AppSettings.Load(AppSettings.DefaultPath).Theme);
+        var startup = AppSettings.Load(AppSettings.DefaultPath);
+        ApplyAdvanced(startup.AdvancedUi);
+        Themes.Apply(startup.Theme, startup);
 
         // «Замерить все» само через минуту — если включено в «Настройках
         // туннеля» (владелец 07.10). И при запуске в трей, и с окном.
@@ -446,6 +453,38 @@ public partial class App : Application
     internal static bool Exiting;
 
     private TrayIcon? _tray;
+
+    /// <summary>Продвинутый вид сейчас включён.</summary>
+    internal static bool Advanced { get; private set; }
+
+    /// <summary>Поднимается после смены режима «Простой / Продвинутый» (окно подписывается и скрывает страницы для опытных).</summary>
+    internal static event Action<bool>? AdvancedChanged;
+
+    /// <summary>
+    /// Переключает «Простой / Продвинутый»: пишет настройку и обновляет ресурс <c>AdvVisible</c>.
+    /// </summary>
+    /// <remarks>
+    /// Ресурс лежит в верхнем словаре приложения, а не в словаре темы, — смена темы его не стирает.
+    /// Вызывать из потока интерфейса.
+    /// </remarks>
+    internal static void SetAdvanced(bool on)
+    {
+        var settings = AppSettings.Load(AppSettings.DefaultPath);
+
+        if (settings.AdvancedUi != on)
+            (settings with { AdvancedUi = on }).Save(AppSettings.DefaultPath);
+
+        ApplyAdvanced(on);
+        AdvancedChanged?.Invoke(on);
+    }
+
+    private static void ApplyAdvanced(bool on)
+    {
+        Advanced = on;
+
+        if (Current is not null)
+            Current.Resources["AdvVisible"] = on ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     /// <summary>Перезапуск окна (движки — отдельный процесс, их это не трогает).</summary>
     /// <remarks>Место единственного экземпляра освобождается до запуска нового, иначе тот лишь покажет старое окно.</remarks>

@@ -70,7 +70,7 @@ public sealed class MasonryPanel : Panel
             : Math.Clamp((int)((width + Gap) / (ColumnWidth + Gap)), 1, Math.Max(1, MaxColumns));
 
     private double ColumnSize(double available, int columns) =>
-        double.IsInfinity(available) ? ColumnWidth : (available - Gap * (columns - 1)) / columns;
+        double.IsInfinity(available) ? ColumnWidth : Math.Min(ColumnWidth, (available - Gap * (columns - 1)) / columns);
 
     protected override Size MeasureOverride(Size available)
     {

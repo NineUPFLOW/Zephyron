@@ -58,6 +58,11 @@ public static class SubscriptionTrust
         if (host.EndsWith(".invalid", StringComparison.OrdinalIgnoreCase))
             return "адрес-пустышка (.invalid)";
 
+        // Имя без домена («wiseKeys:1234» под заголовком «⬇️ Обычный VPN ⬇️») в интернете не найти:
+        // так панели рисуют разделители списка. Локальную цепочку SOCKS/HTTP не трогаем.
+        if (!local && !host.Contains('.') && !host.Contains(':'))
+            return SeparatorWhy;
+
         return null;
     }
 
@@ -71,6 +76,9 @@ public static class SubscriptionTrust
         && (a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork
             ? a.GetAddressBytes() is [10, ..] or [192, 168, ..] or [172, >= 16 and <= 31, ..] or [169, 254, ..]
             : a.IsIPv6LinkLocal || a.IsIPv6SiteLocal);
+
+    /// <summary>Разделитель списка от панели («⬇️ Обычный VPN ⬇️»): не сервер, но и не повод для подозрений.</summary>
+    private const string SeparatorWhy = "разделитель списка (имя без домена)";
 
     public static TrustVerdict Assess(SubscriptionInfo info, DateTimeOffset now)
     {
@@ -87,9 +95,9 @@ public static class SubscriptionTrust
             reasons.Add("все «серверы» подписки — служебные записи или адреса-пустышки");
             fake = true;
         }
-        else if (pseudo.Count > 0)
+        else if (pseudo.Count(s => PseudoWhy(s) != SeparatorWhy) is > 0 and var odd)
         {
-            reasons.Add($"служебных записей вместо серверов: {pseudo.Count} (они не используются)");
+            reasons.Add($"служебных записей вместо серверов: {odd} (они не используются)");
         }
 
         if (expired)

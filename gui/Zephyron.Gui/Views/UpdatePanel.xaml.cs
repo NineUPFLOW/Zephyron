@@ -9,50 +9,44 @@ using Zephyron.Supervisor;
 namespace Zephyron.Gui.Views;
 
 /// <summary>
-/// Версия, проверка и установка обновления — на «Главной».
+/// Карточка «Вышла версия X» на «Обзоре» и установка обновления.
 /// </summary>
 /// <remarks>
-/// Перенесено из «Ещё» 23.09 по просьбе владельца. Код тот же; разница
-/// в том, что карточка «Вышла новая версия» больше не уводит в другой
-/// раздел, а зовёт установку здесь же — <see cref="Install"/>.
+/// Карточка видна, только когда <see cref="UpdateNotice"/> предлагает версию
+/// (<see cref="Offer"/>). «Не сейчас» прячет её до следующей версии, «Что изменилось»
+/// открывает окно обновления. Установка одна — <see cref="Install"/>.
 /// </remarks>
 public partial class UpdatePanel : UserControl
 {
-    private CancellationTokenSource? _work;
-
     /// <summary>Найденное обновление; <c>null</c> — ставить нечего.</summary>
     private ReleaseInfo? _release;
 
     public UpdatePanel()
     {
         InitializeComponent();
-
-        Loaded += (_, _) => ShowVersion(AppSettings.Load(AppSettings.DefaultPath));
-        Unloaded += (_, _) => _work?.Cancel();
     }
 
-    public void ShowVersion(AppSettings settings)
+    /// <summary>Показывает карточку, если версию стоит предложить; иначе прячет.</summary>
+    public void Offer(AppSettings settings)
     {
-        VersionValue.Text = "Версия сейчас: " + UpdateCheck.Current;
+        var release = UpdateNotice.Available;
 
-        // Найденное при запуске окна (UpdateNotice) показывается сразу —
-        // вместе с кнопкой установки, без повторного вопроса GitHub.
-        if (UpdateNotice.Available is { } found)
+        if (!UpdateNotice.ShouldOffer(release, settings))
         {
-            _release = found;
-            InstallButton.Visibility = Visibility.Visible;
-            UpdateValue.Text = $"Есть новее: {found.Version}.";
-            ChecksumNote.Visibility = found.ChecksumUnavailable ? Visibility.Visible : Visibility.Collapsed;
+            Visibility = Visibility.Collapsed;
+            return;
         }
-        else
-        {
-            UpdateValue.Text = settings.CheckForUpdates
-                ? "Проверка идёт при запуске программы."
-                : "Проверка при запуске отключена.";
-        }
+
+        _release = release;
+        Title.Text = "Вышла версия " + release!.Version.TrimStart('v', 'V');
+
+        var highlights = UpdateNotice.Highlights(release.Notes);
+        What.Text = highlights.Count > 0 ? string.Join(" · ", highlights) + "." : "Сейчас стоит " + UpdateCheck.Current + ".";
+        ChecksumNote.Visibility = release.ChecksumUnavailable ? Visibility.Visible : Visibility.Collapsed;
+        Visibility = Visibility.Visible;
     }
 
-    /// <summary>Установка с карточки «Вышла новая версия» или из окна обновления — та же.</summary>
+    /// <summary>Установка с карточки, из окна обновления и из заголовка окна — одна и та же.</summary>
     /// <param name="askFirst">
     /// <c>false</c> — из окна «Доступно обновление»: «Обновить» там и есть
     /// согласие, а что произойдёт, сказано в его «Подробностях».
@@ -62,19 +56,44 @@ public partial class UpdatePanel : UserControl
         if (_release is null && UpdateNotice.Available is { } found)
             _release = found;
 
+        // Карточку могли скрыть («Не сейчас») — ход закачки пишется в неё, и его должно быть видно.
+        Visibility = Visibility.Visible;
+
         _ = InstallAsync(askFirst);
     }
 
+    private void OnInstall(object sender, RoutedEventArgs e) => Install();
+
+    private void OnNotes(object sender, RoutedEventArgs e)
+    {
+        // Окно обновления (владелец, 06.10): примечания всех пропущенных версий, а не страница выпуска.
+        if (UpdateNotice.Available is { } release)
+            (Window.GetWindow(this) as MainWindow)?.ShowUpdateWindow(release);
+    }
+
+    /// <summary>«Не сейчас»: об этой версии больше не напоминать до следующей.</summary>
+    private void OnLater(object sender, RoutedEventArgs e)
+    {
+        if (UpdateNotice.Available is { } release)
+        {
+            try
+            {
+                (AppSettings.Load(AppSettings.DefaultPath) with { DismissedUpdate = release.Version })
+                    .Save(AppSettings.DefaultPath);
+            }
+            catch (Exception)
+            {
+                // Не сохранилось — напомним при следующем запуске, беды в том нет.
+            }
+        }
+
+        Visibility = Visibility.Collapsed;
+    }
+
     /// <summary>
-    /// Ход обновления — строкой под номером версии, рядом с кнопками.
+    /// Ход обновления — строкой под кнопками: закачка идёт там, куда человек смотрит,
+    /// вместе с ошибками вроде 404 и 503 (отзыв на 0.8.1, 25.09).
     /// </summary>
-    /// <remarks>
-    /// Прежде писался отдельной строкой внизу карточки, а карточка — внизу
-    /// «Главной»: человек нажимал «Обновить», и загрузка шла там, куда он
-    /// не смотрел, вместе с ошибками вроде 404 и 503 (отзыв пользователя
-    /// на 0.8.1, 25.09). Теперь и строка у кнопок, и карточка прокручивается
-    /// в видимое.
-    /// </remarks>
     private void Say(string text, bool failed = false)
     {
         UpdateValue.Text = text;
@@ -82,65 +101,9 @@ public partial class UpdatePanel : UserControl
         if (failed)
             UpdateValue.SetResourceReference(TextBlock.ForegroundProperty, "Danger");
         else
-            UpdateValue.ClearValue(TextBlock.ForegroundProperty);
+            UpdateValue.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
 
         BringIntoView();
-    }
-
-    /// <summary>
-    /// Спрашивает GitHub и открывает окно обновления — и когда ставить нечего.
-    /// </summary>
-    /// <remarks>
-    /// Владелец 06.10: «пусть кнопка проверить открывает окно обновления, там
-    /// такой же чейнджлог, только кнопка обновить некликабельная». Строка
-    /// под версией остаётся: окно закрыли — итог проверки виден и так.
-    /// GitHub не ответил — окна нет, открывать его не с чем.
-    /// </remarks>
-    private async void OnCheckUpdate(object sender, RoutedEventArgs e)
-    {
-        _work?.Cancel();
-        _work = new CancellationTokenSource();
-
-        UpdateButton.IsEnabled = false;
-        Say("Запрашиваю GitHub…");
-
-        ReleaseInfo? found = null;
-
-        try
-        {
-            var release = await UpdateCheck.LatestAsync(_work.Token);
-            found = release;
-
-            UpdateNotice.Remember(release);
-
-            _release = release is not null && UpdateCheck.IsNewer(release.Version, UpdateCheck.Current)
-                ? release
-                : null;
-
-            InstallButton.Visibility = _release is null ? Visibility.Collapsed : Visibility.Visible;
-            ChecksumNote.Visibility = _release is { ChecksumUnavailable: true } ? Visibility.Visible : Visibility.Collapsed;
-
-            UpdateValue.Text = release is null
-                ? "Узнать не удалось: GitHub не ответил."
-                : _release is not null
-                    ? $"Есть новее: {release.Version}."
-                    : "Стоит последняя версия.";
-        }
-        catch (OperationCanceledException)
-        {
-            UpdateValue.Text = "Проверка остановлена.";
-        }
-        catch (Exception ex)
-        {
-            Say("Узнать не удалось: " + ex.GetBaseException().Message, failed: true);
-        }
-        finally
-        {
-            UpdateButton.IsEnabled = true;
-        }
-
-        if (found is not null)
-            (Window.GetWindow(this) as MainWindow)?.ShowUpdateWindow(found);
     }
 
     /// <summary>
@@ -169,6 +132,9 @@ public partial class UpdatePanel : UserControl
         }
     }
 
+    /// <summary>Закачка идёт — на всю программу, а не на карточку.</summary>
+    private static bool _installing;
+
     /// <summary>
     /// Скачивает обновление и передаёт подмену внешнему сценарию.
     /// </summary>
@@ -187,11 +153,6 @@ public partial class UpdatePanel : UserControl
     /// вариант.
     /// </para>
     /// </remarks>
-    private void OnInstallUpdate(object sender, RoutedEventArgs e) => _ = InstallAsync(askFirst: true);
-
-    /// <summary>Закачка идёт — на всю программу, а не на карточку: карточек с кнопкой бывает несколько.</summary>
-    private static bool _installing;
-
     private async Task InstallAsync(bool askFirst)
     {
         // Второе «Обновить» запускало вторую закачку, и проценты двух писали в одну строку.
@@ -234,9 +195,10 @@ public partial class UpdatePanel : UserControl
         }
 
         InstallButton.IsEnabled = false;
-        UpdateButton.IsEnabled = false;
 
         bool wasRunning = false;
+        UpdateProgressWindow? window = null;
+        MainWindow? scrimmed = null;
 
         try
         {
@@ -249,21 +211,30 @@ public partial class UpdatePanel : UserControl
 
             bool staging = true;
 
+            // Закачка — в окне со счётом МБ, скоростью и шагами (прототип #w-updating).
+            var owner = Window.GetWindow(this) as MainWindow;
+            var shown = window = new UpdateProgressWindow(_release.Version, _release.ArchiveSize) { Owner = owner };
+            owner?.SetScrim(true);
+            scrimmed = owner;
+            shown.Show();
+
             var progress = new Progress<double>(fraction =>
             {
                 // Отчёт приходит в поток окна с опозданием — после конца закачки он затёр бы «Останавливаю…».
                 if (!staging)
                     return;
 
-                Say($"Скачиваю {_release.Version}{via}… {fraction * 100:0} %");
+                shown.Report(fraction);
                 InstallButton.Content = $"{fraction * 100:0} %";
             });
 
             var note = new Progress<string>(_ => via = " через туннель");
 
-            var plan = await UpdateInstaller.StageAsync(_release, progress, CancellationToken.None, TunnelForDownload(), note);
+            var plan = await UpdateInstaller.StageAsync(_release, progress, shown.Token, TunnelForDownload(), note);
 
             staging = false;
+            shown.Report(1);
+            shown.SetStep(2);
 
             // Без движков у человека может не быть DNS: новая версия поднимает их сама.
             if (SupervisorState.Load(SupervisorState.DefaultPath)?.IsSupervisorAlive() == true)
@@ -305,16 +276,23 @@ public partial class UpdatePanel : UserControl
                 })?.Dispose();
             }
 
+            shown.SetStep(3);
             App.Exiting = true;
             Application.Current.Shutdown();
         }
         catch (Exception ex)
         {
-            Say("Обновить не получилось: " + ex.GetBaseException().Message, failed: true);
+            window?.Close();
+            window = null;
+
+            if (ex is OperationCanceledException)
+                Say("Обновление отменено.");
+            else
+                Say("Обновить не получилось: " + ex.GetBaseException().Message, failed: true);
+
             InstallButton.Content = "Установить";
 
             InstallButton.IsEnabled = true;
-            UpdateButton.IsEnabled = true;
 
             // Подмена не началась, программа остаётся — метка не нужна, а обход надо вернуть.
             if (wasRunning)
@@ -329,6 +307,10 @@ public partial class UpdatePanel : UserControl
                     // Не вышло вернуть — человек увидит это по статусу движков.
                 }
             }
+        }
+        finally
+        {
+            scrimmed?.SetScrim(false);
         }
     }
 

@@ -20,7 +20,7 @@ public partial class PresetNameWindow : Window
         _directory = directory;
         _except = except;
 
-        Head.Text = head;
+        Title = head;
         Note.Text = note;
         Confirm.Content = confirm;
         NameBox.Text = suggested;

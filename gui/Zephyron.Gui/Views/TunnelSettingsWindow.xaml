@@ -1,629 +1,272 @@
 <Window x:Class="Zephyron.Gui.Views.TunnelSettingsWindow"
-        Style="{StaticResource Dialog}"
+        Style="{StaticResource DialogWindow}"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:gui="clr-namespace:Zephyron.Gui"
-        Title="Параметры туннеля"
-        Width="620" SizeToContent="Height" MaxHeight="820"
+        Title="Параметры VPN"
+        Width="600" SizeToContent="Height" MaxHeight="820"
         WindowStartupLocation="CenterOwner"
-        Background="{DynamicResource Backdrop}"
         ResizeMode="NoResize">
 
     <!--
-        Отдельным окном — решение владельца 21.09. Вкладка «VPN» разрослась:
-        шесть карточек настроек оттесняли за нижний край список подписок,
-        ради которого на неё и заходят. Разделено по тому, как часто
-        открывают: на вкладке подписки, серверы и замеры, здесь — то,
-        что задают однажды.
+        «Параметры VPN» (#w-vpnparams прототипа): простые строки сверху, всё для опытных — в блоке
+        AdvVisible ниже. Строка — подпись 15 px слева и выключатель или список справа, высота от 44.
+        Пояснения — подсказками к подписи: в строках им места нет.
+    -->
+    <Window.Resources>
+        <Style x:Key="ParamRow" TargetType="HeaderedContentControl">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="MinHeight" Value="44" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="HeaderedContentControl">
+                        <Grid MinHeight="{TemplateBinding MinHeight}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ContentPresenter ContentSource="Header" VerticalAlignment="Center">
+                                <ContentPresenter.Resources>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                        <Setter Property="FontSize" Value="15" />
+                                        <Setter Property="TextWrapping" Value="Wrap" />
+                                    </Style>
+                                </ContentPresenter.Resources>
+                            </ContentPresenter>
+                            <ContentPresenter Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right"
+                                              Margin="16,0,0,0" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
 
-        Список в духе Happ: одна карточка на группу, строки с волосяными
-        разделителями, справа состояние, пояснения под значком «i».
-    -->
-    <!--
-        «Закрыть» и строка состояния — под прокруткой, а не в ней. 01.10,
-        со строкой «Прятать VPN» и сообщением после щелчка, окно упёрлось
-        в MaxHeight при масштабе интерфейса владельца: появилась полоса,
-        ширина карточек ушла на неё, а «Закрыть» обрезался краем окна.
-        Полоса — поверх отступа (PageScroll), как на страницах: ширина
-        не прыгает, когда она появляется.
-    -->
+        <Style x:Key="ParamCombo" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+            <Setter Property="Width" Value="180" />
+        </Style>
+    </Window.Resources>
+
     <Grid LayoutTransform="{DynamicResource UiScaleTransform}">
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-    <ScrollViewer Grid.Row="0" Style="{StaticResource PageScroll}" Padding="22,20,22,0">
-        <StackPanel>
-            <TextBlock Text="Параметры туннеля" Style="{StaticResource Title}" />
-            <TextBlock Style="{StaticResource Caption}" Margin="0,6,0,0" TextWrapping="Wrap"
-                       Text="Всё здесь вступает в силу после следующего запуска движков. Подписки и серверы остались во вкладке «VPN»." />
+        <ScrollViewer Grid.Row="0" Style="{StaticResource PageScroll}" Padding="22,12,22,0">
+            <StackPanel>
+                <HeaderedContentControl Style="{StaticResource ParamRow}">
+                    <HeaderedContentControl.Header>
+                        <TextBlock Text="Замерять серверы при запуске"
+                                   ToolTip="«Замерить все» само, через минуту после запуска программы." />
+                    </HeaderedContentControl.Header>
+                    <ToggleButton x:Name="MeasureOnStart" Style="{StaticResource Switch}" Click="OnMeasureOnStart"
+                                  AutomationProperties.Name="Замерять серверы при запуске" />
+                </HeaderedContentControl>
 
-            <TextBlock Text="Куда идёт трафик" Style="{StaticResource GroupHead}" Margin="4,22,0,7" />
+                <HeaderedContentControl Style="{StaticResource ParamRow}">
+                    <HeaderedContentControl.Header>
+                        <TextBlock Text="Стабильные серверы выше в списке"
+                                   ToolTip="Серверы, что отвечают через раз, ставятся в списке после стабильных." />
+                    </HeaderedContentControl.Header>
+                    <ToggleButton x:Name="StableSwitch" Style="{StaticResource Switch}" Click="OnStable"
+                                  AutomationProperties.Name="Стабильные серверы выше в списке" />
+                </HeaderedContentControl>
 
-            <Border Style="{StaticResource SettingsGroup}">
-                <StackPanel>
-<!--
-                        Два выключателя вместо списка режимов. Задумка
-                        владельца 21.09: пять режимов пришли по одному,
-                        каждый под свой случай, и объяснить разницу между
-                        «всё через VPN» и «без исключений» удавалось только
-                        примером. Выключатели отвечают на вопрос, который
-                        человек и задаёт: что у меня сейчас работает.
-                    -->
-                    <Grid Margin="16,13">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
+                <HeaderedContentControl Style="{StaticResource ParamRow}">
+                    <HeaderedContentControl.Header>
+                        <TextBlock Text="Перечитывать подписку, если живых серверов не осталось"
+                                   ToolTip="Не чаще раза в 30 минут." />
+                    </HeaderedContentControl.Header>
+                    <ToggleButton x:Name="RefreshNoLive" Style="{StaticResource Switch}" Click="OnRefreshNoLive"
+                                  AutomationProperties.Name="Перечитывать подписку, если живых серверов не осталось" />
+                </HeaderedContentControl>
 
-                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
+                <!-- Для опытных. Обёртка без Visibility в коде: ресурс AdvVisible меняет App.SetAdvanced. -->
+                <StackPanel Visibility="{DynamicResource AdvVisible}">
+                    <HeaderedContentControl Style="{StaticResource ParamRow}">
+                        <HeaderedContentControl.Header>
+                            <TextBlock Text="Скрывать VPN от российских приложений"
+                                       ToolTip="Двенадцать имён, по которым приложения узнают адрес, идут напрямую: у них будет домашний адрес." />
+                        </HeaderedContentControl.Header>
+                        <ToggleButton x:Name="HideVpn" Style="{StaticResource Switch}" Click="OnHideVpn"
+                                      AutomationProperties.Name="Скрывать VPN от российских приложений" />
+                    </HeaderedContentControl>
+                    <TextBlock x:Name="HideVpnLine" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                               Margin="0,-4,0,6" Visibility="Collapsed" />
+
+                    <HeaderedContentControl Style="{StaticResource ParamRow}">
+                        <HeaderedContentControl.Header>
+                            <TextBlock Text="Если сервер замолчал — сменить на другой сам"
+                                       ToolTip="Для выбранного вручную сервера ищется замена, пока он молчит. Её ищет проверка текущего сервера." />
+                        </HeaderedContentControl.Header>
+                        <ToggleButton x:Name="Replace" Style="{StaticResource Switch}" Click="OnReplace"
+                                      AutomationProperties.Name="Если сервер замолчал — сменить на другой сам" />
+                    </HeaderedContentControl>
+                    <TextBlock x:Name="ReplaceLine" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                               Margin="0,-4,0,6" Visibility="Collapsed" />
+
+                    <StackPanel Margin="0,6,0,10">
+                        <TextBlock Text="Если VPN совсем не работает" FontSize="15" Margin="0,0,0,8" />
+                        <Border Style="{StaticResource SegmentBar}">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="Без исключений" VerticalAlignment="Center" TextWrapping="Wrap" />
-
-                                <ContentControl Style="{StaticResource Info}" Margin="2,0,0,0"
-                                                Content="Всё идёт через туннель: и «напрямую», и «десинк», и «через VPN». Остаётся снаружи только домашняя сеть — роутер, принтер, сетевой диск.&#x0a;&#x0a;Российские сервисы увидят зарубежный адрес: банки и госуслуги потребуют подтверждений, часть откажет.&#x0a;&#x0a;Десинку при этом чинить нечего, и он не поднимается, даже если включён.&#x0a;&#x0a;Действует, только когда туннель включён." />
+                                <RadioButton x:Name="KillStop" Style="{StaticResource Segment}" GroupName="KillMode"
+                                             Content="Не пускать сайты напрямую" Click="OnKillStop" />
+                                <RadioButton x:Name="KillDirect" Style="{StaticResource Segment}" GroupName="KillMode"
+                                             Content="Пускать напрямую" Click="OnKillDirect" Margin="0" />
                             </StackPanel>
-
-                            <TextBlock x:Name="RussianLine" Style="{StaticResource Caption}"
-                                       Margin="0,4,0,0" TextWrapping="Wrap" />
-                        </StackPanel>
-
-                        <TextBlock Grid.Column="1" x:Name="RussianWord" Style="{StaticResource Caption}"
-                                   VerticalAlignment="Center" Margin="0,0,10,0" />
-
-                        <ToggleButton Grid.Column="2" x:Name="Russian" Style="{StaticResource Switch}"
-                                      Click="OnRussian" VerticalAlignment="Center" />
-                    </Grid>
-
-                    <Border Style="{StaticResource RowLine}" />
-
-                    <!--
-                        Владелец 01.10 после разбора Zapret KVN. Напрямую,
-                        а не блокировкой, как у KVN, — почему, см. VpnHiding.
-                    -->
-                    <Grid Margin="16,13">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-
-                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="Скрывать VPN от российских приложений" VerticalAlignment="Center"
-                                           TextWrapping="Wrap" />
-
-                                <ContentControl Style="{StaticResource Info}" Margin="2,0,0,0"
-                                                Content="Приложения Яндекса, VK, MAX и 2ГИС узнают свой адрес у нескольких сервисов — ifconfig.me, api.ipify.org, проверок Яндекса и своих счётчиков. С включённым выключателем эти двенадцать имён всегда идут напрямую, и приложения видят домашний адрес, а не зарубежный.&#x0a;&#x0a;Блокировать их, как делают другие клиенты, мы не стали: среди них адрес входа в Яндекс, и блокировка могла бы его сломать.&#x0a;&#x0a;Заметно в режиме «всё через туннель»: проверка своего адреса на ifconfig.me покажет домашний, хотя туннель работает. Не действует при «Игнорировать исключения»." />
-                            </StackPanel>
-
-                            <TextBlock x:Name="HideVpnLine" Style="{StaticResource Caption}"
-                                       Margin="0,4,0,0" TextWrapping="Wrap" />
-                        </StackPanel>
-
-                        <TextBlock Grid.Column="1" x:Name="HideVpnWord" Style="{StaticResource Caption}"
-                                   VerticalAlignment="Center" Margin="0,0,10,0" />
-
-                        <ToggleButton Grid.Column="2" x:Name="HideVpn" Style="{StaticResource Switch}"
-                                      Click="OnHideVpn" VerticalAlignment="Center" />
-                    </Grid>
-
-                    <Border Style="{StaticResource RowLine}" />
-
-                    <!--
-                        Пулы серверов — отдельной настройкой (владелец 21.10:
-                        «сделай поле пулов серверов отдельной настройкой
-                        вкладки впн, под названием включить Selective Routing»).
-                        Название — его, дословно.
-                    -->
-                    <Grid Margin="16,13">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-
-                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="Использовать Selective Routing" VerticalAlignment="Center" TextWrapping="Wrap" />
-
-                                <ContentControl Style="{StaticResource Info}" Margin="2,0,0,0"
-                                                Content="Пулы серверов: папки серверов из любых подписок, и каждый маршрут «через VPN» идёт через свой пул — госуслуги через «Россию», загрузки через «Скоростной». Пулы заводятся на вкладке VPN, над подписками, а пул маршруты выбирается в его маршруты в «Маршрутах».&#x0a;&#x0a;Выключено — пулов на вкладке нет, и все маршруты «через VPN» идут через любые серверы: автоподбор или выбранный на вкладке. Заведённые пулы и выбор пула в маршрутах сохраняются и вернутся, когда включите снова.&#x0a;&#x0a;При WARP пулы не действуют: подписки на паузе." />
-                            </StackPanel>
-
-                            <TextBlock x:Name="SelectiveLine" Style="{StaticResource Caption}"
-                                       Margin="0,4,0,0" TextWrapping="Wrap" />
-                        </StackPanel>
-
-                        <TextBlock Grid.Column="1" x:Name="SelectiveWord" Style="{StaticResource Caption}"
-                                   VerticalAlignment="Center" Margin="0,0,10,0" />
-
-                        <ToggleButton Grid.Column="2" x:Name="Selective" Style="{StaticResource Switch}"
-                                      Click="OnSelective" VerticalAlignment="Center" />
-                    </Grid>
-
-                </StackPanel>
-            </Border>
-
-            <TextBlock Text="Когда туннель не работает" Style="{StaticResource GroupHead}" Margin="4,20,0,7" />
-
-            <Border Style="{StaticResource SettingsGroup}">
-                <StackPanel>
-                    <!--
-                        Первой: замена сервера срабатывает раньше обхода
-                        (две проверки сервера против трёх проверок трафика)
-                        и оставляет трафик в туннеле. Владелец 30.09: «сделай
-                        это как настройку в настройках VPN».
-                    -->
-                    <Grid Margin="16,13">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-
-                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="Замена выбранного сервера" VerticalAlignment="Center" />
-
-                                <ContentControl Style="{StaticResource Info}" Margin="2,0,0,0"
-                                                Content="Сервер, выбранный руками, не ответил дважды подряд — трафик временно переходит на первый ответивший сервер автоподбора: они проверяются по одному, начиная с быстрейших. Выбранный проверяется дальше и возвращается, когда ответит дважды подряд.&#x0a;&#x0a;Замена может оказаться в другой стране.&#x0a;&#x0a;Как быстро это сработает, решает «Проверять подключённый сервер» ниже: при проверке каждые 30 с — до 40 секунд, каждые 15 с — до 25.&#x0a;&#x0a;При автоподборе замена ищется всегда, без этой настройки." />
-                            </StackPanel>
-
-                            <TextBlock x:Name="ReplaceLine" Style="{StaticResource Caption}"
-                                       Margin="0,4,0,0" TextWrapping="Wrap" />
-                        </StackPanel>
-
-                        <TextBlock Grid.Column="1" x:Name="ReplaceWord" Style="{StaticResource Caption}"
-                                   VerticalAlignment="Center" Margin="0,0,10,0" />
-
-                        <ToggleButton Grid.Column="2" x:Name="Replace" Style="{StaticResource Switch}"
-                                      Click="OnReplace" VerticalAlignment="Center" />
-                    </Grid>
-
-                    <Border Style="{StaticResource RowLine}" />
-
-                    <!-- Пулы серверов (владелец 19.10, идеи №6): молчащий пул — уводить или ждать. -->
-                    <Grid Margin="16,13">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-
-                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="Молчащий пул переходит в общий" VerticalAlignment="Center" />
-
-                                <ContentControl Style="{StaticResource Info}" Margin="2,0,0,0"
-                                                Content="Ни один сервер пула не ответил — его маршруты уходят в пул по умолчанию, то есть на любые серверы, и возвращаются, как только пул ответит.&#x0a;&#x0a;Выключено — пул ждёт: его маршруты не открываются, пока молчит. Так стоит делать, когда пул заведён ради страны и другой выход хуже, чем никакого.&#x0a;&#x0a;Пулы заводятся на вкладке VPN." />
-                            </StackPanel>
-
-                            <TextBlock x:Name="DeadPoolLine" Style="{StaticResource Caption}"
-                                       Margin="0,4,0,0" TextWrapping="Wrap" />
-                        </StackPanel>
-
-                        <TextBlock Grid.Column="1" x:Name="DeadPoolWord" Style="{StaticResource Caption}"
-                                   VerticalAlignment="Center" Margin="0,0,10,0" />
-
-                        <ToggleButton Grid.Column="2" x:Name="DeadPool" Style="{StaticResource Switch}"
-                                      Click="OnDeadPool" VerticalAlignment="Center" />
-                    </Grid>
-
-                    <Border Style="{StaticResource RowLine}" />
-
-                    <Grid Margin="16,13">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-
-                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="Работа мимо туннеля" VerticalAlignment="Center" />
-
-                                <ContentControl x:Name="BypassInfo" Style="{StaticResource Info}"
-                                                Margin="2,0,0,0" />
-                            </StackPanel>
-
-                            <!--
-                                Единственное пояснение, оставленное в строке,
-                                и намеренно. Обход уводит трафик открыто,
-                                и узнать об этом наведением мыши — не то же,
-                                что прочитать, не ища.
-                            -->
-                            <TextBlock x:Name="BypassLine" Style="{StaticResource Caption}"
-                                       Margin="0,4,0,0" TextWrapping="Wrap" />
-                        </StackPanel>
-
-                        <TextBlock Grid.Column="1" x:Name="BypassWord" Style="{StaticResource Caption}"
-                                   VerticalAlignment="Center" Margin="0,0,10,0" />
-
-                        <ToggleButton Grid.Column="2" x:Name="Bypass" Style="{StaticResource Switch}"
-                                      Click="OnBypass" VerticalAlignment="Center" AutomationProperties.Name="Работа мимо туннеля" />
-                    </Grid>
-                </StackPanel>
-            </Border>
-
-            <!--
-                Проверка серверов — как часто и как напористо. Владелец 28.09:
-                «пусть каждый сам настраивает» — и «засунь это в настройки,
-                зачем это прям на странице». Продавцы разные: Trust держит все
-                страны на одном входе и закрывает его от частых проверок.
-                Значение строки — в Tag: секунды, минуты или штуки.
-            -->
-            <!--
-                Владелец 07.10: «я бы сделал её выключателем в «Настройках
-                туннеля», выключенным по умолчанию» — «делай». Не выключатель,
-                а выбор из трёх: у движка два способа резать приветствие,
-                и дешёвый стоит пробовать первым (TlsFragment).
-            -->
-            <TextBlock Text="Соединение с сервером" Style="{StaticResource GroupHead}" Margin="4,20,0,7" />
-
-            <Border Style="{StaticResource SettingsGroup}">
-                <StackPanel>
-                <Grid Margin="16,13">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-
-                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="Дробление рукопожатия" VerticalAlignment="Center" />
-
-                            <ContentControl Style="{StaticResource Info}" Margin="2,0,0,0"
-                                            Content="Режет приветствие TLS, с которого начинается соединение с VPN-сервером, чтобы фильтр оператора не узнал сервер по имени в нём. Нужна, когда оператор закрывает соединение именно с сервером — серверы перестали подключаться, а подписка и ключи те же.&#x0a;&#x0a;«Записями TLS» — дешевле, пробовать первым. «Пакетами TCP» — сильнее, но каждое новое соединение с сервером медленнее.&#x0a;&#x0a;Действует на VLESS, VMess, Trojan и AnyTLS с TLS; у Hysteria, TUIC и WireGuard резать нечего. С REALITY не проверялась. Включайте, если серверы режут: на работающих она только замедляет подключение. Применяется после следующего запуска движков." />
-                        </StackPanel>
-
-                        <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" TextWrapping="Wrap"
-                                   Text="Если оператор режет соединение с самим сервером." />
+                        </Border>
+                        <TextBlock x:Name="KillNote" Style="{StaticResource Caption}" Margin="0,6,0,0" TextWrapping="Wrap" />
                     </StackPanel>
 
-                    <ComboBox Grid.Column="1" x:Name="FragmentChoice" Width="180" SelectionChanged="OnFragment">
-                        <ComboBoxItem Content="не включено" Tag="Off" />
-                        <ComboBoxItem Content="записями TLS" Tag="Records" />
-                        <ComboBoxItem Content="пакетами TCP" Tag="Packets" />
-                    </ComboBox>
-                </Grid>
+                    <HeaderedContentControl Style="{StaticResource ParamRow}">
+                        <HeaderedContentControl.Header>
+                            <TextBlock Text="Проверять, что VPN пропускает трафик"
+                                       ToolTip="Без неё о туннеле судят по открытому порту, и молчащий туннель незаметен." />
+                        </HeaderedContentControl.Header>
+                        <ToggleButton x:Name="Verify" Style="{StaticResource Switch}" Click="OnVerify"
+                                      AutomationProperties.Name="Проверять, что VPN пропускает трафик" />
+                    </HeaderedContentControl>
 
-                <Border Style="{StaticResource RowLine}" />
+                    <HeaderedContentControl Style="{StaticResource ParamRow}">
+                        <HeaderedContentControl.Header>
+                            <TextBlock Text="Всё через VPN, без исключений"
+                                       ToolTip="Правила «напрямую» и «десинк» не работают: через туннель идёт всё. Действует, пока туннель включён." />
+                        </HeaderedContentControl.Header>
+                        <ToggleButton x:Name="Russian" Style="{StaticResource Switch}" Click="OnRussian"
+                                      AutomationProperties.Name="Всё через VPN, без исключений" />
+                    </HeaderedContentControl>
 
-                <!--
-                    Память подставных адресов (20.10). Имена «через VPN» получают
-                    от движка подставные адреса 198.18.x с TTL 600 с, а при
-                    перезапуске движок раздаёт их заново: github.com был
-                    198.18.0.7, стал 198.18.0.5, на старый — отказ. Кэш Windows
-                    надзор сбрасывает, а у браузера кэш свой. Выключатель —
-                    по слову владельца: «потом сравним работу».
-                -->
-                <Grid Margin="16,13">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
+                    <HeaderedContentControl Style="{StaticResource ParamRow}">
+                        <HeaderedContentControl.Header>
+                            <TextBlock Text="Группы серверов"
+                                       ToolTip="Включает на вкладке VPN группы серверов (Selective Routing): сайтам из «Маршрутов» можно назначить свою группу." />
+                        </HeaderedContentControl.Header>
+                        <ToggleButton x:Name="Selective" Style="{StaticResource Switch}" Click="OnSelective"
+                                      AutomationProperties.Name="Группы серверов" />
+                    </HeaderedContentControl>
+                    <TextBlock x:Name="SelectiveLine" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                               Margin="0,-4,0,6" Visibility="Collapsed" />
 
-                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="Запоминать подставные адреса" VerticalAlignment="Center" />
+                    <HeaderedContentControl Style="{StaticResource ParamRow}">
+                        <HeaderedContentControl.Header>
+                            <TextBlock Text="Если в группе никто не отвечает — идти через общий"
+                                       ToolTip="Выключено: сайты молчащей группы ждут её и не открываются. Действует с включёнными группами." />
+                        </HeaderedContentControl.Header>
+                        <ToggleButton x:Name="DeadPool" Style="{StaticResource Switch}" Click="OnDeadPool"
+                                      AutomationProperties.Name="Если в группе никто не отвечает — идти через общий" />
+                    </HeaderedContentControl>
 
-                            <ContentControl Style="{StaticResource Info}" Margin="2,0,0,0"
-                                            Content="Именам «через VPN» движок отдаёт не настоящий адрес, а подставной из 198.18.x, и помнит, какому имени какой достался. При перезапуске движков эта память стиралась, адреса раздавались заново, а браузер ещё с минуту ходил по старым — и часть сайтов через туннель не открывалась.&#x0a;&#x0a;С этой настройкой таблица адресов хранится в файле кэша движка (runtime\engine-cache.db) и после перезапуска имена получают те же адреса.&#x0a;&#x0a;Выключите, если после перезапуска движков сайты через туннель стали вести себя хуже, чем прежде. Применяется после следующего запуска движков." />
-                        </StackPanel>
+                    <HeaderedContentControl Style="{StaticResource ParamRow}">
+                        <HeaderedContentControl.Header>
+                            <TextBlock Text="Помнить подставные адреса после перезапуска"
+                                       ToolTip="Имена «через VPN» получают от движка подставные адреса; с этой настройкой они не меняются при перезапуске, и открытые вкладки браузера не ломаются." />
+                        </HeaderedContentControl.Header>
+                        <ToggleButton x:Name="FakeIpMemory" Style="{StaticResource Switch}" Click="OnFakeIpMemory"
+                                      AutomationProperties.Name="Помнить подставные адреса после перезапуска" />
+                    </HeaderedContentControl>
 
-                        <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" TextWrapping="Wrap"
-                                   Text="После перезапуска движков имена «через VPN» получают те же адреса, что были раньше." />
-                    </StackPanel>
-
-                    <TextBlock Grid.Column="1" x:Name="FakeIpMemoryWord" Style="{StaticResource Caption}"
-                               VerticalAlignment="Center" Margin="0,0,10,0" />
-
-                    <ToggleButton Grid.Column="2" x:Name="FakeIpMemory" Style="{StaticResource Switch}"
-                                  Click="OnFakeIpMemory" VerticalAlignment="Center" />
-                </Grid>
-                </StackPanel>
-            </Border>
-
-            <TextBlock Text="Проверка серверов" Style="{StaticResource GroupHead}" Margin="4,20,0,7" />
-
-            <Border Style="{StaticResource SettingsGroup}">
-                <StackPanel>
-                    <!--
-                        Переехало из «Ещё → Прочее» (владелец, 05.10): проверка
-                        прохода — про то, жив ли туннель, ей место здесь.
-                    -->
-                    <Grid Margin="16,13">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-
-                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="Проверять, идёт ли трафик" VerticalAlignment="Center" />
-
-                                <ContentControl Style="{StaticResource Info}" Margin="2,0,0,0"
-                                                Content="Не только открытость порта, но и то, что через туннель что-то проходит. Без неё молчащий сервер выглядит живым: «Главная» пишет «Работает», а обход при мёртвом туннеле не включается." />
-                            </StackPanel>
-
-                            <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" TextWrapping="Wrap"
-                                       Text="Дольше, зато находит сервер, который открыт, но молчит." />
-                        </StackPanel>
-
-                        <TextBlock Grid.Column="1" x:Name="VerifyWord" Style="{StaticResource Caption}"
-                                   VerticalAlignment="Center" Margin="0,0,10,0" />
-
-                        <ToggleButton Grid.Column="2" x:Name="Verify" Style="{StaticResource Switch}"
-                                      Click="OnVerify" VerticalAlignment="Center" />
-                    </Grid>
-
-                    <Border Style="{StaticResource RowLine}" />
-
-                    <Grid Margin="16,13">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-
-                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
-                            <TextBlock Text="Проверять текущий сервер" VerticalAlignment="Center" />
-
-                            <ContentControl Style="{StaticResource Info}" Margin="2,0,0,0"
-                                            Content="Одно соединение через сервер, через который идёт трафик. Не ответил дважды подряд — серверы автоподбора проверяются строго по одному, начиная с быстрейших по прошлым замерам, и ставится первый ответивший." />
-                        </StackPanel>
-
-                        <ComboBox Grid.Column="1" x:Name="ExitCheckChoice" Width="180" SelectionChanged="OnCheckSetting">
+                    <HeaderedContentControl Style="{StaticResource ParamRow}">
+                        <HeaderedContentControl.Header>
+                            <TextBlock Text="Проверять текущий сервер"
+                                       ToolTip="Одно соединение через сервер, через который идёт трафик. Не ответил дважды подряд — ищется замена." />
+                        </HeaderedContentControl.Header>
+                        <ComboBox x:Name="ExitCheckChoice" Style="{StaticResource ParamCombo}" SelectionChanged="OnCheckSetting">
                             <ComboBoxItem Content="без проверки" Tag="0" />
                             <ComboBoxItem Content="раз в 15 с" Tag="15" />
                             <ComboBoxItem Content="раз в 30 с" Tag="30" />
                             <ComboBoxItem Content="раз в минуту" Tag="60" />
                             <ComboBoxItem Content="раз в 2 минуты" Tag="120" />
                         </ComboBox>
-                    </Grid>
+                    </HeaderedContentControl>
 
-                    <Border Style="{StaticResource RowLine}" />
-
-                    <Grid Margin="16,13">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-
-                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
-                            <TextBlock Text="Общий замер серверов" VerticalAlignment="Center" />
-
-                            <ContentControl Style="{StaticResource Info}" Margin="2,0,0,0"
-                                            Content="Движок перемеряет всех участников автоподбора разом, чтобы знать, кто быстрее. Чем реже — тем меньше нагрузки на продавцов, но тем дольше автоподбор не заметит, что появился сервер быстрее." />
-                        </StackPanel>
-
-                        <ComboBox Grid.Column="1" x:Name="FullCheckChoice" Width="180" SelectionChanged="OnCheckSetting">
+                    <HeaderedContentControl Style="{StaticResource ParamRow}">
+                        <HeaderedContentControl.Header>
+                            <TextBlock Text="Общий замер серверов"
+                                       ToolTip="Движок перемеряет все серверы разом. Чем реже, тем меньше нагрузка на поставщиков." />
+                        </HeaderedContentControl.Header>
+                        <ComboBox x:Name="FullCheckChoice" Style="{StaticResource ParamCombo}" SelectionChanged="OnCheckSetting">
                             <ComboBoxItem Content="раз в минуту" Tag="1" />
                             <ComboBoxItem Content="раз в 5 минут" Tag="5" />
                             <ComboBoxItem Content="раз в 15 минут" Tag="15" />
                             <ComboBoxItem Content="раз в 30 минут" Tag="30" />
                             <ComboBoxItem Content="ежечасно" Tag="60" />
                         </ComboBox>
-                    </Grid>
+                    </HeaderedContentControl>
 
-                    <Border Style="{StaticResource RowLine}" />
-
-                    <Grid Margin="16,13">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-
-                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
-                            <TextBlock Text="Серверов на один вход" VerticalAlignment="Center" />
-
-                            <ContentControl Style="{StaticResource Info}" Margin="2,0,0,0"
-                                            Content="У части продавцов много стран сидят на одном адресе — у Trust все. Автоподбор берёт с такого входа только быстрейших, чтобы не бить по нему пачкой проверок. Остальные страны по-прежнему выбираются руками в списке." />
-                        </StackPanel>
-
-                        <ComboBox Grid.Column="1" x:Name="PerEntryChoice" Width="180" SelectionChanged="OnCheckSetting">
-                            <ComboBoxItem Content="только один" Tag="1" />
-                            <ComboBoxItem Content="два" Tag="2" />
-                            <ComboBoxItem Content="три" Tag="3" />
-                            <ComboBoxItem Content="все" Tag="0" />
+                    <HeaderedContentControl Style="{StaticResource ParamRow}">
+                        <HeaderedContentControl.Header>
+                            <TextBlock Text="Адрес для проверки"
+                                       ToolTip="Куда уходит запрос через сервер при замере. Нужен адрес, отдающий пустой ответ быстро." />
+                        </HeaderedContentControl.Header>
+                        <ComboBox x:Name="PingChoice" Style="{StaticResource ParamCombo}" SelectionChanged="OnPingChoice">
+                            <ComboBoxItem Content="Cloudflare" Tag="cloudflare" />
+                            <ComboBoxItem Content="Google" Tag="google" />
+                            <ComboBoxItem Content="другой адрес" Tag="own" />
                         </ComboBox>
-                    </Grid>
-
-                    <Border Style="{StaticResource RowLine}" />
-
-                    <!--
-                        Настройки пинга — по образцу Happ (владелец 07.10, «делай»):
-                        адрес проверки, один на всех — автоподбор движка, сторож,
-                        «Замерить все» и пробник (Ping). «Лучший из двух» был здесь
-                        и убран в тот же день — почему, в Ping.
-                    -->
-                    <StackPanel Margin="16,13">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-
-                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
-                                <TextBlock Text="Адрес для проверки" VerticalAlignment="Center" />
-
-                                <ContentControl Style="{StaticResource Info}" Margin="2,0,0,0"
-                                                Content="Куда уходит запрос через сервер при каждом замере — автоподбора, сторожа, «Замерить все». Нужен адрес, отдающий пустой ответ быстро: сервер меряется, а не сайт.&#x0a;&#x0a;Cloudflare — сервер рядом с выходом сервера. Google — адрес, которым меряет Happ. Свой — если оба через ваши серверы не отвечают.&#x0a;&#x0a;Автоподбор и сторож возьмут его после следующего запуска движков, «Замерить все» — сразу." />
-                            </StackPanel>
-
-                            <ComboBox Grid.Column="1" x:Name="PingChoice" Width="180" SelectionChanged="OnPingChoice">
-                                <ComboBoxItem Content="Cloudflare" Tag="cloudflare" />
-                                <ComboBoxItem Content="Google" Tag="google" />
-                                <ComboBoxItem Content="другой адрес" Tag="own" />
-                            </ComboBox>
-                        </Grid>
-
-                        <Grid x:Name="PingOwnRow" Margin="0,10,0,0" Visibility="Collapsed">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-
-                            <TextBox x:Name="PingOwn" gui:Hint.Text="http://адрес/generate_204" KeyDown="OnPingOwnKey" />
-                            <Button Grid.Column="1" Style="{StaticResource Ghost}" Content="Запомнить"
-                                    Click="OnPingOwn" Margin="8,0,0,0" />
-                        </Grid>
-                    </StackPanel>
-
-                    <Border Style="{StaticResource RowLine}" />
-
-                    <!--
-                        Владелец 07.10: «какой потолок проверки неработающего сервера?
-                        давай в настройки добавим возможность выбирать» (PingTimeoutSeconds).
-                    -->
-                    <Grid Margin="16,13">
+                    </HeaderedContentControl>
+                    <Grid x:Name="PingOwnRow" Margin="0,0,0,8" Visibility="Collapsed">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
+                        <TextBox x:Name="PingOwn" gui:Hint.Text="http://адрес/generate_204" KeyDown="OnPingOwnKey" />
+                        <Button Grid.Column="1" Style="{StaticResource SmallButton}" Content="Запомнить"
+                                Click="OnPingOwn" Margin="12,0,0,0" />
+                    </Grid>
 
-                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
-                            <TextBlock Text="Сколько ждать ответа сервера" VerticalAlignment="Center" />
-
-                            <ContentControl Style="{StaticResource Info}" Margin="2,0,0,0"
-                                            Content="Потолок замера: не ответил за это время — «не отвечает». Касается «Замерить все», теста пинга и замера при запуске. Чем меньше, тем быстрее идёт замер со множеством неработающих серверов, но далёкий медленный сервер может попасть в неработающие. При остановленных движках к потолку прибавляется до 4 с — на запуск проверочного sing-box.&#x0a;&#x0a;Сторожа подключённого сервера не касается: он ждёт 3 с, и от этого зависит, как быстро туннель уйдёт с мёртвого сервера. Автоподбор движка ждёт по своему сроку." />
-                        </StackPanel>
-
-                        <ComboBox Grid.Column="1" x:Name="PingTimeoutChoice" Width="180" SelectionChanged="OnCheckSetting">
+                    <HeaderedContentControl Style="{StaticResource ParamRow}">
+                        <HeaderedContentControl.Header>
+                            <TextBlock Text="Сколько ждать ответа сервера"
+                                       ToolTip="Не ответил за это время — «не отвечает». Чем меньше, тем быстрее замер со множеством мёртвых серверов." />
+                        </HeaderedContentControl.Header>
+                        <ComboBox x:Name="PingTimeoutChoice" Style="{StaticResource ParamCombo}" SelectionChanged="OnCheckSetting">
                             <ComboBoxItem Content="2 с" Tag="2" />
                             <ComboBoxItem Content="3 с" Tag="3" />
                             <ComboBoxItem Content="5 с" Tag="5" />
                             <ComboBoxItem Content="10 с" Tag="10" />
                         </ComboBox>
-                    </Grid>
+                    </HeaderedContentControl>
 
-                    <Border Style="{StaticResource RowLine}" />
+                    <HeaderedContentControl Style="{StaticResource ParamRow}">
+                        <HeaderedContentControl.Header>
+                            <TextBlock Text="Дробление рукопожатия"
+                                       ToolTip="Режет начало TLS-соединения с сервером, если оператор закрывает его именно по имени сервера. Включайте, только если серверы режут: на работающих оно замедляет подключение." />
+                        </HeaderedContentControl.Header>
+                        <ComboBox x:Name="FragmentChoice" Style="{StaticResource ParamCombo}" SelectionChanged="OnFragment">
+                            <ComboBoxItem Content="не включено" Tag="Off" />
+                            <ComboBoxItem Content="записями TLS" Tag="Records" />
+                            <ComboBoxItem Content="пакетами TCP" Tag="Packets" />
+                        </ComboBox>
+                    </HeaderedContentControl>
 
-                    <!--
-                        Владелец 07.10: «добавь возможность включить это в настройках
-                        впн» — «Замерить все» само при запуске (MeasureOnStart,
-                        StartupSweep). Выключено по умолчанию.
-                    -->
-                    <Grid Margin="16,13">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-
-                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="Замерять серверы при запуске" VerticalAlignment="Center" />
-
-                                <ContentControl Style="{StaticResource Info}" Margin="2,0,0,0"
-                                                Content="То же, что «Замерить все» на вкладке VPN, но само: через минуту после запуска программы, когда движки поднялись. Меряются серверы подписок в работе и отдельные ключи, при WARP — WARP. Выключенные из работы подписки — только кнопкой.&#x0a;&#x0a;Серверы, которые уже в движке, он меряет сам — не больше двух проверок на один вход разом: у Trust все страны на одном адресе, и пачка проверок разом закрывала его на минуту. Остальные — до восьми разом. Результат пишется в журнал и виден в списке серверов." />
+                    <HeaderedContentControl Style="{StaticResource ParamRow}">
+                        <HeaderedContentControl.Header>
+                            <StackPanel>
+                                <TextBlock Text="Память замеров"
+                                           ToolTip="Задержки серверов и исходы их последних десяти проверок. «Стереть» очищает всё разом." />
+                                <TextBlock x:Name="MemoryLine" Style="{StaticResource Caption}" Margin="0,2,0,0" TextWrapping="Wrap" />
                             </StackPanel>
+                        </HeaderedContentControl.Header>
+                        <Button Style="{StaticResource SmallButton}" Content="Стереть" Click="OnClearMemory" />
+                    </HeaderedContentControl>
 
-                            <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" TextWrapping="Wrap"
-                                       Text="Во вкладке VPN сразу будет список с свежими замерами, нажимать ничего не нужно." />
-                        </StackPanel>
-
-                        <TextBlock Grid.Column="1" x:Name="MeasureOnStartWord" Style="{StaticResource Caption}"
-                                   VerticalAlignment="Center" Margin="0,0,10,0" />
-
-                        <ToggleButton Grid.Column="2" x:Name="MeasureOnStart" Style="{StaticResource Switch}"
-                                      Click="OnMeasureOnStart" VerticalAlignment="Center" />
-                    </Grid>
-
-                    <Border Style="{StaticResource RowLine}" />
-
-                    <!--
-                        PR №27 (SuzuyaJ74, 15.10): живых серверов не нашлось — перечитать
-                        подписку (NoLiveSubscriptionRefresh). Выключено по умолчанию.
-                    -->
-                    <Grid Margin="16,13">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-
-                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="Перечитывать подписку, если живых серверов нет" VerticalAlignment="Center" />
-
-                                <ContentControl Style="{StaticResource Info}" Margin="2,0,0,0"
-                                                Content="Поставщик мог сменить адреса или ключи, а у программы остался старый список. Когда проверка выхода прошла по всем серверам и не нашла ни одного живого, подписка перечитывается — одна за раз, не чаще раза в 30 минут; если панель не ответила, пауза растёт до двух часов.&#x0a;&#x0a;Серверы сверх обычного не проверяются. Если список изменился, программа предложит перезапустить движки — сама их не перезапускает." />
-                            </StackPanel>
-
-                            <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" TextWrapping="Wrap"
-                                       Text="Свежий список подписки появится сам, когда старый перестанет работать." />
-                        </StackPanel>
-
-                        <TextBlock Grid.Column="1" x:Name="RefreshNoLiveWord" Style="{StaticResource Caption}"
-                                   VerticalAlignment="Center" Margin="0,0,10,0" />
-
-                        <ToggleButton Grid.Column="2" x:Name="RefreshNoLive" Style="{StaticResource Switch}"
-                                      Click="OnRefreshNoLive" VerticalAlignment="Center" />
-                    </Grid>
-
-                    <Border Style="{StaticResource RowLine}" />
-
-                    <!--
-                        Владелец 07.10: «добавь возможность очистить память работы
-                        серверов (то что показывает через раз и т.д.), а так же
-                        настраиваемое автоочищение … с умолчанием раз в неделю»
-                        (ServerMemory, ServerMemoryClock).
-                    -->
-                    <Grid Margin="16,13">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-
-                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="Хранилище замеров" VerticalAlignment="Center" />
-
-                                <ContentControl Style="{StaticResource Info}" Margin="2,0,0,0"
-                                                Content="Задержки серверов и исходы их последних десяти проверок. По ним сервер становится «нестабильным» (жёлтым) и уходит из автоподбора, а не ответивший трижды подряд — «мёртвым». Починившийся сервер сам оттуда почти не выбирается: мимо автоподбора его проверяют редко.&#x0a;&#x0a;Старые проверки забываются сами — срок ниже. «Очистить» стирает всё разом: в списке вкладки VPN серверы будут без задержек до следующего замера, а в автоподбор вернутся после следующего запуска движков." />
-                            </StackPanel>
-
-                            <TextBlock x:Name="MemoryLine" Style="{StaticResource Caption}" Margin="0,4,0,0" TextWrapping="Wrap" />
-                        </StackPanel>
-
-                        <Button Grid.Column="1" Style="{StaticResource Ghost}" Content="Стереть"
-                                Click="OnClearMemory" VerticalAlignment="Center" MinWidth="110" />
-                    </Grid>
-
-                    <Border Style="{StaticResource RowLine}" />
-
-                    <Grid Margin="16,13">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-
-                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
-                            <TextBlock Text="Помнить проверки не дольше" VerticalAlignment="Center" />
-
-                            <ContentControl Style="{StaticResource Info}" Margin="2,0,0,0"
-                                            Content="Проверки старше срока забываются по одной, свежие у сервера остаются. Давние промахи перестают держать сервер «нестабильным» или «мёртвым», а память не пустеет разом. Сервер, у которого не осталось ни одной свежей проверки, забывается целиком.&#x0a;&#x0a;Срок проверяется при запуске программы и раз в час, пока она работает." />
-                        </StackPanel>
-
-                        <ComboBox Grid.Column="1" x:Name="MemoryChoice" Width="180" SelectionChanged="OnCheckSetting">
+                    <HeaderedContentControl Style="{StaticResource ParamRow}">
+                        <HeaderedContentControl.Header>
+                            <TextBlock Text="Помнить проверки не дольше"
+                                       ToolTip="Старые проверки забываются по одной, свежие у сервера остаются." />
+                        </HeaderedContentControl.Header>
+                        <ComboBox x:Name="MemoryChoice" Style="{StaticResource ParamCombo}" SelectionChanged="OnCheckSetting">
                             <ComboBoxItem Content="суток" Tag="1" />
                             <ComboBoxItem Content="недели" Tag="7" />
                             <ComboBoxItem Content="месяца" Tag="30" />
                             <ComboBoxItem Content="помнить всегда" Tag="0" />
                         </ComboBox>
-                    </Grid>
+                    </HeaderedContentControl>
                 </StackPanel>
-            </Border>
+            </StackPanel>
+        </ScrollViewer>
 
-        </StackPanel>
-    </ScrollViewer>
-
-        <StackPanel Grid.Row="1" Margin="22,12,22,20">
+        <StackPanel Grid.Row="1" Margin="22,10,22,22">
             <Border x:Name="StatusBox">
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -636,7 +279,7 @@
                 </Grid>
             </Border>
 
-            <Button Style="{StaticResource Ghost}" Content="Закрыть окно" Click="OnClose"
+            <Button Style="{StaticResource Primary}" Content="Готово" IsDefault="True" IsCancel="True" Click="OnClose"
                     HorizontalAlignment="Right" Margin="0,12,0,0" MinWidth="110" />
         </StackPanel>
     </Grid>

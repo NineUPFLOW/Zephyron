@@ -27,7 +27,7 @@ public sealed class SubscriptionAddWindowTests
         {
             var window = new SubscriptionAddWindow([]);
 
-            ((ComboBox)window.FindName("KindBox")).SelectedIndex = 1;
+            ((RadioButton)window.FindName("KindKeys")).IsChecked = true;
 
             Assert.Equal(Visibility.Collapsed, ((FrameworkElement)window.FindName("SubscriptionFields")).Visibility);
             Assert.Equal(Visibility.Visible, ((FrameworkElement)window.FindName("KeyFields")).Visibility);

@@ -242,7 +242,7 @@ public static class ThemeLoader
             if (blur is < 0 or > 80)
                 problems.Add($"размытие фона {blur} — нужно число от 0 до 80");
 
-            // Картинка на «Главной», уложенная руками (15.10).
+            // Картинка на «Обзоре», уложенная руками (15.10).
             double? homeX = null, homeY = null, homeSize = null;
             var homeSide = HomeSide.Left;
 
@@ -256,11 +256,11 @@ public static class ThemeLoader
                     problems.Add($"сторона карточек «{sideText}» — бывает left, center или right");
 
                 if (homeX is null || homeY is null || homeSize is null)
-                    problems.Add("картинка на «Главной» — нужны x, y и size");
+                    problems.Add("картинка на «Обзоре» — нужны x, y и size");
                 else if (homeX is < 0 or > 1 || homeY is < 0 or > 1)
-                    problems.Add($"середина картинки на «Главной» {homeX}, {homeY} — нужны числа от 0 до 1");
+                    problems.Add($"середина картинки на «Обзоре» {homeX}, {homeY} — нужны числа от 0 до 1");
                 else if (homeSize is < SideArtLayout.MinSize or > SideArtLayout.MaxSize)
-                    problems.Add($"размер картинки на «Главной» {homeSize} — нужно от {SideArtLayout.MinSize} до {SideArtLayout.MaxSize}");
+                    problems.Add($"размер картинки на «Обзоре» {homeSize} — нужно от {SideArtLayout.MinSize} до {SideArtLayout.MaxSize}");
             }
 
             if (image is not null)

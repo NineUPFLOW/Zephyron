@@ -43,7 +43,7 @@ public partial class RoutesView
             return;
         }
 
-        if (window.ShowDialog() != true || window.Plan is not { Count: > 0 } plan)
+        if (window.ShowDialogDimmed() != true || window.Plan is not { Count: > 0 } plan)
             return;
 
         _addInto = null;
@@ -86,7 +86,7 @@ public partial class RoutesView
                 + (window.Folder is { } shown ? $", в папке «{shown}»" : string.Empty)
                 + ". Маршрут отдельного сайта меняется в его строке. Вступит в силу после следующего запуска движков.";
 
-            this.Offer($"Добавлено маршрутов: {plan.Count}");
+            RouteChanged($"Добавлено маршрутов: {plan.Count}");
         }
         catch (Exception ex)
         {

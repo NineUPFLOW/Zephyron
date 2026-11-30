@@ -7,7 +7,7 @@ namespace Zephyron.Supervisor;
 /// Куда сейчас идут имена — строкой для вкладки DNS.
 /// </summary>
 /// <remarks>
-/// Надзор пишет на «Главную» (<see cref="ServiceState.DnsNotice"/>) только когда что-то не так;
+/// Надзор пишет на «Обзор» (<see cref="ServiceState.DnsNotice"/>) только когда что-то не так;
 /// на вкладке DNS строка есть всегда.
 /// </remarks>
 public static class DnsNow

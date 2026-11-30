@@ -121,7 +121,7 @@ public sealed record ThemeBackground
     public double Blur { get; init; } = 24;
 
     /// <summary>
-    /// Где на «Главной» середина картинки, долей ширины страницы; <c>null</c> —
+    /// Где на «Обзоре» середина картинки, долей ширины страницы; <c>null</c> —
     /// как прежде, по середине колонки арта (<see cref="SideArtLayout"/>).
     /// </summary>
     /// <remarks>
@@ -141,7 +141,7 @@ public sealed record ThemeBackground
     /// <summary>Где карточки «Главной», когда картинка уложена руками: слева (арт справа, как до 0.20), по центру или справа.</summary>
     public HomeSide HomeSide { get; init; } = HomeSide.Left;
 
-    /// <summary>Картинка на «Главной» уложена руками.</summary>
+    /// <summary>Картинка на «Обзоре» уложена руками.</summary>
     public bool HomePlaced => HomeX is not null && HomeY is not null && HomeSize is not null;
 }
 

@@ -1,480 +1,256 @@
 <UserControl x:Class="Zephyron.Gui.Views.DnsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:local="clr-namespace:Zephyron.Gui"
              xmlns:gui="clr-namespace:Zephyron.Gui"
-             Background="{DynamicResource Chrome}">
+             xmlns:views="clr-namespace:Zephyron.Gui.Views"
+             Background="{DynamicResource Chrome}" FontSize="14">
 
     <!--
-        Плитками по макету владельца (04.10): четыре карточки два на два —
-        обзор, адреса в hosts, апстрим туннеля, резолверы системы, — у каждой
-        значок слева, как у карточек «Главной». Под ними автовыбор и список
-        резолверов туннеля с логотипами. Правая колонка макета («Текущий
-        резолвер», «Быстрые действия», «Справка») не взята: её кнопки
-        повторяют кнопки плиток, а текущий резолвер виден в плитке апстрима
-        и выделен в списке.
+        «DNS» по прототипу (#p-dns), страница для опытных, 760 точек: «Сейчас», способ узнавать адреса, путь для VPN,
+        шифрованные серверы, автоподбор, все серверы, DNS Windows, DNS роутера и свой сервер. Правые места шапок
+        («защищено», число серверов) ставятся из кода: Slots.Right как свойство-элемент в XAML не собирается.
     -->
     <UserControl.Resources>
-        <!-- Ярлык свойства резолвера: «Надёжный», «Без фильтрации». -->
-        <Style x:Key="Tag" TargetType="Border">
-            <Setter Property="CornerRadius" Value="{StaticResource RMd}" />
-            <Setter Property="Padding" Value="8,2,8,3" />
-            <Setter Property="Margin" Value="0,0,6,0" />
-            <Setter Property="Background" Value="{DynamicResource Raised}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
-            <Setter Property="BorderThickness" Value="{StaticResource Stroke}" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
+        <ResourceDictionary>
+            <!-- Заголовок варианта в карточке выбора. -->
+            <Style x:Key="OptTitle" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                <Setter Property="FontSize" Value="14" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+            </Style>
+        </ResourceDictionary>
     </UserControl.Resources>
 
-    <ScrollViewer Style="{StaticResource PageScroll}" Padding="{StaticResource PagePad}">
-        <StackPanel>
+    <ScrollViewer Style="{StaticResource PageScroll}" Padding="0,24,0,24">
+        <StackPanel MaxWidth="760" HorizontalAlignment="Left" Margin="0,0,16,0">
+            <ContentControl Style="{StaticResource PageHead}" gui:PageHead.Title="DNS">
+                <Button x:Name="SurveyButton" Style="{StaticResource Primary}" Content="Проверить все" Click="OnSurvey" VerticalAlignment="Center" />
+            </ContentControl>
 
-            <ContentControl Style="{StaticResource PageHead}"
-                            local:PageHead.Title="DNS"
-                            local:PageHead.Subtitle="Через кого туннель узнаёт адреса имён. Настройки Windows мы не трогаем — этот выбор действует внутри sing-box." />
-
-            <TextBlock x:Name="NowLine" Style="{StaticResource Caption}" Margin="0,12,0,0" TextWrapping="Wrap"
-                       AutomationProperties.Name="Куда сейчас идут имена" />
-
-            <Grid Margin="0,20,0,0">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="14" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="14" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-
-                <!--
-                    Обзор резолверов, 23.09, по снимку владельца. Отвечает на то,
-                    чего не видно по задержке: кто на самом деле отвечает на UDP
-                    и подменяет ли он ответы. Замер в тот же день: Google,
-                    Cloudflare и OpenDNS по UDP отвечали из RIPN-NS5-RU-MSK
-                    и подменяли четыре закрытых имени из пяти, по DoH и DoT — сами.
-                -->
-                <Border Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="3" Style="{StaticResource Card}">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-
-                        <Border Style="{StaticResource IconTile}" Margin="0,0,14,0">
-                            <TextBlock Style="{StaticResource TileGlyph}" Text="&#xE9D9;" />
-                        </Border>
-
-                        <StackPanel Grid.Column="1" Margin="0,0,12,0">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="Сводка по резолверам" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                <ContentControl Style="{StaticResource Info}" Margin="2,0,0,0"
-                                                Content="Задержка по DoH, DoT и обычному UDP — лучшая из трёх.&#x0a;&#x0a;«Кто отвечает» — адрес, с которого на самом деле ходит наружу тот, кто ответил на UDP, и его сеть. Если спрашивали 8.8.8.8, а ответил резолвер российской сети, запрос перехвачен по дороге.&#x0a;&#x0a;«Подмена» — сколько из пяти давно закрытых имён резолвер по UDP разрешил не туда: в заглушку, в пустоту или в один адрес на всех. Одно расхождение адресов подменой не считается — у сетей доставки узлов десятки.&#x0a;&#x0a;Мерится сеть провайдера: запросы идут через адаптер мимо нашего туннеля." />
-                            </StackPanel>
-                            <TextBlock x:Name="SurveyStatus" Style="{StaticResource Caption}" Margin="0,5,0,0"
-                                       TextWrapping="Wrap"
-                                       Text="Кто на самом деле отвечает на DNS-запросы и не подменяет ли ответы." />
-                        </StackPanel>
-
-                        <Button Grid.Column="2" x:Name="SurveyButton" Style="{StaticResource Primary}" Padding="16,6"
-                                Content="Проверить резолверы" Click="OnSurvey" VerticalAlignment="Top" />
-                    </Grid>
-                </Border>
-
-                <Border Grid.Row="2" Grid.Column="0" Style="{StaticResource Card}">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-
-                        <Border Style="{StaticResource IconTile}" Margin="0,0,14,0">
-                            <TextBlock Style="{StaticResource TileGlyph}" Text="&#xE968;" />
-                        </Border>
-
-                        <StackPanel Grid.Column="1">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="Резолвер для туннеля" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                <ContentControl Style="{StaticResource Info}" Margin="2,0,0,0"
-                                                Content="Речь только о резолвере, которого спрашивает sing-box. Настройки DNS самой Windows не трогаются ни здесь, ни где-либо ещё.&#x0a;&#x0a;ЧЕРЕЗ ТУННЕЛЬ — запрос уходит внутри зашифрованного потока к серверу подписки. Оператору он неотличим от прочего трафика, перекрыть его отдельно нельзя. Цена: пока туннель не поднялся, имена не разрешаются вовсе — включая те, что открывались одним десинком.&#x0a;&#x0a;НАПРЯМУЮ — запрос уходит к выбранному резолверу своим соединением, по DoH. Работает независимо от туннеля, но виден оператору как обращение к известному резолверу, и его можно перекрыть. В августе 2026 несколько российских операторов так и сделали." />
-                            </StackPanel>
-
-                            <TextBlock x:Name="ChosenName" FontSize="15" FontWeight="SemiBold"
-                                       Margin="0,4,0,0" TextTrimming="CharacterEllipsis" />
-
-                            <!--
-                                Список, а не выключатель. Кнопка подписывалась
-                                действием — «Спрашивать напрямую», — и после
-                                нажатия нужный вариант словно пропадал: владелец
-                                21.09 так и сказал, «нажал, и она пропала».
-                                У списка оба варианта на виду, и видно, какой
-                                стоит сейчас.
-                            -->
-                            <ComboBox x:Name="TunnelMode" Margin="0,10,0,0" HorizontalAlignment="Stretch"
-                                      SelectionChanged="OnThroughTunnel">
-                                <ComboBoxItem Content="авто (рекомендуется)" ToolTip="Сначала напрямую; если защищённый запрос не прошёл — по TCP, затем через VPN." Tag="Auto" />
-                                <ComboBoxItem Content="спрашивать напрямую" Tag="Direct" />
-                                <ComboBoxItem Content="спрашивать через туннель" Tag="Tunnel" />
-                            </ComboBox>
-
-                            <TextBlock x:Name="TunnelHint" Style="{StaticResource Caption}"
-                                       Margin="0,10,0,0" TextWrapping="Wrap" />
-                        </StackPanel>
-                    </Grid>
-                </Border>
-
-                <!--
-                    Что стоит у самой Windows. Не для правки — мы её настройки
-                    не трогаем, — а чтобы было видно, кому уходят запросы всего,
-                    что мимо туннеля.
-                -->
-                <Border Grid.Row="2" Grid.Column="2" Style="{StaticResource Card}">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-
-                        <Border Style="{StaticResource IconTile}" Margin="0,0,14,0">
-                            <TextBlock Style="{StaticResource TileGlyph}" Text="&#xE7F8;" />
-                        </Border>
-
-                        <StackPanel Grid.Column="1">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="Системные резолверы" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                <ContentControl Style="{StaticResource Info}" Margin="2,0,0,0"
-                                                Content="Куда Windows отправляет запросы всего, что идёт мимо туннеля. Их выдаёт сеть или задаёт адаптер." />
-                            </StackPanel>
-
-                            <Border Margin="0,10,0,0" CornerRadius="{StaticResource RMd}" Padding="10,7"
-                                    Background="{DynamicResource Raised}" BorderBrush="{DynamicResource Border}" BorderThickness="{StaticResource Stroke}">
-                                <TextBlock x:Name="SystemValue" Style="{StaticResource Mono}" TextWrapping="Wrap" />
-                            </Border>
-
-                            <TextBlock Style="{StaticResource Caption}" Margin="0,10,0,0" TextWrapping="Wrap"
-                                       Text="Мы их только читаем: подмена системного DNS ломает то, что от него зависит, и переживает удаление программы." />
-                        </StackPanel>
-                    </Grid>
-                </Border>
-            </Grid>
-
-            <!-- Таблица обзора — во всю ширину, когда есть что показать. -->
-            <Border x:Name="SurveyHead" Style="{StaticResource Card}" Margin="0,14,0,0" Visibility="Collapsed">
+            <HeaderedContentControl x:Name="NowCard" Style="{StaticResource CardBox}" Header="Сейчас" Margin="0,8,0,12">
                 <StackPanel>
-                    <Grid Margin="0,0,0,6">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="172" />
-                            <ColumnDefinition Width="80" />
-                            <ColumnDefinition Width="80" />
-                            <ColumnDefinition Width="92" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="64" />
-                        </Grid.ColumnDefinitions>
+                    <HeaderedContentControl Style="{StaticResource Row}" Header="Адреса сайтов узнаёт">
+                        <TextBlock x:Name="NowValue" Foreground="{DynamicResource Accent}" TextTrimming="CharacterEllipsis" MaxWidth="360" />
+                    </HeaderedContentControl>
+                    <HeaderedContentControl Style="{StaticResource Row}" Header="Провайдер видит, куда вы ходите">
+                        <TextBlock x:Name="SeesValue" />
+                    </HeaderedContentControl>
+                    <HeaderedContentControl Style="{StaticResource Row}" Header="Провайдер подменяет ответы" Visibility="{DynamicResource AdvVisible}">
+                        <TextBlock x:Name="SpoofValue" />
+                    </HeaderedContentControl>
+                </StackPanel>
+            </HeaderedContentControl>
 
-                        <TextBlock Grid.Column="0" Text="Провайдер" Style="{StaticResource Caption}" />
-                        <TextBlock Grid.Column="1" Text="DoH" Style="{StaticResource Caption}" />
-                        <TextBlock Grid.Column="2" Text="DoT" Style="{StaticResource Caption}" />
-                        <TextBlock Grid.Column="3" Text="UDP" Style="{StaticResource Caption}" />
-                        <TextBlock Grid.Column="4" Text="Кто отвечает на UDP" Style="{StaticResource Caption}" />
-                        <TextBlock Grid.Column="5" Text="Подмена" Style="{StaticResource Caption}" />
-                    </Grid>
+            <HeaderedContentControl Style="{StaticResource CardBox}" Header="Как узнавать адреса сайтов" Margin="0,0,0,12">
+                <StackPanel>
+                    <RadioButton x:Name="ModeAuto" AutomationProperties.Name="Автоматически" Style="{StaticResource Option}" GroupName="dnsmode" Click="OnModeAuto">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource OptTitle}" Text="Автоматически" />
+                                <ContentControl Style="{StaticResource PillAcc}" Content="советуем" Margin="8,0,0,0" />
+                            </StackPanel>
+                            <TextBlock Style="{StaticResource Caption}" FontSize="13" TextWrapping="Wrap" Margin="0,3,0,0"
+                                       Text="Программа сама выбирает рабочий способ. Подходит почти всем." />
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton x:Name="ModeCrypt" AutomationProperties.Name="Шифрованный DNS" Style="{StaticResource Option}" GroupName="dnsmode" Click="OnModeCrypt">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource OptTitle}" Text="Шифрованный DNS" />
+                            <TextBlock Style="{StaticResource Caption}" FontSize="13" TextWrapping="Wrap" Margin="0,3,0,0"
+                                       Text="Провайдер не видит и не подменяет, какие сайты вы открываете." />
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton x:Name="ModeOwn" AutomationProperties.Name="Свой сервер" Style="{StaticResource Option}" GroupName="dnsmode" IsHitTestVisible="False" Visibility="Collapsed">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource OptTitle}" Text="Свой сервер" />
+                            <TextBlock x:Name="ModeOwnNote" Style="{StaticResource Caption}" FontSize="13" TextWrapping="Wrap" Margin="0,3,0,0" />
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton x:Name="ModeRouter" AutomationProperties.Name="DNS роутера" Style="{StaticResource Option}" GroupName="dnsmode" Click="OnModeRouter" Margin="0">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource OptTitle}" Text="DNS роутера" />
+                            <TextBlock Style="{StaticResource Caption}" FontSize="13" TextWrapping="Wrap" Margin="0,3,0,0"
+                                       Text="Если на роутере уже настроен свой защищённый DNS." />
+                        </StackPanel>
+                    </RadioButton>
+                </StackPanel>
+            </HeaderedContentControl>
 
-                    <ItemsControl x:Name="Survey">
+            <HeaderedContentControl x:Name="ViaCard" Style="{StaticResource CardBox}" Header="Где узнавать адреса сайтов через VPN" Margin="0,0,0,12">
+                <StackPanel>
+                    <RadioButton x:Name="ViaAuto" Style="{StaticResource Option}" GroupName="dnsvia" Tag="Auto" Click="OnVia">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource OptTitle}" Text="Сам выберу" />
+                            <TextBlock Style="{StaticResource Caption}" FontSize="13" TextWrapping="Wrap" Margin="0,3,0,0"
+                                       Text="Программа сама решает, где ответ честнее. Подходит почти всем." />
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton x:Name="ViaDirect" Style="{StaticResource Option}" GroupName="dnsvia" Tag="Direct" Click="OnVia">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource OptTitle}" Text="У провайдера (быстрее)" />
+                            <TextBlock Style="{StaticResource Caption}" FontSize="13" TextWrapping="Wrap" Margin="0,3,0,0"
+                                       Text="Сайты открываются быстрее, но провайдер может подменить адрес." />
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton x:Name="ViaTunnel" Style="{StaticResource Option}" GroupName="dnsvia" Tag="Tunnel" Click="OnVia" Margin="0">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource OptTitle}" Text="Через VPN (честнее)" />
+                            <TextBlock Style="{StaticResource Caption}" FontSize="13" TextWrapping="Wrap" Margin="0,3,0,0"
+                                       Text="Адрес нельзя подменить, но сайты мимо VPN могут открываться дольше." />
+                        </StackPanel>
+                    </RadioButton>
+                    <TextBlock x:Name="TunnelListTitle" Style="{StaticResource Caption}" FontSize="13" Margin="0,12,0,4" Text="Серверы для VPN" />
+                    <ItemsControl x:Name="TunnelList" Focusable="False">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Grid Margin="0,3,0,3">
+                                <Grid Margin="0,4">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="172" />
-                                        <ColumnDefinition Width="80" />
-                                        <ColumnDefinition Width="80" />
-                                        <ColumnDefinition Width="92" />
                                         <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="64" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-
-                                    <TextBlock Grid.Column="0" Text="{Binding Name}" FontWeight="SemiBold" />
-                                    <TextBlock Grid.Column="1" Text="{Binding Doh}" Style="{StaticResource Mono}" Foreground="{Binding DohColor}" />
-                                    <TextBlock Grid.Column="2" Text="{Binding Dot}" Style="{StaticResource Mono}" Foreground="{Binding DotColor}" />
-                                    <TextBlock Grid.Column="3" Text="{Binding Udp}" Style="{StaticResource Mono}" Foreground="{Binding UdpColor}" />
-                                    <TextBlock Grid.Column="4" Text="{Binding Real}" Style="{StaticResource Mono}" Foreground="{Binding RealColor}"
-                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Real}" Margin="0,0,8,0" />
-                                    <TextBlock Grid.Column="5" Text="{Binding Spoof}" Style="{StaticResource Mono}" Foreground="{Binding SpoofColor}" />
+                                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Address}" Style="{StaticResource Mono}" Foreground="{DynamicResource Muted}"
+                                               VerticalAlignment="Center" Margin="12,0" />
+                                    <Button Grid.Column="2" Style="{StaticResource LinkRed}" Content="Убрать" Tag="{Binding Udp}" Click="OnRemoveOwn"
+                                            Visibility="{Binding RemoveShown}" />
                                 </Grid>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </StackPanel>
-            </Border>
+            </HeaderedContentControl>
 
-            <!--
-                Автовыбор (отзыв пользователя и решение владельца, 25.09):
-                программа сама ставит быстрейший по DoH из тех, что годятся
-                в туннель, — после каждого обзора. Выбор строкой ниже
-                автовыбор выключает.
-            -->
-            <Button x:Name="AutoDnsCard" Style="{StaticResource Choice}" Margin="0,14,0,0" Click="OnAutoDns"
-                    Selector.IsSelected="{Binding IsChecked, ElementName=AutoDnsSwitch, Mode=OneWay}">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
+            <HeaderedContentControl x:Name="CryptCard" Style="{StaticResource CardBox}" Header="Шифрованные серверы" Margin="0,0,0,12">
+                <StackPanel>
+                    <ItemsControl x:Name="CryptModes" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource TableRow}" MinHeight="46">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Title}" />
+                                            <TextBlock Text="{Binding Note}" Style="{StaticResource Caption}" FontSize="12" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="1" Text="{Binding Latency}" Style="{StaticResource Mono}" Foreground="{DynamicResource Muted}"
+                                                   VerticalAlignment="Center" Margin="12,0" />
+                                        <Button Grid.Column="2" Style="{StaticResource SmallButton}" Content="{Binding Action}" Click="OnCryptChoose" AutomationProperties.Name="{Binding Title}"
+                                                IsEnabled="{Binding Available}" VerticalAlignment="Center" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock x:Name="CryptStatus" Style="{StaticResource Caption}" FontSize="13" TextWrapping="Wrap" Margin="0,8,0,0" />
+                    <Button x:Name="CryptMeasure" Style="{StaticResource SmallButton}" Content="Замерить" Click="OnCryptMeasure"
+                            HorizontalAlignment="Left" Margin="0,12,0,0" />
+                </StackPanel>
+            </HeaderedContentControl>
 
-                    <Border Style="{StaticResource IconTile}" Margin="0,0,14,0" VerticalAlignment="Center">
-                        <TextBlock Style="{StaticResource TileGlyph}" Text="&#xE916;" />
+
+            <HeaderedContentControl x:Name="ServersCard" Style="{StaticResource CardBox}" Header="Все серверы" Margin="0,0,0,12">
+                <StackPanel>
+                    <Border Style="{StaticResource SegmentBar}" Margin="0,0,0,6" Visibility="{DynamicResource AdvVisible}">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="FAll" Style="{StaticResource Segment}" GroupName="dnsf" Content="Все" IsChecked="True" Click="OnServerFilter" />
+                            <RadioButton x:Name="FUp" Style="{StaticResource Segment}" GroupName="dnsf" Content="Работают" Click="OnServerFilter" />
+                            <RadioButton x:Name="FNoAds" Style="{StaticResource Segment}" GroupName="dnsf" Content="Без рекламы" Click="OnServerFilter" />
+                            <RadioButton x:Name="FFamily" Style="{StaticResource Segment}" GroupName="dnsf" Content="Для семьи" Click="OnServerFilter" Margin="0" />
+                        </StackPanel>
                     </Border>
 
-                    <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
-                        <TextBlock Text="Автоподбор по отклику" FontWeight="SemiBold" />
-                        <TextBlock x:Name="AutoDnsLine" Style="{StaticResource Caption}" Margin="0,3,0,0"
-                                   TextWrapping="Wrap"
-                                   Text="Программа сама замерит резолверы из вашего места и поставит самый быстрый по DoH. Замер повторяется при каждой проверке выше; выбор строкой ниже автовыбор выключает." />
-                    </StackPanel>
-                    <ToggleButton Grid.Column="2" x:Name="AutoDnsSwitch" Style="{StaticResource Switch}"
-                                  IsHitTestVisible="False" Focusable="False" VerticalAlignment="Center" />
-                </Grid>
-            </Button>
+                    <ItemsControl x:Name="Resolvers" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource TableRow}" MinHeight="48">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="100" />
+                                            <ColumnDefinition Width="80" />
+                                            <ColumnDefinition Width="120" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <views:SiteLogo Host="{Binding LogoHost}" Margin="0,0,10,0" />
+                                            <TextBlock Text="{Binding Name}" FontSize="15" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="200" />
+                                        </StackPanel>
+                                        <ContentControl Grid.Column="1" Style="{StaticResource LevelPill}" Tag="{Binding StateTag}" Content="{Binding StateLabel}"
+                                                        HorizontalAlignment="Left" ToolTip="{Binding MarkText}" />
+                                        <TextBlock Grid.Column="2" Text="{Binding Latency}" Style="{StaticResource Mono}" Foreground="{DynamicResource Muted}"
+                                                   VerticalAlignment="Center" />
+                                        <Button Grid.Column="3" Style="{StaticResource SmallButton}" Content="{Binding UseLabel}" Tag="{Binding Address}" AutomationProperties.Name="{Binding Name, StringFormat=Использовать {0}}"
+                                                Click="OnChoose" IsEnabled="{Binding CanUse}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
 
-            <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                    <Button x:Name="MoreButton" Style="{StaticResource LinkButton}" FontSize="13" Click="OnMore" HorizontalAlignment="Left" Margin="0,10,0,0" />
+                </StackPanel>
+            </HeaderedContentControl>
+
+
+            <HeaderedContentControl x:Name="RouterCard" Style="{StaticResource CardBox}" Header="DNS роутера" Margin="0,0,0,12">
                 <StackPanel>
                     <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <StackPanel Margin="0,0,16,0">
-                            <TextBlock Text="DNS роутера / OpenWRT" FontWeight="SemiBold" FontSize="16" />
-                            <TextBlock Style="{StaticResource Caption}" Margin="0,5,0,0" TextWrapping="Wrap"
-                                       Text="Движок спрашивает роутер обычным DNS в домашней сети, без DoH и без VPN. Пока включён, автовыбор резолвера и путь DNS не действуют; выключите — вернутся прежние." />
-                        </StackPanel>
-                        <ToggleButton Grid.Column="1" x:Name="RouterDnsSwitch" Style="{StaticResource Switch}"
-                                      VerticalAlignment="Center" Click="OnRouterDnsToggle" />
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="RouterDnsIp" FontFamily="{DynamicResource MonoFont}" VerticalContentAlignment="Center"
+                                 KeyDown="OnRouterDnsIpKey" AutomationProperties.Name="Адрес роутера" />
+                        <Button x:Name="RouterDnsTest" Grid.Column="1" Style="{StaticResource Ghost}" Content="Опросить роутер" Click="OnRouterDnsTest" Margin="12,0,0,0" />
                     </Grid>
-                    <TextBlock Style="{StaticResource Caption}" Margin="0,10,0,0" TextWrapping="Wrap"
-                               Text="ВАЖНО: режим для роутера со своим DoH/DoT (https-dns-proxy, stubby). Если он пересылает обычный DNS провайдеру, YouTube и домены под десинком могут получить NXDOMAIN или заглушку. Если нужная LAN не найдена, включится запасной DoH с предупреждением; PBR роутера может перестать действовать." />
-                    <WrapPanel Margin="0,14,0,0">
-                        <TextBox x:Name="RouterDnsIp" Width="170" Margin="0,0,8,6" VerticalContentAlignment="Center"
-                                 KeyDown="OnRouterDnsIpKey"
-                                 ToolTip="LAN IPv4 роутера, например 192.168.1.1. Включается выключателем выше; сменить адрес у включённого — Enter" />
-                        <Button x:Name="RouterDnsTest" Style="{StaticResource Ghost}" Content="Опросить роутер" Click="OnRouterDnsTest" Margin="0,0,0,6" />
-                    </WrapPanel>
-                    <TextBlock x:Name="RouterDnsStatus" Style="{StaticResource Caption}" Margin="0,6,0,0" TextWrapping="Wrap"
-                               Text="Перед включением программа проверит роутер: отвечает ли он и не подменяет ли заблокированные имена." />
+                    <TextBlock x:Name="RouterDnsStatus" Style="{StaticResource Caption}" FontSize="13" TextWrapping="Wrap" Margin="0,10,0,0"
+                               Text="Узнаю, какой DNS настроен на роутере и защищён ли он." />
                 </StackPanel>
-            </Border>
+            </HeaderedContentControl>
 
-            <!-- Шифрованный DNS: dnscrypt-proxy на петле, туннель спрашивает его по UDP. -->
-            <Border Style="{StaticResource Card}" Margin="0,20,0,0">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-
-                    <Border Style="{StaticResource IconTile}" Margin="0,0,14,0" VerticalAlignment="Top">
-                        <TextBlock Style="{StaticResource TileGlyph}" Text="&#xE72E;" />
-                    </Border>
-
-                    <StackPanel Grid.Column="1" Margin="0,0,12,0">
-                        <TextBlock Text="Шифрованные: DNSCrypt и ODoH" FontWeight="SemiBold" />
-                        <TextBlock x:Name="CryptStatus" Style="{StaticResource Caption}" Margin="0,5,0,8" TextWrapping="Wrap" />
-                        <ItemsControl x:Name="CryptModes">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Button Style="{StaticResource Choice}" BorderBrush="{Binding Edge}"
-                                            Selector.IsSelected="{Binding Chosen, Mode=OneWay}"
-                                            IsEnabled="{Binding Available}" Click="OnCryptChoose">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto" MinWidth="170" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                            <TextBlock Grid.Column="1" Text="{Binding Note}" Style="{StaticResource Caption}"
-                                                       TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" />
-                                            <TextBlock Grid.Column="2" Text="{Binding Latency}" Style="{StaticResource Mono}"
-                                                       VerticalAlignment="Center" MinWidth="70" TextAlignment="Right" />
-                                        </Grid>
-                                    </Button>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </StackPanel>
-
-                    <Button Grid.Column="2" x:Name="CryptMeasure" Style="{StaticResource Ghost}" Padding="16,6"
-                            Content="Замерить" Click="OnCryptMeasure" VerticalAlignment="Top" />
-                </Grid>
-            </Border>
-
-            <TextBlock Text="Резолверы для туннеля" FontWeight="SemiBold" FontSize="16" Margin="2,22,0,0" />
-            <TextBlock Style="{StaticResource Caption}" Margin="2,4,0,0" TextWrapping="Wrap"
-                       Text="Отклик — по DoH из сводки выше. Нажмите на строку, и туннель будет спрашивать этот резолвер." />
-
-            <ItemsControl x:Name="Resolvers" Margin="0,10,0,0">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <StackPanel>
-                        <!-- Заголовок раздела: только у первой строки раздела. -->
-                        <StackPanel Visibility="{Binding HeadShown}" Margin="2,14,0,8">
-                            <TextBlock Text="{Binding HeadTitle}" Style="{StaticResource Eyebrow}" />
-                            <TextBlock Text="{Binding HeadHint}" Style="{StaticResource Caption}" Margin="0,2,0,0"
-                                       TextWrapping="Wrap" />
-                        </StackPanel>
-                        <Button Style="{StaticResource Choice}" BorderBrush="{Binding Edge}"
-                                Selector.IsSelected="{Binding Chosen, Mode=OneWay}"
-                                Tag="{Binding Address}" Click="OnChoose">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-
-                                <!-- Логотип с сайта резолвера (SiteIcons); нет — первая буква. -->
-                                <Grid Grid.Column="0" Width="30" Height="30" Margin="0,0,14,0" VerticalAlignment="Center">
-                                    <Border CornerRadius="{StaticResource RMd}" Background="{DynamicResource Raised}"
-                                            Visibility="{Binding LetterShown}">
-                                        <TextBlock Text="{Binding Letter}" FontWeight="SemiBold" FontSize="14"
-                                                   Foreground="{DynamicResource Muted}"
-                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    </Border>
-                                    <Image Source="{Binding Icon}" Width="24" Height="24"
-                                           RenderOptions.BitmapScalingMode="HighQuality"
-                                           Visibility="{Binding IconShown}" />
-                                </Grid>
-
-                                <StackPanel Grid.Column="1" VerticalAlignment="Center" MinWidth="150" Margin="0,0,12,0">
-                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14"
-                                               TextTrimming="CharacterEllipsis" MaxWidth="190" />
-                                    <TextBlock Text="{Binding Address}" Style="{StaticResource Mono}"
-                                               Foreground="{DynamicResource Muted}" Margin="0,2,0,0" />
-                                </StackPanel>
-
-                                <!-- Чем он отличается — ярлыками, из пояснения провайдера. -->
-                                <ItemsControl Grid.Column="2" ItemsSource="{Binding Tags}" VerticalAlignment="Center"
-                                              ClipToBounds="True">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <WrapPanel />
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border Style="{StaticResource Tag}" Margin="0,2,6,2">
-                                                <TextBlock Text="{Binding}" FontSize="11.5"
-                                                           Foreground="{DynamicResource Muted}"
-                                                           TextTrimming="CharacterEllipsis" MaxWidth="260" />
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-
-                                <StackPanel Grid.Column="3" VerticalAlignment="Center" Margin="12,0,0,0" MinWidth="92">
-                                    <TextBlock Text="Отклик" Style="{StaticResource Caption}" FontSize="11"
-                                               HorizontalAlignment="Right" />
-                                    <TextBlock Text="{Binding Latency}" Style="{StaticResource Mono}"
-                                               Foreground="{Binding Color}" HorizontalAlignment="Right"
-                                               Margin="0,2,0,0" TextTrimming="CharacterEllipsis" MaxWidth="150" />
-                                </StackPanel>
-
-                                <!-- Выбранный отмечает стиль Choice: подложка, рамка и точка слева (Selector.IsSelected). -->
-
-                                <!-- Только у своих: встроенные убирать нечем и незачем. -->
-                                <Button Grid.Column="5" Style="{StaticResource Ghost}"
-                                        Content="удалить" Padding="12,5" Margin="12,0,0,0"
-                                        Foreground="{DynamicResource Danger}"
-                                        Visibility="{Binding RemoveShown}"
-                                        Tag="{Binding Udp}" Click="OnRemoveOwn" />
-                            </Grid>
-                        </Button>
-                        </StackPanel>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-
-            <!-- Строка состояния: ошибка — панелью ErrorState (StatusLook). -->
-            <Border x:Name="StatusBox" Margin="0,10,0,0">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <Control x:Name="StatusMark" Style="{StaticResource StateMark}" Visibility="Collapsed"
-                             VerticalAlignment="Top" Margin="0,1,10,0" />
-                    <TextBlock x:Name="Status" Grid.Column="1" Style="{StaticResource Caption}" TextWrapping="Wrap" />
-                </Grid>
-            </Border>
-
-            <!--
-                Свой резолвер (владелец, 26.09, после отзыва в обсуждении #7).
-                Перед записью меряется тем же обзором: не ответивший
-                не записывается, подменяющий — записывается с предупреждением.
-            -->
-            <Border Style="{StaticResource Card}" Margin="0,20,0,0">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-
-                    <Border Style="{StaticResource IconTile}" Margin="0,0,14,0">
-                        <TextBlock Style="{StaticResource TileGlyph}" Text="&#xE710;" />
-                    </Border>
-
-                    <StackPanel Grid.Column="1">
-                        <TextBlock Text="Другой резолвер" FontWeight="SemiBold" />
-                        <TextBlock Style="{StaticResource Caption}" Margin="0,6,0,0" TextWrapping="Wrap"
-                                   Text="Адрес цифрами. Имя для DoH — если резолвер его умеет: без него туннелю такой резолвер не выбрать, его можно только измерить в обзоре." />
-
-                        <Grid Margin="0,10,0,0">
+            <Expander Style="{StaticResource CardFold}" Header="Добавить свой сервер" IsExpanded="False" Margin="0,0,0,12" Visibility="{DynamicResource AdvVisible}">
+                <StackPanel>
+                    <TextBox x:Name="OwnName" VerticalContentAlignment="Center" gui:Hint.Text="Название, например Мой DNS" AutomationProperties.Name="Название" />
+                    <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="OwnAddress" FontFamily="{DynamicResource MonoFont}" VerticalContentAlignment="Center" Margin="0,0,4,0"
+                                 gui:Hint.Text="Адрес" AutomationProperties.Name="Адрес" />
+                        <TextBox x:Name="OwnSecondary" Grid.Column="1" FontFamily="{DynamicResource MonoFont}" VerticalContentAlignment="Center" Margin="4,0,0,0"
+                                 gui:Hint.Text="Второй адрес" AutomationProperties.Name="Второй адрес" />
+                    </Grid>
+                    <TextBox x:Name="OwnDoh" FontFamily="{DynamicResource MonoFont}" VerticalContentAlignment="Center" Margin="0,8,0,0"
+                             gui:Hint.Text="Адрес для шифрования (https://…/dns-query)" AutomationProperties.Name="Адрес для шифрования" />
+                    <Button x:Name="OwnAddButton" Style="{StaticResource Primary}" Content="Проверить, затем добавить" Click="OnAddOwn"
+                            HorizontalAlignment="Left" Margin="0,12,0,0" />
+                    <Border x:Name="OwnStatusBox" Margin="0,10,0,0">
+                        <Grid>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-
-                            <TextBox Grid.Column="0" x:Name="OwnName" Margin="0,0,8,0"
-                                     gui:Hint.Text="Название, например XBOX DNS" />
-                            <TextBox Grid.Column="1" x:Name="OwnAddress"
-                                     gui:Hint.Text="Адрес, например 111.88.96.50" />
-                        </Grid>
-
-                        <Grid Margin="0,8,0,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-
-                            <TextBox Grid.Column="0" x:Name="OwnSecondary" Margin="0,0,8,0"
-                                     gui:Hint.Text="Второй адрес (по желанию)" />
-                            <TextBox Grid.Column="1" x:Name="OwnDoh" Margin="0,0,8,0"
-                                     gui:Hint.Text="Имя DoH, например dns.example.com (по желанию)" />
-                            <Button Grid.Column="2" x:Name="OwnAddButton" Style="{StaticResource Primary}"
-                                    Content="Проверить, затем добавить" Click="OnAddOwn" />
+                            <Control x:Name="OwnStatusMark" Style="{StaticResource StateMark}" Visibility="Collapsed" VerticalAlignment="Top" Margin="0,1,10,0" />
+                            <TextBlock x:Name="OwnStatus" Grid.Column="1" Style="{StaticResource Caption}" FontSize="13" TextWrapping="Wrap" />
                         </Grid>
+                    </Border>
+                </StackPanel>
+            </Expander>
 
-                        <Border x:Name="OwnStatusBox" Margin="0,8,0,0">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <Control x:Name="OwnStatusMark" Style="{StaticResource StateMark}" Visibility="Collapsed"
-                                         VerticalAlignment="Top" Margin="0,1,10,0" />
-                                <TextBlock x:Name="OwnStatus" Grid.Column="1" Style="{StaticResource Caption}"
-                                           TextWrapping="Wrap" Visibility="Collapsed" />
-                            </Grid>
-                        </Border>
-                    </StackPanel>
+            <Border x:Name="StatusBox">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Control x:Name="StatusMark" Style="{StaticResource StateMark}" Visibility="Collapsed" VerticalAlignment="Top" Margin="0,1,10,0" />
+                    <TextBlock x:Name="Status" Grid.Column="1" Style="{StaticResource Caption}" FontSize="13" TextWrapping="Wrap" />
                 </Grid>
             </Border>
-
         </StackPanel>
     </ScrollViewer>
 </UserControl>

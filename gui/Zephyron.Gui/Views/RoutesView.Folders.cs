@@ -53,10 +53,10 @@ public partial class RoutesView
         {
             Owner = Window.GetWindow(this),
             PoolsHint = _path == TunnelPath.Warp ? "Туннель идёт через WARP: пулы серверов работают с VPN."
-                : !_tunnelOn ? "Режим «Десинк»: туннеля нет, пока режим не сменён на «Главной», такой маршрут идёт через десинк." : null,
+                : !_tunnelOn ? "Режим «Десинк»: туннеля нет, пока режим не сменён на «Обзоре», такой маршрут идёт через десинк." : null,
         };
 
-        if (window.ShowDialog() != true)
+        if (window.ShowDialogDimmed() != true)
             return;
 
         try
@@ -114,7 +114,7 @@ public partial class RoutesView
             Reload();
 
             Status.Text = $"«{folder.Shown}»: путь сменён у частей — {changed}. Вступит в силу после следующего запуска движков.";
-            this.Offer("Маршрут изменён");
+            RouteChanged("Маршрут изменён");
         }
         catch (Exception ex)
         {
@@ -123,11 +123,11 @@ public partial class RoutesView
     }
 
     /// <summary>«Добавить папку»: пустая папка, куда перетаскивают маршруты.</summary>
-    private void OnAddFolder(object sender, RoutedEventArgs e)
+    private void AddFolder()
     {
         var window = new FolderNameWindow("Папка без названия", Taken()) { Owner = Window.GetWindow(this) };
 
-        if (window.ShowDialog() != true || window.Chosen is not { } name)
+        if (window.ShowDialogDimmed() != true || window.Chosen is not { } name)
             return;
 
         try
@@ -202,10 +202,12 @@ public partial class RoutesView
             return;
         }
 
+        if (folder.Routable.Count > 0)
+            menu.Items.Add(MenuEntry("", "Путь для всех частей", () => Dispatcher.BeginInvoke(() => AskGroupPath(folder), System.Windows.Threading.DispatcherPriority.Background)));
+
         menu.Items.Add(MenuEntry("", "Проверить автоподбором", () => PickFolder(folder)));
-        menu.Items.Add(new Separator { Style = (Style)FindResource("MenuLine") });
-        menu.Items.Add(MenuEntry("", "Задать другое имя…", () => Rename(folder)));
         menu.Items.Add(MenuEntry("", "Добавить маршрут…", () => OnAddIntoFolder(anchor, e)));
+        menu.Items.Add(MenuEntry("", "Задать другое имя…", () => Rename(folder)));
         menu.Items.Add(new Separator { Style = (Style)FindResource("MenuLine") });
         menu.Items.Add(MenuEntry("", folder.Made ? "Удалить папку" : "Разобрать папку", () => Dissolve(folder)));
 
@@ -231,29 +233,37 @@ public partial class RoutesView
 
         var picker = new AutoPickWindow { Owner = Window.GetWindow(this) };
         picker.PickListsOnOpen(lists);
-        picker.ShowDialog();
+        picker.ShowDialogDimmed();
         Reload();
     }
 
-    private void OnRouteExpand(object sender, RoutedEventArgs e)
+    /// <summary>«Рецепт» в строке: выбрать рецепт десинка для этого маршрута.</summary>
+    private void OnRecipe(object sender, RoutedEventArgs e)
     {
         e.Handled = true;
 
-        if ((sender as FrameworkElement)?.DataContext is PartRow part)
-            part.ShowEntries = !part.ShowEntries;
+        if (sender is not FrameworkElement { DataContext: PartRow { Probe: { Length: > 0 } example } row }
+            || RouteKeys.Parse(row.Key) is not var (kind, value))
+        {
+            return;
+        }
+
+        AskLater(row.Key, value, example, RouteKeys.MatchOf(kind, value), RoutingMode.Desync);
     }
 
-    /// <summary>Автоподбор одного маршрута — кнопкой в его строке.</summary>
-    private void OnRoutePick(object sender, RoutedEventArgs e)
-    {
-        e.Handled = true;
+    /// <summary>«Наблюдение» в строке: что сейчас открывают программы.</summary>
+    private void OnWatch(object sender, RoutedEventArgs e) =>
+        (Window.GetWindow(this) as MainWindow)?.GoTo("watch");
 
-        if (sender is not FrameworkElement { Tag: string key } || RouteKeys.Parse(key)?.Value is not { } value)
+    /// <summary>«Проверить, открывается ли»: автоподбор для одного маршрута (тот же, что «Автоподбор» сверху).</summary>
+    private void PickRoute(string key)
+    {
+        if (RouteKeys.Parse(key)?.Value is not { } value)
             return;
 
         var picker = new AutoPickWindow { Owner = Window.GetWindow(this) };
         picker.PickListsOnOpen(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { value });
-        picker.ShowDialog();
+        picker.ShowDialogDimmed();
         Reload();
     }
 
@@ -264,7 +274,7 @@ public partial class RoutesView
             Owner = Window.GetWindow(this),
         };
 
-        if (window.ShowDialog() != true || window.Chosen is not { } name)
+        if (window.ShowDialogDimmed() != true || window.Chosen is not { } name)
             return;
 
         try

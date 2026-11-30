@@ -502,10 +502,8 @@ internal sealed class TrayIcon : IDisposable
 
         try
         {
-            if (_stopping)
-                await EngineControl.StopAsync("меню трея", CancellationToken.None);
-            else if (await EngineControl.StartAsync("меню трея", CancellationToken.None) is { Ok: false } outcome)
-                Notify("Движки не запустились", outcome.Message, null);
+            if (await EngineControl.ToggleAsync("меню трея", CancellationToken.None) is { Ok: false } outcome)
+                Notify(_stopping ? "Движки не остановились" : "Движки не запустились", outcome.Message, null);
         }
         catch (Exception ex)
         {
@@ -538,19 +536,7 @@ internal sealed class TrayIcon : IDisposable
 
         try
         {
-            var settings = Zephyron.Core.AppSettings.Load(Zephyron.Core.AppSettings.DefaultPath);
-
-            if (Zephyron.Core.Rules.WorkModes.Of(settings.Engines) == mode
-                || !Zephyron.Core.Rules.WorkModes.CanChoose(settings, mode))
-                return;
-
-            Zephyron.Core.Rules.WorkModes.Choose(settings, mode).Save(Zephyron.Core.AppSettings.DefaultPath);
-
-            var who = $"меню трея: режим «{Zephyron.Core.Rules.WorkModes.Name(mode)}»";
-
-            var outcome = EngineControl.IsRunning
-                ? await EngineControl.RestartAsync(who, CancellationToken.None)
-                : await EngineControl.StartAsync(who, CancellationToken.None);
+            var outcome = await EngineControl.ChooseModeAsync(mode, "меню трея", CancellationToken.None);
 
             if (!outcome.Ok)
                 Notify("Движки не запустились", outcome.Message, null);
@@ -691,7 +677,7 @@ internal sealed class TrayIcon : IDisposable
     /// без присмотра, и следующий запуск упёрся бы в занятый TUN.
     /// </remarks>
     /// <summary>
-    /// Выход тем же путём, что в меню трея, — для меню у «Остановить» на «Главной».
+    /// Выход тем же путём, что в меню трея, — для меню у «Остановить» на «Обзоре».
     /// </summary>
     /// <remarks>
     /// Значка может не быть (окно запущено без трея) — тогда выход тот же,

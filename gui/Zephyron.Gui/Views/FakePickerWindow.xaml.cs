@@ -65,7 +65,7 @@ public partial class FakePickerWindow : Window
             return new FakeRow { Slot = slot, Options = options, Selected = options.FirstOrDefault(o => o.Blob == chosen) ?? keep };
         }).ToList();
 
-        Head.Text = $"Подделки секций · {preset.Name}";
+        Title = $"Подделки секций · {preset.Name}";
         Show(string.Empty);
     }
 

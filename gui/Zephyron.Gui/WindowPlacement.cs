@@ -51,8 +51,40 @@ internal static class WindowPlacement
         var rect = Clamp(new System.Drawing.Rectangle(saved.Left, saved.Top, saved.Width, saved.Height),
             System.Windows.Forms.Screen.AllScreens.Select(s => s.WorkingArea).ToList());
 
+        // Развёрнутое окно нельзя двигать SetWindowPos: Windows считает его развёрнутым, а размер остаётся
+        // прямоугольником «обычного» вида (содержимое в углу, системные кнопки поверх). SetWindowPlacement
+        // ставит «обычный» прямоугольник отдельно и оставляет состояние (развёрнуто / обычно).
+        var placement = new WindowPlacementInfo { Length = Marshal.SizeOf<WindowPlacementInfo>() };
+
+        if (saved.Maximized && GetWindowPlacement(hwnd, ref placement))
+        {
+            placement.ShowCmd = SwShowMaximized;
+            placement.Normal = new NativeRect { Left = rect.Left, Top = rect.Top, Right = rect.Right, Bottom = rect.Bottom };
+            SetWindowPlacement(hwnd, ref placement);
+            return;
+        }
+
         SetWindowPos(hwnd, IntPtr.Zero, rect.Left, rect.Top, rect.Width, rect.Height, SwpNoZOrder | SwpNoActivate);
     }
+
+    private const int SwShowMaximized = 3;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeRect { public int Left, Top, Right, Bottom; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct WindowPlacementInfo
+    {
+        public int Length, Flags, ShowCmd;
+        public System.Drawing.Point MinPosition, MaxPosition;
+        public NativeRect Normal;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool GetWindowPlacement(IntPtr hWnd, ref WindowPlacementInfo placement);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetWindowPlacement(IntPtr hWnd, ref WindowPlacementInfo placement);
 
     /// <summary>Записывает место окна; свёрнутое не пишем — вернётся прежнее.</summary>
     public static void Save(Window window, string? path = null)
@@ -62,9 +94,9 @@ internal static class WindowPlacement
 
         try
         {
-            var bounds = window.WindowState == WindowState.Normal
-                ? new Rect(window.Left, window.Top, window.ActualWidth, window.ActualHeight)
-                : window.RestoreBounds;
+            // RestoreBounds — всегда: на смене состояния (Win+↓, привязка) Left/ActualWidth ещё прежние,
+            // и в файл попадал размер развёрнутого окна как «обычный».
+            var bounds = window.RestoreBounds;
 
             if (bounds.IsEmpty || bounds.Width < 1 || bounds.Height < 1)
                 return;

@@ -11,57 +11,12 @@ using Zephyron.Zapret;
 
 namespace Zephyron.Gui.Views;
 
-/// <summary>
-/// Рецепт в каталоге.
-/// </summary>
-/// <remarks>
-/// Запись, а не класс с уведомлениями: каталог перестраивается целиком —
-/// его содержимое меняется только вместе с выбранным пресетом, а это
-/// и так перезагрузка вкладки.
-/// </remarks>
-public sealed record CatalogRow
-{
-    public required string Id { get; init; }
-
-    public required string Title { get; init; }
-
-    public required string What { get; init; }
-
-    public required string Note { get; init; }
-
-    public required string Detail { get; init; }
-
-    /// <summary>Чего не хватает; пусто — рецепт годен.</summary>
-    public required string Complaint { get; init; }
-
-    /// <summary>Модуль, который предлагается подключить; <c>null</c> — нечего.</summary>
-    public required string? Missing { get; init; }
-
-    public Visibility NoteShown =>
-        Note.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-
-    public Visibility ComplaintShown =>
-        Complaint.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-
-    /// <summary>
-    /// Кнопка «Подключить модуль».
-    /// </summary>
-    /// <remarks>
-    /// Только когда модуль есть на диске. Если его нет и там, подключать
-    /// нечего, и кнопка обещала бы починку, которой не будет: пресету
-    /// дописали бы строку, а winws2 всё равно не поднялся бы.
-    /// </remarks>
-    public Visibility FixShown =>
-        Missing is not null ? Visibility.Visible : Visibility.Collapsed;
-
-    /// <summary>Рамка: недоступный рецепт отмечен и ею, не только словами.</summary>
-    public Brush Edge => (Brush)Application.Current.FindResource(
-        Complaint.Length > 0 ? "WarnLine" : "Border");
-}
-
 /// <summary>Пресет в списке выбора.</summary>
 public sealed record PresetRow(string Name, string Version, string Fake) : INotifyPropertyChanged
 {
+    /// <summary>Имя строки для экранного диктора и UI Automation (иначе — служебная запись типа).</summary>
+    public override string ToString() => Name;
+
     private string _detail = string.Empty;
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -109,13 +64,30 @@ public sealed record PresetRow(string Name, string Version, string Fake) : INoti
         (Name.StartsWith("Universal", StringComparison.OrdinalIgnoreCase) || Name.StartsWith("Zephyron", StringComparison.OrdinalIgnoreCase))
         && Version.Length > 0;
 
-    public Brush Edge =>
-        (Brush)Application.Current.FindResource(Chosen ? "AccentLine" : "Border");
+    /// <summary>Человеческое описание: имена известных пресетов — словами, прочие — общей фразой.</summary>
+    public string Note => Describe(Name);
+
+    public Visibility RecommendedShown =>
+        string.Equals(Name, AppSettings.DefaultPresetName, StringComparison.OrdinalIgnoreCase)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+    internal static string Describe(string name) => name.ToLowerInvariant() switch
+    {
+        "zephyron adaptive" => "Сам подбирает способ для YouTube и Discord.",
+        "zephyron stable" => "Строгий обход плюс сайты на Cloudflare.",
+        "zephyron strict" => "Для провайдеров, которые режут строже обычного.",
+        "zephyron youtube" => "Только для YouTube.",
+        var n when n.StartsWith("white sni") => "Для провайдеров, что пропускают только «белые» сайты.",
+        var n when n.StartsWith("shadow probes") => "Если провайдер проверяет соединения повторно.",
+        var n when n.StartsWith("universal") && n.Contains("lite") => "Облегчённый: меньше нагрузка, подходит слабым компьютерам.",
+        var n when n.StartsWith("universal") => "Полный набор: YouTube, Discord, игры и сайты на Cloudflare.",
+        _ => "Набор из сообщества.",
+    };
 
     public Visibility MarkShown => Chosen ? Visibility.Visible : Visibility.Collapsed;
 
     public Visibility ApplyShown => Chosen ? Visibility.Collapsed : Visibility.Visible;
-
 
     public Visibility FakeShown => Fake.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
 }
@@ -143,17 +115,22 @@ public partial class DesyncView : UserControl
     /// <summary>Показанные строки в нынешнем порядке.</summary>
     private IReadOnlyList<PresetRow> _rows = [];
 
+    private readonly TextBlock _uniCount = new();
+    private readonly TextBlock _commCount = new();
+
     public DesyncView()
     {
         InitializeComponent();
+
+        // Правый слот шапки не задать из разметки (MC3088/MC3089) — ставим здесь.
+        Slots.SetRight(ZephCard, new TextBlock { Text = "обновляются вместе с программой", FontSize = 12 });
+        Slots.SetRight(UniCard, _uniCount);
+        Slots.SetRight(CommCard, _commCount);
         StatusLook.Attach(StatusBox, Status, StatusMark);
 
         Loaded += (_, _) => Reload();
         Unloaded += (_, _) => _counting?.Cancel();
     }
-
-    private void OnOpenRoutes(object sender, RoutedEventArgs e) =>
-        (Window.GetWindow(this) as MainWindow)?.Open("routes");
 
     private void OnGameFilter(object sender, RoutedEventArgs e)
     {
@@ -187,12 +164,6 @@ public partial class DesyncView : UserControl
         GameFilterSwitch.IsChecked = settings.GameFilter;
         ShowChosen(settings);
         ShowEngine();
-
-        // До списка пресетов, а не после: список умеет уйти по короткому
-        // пути — пустая папка, нечитаемый файл, — и каталог, собираемый
-        // следом, в этих случаях не собирался бы вовсе. А он осмыслен
-        // и без пресетов: это перечень того, что бывает.
-        ShowCatalog(settings);
 
         try
         {
@@ -382,26 +353,22 @@ public partial class DesyncView : UserControl
     private static string Covered(int domains, int addresses) => $" · {domains} доменов, {addresses} подсетей";
 
     /// <summary>
-    /// Раскладывает строки по двум спискам — с поиском, если он задан.
+    /// Раскладывает строки по трём спискам; поиск — только по сообществу (поле стоит в его карточке).
     /// </summary>
-    /// <remarks>
-    /// Пустая половина скрывается вместе с заголовком: подпись «Пресеты
-    /// сообщества» над пустотой обещает то, чего нет. Заголовок наших при
-    /// поиске остаётся: поле поиска стоит рядом с ним.
-    /// </remarks>
+    /// <remarks>Пустая карточка скрывается: заголовок над пустотой обещает то, чего нет.</remarks>
     private void Redraw()
     {
         var needle = Search.Text.Trim();
-        bool searching = needle.Length > 0;
-
-        bool Fits(PresetRow row) =>
-            !searching || row.Name.Contains(needle, StringComparison.OrdinalIgnoreCase);
 
         bool Mine(PresetRow row) => row.Name.StartsWith("Zephyron", StringComparison.OrdinalIgnoreCase);
 
-        var mine = _rows.Where(row => row.Official && Mine(row) && Fits(row)).ToList();
-        var ours = _rows.Where(row => row.Official && !Mine(row) && Fits(row)).ToList();
-        var theirs = _rows.Where(row => !row.Official && Fits(row)).ToList();
+        var mine = _rows.Where(row => row.Official && Mine(row)).ToList();
+        var ours = _rows.Where(row => row.Official && !Mine(row)).ToList();
+        var community = _rows.Where(row => !row.Official).ToList();
+
+        var theirs = community
+            .Where(row => needle.Length == 0 || row.Name.Contains(needle, StringComparison.OrdinalIgnoreCase))
+            .ToList();
 
         MineList.ItemsSource = null;
         MineList.ItemsSource = mine;
@@ -412,148 +379,18 @@ public partial class DesyncView : UserControl
         Others.ItemsSource = null;
         Others.ItemsSource = theirs;
 
-        Show(MineHeader, MineNote, searching || mine.Count > 0);
-        Show(OwnHeader, OwnNote, ours.Count > 0);
-        Show(OthersHeader, OthersNote, theirs.Count > 0);
+        ZephCard.Visibility = mine.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        UniCard.Visibility = ours.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        CommCard.Visibility = community.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        _uniCount.Text = ours.Count.ToString();
+        _commCount.Text = community.Count.ToString();
 
         NothingFound.Text = $"Пресетов с «{needle}» в имени нет.";
-        NothingFound.Visibility = searching && mine.Count == 0 && ours.Count == 0 && theirs.Count == 0
-            ? Visibility.Visible
-            : Visibility.Collapsed;
+        NothingFound.Visibility = theirs.Count == 0 && community.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void OnSearch(object sender, TextChangedEventArgs e) => Redraw();
-
-    private static void Show(UIElement header, UIElement note, bool visible)
-    {
-        header.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
-        note.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    /// <summary>
-    /// Каталог рецептов и вердикт по каждому.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Приёмы читаются с диска при каждом показе. Модули приходят вместе
-    /// с движком, обновляются с ним, а подключить их можно и прямо отсюда —
-    /// список, сложенный однажды, показывал бы вчерашнюю правду.
-    /// </para>
-    /// <para>
-    /// Ошибки чтения не срывают вкладку: без приёмов каталог остаётся
-    /// перечнем без вердиктов, и это честнее пустого места.
-    /// </para>
-    /// </remarks>
-    private void ShowCatalog(AppSettings settings)
-    {
-        ZapretPreset? preset = null;
-        IReadOnlyDictionary<string, string> providers =
-            new Dictionary<string, string>(StringComparer.Ordinal);
-
-        try
-        {
-            if (ZapretPaths.Discover() is { } paths)
-                providers = LuaModules.Providers(LuaModules.Scan(paths.LuaDirectory));
-
-            if (settings.PresetName is { Length: > 0 } name
-                && ZapretPaths.FindPreset(name) is { } file)
-            {
-                preset = new PresetReader().Load(file);
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Пусть каталог будет без вердиктов.
-        }
-
-        var rows = CatalogRows.Build(preset, providers);
-        int ready = rows.Count(r => r.Complaint.Length == 0);
-
-        Catalog.ItemsSource = rows;
-
-        CatalogNote.Text = preset is null
-            ? $"Рецептов в каталоге: {rows.Count}. Выберите пресет, чтобы увидеть, какие из них он потянет."
-            : providers.Count == 0
-                ? $"Рецептов в каталоге: {rows.Count}. Модули движка не читаются, поэтому доступность не проверена."
-                : $"Рецептов в каталоге: {rows.Count}, из них «{settings.DescribePreset()}» "
-                    + $"потянет {ready}. Выбираются рецепты не здесь, а для отдельного имени — "
-                    + "в разделе «Маршруты».";
-    }
-
-    /// <summary>
-    /// Разворачивает каталог рецептов.
-    /// </summary>
-    /// <remarks>
-    /// Тем же приёмом, что «Свой домен» и «Порядок вычисления» в маршрутах:
-    /// два разных способа свернуть на одном экране читались бы как два
-    /// разных вида карточек.
-    /// </remarks>
-    private void OnCatalogToggle(object sender, RoutedEventArgs e)
-    {
-        var open = Catalog.Visibility != Visibility.Visible;
-
-        Catalog.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-        Chevrons.Turn(CatalogChevron, open);
-    }
-
-    /// <summary>
-    /// Дописать пресету недостающий модуль.
-    /// </summary>
-    /// <remarks>
-    /// Со спросом. Правка чужого файла — не то, что делают в ответ
-    /// на нажатие, а среди пресетов есть доставшиеся от Zapret, за состав
-    /// которых мы не отвечаем.
-    /// </remarks>
-    private void OnConnectModule(object sender, RoutedEventArgs e)
-    {
-        if (sender is not Button { Tag: string id }
-            || Catalog.ItemsSource is not IEnumerable<CatalogRow> rows)
-        {
-            return;
-        }
-
-        if (rows.FirstOrDefault(r => r.Id == id) is not { Missing: { } module })
-            return;
-
-        var settings = AppSettings.Load(AppSettings.DefaultPath);
-
-        if (settings.PresetName is not { Length: > 0 } name
-            || ZapretPaths.FindPreset(name) is not { } file)
-        {
-            return;
-        }
-
-        var answer = ConfirmDialog.Show(
-            $"Дописать в пресет «{settings.DescribePreset()}» строку подключения модуля {module}?\n\n"
-                + "Меняется одна строка в шапке файла, остальное остаётся как есть. "
-                + "Новые рецепты появятся после следующего запуска движков.",
-            "Подключить модуль",
-            MessageBoxButton.OKCancel,
-            MessageBoxImage.Question);
-
-        if (answer != MessageBoxResult.OK)
-            return;
-
-        try
-        {
-            Status.Text = PresetModules.Connect(file, module) switch
-            {
-                PresetModules.Result.Connected =>
-                    $"Модуль {module} подключён. Рецепты из него заработают после перезапуска движков.",
-                PresetModules.Result.Already =>
-                    $"Модуль {module} уже подключён, файл не тронут.",
-                _ =>
-                    "В пресете нет ни одной строки --lua-init, дописывать не к чему. "
-                        + "Откройте его в редакторе.",
-            };
-        }
-        catch (Exception ex)
-        {
-            Status.Text = $"Модуль {module} подключить не вышло: {ex.GetBaseException().Message}";
-        }
-
-        ShowCatalog(settings);
-    }
 
     private void ShowChosen(AppSettings settings)
     {
@@ -563,7 +400,7 @@ public partial class DesyncView : UserControl
             ? "Режим «выключено»: десинк не запустится, какой бы пресет ни стоял."
             : settings.PresetName is null
                 ? "Пакеты не меняются. Всё, что закрыто по имени, останется закрытым, кроме того, что идёт через туннель."
-                : "Применяется при запуске движков на «Главной».";
+                : PresetRow.Describe(settings.PresetName) + " Включается при запуске обхода.";
 
         Recommended.Visibility = string.Equals(settings.PresetName, AppSettings.DefaultPresetName,
             StringComparison.OrdinalIgnoreCase)
@@ -583,18 +420,15 @@ public partial class DesyncView : UserControl
     /// <summary>Уровни перехвата в порядке списка: от узкого к широкому.</summary>
     private static readonly CaptureWidth[] CaptureOrder = [CaptureWidth.Sites, CaptureWidth.Preset, CaptureWidth.All];
 
-    /// <summary>Идёт заполнение списка — выбор не записывать.</summary>
-    private bool _fillingCapture;
-
-    private void OnCapture(object sender, SelectionChangedEventArgs e)
+    private void OnCapture(object sender, RoutedEventArgs e)
     {
-        if (_fillingCapture || CaptureBox.SelectedIndex < 0)
+        if (sender is not RadioButton { Tag: string tag } || !int.TryParse(tag, out var at))
             return;
 
         try
         {
             var settings = AppSettings.Load(AppSettings.DefaultPath);
-            var width = CaptureOrder[CaptureBox.SelectedIndex];
+            var width = CaptureOrder[at];
 
             // Выбор того же самого — не выбор.
             if (settings.Capture == width)
@@ -614,19 +448,17 @@ public partial class DesyncView : UserControl
         }
     }
 
-    /// <summary>Ставит выбор в списке и пишет, что выйдет на деле с выбранным пресетом.</summary>
+    /// <summary>Ставит выбор в переключателе и пишет, что выйдет на деле с выбранным пресетом.</summary>
     private void ShowCapture(AppSettings settings)
     {
-        // Заполняем, не поднимая события выбора: иначе показ тут же
-        // записал бы состояние обратно и предложил перезапуск.
-        _fillingCapture = true;
-
         // Game filter добавляет порты игр к любому уровню (WinwsCommandLine.Build), узкому тоже.
-        if (CaptureBox.Items[0] is ComboBoxItem narrow)
-            narrow.Content = settings.GameFilter ? "Лишь сайты + игры" : "Лишь сайты";
+        CaptureSites.Content = settings.GameFilter ? "Лишь сайты + игры" : "Лишь сайты";
 
-        CaptureBox.SelectedIndex = Array.IndexOf(CaptureOrder, settings.Capture);
-        _fillingCapture = false;
+        RadioButton[] segments = [CaptureSites, CapturePreset, CaptureAll];
+        var at = Array.IndexOf(CaptureOrder, settings.Capture);
+
+        for (var i = 0; i < segments.Length; i++)
+            segments[i].IsChecked = i == at;
 
         var (hint, details) = DescribeCapture(settings);
         CaptureHint.Text = hint;
@@ -719,20 +551,10 @@ public partial class DesyncView : UserControl
         var path = Path.Combine(ZapretPaths.PresetDirectory, file);
         var menu = new ContextMenu { PlacementTarget = anchor, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
 
-        menu.Items.Add(MenuEntry("", "Править в редакторе", () =>
-        {
-            Open(path);
-            Status.Text = $"Открыт {file}. Правка подействует после перезапуска движков.";
-        }));
-
-        menu.Items.Add(MenuEntry("", "Показать файл в каталоге", () =>
-            Process.Start(new ProcessStartInfo { FileName = "explorer.exe", Arguments = $"/select,\"{path}\"" })?.Dispose()));
-
-        menu.Items.Add(new Separator());
-        menu.Items.Add(MenuEntry("", "Сделать копию…", () => DuplicatePreset(file)));
+        menu.Items.Add(MenuEntry("Сделать копию…", () => DuplicatePreset(file)));
 
         // Пресет программы обновление вернёт под прежним именем — переименовывается его копия.
-        var rename = MenuEntry("", "Задать другое имя…", () => RenamePreset(file));
+        var rename = MenuEntry("Задать другое имя…", () => RenamePreset(file));
 
         if (PresetCopies.Shipped(path))
         {
@@ -742,16 +564,21 @@ public partial class DesyncView : UserControl
         }
 
         menu.Items.Add(rename);
+        menu.Items.Add(MenuEntry("Показать файл", () =>
+            Process.Start(new ProcessStartInfo { FileName = "explorer.exe", Arguments = $"/select,\"{path}\"" })?.Dispose()));
         menu.IsOpen = true;
     }
 
-    /// <summary>Окно выбора подделок секций выбранного пресета (<see cref="FakeChoice"/>).</summary>
+    /// <summary>«Подобрать под мою сеть»: окно подбора, после него список читается заново.</summary>
     private void OnAutoPick(object sender, RoutedEventArgs e)
     {
-        new AutoPickWindow { Owner = Window.GetWindow(this) }.ShowDialog();
+        var window = new AutoPickWindow { Owner = Window.GetWindow(this) };
+
+        window.ShowDialogDimmed();
         Reload();
     }
 
+    /// <summary>Окно выбора подделок секций выбранного пресета (<see cref="FakeChoice"/>).</summary>
     private void OnPickFakes(object sender, RoutedEventArgs e)
     {
         try
@@ -768,7 +595,7 @@ public partial class DesyncView : UserControl
                 settings.FakeSwaps, ZapretPaths.Discover()?.Root)
             { Owner = Window.GetWindow(this) };
 
-            if (window.ShowDialog() != true || window.Result is not { } swaps)
+            if (window.ShowDialogDimmed() != true || window.Result is not { } swaps)
                 return;
 
             (settings with { FakeSwaps = swaps }).Save(AppSettings.DefaultPath);
@@ -792,7 +619,7 @@ public partial class DesyncView : UserControl
             "Создать копию", PresetCopies.CopyName(directory, name), directory)
         { Owner = Window.GetWindow(this) };
 
-        if (window.ShowDialog() != true || window.Chosen is not { } chosen)
+        if (window.ShowDialogDimmed() != true || window.Chosen is not { } chosen)
             return;
 
         PresetCopies.Duplicate(directory, file, chosen);
@@ -812,7 +639,7 @@ public partial class DesyncView : UserControl
             "Сохранить имя", name, directory, except: file)
         { Owner = Window.GetWindow(this) };
 
-        if (window.ShowDialog() != true || window.Chosen is not { } chosen || chosen == name)
+        if (window.ShowDialogDimmed() != true || window.Chosen is not { } chosen || chosen == name)
             return;
 
         PresetCopies.Rename(directory, file, chosen);
@@ -822,12 +649,9 @@ public partial class DesyncView : UserControl
         Status.Text = $"Пресет «{name}» теперь называется «{chosen}».";
     }
 
-    private MenuItem MenuEntry(string glyph, string text, Action act)
+    private MenuItem MenuEntry(string text, Action act)
     {
-        var icon = new TextBlock { Text = glyph, FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
-        icon.SetResourceReference(TextBlock.FontFamilyProperty, "IconFont");
-
-        var item = new MenuItem { Header = text, Icon = icon };
+        var item = new MenuItem { Header = text };
 
         item.Click += (_, _) =>
         {
@@ -905,7 +729,7 @@ public partial class DesyncView : UserControl
             // при старте, и правка в открытом файле сама по себе не меняет
             // ничего. Без этой строки исправленная секция выглядит нерабочей.
             Status.Text = $"Открыт {Path.GetFileName(path)}. "
-                + "Правка подействует после перезапуска движков на «Главной».";
+                + "Правка подействует после перезапуска движков на «Обзоре».";
         }
         catch (Exception ex)
         {
@@ -1058,9 +882,6 @@ public partial class DesyncView : UserControl
 
             ShowChosen(settings);
 
-            // Каталог говорит о выбранном пресете — сменился он, сменился и счёт.
-            ShowCatalog(settings);
-
             foreach (var row in _rows)
                 row.Chosen = string.Equals(row.Name, name, StringComparison.OrdinalIgnoreCase);
 
@@ -1068,7 +889,7 @@ public partial class DesyncView : UserControl
 
             Status.Text = EngineControl.IsRunning || EngineControl.Coming
                 ? $"Выбран «{name}». Применится при следующем запуске движков."
-                : $"Выбран «{name}». Применится, когда вы включите движки на «Главной».";
+                : $"Выбран «{name}». Применится, когда вы включите движки на «Обзоре».";
 
             this.Offer($"Выбран пресет «{name}»");
         }

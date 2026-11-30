@@ -45,7 +45,7 @@ return command switch
     "dns-mode" or "днс" => DnsMode(args.ElementAtOrDefault(1)),
     "routes" or "маршруты" => Routes(),
     "catalog" or "каталог" => await Catalog(),
-    "zapret-gui" => ZapretGui(args.ElementAtOrDefault(1)),
+    "zapret-gui" => ZapretGui(args.ElementAtOrDefault(1), args.ElementAtOrDefault(2)),
     "report" or "отчёт" => Report(),
     "fix" or "починить" => await Fix(string.Join(' ', args.Skip(1))),
     "voice" or "голос" => Voice(),
@@ -462,7 +462,7 @@ async Task<int> Catalog()
 // Своя копия файлов Zapret GUI в vendor\zapret-gui. Без аргумента — только
 // что изменилось бы; «take» — снять. Снимается по слову владельца, как и
 // снимок каталога: обновлённый Zapret GUI не должен попадать в архив сам.
-int ZapretGui(string? action)
+int ZapretGui(string? action, string? from)
 {
     bool take = action is "take" or "взять";
 
@@ -477,7 +477,8 @@ int ZapretGui(string? action)
         return 1;
     }
 
-    var install = Zephyron.Zapret.ZapretPaths.Installations
+    // Третьим словом — своя папка установки, если Zapret GUI стоит не в C:\Zapret.
+    var install = (from is null ? Zephyron.Zapret.ZapretPaths.Installations : [from])
         .FirstOrDefault(p => Directory.Exists(Path.Combine(p, "lists")));
 
     if (install is null)
@@ -565,7 +566,7 @@ int Help()
     Console.WriteLine("               как движок спрашивает имена; с аргументом — переключить");
     Console.WriteLine("  zy catalog   снимок рабочих записей каталога Zapret");
     Console.WriteLine("               в config\\catalog.zapret.yaml; идёт несколько минут");
-    Console.WriteLine("  zy zapret-gui [take]");
+    Console.WriteLine("  zy zapret-gui [take [папка установки]]");
     Console.WriteLine("               своя копия файлов Zapret GUI (vendor\\zapret-gui): что изменилось");
     Console.WriteLine("               в установке; take — снять, только по слову владельца");
     Console.WriteLine("  zy report    отчёт для разбора архивом в reports\\: журналы, настройки, сеть,");

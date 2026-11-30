@@ -203,4 +203,56 @@ public sealed class PingAndFragmentTests
 
         Assert.True(Outbound(json, "probe-out")["tls"]!["fragment"]!.GetValue<bool>());
     }
+
+    /// <summary>Маска fragment от поставщика режет приветствие этого сервера и при выключенной настройке.</summary>
+    [Fact]
+    public void ProviderMaskFragmentsThatServerOnly()
+    {
+        var fm = Uri.EscapeDataString("{\"tcp\":[{\"type\":\"fragment\",\"settings\":{\"packets\":\"tlshello\",\"length\":\"10-20\",\"interval\":\"10-20\"}}]}");
+        Assert.True(ProxyUriParser.TryParse($"vless://11111111-1111-1111-1111-111111111111@1.2.3.4:443?security=tls&sni=a.example&fm={fm}#A", out var cut, out var e1), e1);
+        Assert.True(ProxyUriParser.TryParse("vless://11111111-1111-1111-1111-111111111111@1.2.3.5:443?security=tls&sni=b.example#B", out var plain, out var e2), e2);
+        Assert.True(cut!.FragmentHello);
+        Assert.False(plain!.FragmentHello);
+
+        var engine = RuleSetLoader.Load("mode: selective\nrules: []\n");
+        var result = new SingBoxConfigCompiler().Compile(engine.RuleSet, [cut, plain], new SingBoxOptions());
+
+        Assert.True(Outbound(result.Json, "A")["tls"]!["fragment"]!.GetValue<bool>());
+        Assert.Null(Outbound(result.Json, "B")["tls"]!["fragment"]);
+        var check = SingBoxCheck.Run(result.Json);
+        Assert.True(check.Ok, check.Said);
+    }
+
+    [Fact]
+    public void XrayFinalmaskFragmentIsRead()
+    {
+        const string body = """
+            [{"remarks":"X","outbounds":[{"tag":"proxy","protocol":"vless","settings":{"vnext":[{"address":"1.2.3.4","port":443,"users":[{"id":"11111111-1111-1111-1111-111111111111","encryption":"none"}]}]},
+            "streamSettings":{"network":"tcp","security":"tls","tlsSettings":{"serverName":"a.example"},"finalmask":{"tcp":[{"type":"fragment","settings":{"packets":"tlshello"}}]}}}]}]
+            """;
+        var (servers, errors) = XrayConfigParser.Parse(body);
+
+        Assert.Empty(errors);
+        Assert.True(Assert.Single(servers).FragmentHello);
+    }
+
+    [Fact]
+    public async Task TcpPingAnswersForOpenPortAndNullForClosed()
+    {
+        var live = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        var gone = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        live.Start();
+        gone.Start();
+        var goneAt = ((System.Net.IPEndPoint)gone.LocalEndpoint).Port;
+        gone.Stop();
+
+        var up = Servers[0] with { Host = "127.0.0.1", Port = (ushort)((System.Net.IPEndPoint)live.LocalEndpoint).Port, Tag = "live" };
+        var down = Servers[0] with { Host = "127.0.0.1", Port = (ushort)goneAt, Tag = "dead" };
+
+        var result = await TcpPing.MeasureManyAsync([up, down], TimeSpan.FromSeconds(3), CancellationToken.None);
+        live.Stop();
+
+        Assert.NotNull(result["live"]);
+        Assert.Null(result["dead"]);
+    }
 }

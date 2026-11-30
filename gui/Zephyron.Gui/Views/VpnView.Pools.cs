@@ -30,12 +30,6 @@ public sealed class PoolRow : System.ComponentModel.INotifyPropertyChanged
     /// <summary>«3 сервера».</summary>
     public string Count { get; set; } = string.Empty;
 
-    /// <summary>Тумблер автоподбора: включён, пока в пуле никто не закреплён.</summary>
-    public bool Auto => Pool.Preferred is null;
-
-    /// <summary>В пустом пуле закреплять некого — тумблер неактивен.</summary>
-    public bool CanSwitch { get; set; }
-
     public string Detail { get; set; } = string.Empty;
 
     /// <summary>Над папкой держат сервер — она подсвечена.</summary>
@@ -43,9 +37,11 @@ public sealed class PoolRow : System.ComponentModel.INotifyPropertyChanged
 
     public double Fade { get; set; } = 1;
 
-    public double ChevronAngle => Chevrons.Angle(Open);
+    public double FoldAngle => Open ? 0 : -90;
 
-    public Brush Edge => (Brush)Application.Current.FindResource(Hot ? "AccentLine" : "Border");
+    public Visibility ServersShown => Open && Servers.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+    public Brush Edge => (Brush)Application.Current.FindResource(Hot ? "AccentEdge" : "Divider");
 }
 
 /// <summary>
@@ -107,6 +103,7 @@ public partial class VpnView
     private void ShowPools(AppSettings settings)
     {
         _poolsOn = settings.SelectiveRouting == true;
+        PoolsCard.Visibility = _poolsOn ? Visibility.Visible : Visibility.Collapsed;
 
         if (!_poolsOn)
         {
@@ -135,20 +132,19 @@ public partial class VpnView
 
             row.Servers = [.. present.Select(tag => InPool(known[tag], pool))];
             row.Count = Servers(pool.Servers.Count);
-            row.CanSwitch = present.Count > 0;
 
             int routed = routes.TryGetValue(pool.Id, out var n) ? n : 0;
 
-            var detail = pool.Preferred is { } pinned
-                ? $"закреплён «{(known.TryGetValue(pinned, out var shown) ? shown.Name : pinned)}»"
-                : "автоподбор внутри пула";
+            var detail = row.Count;
 
-            detail += routed > 0
-                ? $" · маршрутов сюда: {routed}"
-                : " · маршрутов пока нет: пул выбирается в маршруты сайта «через VPN»";
+            detail += routed > 0 ? $" · сайтов: {routed}" : " · сайтов пока нет";
+
+            detail += pool.Preferred is { } pinned
+                ? $" · выбран «{(known.TryGetValue(pinned, out var shown) ? shown.Name : pinned)}»"
+                : present.Count > 0 ? " · выберите сервер" : string.Empty;
 
             if (missing > 0)
-                detail += $" · нет в подписках в работе: {missing}";
+                detail += $" · нет в подписках: {missing}";
 
             if (pool.Servers.Count == 0)
                 detail = "Пусто: перетащите сюда строку сервера из подписки или добавьте его через «⋯» в строке.";
@@ -159,16 +155,10 @@ public partial class VpnView
 
         _poolRows = rows;
 
-        PoolsLine.Text = settings.Pools.Count == 0
-            ? "Пока все серверы в одном пуле, общем для всех, и все маршруты «через VPN» идут через него. "
-                + "Свой пул — папка серверов для части маршрутов: «Россия» для госуслуг, «Скоростной» для загрузок."
-            : "Сервер попадает в пул, если перетащить его строку на папку пула или выбрать «⋯» в строке; "
-                + "«Выбрать» в папке закрепляет сервер в этом пуле и выключает для пула автоподбор; "
-                + "тумблер «автоподбор» возвращает его, а выключенный закрепляет прежний или самый быстрый. "
-                + "Общий пул — все серверы. "
-                + (settings.DeadPoolToDefault
-                    ? "Если в пуле никто не отвечает, его маршруты переходят в общий пул."
-                    : "Если в пуле никто не отвечает, его маршруты не открываются, пока он молчит.");
+        PoolsLine.Text = "Сайт из группы идёт через её сервер. "
+            + (settings.DeadPoolToDefault
+                ? "Если в группе никто не отвечает — через общий."
+                : "Если в группе никто не отвечает, её сайты не открываются, пока она молчит.");
     }
 
     /// <summary>Строка сервера в папке пула: «Выбран» — закреплённый в пуле.</summary>
@@ -181,7 +171,7 @@ public partial class VpnView
             PoolId = pool.Id,
             CanChoose = !pinned,
             ChooseLabel = pinned ? "выбран" : "выбрать",
-            Edge = (Brush)FindResource(pinned ? "AccentLine" : "Border"),
+            Edge = (Brush)FindResource(pinned ? "AccentEdge" : "Divider"),
 
             // «Сейчас» — про выход пула по умолчанию: в пуле он значил бы не то.
             NowShown = Visibility.Collapsed,
@@ -227,12 +217,9 @@ public partial class VpnView
     {
         var settings = AppSettings.Load(AppSettings.DefaultPath);
 
-        var window = new FolderNameWindow("Пул серверов без названия", [.. settings.Pools.Select(p => p.Name)], pool: true)
-        {
-            Owner = Window.GetWindow(this),
-        };
+        var window = new FolderNameWindow("Пул серверов без названия", [.. settings.Pools.Select(p => p.Name)], pool: true);
 
-        if (window.ShowDialog() != true || window.Chosen is not { } name)
+        if (window.ShowDialogDimmed() != true || window.Chosen is not { } name)
             return;
 
         var pool = ServerPools.Create(settings.Pools, name);
@@ -257,7 +244,11 @@ public partial class VpnView
         }
     }
 
-    private void OnPoolFolder(object sender, RoutedEventArgs e)
+    private void OnPoolFolder(object sender, RoutedEventArgs e) => TogglePool(sender);
+
+    private void OnPoolHead(object sender, MouseButtonEventArgs e) => TogglePool(sender);
+
+    private void TogglePool(object sender)
     {
         if (sender is not FrameworkElement { DataContext: PoolRow row })
             return;
@@ -282,12 +273,26 @@ public partial class VpnView
         var pool = row.Pool;
         var menu = new ContextMenu { PlacementTarget = anchor, Placement = PlacementMode.Bottom };
 
-        // Автоподбор — тумблером в шапке папки (20.10), не пунктом меню.
-        menu.Items.Add(Item("", "Задать другое имя…", () => RenamePool(pool)));
+        // «Самый быстрый» — тумблером в шапке, не пунктом меню. Серверы кладут перетаскиванием или через «⋯» в строке.
+        menu.Items.Add(Item("", "Переименовать…", () => RenamePool(pool)));
         menu.Items.Add(new Separator { Style = (Style)FindResource("MenuLine") });
-        menu.Items.Add(Item("", "Удалить пул…", () => RemovePool(pool)));
+        menu.Items.Add(Item("", "Удалить…", () => RemovePool(pool)));
 
         menu.IsOpen = true;
+    }
+
+    /// <summary>«убрать» у сервера в группе.</summary>
+    private void OnPoolServerRemove(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: ServerRow { PoolId: { } id } row })
+            return;
+
+        var pool = ServerPools.Find(AppSettings.Load(AppSettings.DefaultPath).Pools, id);
+
+        if (pool is null)
+            return;
+
+        SavePools(all => ServerPools.Take(all, id, row.Tag), $"«{row.Name}» убран из группы «{pool.Name}».", id);
     }
 
     private void RenamePool(ServerPool pool)
@@ -297,12 +302,9 @@ public partial class VpnView
             .Select(p => p.Name)
             .ToList();
 
-        var window = new FolderNameWindow($"Переименовать «{pool.Name}»", others, pool.Name, "Сохранить имя", pool: true)
-        {
-            Owner = Window.GetWindow(this),
-        };
+        var window = new FolderNameWindow($"Переименовать «{pool.Name}»", others, pool.Name, "Сохранить имя", pool: true);
 
-        if (window.ShowDialog() != true || window.Chosen is not { } name)
+        if (window.ShowDialogDimmed() != true || window.Chosen is not { } name)
             return;
 
         // Маршруты ссылаются на ключ пула, а не на имя: переименование их не трогает.
@@ -375,14 +377,6 @@ public partial class VpnView
 
         if (row.PoolId is { } id && ServerPools.Find(pools, id) is { } own)
         {
-            if (own.Preferred == row.Tag)
-            {
-                menu.Items.Add(Item("", "Автоподбор в пуле", () => SavePools(
-                    all => ServerPools.SetAuto(all, own.Id, auto: true),
-                    $"В пуле «{own.Name}» снова автоподбор.",
-                    own.Id)));
-            }
-
             menu.Items.Add(Item("", $"Удалить из пула «{own.Name}»", () => SavePools(
                 all => ServerPools.Take(all, own.Id, row.Tag),
                 $"«{row.Name}» убран из пула «{own.Name}».",
@@ -442,47 +436,6 @@ public partial class VpnView
             poolId);
     }
 
-    /// <summary>
-    /// Тумблер автоподбора в шапке папки пула (владелец 20.10).
-    /// </summary>
-    /// <remarks>
-    /// Выключение возвращает сервер, закреплённый до включения; не было
-    /// такого — закрепляет быстрейший живой из пула по замерам вкладки
-    /// (тот же порядок, что «по задержке» в списке).
-    /// </remarks>
-    private void OnPoolAuto(object sender, RoutedEventArgs e)
-    {
-        // Тумблер внутри кнопки-папки: без этого нажатие захлопнет папку.
-        e.Handled = true;
-
-        if (sender is not FrameworkElement { DataContext: PoolRow row })
-            return;
-
-        var pool = row.Pool;
-        bool auto = pool.Preferred is not null;
-
-        var best = row.Servers.OrderBy(Rank).ThenBy(Ms).FirstOrDefault();
-        var after = ServerPools.Find(ServerPools.SetAuto([pool], pool.Id, auto, best?.Tag), pool.Id);
-
-        if (!auto && after?.Preferred is not { } pinned)
-        {
-            Status.Text = $"В пуле «{pool.Name}» нет серверов из подписок в работе — закреплять некого.";
-            row.Refresh();
-            return;
-        }
-
-        var name = after?.Preferred is { } tag
-            ? row.Servers.FirstOrDefault(s => s.Tag == tag)?.Name ?? tag
-            : null;
-
-        SavePools(
-            pools => ServerPools.SetAuto(pools, pool.Id, auto, best?.Tag),
-            auto
-                ? $"В пуле «{pool.Name}» автоподбор."
-                : $"В пуле «{pool.Name}» автоподбор выключен, закреплён «{name}».",
-            pool.Id);
-    }
-
     // Перетаскивание сервера на папку пула.
 
     private Point _serverPressAt;
@@ -539,8 +492,8 @@ public partial class VpnView
         // ни разу (владелец 19.10: «страница не прокручивается наверх, если
         // тащу сервер в пул»). Только на время перетаскивания — свойство
         // наследуется всеми строками.
-        Page.AllowDrop = true;
-        Page.PreviewDragOver += OnPageDragOver;
+        PageScroll.AllowDrop = true;
+        PageScroll.PreviewDragOver += OnPageDragOver;
         _edgeScrolledAt = 0;
 
         try
@@ -549,8 +502,8 @@ public partial class VpnView
         }
         finally
         {
-            Page.PreviewDragOver -= OnPageDragOver;
-            Page.AllowDrop = false;
+            PageScroll.PreviewDragOver -= OnPageDragOver;
+            PageScroll.AllowDrop = false;
             Cool();
         }
     }
@@ -617,10 +570,7 @@ public partial class VpnView
         // под курсором, разрешит сама (её обработчик идёт после этого).
         e.Effects = DragDropEffects.None;
 
-        _pageScroll ??= Below<ScrollViewer>(Page);
-
-        if (_pageScroll is null)
-            return;
+        _pageScroll = PageScroll;
 
         const double edge = 90;
         double y = e.GetPosition(_pageScroll).Y;
@@ -666,20 +616,4 @@ public partial class VpnView
 
     /// <summary>Скорость у самого края, точек в секунду.</summary>
     private const double EdgeFastest = 1000;
-
-    private static T? Below<T>(DependencyObject root) where T : DependencyObject
-    {
-        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
-        {
-            var child = VisualTreeHelper.GetChild(root, i);
-
-            if (child is T found)
-                return found;
-
-            if (Below<T>(child) is { } deeper)
-                return deeper;
-        }
-
-        return null;
-    }
 }

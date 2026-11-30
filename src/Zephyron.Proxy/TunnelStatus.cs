@@ -70,7 +70,7 @@ public static class TunnelStatus
         };
 
     /// <summary>
-    /// Строка «Сервер» на «Главной»: имя выхода, а при автоподборе — «(авто)» следом.
+    /// Строка «Сервер» на «Обзоре»: имя выхода, а при автоподборе — «(авто)» следом.
     /// </summary>
     /// <remarks>
     /// Владелец 01.10: прежде строка была «выбранное в настройках · сейчас
@@ -360,15 +360,24 @@ public static class TunnelStatus
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(12) };
 
-            var url = $"http://127.0.0.1:{clashPort ?? EnginePorts.CurrentClashPort()}/proxies/{Uri.EscapeDataString(target)}/delay"
-                + "?timeout=5000&url=" + Uri.EscapeDataString("https://www.gstatic.com/generate_204");
+            // Одна неудачная проба — ещё не приговор: выход, отвечающий через раз, давал красное
+            // «не пропускает ничего» при живом туннеле (30.11). Мёртв — только если не прошёл ни один адрес,
+            // как у сторожа супервизора.
+            foreach (var probe in (string[])["https://www.gstatic.com/generate_204", "http://cp.cloudflare.com/generate_204"])
+            {
+                var url = $"http://127.0.0.1:{clashPort ?? EnginePorts.CurrentClashPort()}/proxies/{Uri.EscapeDataString(target)}/delay"
+                    + "?timeout=5000&url=" + Uri.EscapeDataString(probe);
 
-            using var request = new HttpRequestMessage(HttpMethod.Get, url);
-            EngineKeys.Authorize(request, EngineKeys.Current());
+                using var request = new HttpRequestMessage(HttpMethod.Get, url);
+                EngineKeys.Authorize(request, EngineKeys.Current());
 
-            using var response = await http.SendAsync(request, cancellationToken);
+                using var response = await http.SendAsync(request, cancellationToken);
 
-            return response.IsSuccessStatusCode ? TunnelState.Alive : TunnelState.Dead;
+                if (response.IsSuccessStatusCode)
+                    return TunnelState.Alive;
+            }
+
+            return TunnelState.Dead;
         }
         catch (Exception)
         {

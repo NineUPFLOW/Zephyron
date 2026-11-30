@@ -1,35 +1,21 @@
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
 using Zephyron.Core;
+using Zephyron.Core.Rules;
 using Zephyron.Proxy;
 using Zephyron.Supervisor;
+using Zephyron.Zapret;
 
 namespace Zephyron.Gui.Views;
-
-/// <summary>Строка карточки «Источники записей».</summary>
-public sealed record HostsSourceLine(string Name, int Count, Brush Back, Brush Edge, Visibility Mark);
 
 /// <summary>
 /// Файл hosts: что прибито, кем, живо ли оно.
 /// </summary>
 /// <remarks>
 /// <para>
-/// С 19.10 — одна таблица на весь файл по макету владельца. Прежде было два
-/// списка: наш блок и свёрнутая карточка «Чужие записи» со своей прокруткой
-/// в 360 точек, а чужих у владельца ~600. Чужие показываются с 17.09:
-/// пины на Canva, RuTracker и LinkedIn выглядели как неисправный VPN,
-/// а разбор стоил дня.
-/// </para>
-/// <para>
-/// Удаляются и наши записи, и чужие — по одной, выбранные или найденные
-/// поиском, всегда с вопросом и с копией файла рядом. Удаление выбранных
-/// для чужих — слово владельца 19.10 («делаем»); прежде чужие уходили по
-/// одной или найденные поиском (26.09), а «почистить всё» не было вовсе.
-/// «Снять» и «удалить» с 19.10 одно слово — «удалить»: для файла это одно
-/// действие, а разница была только в том, кто вёл строку, и её показывает
-/// колонка «Источник» и вопрос перед удалением.
+/// Одна таблица на весь файл: свои записи и чужие. Удаляются и наши, и чужие — по одной
+/// или отмеченные, всегда с вопросом и с копией файла рядом. «Откуда» показывает, кто ведёт строку.
 /// </para>
 /// <para>
 /// Проверка адресов нужна оттого, что пин стареет молча: адрес сети доставки
@@ -40,41 +26,63 @@ public sealed record HostsSourceLine(string Name, int Count, Brush Back, Brush E
 /// </remarks>
 public partial class HostsView : UserControl
 {
-    /// <summary>Тело уже — правая колонка уходит под таблицу.</summary>
-    /// <remarks>
-    /// Таблице нужно ~560 точек на семь колонок, колонке — 320.
-    /// </remarks>
+    /// <summary>Тело уже этого — правая колонка уходит под таблицу.</summary>
     private const double NarrowBelow = 900;
+
+    /// <summary>Сколько записей на виду, пока не нажали «Показать все».</summary>
+    private const int PageSize = 12;
+
+    /// <summary>Источник «Мои» — строки вне блоков программ (<see cref="HostsLine.Source"/> без блока).</summary>
+    private const string Mine = "не определено";
 
     private CancellationTokenSource? _work;
 
     /// <summary>Весь файл строками; показывается отобранное.</summary>
     private IReadOnlyList<HostsLine> _all = [];
 
-    /// <summary>Показанное сейчас — на него действует «выбрать всё».</summary>
+    /// <summary>Показанное сейчас.</summary>
     private IReadOnlyList<HostsLine> _shown = [];
 
     /// <summary>Ответы проверки по адресу: переживают перечитывание файла после правки.</summary>
     private readonly Dictionary<string, HostsHealth> _health = new(StringComparer.OrdinalIgnoreCase);
 
-    private bool _checked;
-
-    private HostsShow _show = HostsShow.All;
-
+    /// <summary>Источник: <c>null</c> — все, иначе имя блока (Zephyron или «Мои»).</summary>
     private string? _source;
+
+    private bool _showAll;
+
+    private bool _listTab;
 
     private HostsDuplicateReport? _repeats;
 
-    private bool _narrow;
+    private readonly RadioButton _allTab = SourceTab();
+    private readonly RadioButton _oursTab = SourceTab();
+    private readonly RadioButton _mineTab = SourceTab();
 
-    private bool _sideOpen;
+    private static RadioButton SourceTab() => new() { GroupName = "hostsrc" };
 
     public HostsView()
     {
         InitializeComponent();
         StatusLook.Attach(StatusBox, Status, StatusMark);
 
-        ShowTab(list: false);
+        // Фильтр по источнику — в шапке «Записей»; из кода: Slots.Right как свойство-элемент в XAML не собирается.
+        var bar = new StackPanel { Orientation = Orientation.Horizontal };
+
+        foreach (var tab in new[] { _allTab, _oursTab, _mineTab })
+        {
+            tab.SetResourceReference(StyleProperty, "Segment");
+            tab.Click += OnSourceTab;
+            bar.Children.Add(tab);
+        }
+
+        _allTab.IsChecked = true;
+        _mineTab.Margin = new Thickness(0);
+
+        var frame = new Border { Child = bar };
+        frame.SetResourceReference(StyleProperty, "SegmentBar");
+        Slots.SetRight(RowsCard, frame);
+
         PathText.Text = HostsFile.DefaultPath;
 
         Loaded += (_, _) => Reload();
@@ -96,7 +104,6 @@ public partial class HostsView : UserControl
         }
 
         ShowRepeats();
-        ShowForeign();
 
         try
         {
@@ -118,170 +125,46 @@ public partial class HostsView : UserControl
             Say("Не удалось прочитать файл: " + ex.GetBaseException().Message);
         }
 
-        ShowCounts();
-        ShowSources();
+        _allTab.Content = $"Все · {_all.Count}";
+        _oursTab.Content = $"Zephyron · {_all.Count(l => l.Row.Ours)}";
+        _mineTab.Content = $"Мои · {_all.Count(l => l.Source == Mine)}";
         Filter();
-    }
-
-    /// <summary>Строка списка чужих записей с флажком.</summary>
-    public sealed class ForeignRow : System.ComponentModel.INotifyPropertyChanged
-    {
-        private bool _selected = true;
-
-        public ForeignRow(ForeignHostsLine line) => Line = line;
-
-        public ForeignHostsLine Line { get; }
-
-        public bool Selected
-        {
-            get => _selected;
-            set { _selected = value; PropertyChanged?.Invoke(this, new(nameof(Selected))); }
-        }
-
-        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
-    }
-
-    /// <summary>Ищет чужие записи вне потока окна: файл читается, правила разбираются.</summary>
-    private async void ShowForeign()
-    {
-        IReadOnlyList<ForeignHostsLine> found;
-
-        try { found = await Task.Run(() => HostsEditor.FindForeign()); }
-        catch (Exception) { found = []; }
-
-        ForeignList.ItemsSource = found.Select(l => new ForeignRow(l)).ToList();
-        ForeignCard.Visibility = found.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        ForeignTitle.Text = $"Чужие записи в hosts: {found.Count}";
-    }
-
-    private void OnRemoveForeign(object sender, RoutedEventArgs e)
-    {
-        var picked = (ForeignList.ItemsSource as IEnumerable<ForeignRow>)?.Where(r => r.Selected).Select(r => r.Line).ToList() ?? [];
-
-        if (picked.Count == 0)
-            return;
-
-        var sample = string.Join("\n", picked.Take(5).Select(l => "  " + l.Text))
-            + (picked.Count > 5 ? $"\n  … и ещё {picked.Count - 5}" : string.Empty);
-
-        if (ConfirmDialog.Show($"Убрать из файла hosts строк: {picked.Count}?\n\n{sample}\n\nКопия файла ляжет рядом — из неё можно вернуть всё целиком.",
-                "Zephyron", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
-            return;
-
-        Edit(() => $"Убрано чужих строк: {HostsEditor.RemoveForeign(picked)}. Копия прежнего файла лежит рядом с hosts.",
-            "Не удалось убрать");
     }
 
     private static (int, string) Key(HostsLine line) => (line.Row.Line, line.Row.Name);
 
-    private void ShowCounts()
+    private void OnSourceTab(object sender, RoutedEventArgs e)
     {
-        TotalText.Text = _all.Count.ToString();
-        OursText.Text = _all.Count(l => l.Row.Ours).ToString();
-        OffText.Text = _all.Count(l => !l.Row.Enabled).ToString();
-
-        if (!_checked)
-        {
-            DeadText.Text = "—";
-            DeadCaption.Text = "ещё не проверяли";
-            DeadGlyph.SetResourceReference(TextBlock.ForegroundProperty, "Faint");
-            return;
-        }
-
-        int dead = _all.Count(l => l.Row.Enabled && l.Health == HostsHealth.Dead);
-
-        DeadText.Text = dead.ToString();
-        DeadCaption.Text = "не отвечают";
-        DeadGlyph.SetResourceReference(TextBlock.ForegroundProperty, dead > 0 ? "Danger" : "Success");
-    }
-
-    private void ShowSources()
-    {
-        var lines = _all
-            .GroupBy(l => l.Source)
-            .OrderByDescending(g => g.Key == HostsTable.OurSource)
-            .ThenByDescending(g => g.Count())
-            .Select(g => new HostsSourceLine(
-                g.Key,
-                g.Count(),
-                g.Key == _source ? (Brush)FindResource("AccentSoft") : Brushes.Transparent,
-                g.Key == _source ? (Brush)FindResource("AccentLine") : Brushes.Transparent,
-                g.Key == _source ? Visibility.Visible : Visibility.Collapsed))
-            .ToList();
-
-        Sources.ItemsSource = lines;
-    }
-
-    private void OnSourceClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
-    {
-        if (sender is not FrameworkElement { DataContext: HostsSourceLine line })
-            return;
-
-        _source = _source == line.Name ? null : line.Name;
-        ShowSources();
+        _source = sender == _oursTab ? HostsTable.OurSource : sender == _mineTab ? Mine : null;
         Filter();
     }
 
     private void OnSearch(object sender, TextChangedEventArgs e) => Filter();
 
-    private void Filter()
+    private void OnMore(object sender, RoutedEventArgs e)
     {
-        _shown = HostsFilter.Apply(_all, Search.Text, _show, _source);
-        Rows.ItemsSource = _shown;
-
-        ShowButton.Content = HostsFilter.Word(_show) + (_source is null ? string.Empty : " · " + _source);
-
-        EmptyText.Visibility = _shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        EmptyText.Text = _all.Count == 0
-            ? "В файле нет записей."
-            : "Ничего не найдено.";
-
-        ShowSelection();
+        _showAll = !_showAll;
+        Filter();
     }
 
-    private void OnShowMenu(object sender, RoutedEventArgs e)
+    private void Filter()
     {
-        var menu = new ContextMenu
-        {
-            PlacementTarget = ShowButton,
-            Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
-        };
+        var found = HostsFilter.Apply(_all, Search.Text, HostsShow.All, _source);
 
-        foreach (var show in Enum.GetValues<HostsShow>())
-        {
-            int count = _all.Count(l => HostsFilter.Shows(l, show));
+        // Поиск показывает всё найденное; без него — первая страница, пока не нажали «Показать все».
+        bool paged = !_showAll && !HostsFilter.Searching(Search.Text) && found.Count > PageSize;
 
-            // «Молчат» до проверки — пустое обещание: говорим, что не проверяли.
-            var text = show == HostsShow.Dead && !_checked
-                ? "Не отвечают: сначала нажмите «Проверить доступность»"
-                : $"{HostsFilter.Word(show)} — {count}";
+        _shown = paged ? found.Take(PageSize).ToList() : found;
+        Rows.ItemsSource = _shown;
 
-            var item = new MenuItem { Header = text, IsChecked = show == _show, IsEnabled = show != HostsShow.Dead || _checked };
-            item.Click += (_, _) =>
-            {
-                _show = show;
-                Filter();
-            };
+        MoreText.Text = paged ? $"Ещё {found.Count - PageSize} записей." : string.Empty;
+        MoreButton.Visibility = paged || (_showAll && found.Count > PageSize) ? Visibility.Visible : Visibility.Collapsed;
+        MoreButton.Content = paged ? "Показать все" : "Свернуть";
 
-            menu.Items.Add(item);
-        }
+        EmptyText.Visibility = _shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        EmptyText.Text = _all.Count == 0 ? "В файле нет записей." : "Ничего не найдено.";
 
-        if (_source is not null)
-        {
-            menu.Items.Add(new Separator());
-
-            var all = new MenuItem { Header = "Любой источник" };
-            all.Click += (_, _) =>
-            {
-                _source = null;
-                ShowSources();
-                Filter();
-            };
-
-            menu.Items.Add(all);
-        }
-
-        menu.IsOpen = true;
+        ShowSelection();
     }
 
     // --- Выбор ---
@@ -290,42 +173,21 @@ public partial class HostsView : UserControl
 
     private void OnRowTick(object sender, RoutedEventArgs e) => ShowSelection();
 
-    private void OnSelectAll(object sender, RoutedEventArgs e)
-    {
-        bool select = AllBox.IsChecked == true;
-
-        foreach (var line in _shown)
-            line.Selected = select;
-
-        ShowSelection();
-    }
-
-    private void OnClearSelection(object sender, RoutedEventArgs e)
-    {
-        foreach (var line in _all)
-            line.Selected = false;
-
-        ShowSelection();
-    }
-
     private void ShowSelection()
     {
         var selected = Selected;
         int count = selected.Count;
         int hidden = count - _shown.Count(l => l.Selected);
 
-        // Выбранное и скрытое отбором называем: иначе «Удалить» снесло бы
+        // Отмеченное и скрытое отбором называем: иначе «Удалить» снесло бы
         // строки, которых человек на экране уже не видит.
         SelectedText.Text = hidden > 0
-            ? $"Выбрано: {count}, из них скрыто отбором {hidden}"
-            : $"Выбрано: {count}";
+            ? $"Отмечено: {count}, из них не на виду {hidden}"
+            : $"Отмечено: {count}";
 
-        DeleteButton.IsEnabled = count > 0;
+        BulkBar.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
         EnableButton.IsEnabled = selected.Any(l => !l.Row.Enabled);
         DisableButton.IsEnabled = selected.Any(l => l.Row.Enabled);
-        ClearSelectionButton.IsEnabled = count > 0;
-
-        AllBox.IsChecked = _shown.Count > 0 && _shown.All(l => l.Selected);
     }
 
     // --- Правки ---
@@ -374,7 +236,6 @@ public partial class HostsView : UserControl
         if (lines.Count == 0)
             return;
 
-        var names = lines.Select(l => l.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         var sample = string.Join("\n", lines.Take(5).Select(l => $"  {l.Name} → {l.Address}"))
             + (lines.Count > 5 ? $"\n  … и ещё {lines.Count - 5}" : string.Empty);
 
@@ -455,24 +316,13 @@ public partial class HostsView : UserControl
             Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
         };
 
+        Add(menu, "Изменить адрес", () => ChangeAddress(line));
+        Add(menu, "Проверить", () => CheckOne(line));
         Add(menu, line.Row.Enabled ? "Выключить" : "Включить", () => Toggle([line], !line.Row.Enabled));
         Add(menu, "Удалить", () => Delete([line]));
-
-        // Вид меняется только у своих: пометку «адрес сервиса» щит верит
-        // лишь нашему блоку, чужой строке её писать бессмысленно.
-        if (line.Row.Ours && line.Row.Enabled && line.Row.Kind != HostsPinKind.Stub)
-        {
-            menu.Items.Add(new Separator());
-
-            if (line.Row.Kind == HostsPinKind.Service)
-                Add(menu, "Это посредник — десинк пропускает мимо", () => SetKind(line, service: false));
-            else
-                Add(menu, "Это адрес сервиса — оставить десинку", () => SetKind(line, service: true));
-        }
-
         menu.Items.Add(new Separator());
-        Add(menu, "Все строки с этим адресом", () => Search.Text = line.Address);
         Add(menu, "Копировать строку", () => Copy($"{line.Address} {line.Name}"));
+        Add(menu, "Все строки с этим адресом", () => Search.Text = line.Address);
 
         menu.IsOpen = true;
     }
@@ -482,6 +332,51 @@ public partial class HostsView : UserControl
         var item = new MenuItem { Header = text };
         item.Click += (_, _) => act();
         menu.Items.Add(item);
+    }
+
+    /// <summary>«Изменить адрес»: имя и адрес уходят в «Новую запись» — запись с тем же именем заменит прежнюю.</summary>
+    private void ChangeAddress(HostsLine line)
+    {
+        ShowTab(list: false);
+        NewName.Text = line.Name;
+        NewAddress.Text = line.Address;
+        NewAddress.Focus();
+        NewAddress.SelectAll();
+        Say($"Впишите новый адрес для {line.Name} и нажмите «Добавить».");
+    }
+
+    /// <summary>Проверяет один адрес записи; ответ красит все строки с ним.</summary>
+    private async void CheckOne(HostsLine line)
+    {
+        Say($"Проверяю {line.Address}…");
+
+        try
+        {
+            var entries = HostsEditor.Parse().Where(en => en.Address == line.Address).ToList();
+            var progress = new Progress<PinHealth>(ApplyHealth);
+            var results = await Task.Run(() => HostsEditor.CheckAsync(entries, CancellationToken.None, progress));
+
+            Say(results.Count == 0 ? "Запись выключена — проверять нечего."
+                : !results[0].Tested ? $"{line.Address} не проверить: в этой сети нет IPv6."
+                : results[0].Alive ? $"{line.Address} отвечает."
+                : $"{line.Address} не отвечает.");
+        }
+        catch (Exception ex)
+        {
+            Say("Проверить не удалось: " + ex.GetBaseException().Message);
+        }
+    }
+
+    private void ApplyHealth(PinHealth health)
+    {
+        var state = !health.Tested ? HostsHealth.Untested
+            : health.Alive ? HostsHealth.Alive
+            : HostsHealth.Dead;
+
+        _health[health.Address] = state;
+
+        foreach (var line in _all.Where(l => l.Address == health.Address))
+            line.Health = state;
     }
 
     private void Copy(string text)
@@ -498,37 +393,7 @@ public partial class HostsView : UserControl
         }
     }
 
-    /// <summary>Меняет вид пина у имени — все его адреса в нашем блоке разом.</summary>
-    /// <remarks>
-    /// Пометка стоит у имени, а не у строки: щит берёт или не берёт имя
-    /// целиком, и два адреса одного имени разного вида смысла не имеют.
-    /// </remarks>
-    private void SetKind(HostsLine line, bool service)
-    {
-        Edit(
-            () =>
-            {
-                if (!HostsEditor.PinsAll().TryGetValue(line.Name, out var addresses))
-                    return "Записи уже нет в нашем блоке: файл менялся.";
-
-                var entry = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase)
-                {
-                    [line.Name] = addresses,
-                };
-
-                var result = service ? HostsEditor.PinWithDesync(entry) : HostsEditor.Repin(entry);
-
-                return result.Reverted
-                    ?? (service
-                        ? $"{line.Name} — адрес сервиса: щит его больше не берёт, имя обработает рецепт десинка."
-                        : $"{line.Name} — посредник: щит пропускает его мимо десинка.");
-            },
-            "Не удалось сменить вид");
-    }
-
     // --- Добавление ---
-
-    private bool _listTab;
 
     private void OnOneTab(object sender, RoutedEventArgs e) => ShowTab(list: false);
 
@@ -537,12 +402,10 @@ public partial class HostsView : UserControl
     private void ShowTab(bool list)
     {
         _listTab = list;
+        OneTab.IsChecked = !list;
+        ListTab.IsChecked = list;
         OnePanel.Visibility = list ? Visibility.Collapsed : Visibility.Visible;
-        ListPanel.Visibility = list ? Visibility.Visible : Visibility.Collapsed;
-        // Выбранный сегмент отмечает Selector.IsSelected (стиль Choice): подложка, рамка и точка.
-        System.Windows.Controls.Primitives.Selector.SetIsSelected(OneTab, !list);
-        System.Windows.Controls.Primitives.Selector.SetIsSelected(ListTab, list);
-        AddButton.Content = list ? "Добавить по строкам" : "Новая запись";
+        NewList.Visibility = list ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void OnNewKey(object sender, System.Windows.Input.KeyEventArgs e)
@@ -553,15 +416,13 @@ public partial class HostsView : UserControl
 
     private void OnAddPin(object sender, RoutedEventArgs e) => AddPins();
 
-    /// <summary>Прибивает введённое руками — одно имя или список.</summary>
+    /// <summary>Прибивает введённое руками — одно имя или список; адрес не указан — подбирается сам.</summary>
     /// <remarks>
-    /// Отдельно от окна пина, которое подбирает живой адрес пробами: здесь
-    /// адрес уже известен, и подбирать нечего. Проверка строгая — строка,
-    /// не разобравшаяся в адрес, ушла бы в файл и осталась там молча нерабочей.
-    /// Запись ложится в наш блок в начале файла: при двух записях на одно имя
-    /// Windows отдаёт адреса по порядку строк, и программа пробует первый.
+    /// Проверка строгая — строка, не разобравшаяся в адрес, ушла бы в файл и осталась
+    /// там молча нерабочей. Запись ложится в наш блок в начале файла: при двух записях
+    /// на одно имя Windows отдаёт адреса по порядку строк, и программа пробует первый.
     /// </remarks>
-    private void AddPins()
+    private async void AddPins()
     {
         IReadOnlyDictionary<string, string> pins;
         IReadOnlyList<string> bad = [];
@@ -582,21 +443,46 @@ public partial class HostsView : UserControl
         {
             if (HostsTable.Name(NewName.Text) is not { } name)
             {
-                Say("В поле «Имя» нужно имя вроде example.com.");
+                Say("Впишите сайт, например example.com.");
                 return;
             }
 
-            if (!System.Net.IPAddress.TryParse(NewAddress.Text.Trim(), out var address))
+            var typed = NewAddress.Text.Trim();
+            string address;
+
+            if (typed.Length == 0)
             {
-                Say("В поле «Адрес» нужен адрес вида 93.184.216.34 — имя там не подойдёт: "
-                    + "файл hosts разрешает имена в адреса, а не в другие имена.");
+                AddButton.IsEnabled = false;
+                Say($"Подбираю рабочий адрес для {name}…");
+
+                try
+                {
+                    address = await PickAddress(name);
+                }
+                finally
+                {
+                    AddButton.IsEnabled = true;
+                }
+
+                if (address.Length == 0)
+                {
+                    Say($"Рабочий адрес для {name} не нашёлся. Впишите его сами.");
+                    return;
+                }
+            }
+            else if (System.Net.IPAddress.TryParse(typed, out var parsed))
+            {
+                address = parsed.ToString();
+            }
+            else
+            {
+                Say("Нужен адрес вида 93.184.216.34: файл hosts ставит в соответствие имени адрес, а не другое имя.");
                 return;
             }
 
-            pins = new Dictionary<string, string> { [name] = address.ToString() };
+            pins = new Dictionary<string, string> { [name] = address };
         }
 
-        bool service = NewService.IsChecked == true;
         var entries = pins.ToDictionary(
             p => p.Key,
             p => (IReadOnlyList<string>)[p.Value],
@@ -605,9 +491,7 @@ public partial class HostsView : UserControl
         Edit(
             () =>
             {
-                var result = service
-                    ? HostsEditor.PinWithDesync(entries, note: "руками")
-                    : HostsEditor.Repin(entries, note: "руками");
+                var result = HostsEditor.Repin(entries, note: "руками");
 
                 // Откатили — поля остаются как были: человек поправит и повторит.
                 if (result.Reverted is null)
@@ -620,8 +504,8 @@ public partial class HostsView : UserControl
                 }
 
                 var said = pins.Count == 1
-                    ? $"Прибито: {pins.First().Key} → {pins.First().Value}."
-                    : $"Прибито имён: {pins.Count}.";
+                    ? $"Добавлено: {pins.First().Key} → {pins.First().Value}."
+                    : $"Добавлено записей: {pins.Count}.";
 
                 if (bad.Count > 0)
                     said += $" Не разобралось строк: {bad.Count} — они остались в поле.";
@@ -634,17 +518,33 @@ public partial class HostsView : UserControl
 
                 return result.Reverted ?? said;
             },
-            "Прибить не удалось");
+            "Добавить не удалось");
+    }
+
+    /// <summary>Подбирает живой адрес имени теми же пробами, что окно пина (<see cref="PinPicker"/>); пусто — не нашёлся.</summary>
+    private static async Task<string> PickAddress(string name)
+    {
+        try
+        {
+            var (known, pool) = await PinSources.LoadAsync([name], ZapretCatalog.Discover(), OwnCatalog.Load(), CancellationToken.None);
+            var picks = await PinPicker.PickAsync([name], known, pool, null, CancellationToken.None, null, name);
+
+            return picks.FirstOrDefault()?.Chosen?.Candidate.Address ?? string.Empty;
+        }
+        catch (Exception)
+        {
+            return string.Empty;
+        }
     }
 
     // --- Повторы ---
 
     /// <summary>
-    /// Карточка повторов: сколько, каких и что из них можно убрать.
+    /// Повторы: сколько и что из них можно убрать — строкой над таблицей, только когда они есть.
     /// </summary>
     /// <remarks>
-    /// Спорящие адреса называются отдельно и не убираются кнопкой: Windows
-    /// отдаёт программам оба, и какой из них лишний, решает человек, а не мы.
+    /// Спорящие адреса (другой адрес у того же имени) не убираются кнопкой: Windows отдаёт
+    /// программам оба, и какой из них лишний, решает человек, а не мы.
     /// </remarks>
     private void ShowRepeats()
     {
@@ -659,34 +559,16 @@ public partial class HostsView : UserControl
 
         if (_repeats is not { Any: true } report)
         {
-            RepeatsCard.Visibility = Visibility.Collapsed;
+            RepeatsRow.Visibility = Visibility.Collapsed;
             return;
         }
 
-        RepeatsCard.Visibility = Visibility.Visible;
-        RepeatsTitle.Text = $"Имена прибиты повторно: {report.Repeats.Count}";
-
-        var parts = new List<string>();
-
-        if (report.Same > 0)
-            parts.Add($"{report.Same} — тот же адрес ещё раз: Windows берёт первую запись, повтор ничего не делает.");
-
-        if (report.Conflicting > 0)
-            parts.Add($"{report.Conflicting} — другой адрес в другом месте файла: Windows отдаёт оба, и программа может пойти по любому.");
-
-        if (report.ForeignBlocks.Count > 0)
-            parts.Add($"Часть лежит в блоке {string.Join(", ", report.ForeignBlocks)} — он может вернуть их.");
-
-        RepeatsText.Text = string.Join(" ", parts);
+        RepeatsRow.Visibility = Visibility.Visible;
+        RepeatsText.Text = $"Имён прибито повторно: {report.Repeats.Count}"
+            + (report.Conflicting > 0 ? $", с другим адресом — {report.Conflicting}." : ".");
 
         RepeatsButton.Visibility = report.Removable.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         RepeatsButton.Content = $"Удалить повторы ({report.Removable.Count})";
-    }
-
-    private void OnShowRepeats(object sender, RoutedEventArgs e)
-    {
-        _show = HostsShow.Repeats;
-        Filter();
     }
 
     private void OnRemoveRepeats(object sender, RoutedEventArgs e)
@@ -711,7 +593,7 @@ public partial class HostsView : UserControl
             () =>
             {
                 // Файл перечитывается перед удалением: номера строк взяты при
-                // показе карточки, а между показом и нажатием его мог переписать
+                // показе, а между показом и нажатием его мог переписать
                 // кто угодно. Удалять по устаревшим номерам значило бы снять не то.
                 var fresh = HostsDuplicates.Find();
                 var backup = HostsEditor.Remove(fresh.Removable);
@@ -725,8 +607,7 @@ public partial class HostsView : UserControl
 
     /// <summary>Стучится в каждый адрес действующих записей и говорит, кто молчит.</summary>
     /// <remarks>
-    /// Весь файл, а не только наш блок: на макете владельца 19.10 кружок
-    /// живости у каждой строки, и мёртвый чужой пин ломает сайт так же,
+    /// Весь файл, а не только наш блок: мёртвый чужой пин ломает сайт так же,
     /// как наш. Ответы приходят по адресу за адресом и красят строки на месте.
     /// </remarks>
     private async void OnCheck(object sender, RoutedEventArgs e)
@@ -740,8 +621,8 @@ public partial class HostsView : UserControl
         try
         {
             // Сначала наши пины чинятся тем же ходом, что и по расписанию (PinRefresh):
-            // одна кнопка вместо двух (владелец 22.11: «зачем 2 кнопки?»). Имя с пина
-            // не снимается никогда: если живой замены нет, пин остаётся как был.
+            // одна кнопка вместо двух. Имя с пина не снимается никогда: если живой
+            // замены нет, пин остаётся как был.
             string? repaired = null;
 
             if (HostsEditor.PinsAll().Count > 0)
@@ -756,39 +637,24 @@ public partial class HostsView : UserControl
                     || fixedPins.Dead.Count > 0 || fixedPins.Error is not null)
                 {
                     repaired = PinRefreshWatch.Describe(fixedPins)
-                        + (engines ? string.Empty : " Движки не подняты — часть посредников без десинка не отвечает.");
+                        + (engines ? string.Empty : " Обход выключен — часть записей без десинка не отвечает.");
                 }
 
                 Reload();
             }
 
-            var progress = new Progress<PinHealth>(health =>
-            {
-                var state = !health.Tested ? HostsHealth.Untested
-                    : health.Alive ? HostsHealth.Alive
-                    : HostsHealth.Dead;
-
-                _health[health.Address] = state;
-
-                foreach (var line in _all.Where(l => l.Address == health.Address))
-                    line.Health = state;
-            });
-
             var entries = HostsEditor.Parse();
-            var results = await Task.Run(() => HostsEditor.CheckAsync(entries, _work.Token, progress));
-
-            _checked = true;
-            ShowCounts();
+            var results = await Task.Run(() => HostsEditor.CheckAsync(entries, _work.Token, new Progress<PinHealth>(ApplyHealth)));
 
             int deadAddresses = results.Count(r => r.Tested && !r.Alive);
             int deadNames = _all.Count(l => l.Row.Enabled && l.Health == HostsHealth.Dead);
 
             Say((repaired is null ? string.Empty : repaired + " ")
                 + (deadAddresses == 0
-                ? $"Все {results.Count} адресов отвечают."
-                : $"Молчат {deadAddresses} адресов из {results.Count} — на них {deadNames} записей. "
-                  + "У наших пинов живой замены не нашлось — они оставлены, чтобы имя не ушло напрямую; "
-                  + "чужую запись на молчащий адрес лучше удалить. Раскрыть"));
+                    ? $"Все {results.Count} адресов отвечают."
+                    : $"Молчат {deadAddresses} адресов из {results.Count} — на них {deadNames} записей. "
+                      + "Нашим записям живой замены не нашлось — они оставлены, чтобы сайт не ушёл напрямую; "
+                      + "чужую запись на молчащий адрес лучше удалить."));
         }
         catch (OperationCanceledException)
         {
@@ -861,40 +727,14 @@ public partial class HostsView : UserControl
         Status.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    /// <summary>
-    /// На узком окне правая колонка уходит под таблицу и открывается кнопкой.
-    /// </summary>
-    /// <remarks>
-    /// Как сводка «Наблюдения»: открытая всегда, она отнимала бы у таблицы
-    /// всё, кроме нескольких строк.
-    /// </remarks>
+    /// <summary>На узком окне правая колонка уходит под таблицу.</summary>
     private void OnBodySize(object sender, SizeChangedEventArgs e)
     {
-        _narrow = Body.ActualWidth < NarrowBelow;
+        bool narrow = Body.ActualWidth < NarrowBelow;
 
-        SideColumn.Width = new GridLength(_narrow ? 0 : 338);
-        SideRow.Height = _narrow ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
-
-        Grid.SetColumn(SideHost, _narrow ? 0 : 1);
-        Grid.SetRow(SideHost, _narrow ? 1 : 0);
-        SideHost.Margin = _narrow ? new Thickness(0, 12, 0, 0) : new Thickness(16, 0, 0, 0);
-
-        SideButton.Visibility = _narrow ? Visibility.Visible : Visibility.Collapsed;
-        ShowSide();
-    }
-
-    private void OnSide(object sender, RoutedEventArgs e)
-    {
-        _sideOpen = !_sideOpen;
-        ShowSide();
-    }
-
-    private void ShowSide()
-    {
-        bool shown = !_narrow || _sideOpen;
-
-        SideHost.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
-        SideRow.Height = _narrow && shown ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
-        SideButton.Content = _sideOpen ? "Свернуть" : "Новая запись";
+        SideColumn.Width = narrow ? new GridLength(0) : new GridLength(360);
+        Grid.SetColumn(SideHost, narrow ? 0 : 1);
+        Grid.SetRow(SideHost, narrow ? 1 : 0);
+        SideHost.Margin = narrow ? new Thickness(0, 11, 0, 0) : new Thickness(11, 0, 0, 0);
     }
 }

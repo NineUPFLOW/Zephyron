@@ -31,6 +31,9 @@ public sealed class FixesSignalTests
         }
     }
 
+    /// <summary>Кнопка обхода в боковом меню показывает «включён» — режим не «Выключен».</summary>
+    private static bool PowerOn(MainWindow window) => ((System.Windows.Controls.Primitives.ToggleButton)window.FindName("PowerButton")).IsChecked == true;
+
     private static void ShowState(MainWindow window) =>
         typeof(MainWindow).GetMethod("ShowState", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(window, null);
 
@@ -75,7 +78,6 @@ public sealed class FixesSignalTests
         Motion.Use(new AppSettings { Effects = EffectsProfile.Full });
 
         var window = new MainWindow { ShowActivated = false };
-        var field = (ParticleField)window.FindName("Field");
         var t0 = DateTime.UtcNow;
         var now = t0;
         window.Now = () => now;
@@ -87,16 +89,16 @@ public sealed class FixesSignalTests
             // Дольше прежних 30 с и дольше терпения «Главной» (90 с) — без продлений.
             now = t0.AddSeconds(95);
             ShowState(window);
-            Assert.Equal(FieldMode.Starting, field.Mode);
+            Assert.True(PowerOn(window));
 
             // Тик ShowStarting продлевает срок.
             window.FieldPulse(FieldMode.Starting);
             now = t0.AddSeconds(200);
             ShowState(window);
-            Assert.Equal(FieldMode.Starting, field.Mode);
+            Assert.True(PowerOn(window));
 
             window.FieldPulse(null);
-            Assert.NotEqual(FieldMode.Starting, field.Mode);
+            Assert.False(PowerOn(window));
         }
         finally
         {
@@ -111,7 +113,6 @@ public sealed class FixesSignalTests
         Motion.Use(new AppSettings { Effects = EffectsProfile.Full });
 
         var window = new MainWindow { ShowActivated = false };
-        var field = (ParticleField)window.FindName("Field");
         var section = (ContentControl)window.FindName("Section");
         window.Show();
         Pump();
@@ -121,12 +122,12 @@ public sealed class FixesSignalTests
             Assert.IsType<StatusView>(section.Content);
 
             window.FieldPulse(FieldMode.Starting);
-            Assert.Equal(FieldMode.Starting, field.Mode);
+            Assert.True(PowerOn(window));
 
             section.Content = null;
             Pump();
 
-            Assert.NotEqual(FieldMode.Starting, field.Mode);
+            Assert.False(PowerOn(window));
         }
         finally
         {
@@ -157,19 +158,8 @@ public sealed class FixesSignalTests
 
         var view = new StatusView();
         view.Present(HomeState.Failed, hint, HomeState.Failed, HomeState.Failed);
-        Assert.Equal(hint, ((TextBlock)view.FindName("StateHint")).Text);
+        Assert.Equal(hint, ((TextBlock)view.FindName("Problem")).Text);
     });
-
-    // 4
-    [Theory]
-    [InlineData("Движок sing-box не работает")]
-    [InlineData("winws2 не запущен")]
-    [InlineData("Туннель не поднят")]
-    public void Negations_are_not_painted_green(string message) =>
-        Assert.Equal("Danger", StatusView.Tone(message));
-
-    [Fact]
-    public void Plain_success_stays_green() => Assert.Equal("Success", StatusView.Tone("Движок sing-box запущен"));
 
     // 5
     [Fact]
@@ -194,49 +184,27 @@ public sealed class FixesSignalTests
 
     // 6
     [Fact]
-    public void Nav_indicator_moves_by_transform_with_fixed_width() => Sta.Run(() =>
+    public void Nav_lists_the_prototype_items_in_order_and_advanced_ones_hide_without_a_gap() => Sta.Run(() =>
     {
+        var window = new MainWindow { ShowActivated = false };
+        window.Show();
+        Pump();
+
         try
         {
-            Motion.Use(new AppSettings { Effects = EffectsProfile.Full });
+            var list = (StackPanel)window.FindName("NavList");
+            var tags = list.Children.OfType<RadioButton>().Select(r => (string)r.Tag).ToArray();
 
-            var window = new MainWindow { ShowActivated = false };
-            window.Show();
+            Assert.Equal(["status", "vpn", "desync", "routes", "tgproxy", "check", "hosts", "watch", "dns", "doctor", "look", "more"], tags);
+
+            App.SetAdvanced(false);
             Pump();
-
-            try
-            {
-                var bar = (Rectangle)window.FindName("NavIndicator");
-                var scale = (ScaleTransform)window.FindName("NavScale");
-
-                Assert.Equal(MainWindow.IndicatorBase, bar.Width);
-                Assert.False(bar.HasAnimatedProperties, "у черты анимируется свойство раскладки");
-                Assert.True(scale.ScaleX > 0, "черта не поставлена");
-                Assert.IsType<DropShadowEffect>(bar.Effect);
-            }
-            finally
-            {
-                Close(window);
-            }
+            var shown = list.Children.OfType<RadioButton>().Where(r => r.Visibility == Visibility.Visible).Select(r => (string)r.Tag).ToArray();
+            Assert.Equal(["status", "vpn", "desync", "routes", "tgproxy", "check", "doctor", "look", "more"], shown);
         }
         finally
         {
-            Motion.Use(new AppSettings());
+            Close(window);
         }
-    });
-
-    // 7
-    [Fact]
-    public void ParticleField_ignores_non_finite_sizes() => Sta.Run(() =>
-    {
-        var field = new ParticleField(5);
-        var resize = typeof(ParticleField).GetMethod("Resize", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        var w = typeof(ParticleField).GetField("_w", BindingFlags.Instance | BindingFlags.NonPublic)!;
-
-        resize.Invoke(field, [double.NaN, double.PositiveInfinity]);
-        Assert.True(double.IsFinite((double)w.GetValue(field)!));
-
-        var lines = (int)typeof(ParticleField).GetField("MaxLines", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!;
-        Assert.True(lines <= 150, $"MaxLines = {lines}: бюджет кадра программной отрисовки");
     });
 }
