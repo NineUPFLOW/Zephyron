@@ -230,6 +230,21 @@ public sealed class QaSignalTests
 
     // ---- в) утечки разделов -----------------------------------------------------------
 
+    /// <summary>
+    /// Обычный запуск, а не первый и не после обновления: на чистом профиле (сборка на GitHub)
+    /// знакомство закрывает всё окно (пунктов меню нет в визуальном дереве), а с пройденным
+    /// знакомством без запомненной версии всплывает модальное «Что нового» и держит поток окна.
+    /// </summary>
+    private static void SkipOnboarding()
+    {
+        var settings = AppSettings.Load(AppSettings.DefaultPath);
+
+        var current = Zephyron.Core.Updates.UpdateCheck.Current;
+
+        if (!settings.OnboardingDone || settings.LastRunVersion != current)
+            (settings with { OnboardingDone = true, LastRunVersion = current }).Save(AppSettings.DefaultPath);
+    }
+
     private static void Open(MainWindow window, string tag)
     {
         var item = Descendants<RadioButton>(window).First(r => r.Tag as string == tag);
@@ -242,6 +257,7 @@ public sealed class QaSignalTests
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     private static (MainWindow Window, List<WeakReference> Status, List<WeakReference> Vpn) Cycle(int n, bool animations)
     {
+        SkipOnboarding();
         Motion.Use(new AppSettings { Animations = animations, Effects = EffectsProfile.Full });
         var window = new MainWindow { ShowActivated = false };
         window.Show();
@@ -270,6 +286,7 @@ public sealed class QaSignalTests
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     private static (MainWindow Window, List<(string Tag, WeakReference View)> Seen) CycleAll(int n)
     {
+        SkipOnboarding();
         Motion.Use(new AppSettings { Animations = true, Effects = EffectsProfile.Full });
         var window = new MainWindow { ShowActivated = false };
         window.Show();
