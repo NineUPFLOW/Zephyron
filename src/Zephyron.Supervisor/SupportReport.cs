@@ -1,8 +1,9 @@
-using System.IO.Compression;
+﻿using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Zephyron.Core;
+using Zephyron.Core.Rules;
 using Zephyron.Proxy;
 
 namespace Zephyron.Supervisor;
@@ -116,6 +117,10 @@ public static class SupportReport
             // у него на экране, а в отчёт не попадали — пересказывал словами.
             // Права не проверяются: отчёт собирает и zy без администратора.
             parts.Add(("doctor.txt", Section(() => Doctor.Describe(Doctor.Run(settings, elevation: false)))));
+
+            // Что у человека не открывается — сейчас, его путём. Отчёты 29.11: проверку блокировок
+            // не запускали, наблюдение не включали, и по отчёту было не понять, что сломано.
+            parts.Add(("sites-now.txt", Section(() => SitesNow(state is not null && state.IsSupervisorAlive(), root))));
 
             // YouTube тем путём, каким он идёт сейчас. Отчёт 15.11: проверка блокировок была
             // снята с выключенными движками, и что ломается при включённом обходе, видно не было.
@@ -537,6 +542,58 @@ public static class SupportReport
     internal static readonly string[] YouTubeHosts =
         ["www.youtube.com", "i.ytimg.com", "yt3.ggpht.com", "youtubei.googleapis.com", "redirector.googlevideo.com"];
 
+    /// <summary>Сайты, о которых спрашивают чаще всего, — для быстрой пробы в отчёте.</summary>
+    internal static readonly (string Host, string Service)[] KeySites =
+    [
+        ("www.youtube.com", "YouTube"), ("discord.com", "Discord"), ("gateway.discord.gg", "Discord"),
+        ("www.instagram.com", "Instagram"), ("x.com", "X"), ("web.telegram.org", "Telegram"),
+        ("chatgpt.com", "ChatGPT"), ("www.google.com", "Google"),
+    ];
+
+    /// <summary>
+    /// Быстрая проба ключевых сайтов и своих маршрутов: на каком шаге отказ (DNS, TCP, TLS, данные).
+    /// Адресов в тексте нет — только имя и вердикт.
+    /// </summary>
+    private static string SitesNow(bool engines, string? root)
+    {
+        var own = UserRulesFile.Load(At(root, Path.Combine("config", "rules.user.yaml"))).Entries
+            .Where(e => !e.Off && e.Match == MatchKind.Domain)
+            .Select(e => (Host: e.Value.TrimStart('*', '.'), Service: "свой маршрут: " + e.Mode switch
+            {
+                RoutingMode.Direct => "напрямую",
+                RoutingMode.Desync => "десинк",
+                _ => "VPN",
+            }))
+            .Take(12);
+
+        var sites = KeySites.Concat(own).DistinctBy(s => s.Host, StringComparer.OrdinalIgnoreCase).ToArray();
+
+        using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var probes = sites.Select(s => BlockCheck.CheckAsync(s.Host, s.Service, cancel.Token)).ToArray();
+
+        try
+        {
+            Task.WaitAll(probes);
+        }
+        catch (Exception)
+        {
+            // Упавшая проба — тоже ответ: пишем, что успели.
+        }
+
+        var text = new StringBuilder(engines
+            ? "Сайты сейчас, через работающий обход (движки запущены): вердикт, TLS, данные.\n\n"
+            : "Сайты сейчас, БЕЗ обхода (движки не запущены) — так их видит провайдер: вердикт, TLS, данные.\n\n");
+
+        for (int i = 0; i < sites.Length; i++)
+        {
+            text.AppendLine(probes[i].IsCompletedSuccessfully
+                ? $"{DomainInput.Display(sites[i].Host),-28} {sites[i].Service,-24} {probes[i].Result.Describe(),-32} TLS {probes[i].Result.DescribeTls(),-8} данные {probes[i].Result.DescribeData()}"
+                : $"{DomainInput.Display(sites[i].Host),-28} {sites[i].Service,-24} проба не завершилась: {probes[i].Exception?.GetBaseException().Message ?? "время вышло"}");
+        }
+
+        return text.ToString();
+    }
+
     private static string YouTubeNow()
     {
         // К какому кэшу Google отправляет провайдер: «rostelecom-svo13» — свой узел провайдера,
@@ -718,6 +775,9 @@ public static class SupportReport
     {
         bool Has(string word) => line.Contains(word, StringComparison.OrdinalIgnoreCase);
         bool telegram = Has("149.154.") || Has("91.108.") || Has("91.105.") || Has("95.161.") || Has("185.76.151.");
+
+        if (Has("tunnel not initialized") || Has("tun not initialized"))
+            return "Туннель ещё поднимался, а соединения уже шли — так бывает первые секунды после запуска движков. Не сбой, если не повторяется позже.";
 
         if (Has("i/o timeout") && Has("outbound/direct"))
             return telegram

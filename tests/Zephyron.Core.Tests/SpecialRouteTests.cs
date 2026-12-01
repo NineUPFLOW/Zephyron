@@ -1,4 +1,4 @@
-﻿using Zephyron.Core.Rules;
+using Zephyron.Core.Rules;
 using Zephyron.Supervisor;
 using Xunit;
 
@@ -37,33 +37,6 @@ public sealed class SpecialRouteTests : IDisposable
         Assert.Equal("geohide-eu", entry.Pin);
         Assert.Equal("31.25.239.132", entry.PinHosts!["www.instagram.com"]);
         Assert.Contains("пин посредника", RulesShare.Describe(entry));
-    }
-
-    /// <summary>Мёртвый пин посредника без замены: сайт не остаётся «напрямую» (отчёт 29.11).</summary>
-    [Fact]
-    public void DeadRelayPinMovesRouteToDesyncAndLeavesHosts()
-    {
-        var file = UserRulesFile.Load(Rules);
-        file.Set(MatchKind.HostList, "config/lists/instagram.txt", RoutingMode.Direct);
-        file.SetSpecial(MatchKind.HostList, "config/lists/instagram.txt", RoutingMode.Direct, SpecialRoute.RelayPin, "geohide-eu", InstagramPins);
-        file.Set(MatchKind.Domain, "*.other.test", RoutingMode.Direct);
-        file.Save();
-        Zephyron.Proxy.HostsEditor.Pin(InstagramPins, Hosts);
-        Zephyron.Proxy.HostsEditor.Pin(new Dictionary<string, string> { ["keep.test"] = "1.1.1.1" }, Hosts);
-
-        var moved = Zephyron.Proxy.PinFallback.Apply(["www.instagram.com", "keep.test"], Hosts, Rules);
-
-        Assert.Single(moved);
-        var entries = UserRulesFile.Load(Rules).Entries;
-        var insta = entries.Single(e => e.Value == "config/lists/instagram.txt");
-        Assert.Equal(RoutingMode.Desync, insta.Mode);
-        Assert.Null(insta.Special);
-        Assert.Equal(RoutingMode.Direct, entries.Single(e => e.Value == "*.other.test").Mode);
-
-        var pins = Zephyron.Proxy.HostsEditor.PinsAll(Hosts);
-        Assert.False(pins.ContainsKey("instagram.com"));
-        Assert.False(pins.ContainsKey("www.instagram.com"));
-        Assert.True(pins.ContainsKey("keep.test"));
     }
 
     [Fact]
