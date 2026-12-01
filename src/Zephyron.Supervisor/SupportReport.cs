@@ -49,6 +49,7 @@ public static class SupportReport
     /// подписок отчёт находит сам — забыть их передать нельзя.
     /// </param>
     /// <param name="root">Корень установки; <c>null</c> — рабочий каталог (окно уходит в корень при запуске).</param>
+    /// <param name="note">Что человек написал о сбое; <c>null</c> — отчёт без описания.</param>
     /// <param name="machine">
     /// Читать ли саму машину, а не только корень установки: сеть и чужие
     /// обходы, проверки «Диагностики», журнал Discord, hosts, работающий движок.
@@ -61,7 +62,8 @@ public static class SupportReport
         string? directory = null,
         string? root = null,
         DateTime? now = null,
-        bool machine = false)
+        bool machine = false,
+        string? note = null)
     {
         var when = now ?? DateTime.Now;
         var settings = AppSettings.Load(At(root, AppSettings.DefaultPath));
@@ -198,6 +200,10 @@ public static class SupportReport
 
         if (speed.Count > 0)
             parts.Add(("speed.txt", SpeedHistory.Describe(speed)));
+
+        // Слова человека из «Нашли баг?» — первым файлом: без них архив разбирают вслепую.
+        if (!string.IsNullOrWhiteSpace(note))
+            parts.Insert(0, ("description.txt", note.Trim()));
 
         var folder = directory ?? At(root, DefaultDirectory);
         Directory.CreateDirectory(folder);

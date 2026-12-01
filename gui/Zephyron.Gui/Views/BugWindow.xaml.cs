@@ -38,11 +38,13 @@ public partial class BugWindow : Window
     private async Task MakeReportAsync(bool send)
     {
         SaveButton.IsEnabled = SendButton.IsEnabled = false;
-        Status.Text = "Создаю отчёт…";
+        // Отчёт проверяет сайты вживую — это до полуминуты; без слов казалось, что окно зависло.
+        Status.Text = "Создаю отчёт: проверяю сайты и собираю журналы — до минуты…";
+        var note = Description.Text;
 
         try
         {
-            var result = await Task.Run(() => SupportReport.Create(MainWindow.Version(), machine: true));
+            var result = await Task.Run(() => SupportReport.Create(MainWindow.Version(), machine: true, note: note));
             var name = Path.GetFileName(result.Path);
 
             try
@@ -56,7 +58,7 @@ public partial class BugWindow : Window
 
             if (send)
             {
-                Links.Open(IssueAddress(Description.Text));
+                Links.Open(IssueAddress(note));
                 Status.Text = $"Открыл страницу на GitHub. Перетащите в неё файл {name} из папки reports.";
             }
             else
@@ -84,6 +86,11 @@ public partial class BugWindow : Window
 
         var body = (text.Length > 0 ? text + "\n\n" : string.Empty) + $"Версия: {MainWindow.Version()}";
 
-        return $"{About.Issues}/new?body={Uri.EscapeDataString(body)}";
+        // Заголовок задачи — первая строка описания: без него GitHub открывал пустое поле,
+        // и задачи приходили без названия.
+        var first = text.Split('\n', 2)[0].Trim();
+        var title = first.Length == 0 ? "Ошибка в Zephyron" : first.Length > 80 ? first[..80] + "…" : first;
+
+        return $"{About.Issues}/new?title={Uri.EscapeDataString(title)}&body={Uri.EscapeDataString(body)}";
     }
 }

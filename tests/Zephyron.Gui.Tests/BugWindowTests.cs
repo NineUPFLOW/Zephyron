@@ -11,9 +11,17 @@ public sealed class BugWindowTests
         var url = BugWindow.IssueAddress("не открывается & падает");
 
         Assert.StartsWith("https://github.com/", url);
-        Assert.Contains("/issues/new?body=", url);
+        Assert.Contains("/issues/new?title=", url);
+        Assert.Contains("&body=", url);
         Assert.DoesNotContain(" ", url);
         Assert.Contains(Uri.EscapeDataString("не открывается & падает"), url);
+    }
+
+    [Fact]
+    public void TheFirstLineBecomesTheIssueTitle()
+    {
+        Assert.Contains("title=" + Uri.EscapeDataString("YouTube не грузит") + "&", BugWindow.IssueAddress("YouTube не грузит\nс утра"));
+        Assert.Contains("title=" + Uri.EscapeDataString("Ошибка в Zephyron") + "&", BugWindow.IssueAddress("  "));
     }
 
     [Fact]

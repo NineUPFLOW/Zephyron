@@ -161,6 +161,20 @@ public sealed class SupportReportTests : IDisposable
     /// Наблюдение — в отчёте сводкой по программам и журналом целиком
     /// (владелец 10.10); без журнала сводка говорит, что не включали.
     /// </summary>
+    /// <summary>Слова из «Нашли баг?» — первым файлом архива; пустые — файла нет.</summary>
+    [Fact]
+    public void TheBugDescriptionIsTheFirstFile()
+    {
+        var with = SupportReport.Create("2.0.0 (1)", root: _root, note: "  Не открывается YouTube после обновления  ");
+
+        Assert.Equal("description.txt", with.Files[0]);
+        Assert.Contains("Не открывается YouTube после обновления", ReadAll(with.Path));
+
+        var without = SupportReport.Create("2.0.0 (1)", root: _root, now: DateTime.Now.AddSeconds(1), note: "   ");
+
+        Assert.DoesNotContain("description.txt", without.Files);
+    }
+
     [Fact]
     public void TheWatchJournalAndItsSummaryAreInTheReport()
     {
