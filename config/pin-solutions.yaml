@@ -53,6 +53,8 @@ solutions:
       - addresses: [151.101.130.146, 151.101.2.146, 151.101.66.146, 172.66.0.227, 162.159.140.229]
         names:
           - x.com
+          - twitter.com
+          - www.twitter.com
       - addresses: [104.244.43.131]
         names:
           - abs-0.twimg.com

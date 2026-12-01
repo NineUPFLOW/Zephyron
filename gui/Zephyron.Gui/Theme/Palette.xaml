@@ -23,7 +23,7 @@
 
     <Color x:Key="TextColor">#FFFFFFFF</Color>
     <Color x:Key="MutedColor">#FF949494</Color>
-    <Color x:Key="FaintColor">#FF6E6E6E</Color>
+    <Color x:Key="FaintColor">#FF868686</Color>
 
     <Color x:Key="AccentColor">#FF3D91FF</Color>
     <Color x:Key="WindowColor">#FF3D91FF</Color>
