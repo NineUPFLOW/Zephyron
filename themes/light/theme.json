@@ -2,7 +2,7 @@
   // «Светлая» — основная светлая тема Zephyron и основа для чужих: "base": "light".
   // Значения — те же, что в gui/Zephyron.Gui/Theme/Light.xaml;
   // расхождение ловит тест ThemeFilesMatchXamlPalettes.
-  "name": "Светлая",
+  "name": "Иней",
   "author": "Zephyron",
   "colors": {
     "backdrop": "#EEF0F3",

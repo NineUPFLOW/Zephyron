@@ -63,6 +63,7 @@ public partial class ThemeEditorWindow : Window
 
         _ready = true;
         ShowSwatches();
+        Preview.Show(from, ThemeTile.From(new ThemeLoad("draft", string.Empty, from, []), chosen: true, key => (Brush)FindResource(key)));
     }
 
     private static Color Of(ThemeColor c) => Color.FromArgb(c.A, c.R, c.G, c.B);
@@ -141,6 +142,7 @@ public partial class ThemeEditorWindow : Window
             : "Плохо читается: " + string.Join("; ", failing.Take(2).Select(f => f.Value)) + ". «Исправить плохо читаемое» подберёт цвета.";
         Problems.Visibility = failing.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
 
+        Preview.Show(theme, ThemeTile.From(new ThemeLoad("draft", string.Empty, theme, []), chosen: true, key => (Brush)FindResource(key)));
         Edited?.Invoke(theme);
     }
 

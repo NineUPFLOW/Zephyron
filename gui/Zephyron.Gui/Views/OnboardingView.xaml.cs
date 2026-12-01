@@ -130,6 +130,13 @@ public partial class OnboardingView : UserControl
         _compact = compact;
         LeftColumn.Width = new GridLength(compact ? 320 : 500);
         LeftPane.Padding = new Thickness(compact ? 32 : 50);
+
+        // В узкой левой части крупный подзаголовок ломался на обрывки по слову в строке.
+        foreach (var line in new[] { HelloLine, HelloNote })
+        {
+            line.FontSize = compact ? 19 : 24;
+            line.LineHeight = compact ? 25 : 30;
+        }
         RightPane.Padding = compact ? new Thickness(28, 68, 28, 32) : new Thickness(50, 68, 50, 32);
         ApplyWidths();
     }

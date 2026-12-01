@@ -2,6 +2,7 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:Zephyron.Gui"
+             xmlns:views="clr-namespace:Zephyron.Gui.Views"
              Background="{DynamicResource Chrome}" FontSize="14">
 
     <UserControl.Resources>
@@ -16,8 +17,8 @@
     </UserControl.Resources>
 
     <!--
-        «Оформление» по прототипу (#p-look). Всё, что меняется на странице, правит черновик и видно
-        только в предпросмотре; окно перекрашивается по «Применить» (нижняя полоса). Карточки сворачиваются.
+        «Оформление» по прототипу (#p-look). Выбор плитки сразу перекрашивает окно; наведение на плитку
+        показывает тему в предпросмотре над плитками, ничего не меняя. Карточки сворачиваются.
     -->
     <Grid>
         <Grid.RowDefinitions>
@@ -32,6 +33,9 @@
 
                 <Expander x:Name="ThemeCard" Style="{StaticResource CardFold}" Header="Тема" IsExpanded="True" Margin="0,8,0,12">
                     <StackPanel>
+                        <!-- Предпросмотр: по наведению на плитку — та тема, без наведения — выбранная; окно не меняется. -->
+                        <views:ThemePreview x:Name="Preview" Margin="0,0,10,14" />
+
                         <ItemsControl x:Name="ThemeList" Focusable="False">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
@@ -42,6 +46,7 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Button Tag="{Binding Id}" Click="OnTheme" Margin="0,0,10,10" Cursor="Hand"
+                                            MouseEnter="OnTileHover" MouseLeave="OnTileLeave" GotKeyboardFocus="OnTileHover" LostKeyboardFocus="OnTileLeave"
                                             AutomationProperties.Name="{Binding Name}" ToolTip="{Binding Tip}" Opacity="{Binding Fade}">
                                         <Button.Template>
                                             <ControlTemplate TargetType="Button">
@@ -70,6 +75,10 @@
                         </ItemsControl>
 
                         <WrapPanel Margin="0,4,0,0">
+                            <Button Style="{StaticResource SmallButton}" Content="Случайная тема" Click="OnRandomTheme" Margin="0,0,12,12"
+                                    ToolTip="Показать в предпросмотре новую тему из одного оттенка — всегда читаемую. Ничего не сохраняется" />
+                            <Button x:Name="RandomSaveButton" Style="{StaticResource SmallPrimary}" Content="Сохранить эту" Click="OnRandomSave"
+                                    Margin="0,0,12,12" Visibility="Collapsed" ToolTip="Сохранить показанную случайную тему и применить её" />
                             <Button Style="{StaticResource SmallButton}" Content="Новая тема" Click="OnCreateTheme" Margin="0,0,12,12" />
                             <Button Style="{StaticResource SmallButton}" Content="Править" Click="OnEditTheme" Margin="0,0,12,12" />
                             <Button x:Name="DeleteThemeButton" Style="{StaticResource SmallButton}" Content="Удалить" Click="OnDeleteTheme" Margin="0,0,12,12" />

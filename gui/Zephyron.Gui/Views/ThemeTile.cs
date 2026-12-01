@@ -20,6 +20,9 @@ public sealed record ThemeTile
     public override string ToString() => Name;
 
     public required string Id { get; init; }
+
+    /// <summary>Сама тема — для предпросмотра (<see cref="ThemePreview"/>); <c>null</c> — не прочиталась.</summary>
+    public Theme? Source { get; init; }
     public required string Name { get; init; }
     public required bool Ok { get; init; }
     public required bool Chosen { get; init; }
@@ -38,6 +41,14 @@ public sealed record ThemeTile
 
     /// <summary>Затемнение картинки — как в окне, чтобы плитка не врала.</summary>
     public required double Dim { get; init; }
+
+    /// <summary>Цвета для предпросмотра: текст, приглушённый, карточка поверх, рамка, подпись на кнопке.</summary>
+    public required Brush Text { get; init; }
+    public required Brush Muted { get; init; }
+    public required Brush Raised { get; init; }
+    public required Brush Border { get; init; }
+    public required Brush OnAccent { get; init; }
+    public required Brush Warn { get; init; }
 
     public required Brush Edge { get; init; }
     public required Brush NameColor { get; init; }
@@ -107,6 +118,7 @@ public sealed record ThemeTile
         return new ThemeTile
         {
             Id = load.Id,
+            Source = theme,
             Name = theme?.Name ?? load.Id,
             Ok = load.Ok,
             Chosen = chosen,
@@ -118,6 +130,12 @@ public sealed record ThemeTile
             Dot = Of(ThemeSlots.Accent, "Accent"),
             Image = image,
             Dim = dim,
+            Text = Of(ThemeSlots.Text, "Text"),
+            Muted = Of(ThemeSlots.Muted, "Muted"),
+            Raised = Of(ThemeSlots.Raised, "Raised"),
+            Border = Of(ThemeSlots.Border, "Border"),
+            OnAccent = Of(ThemeSlots.OnAccent, "OnAccent"),
+            Warn = Of(ThemeSlots.Warn, "Warn"),
             Edge = app(chosen ? "Accent" : "Border"),
             NameColor = app(chosen ? "Accent" : "Muted"),
         };

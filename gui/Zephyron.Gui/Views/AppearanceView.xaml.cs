@@ -88,9 +88,15 @@ public partial class AppearanceView : UserControl
 
         try
         {
-            ThemeList.ItemsSource = _loads
+            var tiles = _loads
                 .Select(load => ThemeTile.From(load, load.Id == _id, key => (Brush)FindResource(key)))
                 .ToList();
+
+            ThemeList.ItemsSource = tiles;
+            _chosenTile = tiles.FirstOrDefault(t => t.Chosen);
+
+            if (_random is null)
+                Preview.Show(_chosenTile?.Source, _chosenTile);
 
             DeleteThemeButton.Visibility = _target is not null && _theme == _pristine
                 ? Visibility.Visible
@@ -288,7 +294,95 @@ public partial class AppearanceView : UserControl
             return;
         }
 
+        // Выбрали плитку — показанная случайная тема больше не нужна.
+        ForgetRandom();
         Pick(id);
+    }
+
+    private ThemeTile? _chosenTile;
+
+    /// <summary>Наведение на плитку: тема в предпросмотре, окно не трогается.</summary>
+    private void OnTileHover(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: ThemeTile tile })
+            Preview.Show(tile.Source, tile);
+    }
+
+    private void OnTileLeave(object sender, RoutedEventArgs e) =>
+        Preview.Show(_random?.Theme ?? _chosenTile?.Source, _random is null ? _chosenTile : null);
+
+    /// <summary>Показанная, но не сохранённая случайная тема: черновик и он же, прочитанный как тема.</summary>
+    private (ThemeDraft Draft, Theme Theme)? _random;
+
+    /// <summary>
+    /// «Случайная тема»: новая читаемая палитра (<see cref="RandomTheme"/>) — только в предпросмотре.
+    /// </summary>
+    /// <remarks>
+    /// Владелец 02.12: «случайные темы не сохраняем просто по нажатию». Нажатие показывает тему,
+    /// следующее — другую; на диск и в окно она попадает лишь по «Сохранить эту».
+    /// Прочитать черновик темой можно только через файл — он пишется во временную папку и стирается.
+    /// </remarks>
+    private void OnRandomTheme(object sender, RoutedEventArgs e)
+    {
+        var scratch = Path.Combine(Path.GetTempPath(), "zephyron-random-" + Guid.NewGuid().ToString("N"));
+
+        try
+        {
+            var draft = RandomTheme.Create(Random.Shared);
+            var id = ThemeWriter.Save(draft, root: scratch);
+
+            if (ThemeLoader.Load(id, scratch) is not { Ok: true, Theme: { } theme })
+            {
+                Say("Случайная тема не прошла проверку — нажмите ещё раз.");
+                return;
+            }
+
+            _random = (draft, theme);
+            Preview.Show(theme, null);
+            RandomSaveButton.Visibility = Visibility.Visible;
+            Say($"В предпросмотре — «{theme.Name}». Нравится — «Сохранить эту»; нет — нажмите ещё раз.");
+        }
+        catch (Exception ex)
+        {
+            Say("Собрать тему не удалось: " + ex.GetBaseException().Message);
+        }
+        finally
+        {
+            try
+            {
+                Directory.Delete(scratch, recursive: true);
+            }
+            catch (Exception)
+            {
+                // Временная папка — не страшно, если осталась.
+            }
+        }
+    }
+
+    /// <summary>Сохраняет показанную случайную тему своей и применяет её.</summary>
+    private void OnRandomSave(object sender, RoutedEventArgs e)
+    {
+        if (_random is not { } random)
+            return;
+
+        try
+        {
+            var id = ThemeWriter.Save(random.Draft);
+            _loads = ThemeLoader.LoadAll();
+            ForgetRandom();
+            Pick(id);
+            Say($"Тема «{random.Theme.Name}» сохранена и применена — её можно править или удалить.");
+        }
+        catch (Exception ex)
+        {
+            Say("Сохранить тему не удалось: " + ex.GetBaseException().Message);
+        }
+    }
+
+    private void ForgetRandom()
+    {
+        _random = null;
+        RandomSaveButton.Visibility = Visibility.Collapsed;
     }
 
     private void OnCreateTheme(object sender, RoutedEventArgs e) => OpenEditor(editing: false);
@@ -426,7 +520,7 @@ public partial class AppearanceView : UserControl
             if (load.Ok)
             {
                 Pick(id);
-                Say($"Загружена «{load.Theme!.Name}» — нажмите «Применить»");
+                Say($"Загружена и применена «{load.Theme!.Name}»");
             }
             else
             {
