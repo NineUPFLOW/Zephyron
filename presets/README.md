@@ -40,6 +40,13 @@ lua Zapret GUI от 07.10 и новее (`shadow_probe`, `white_seqovl`, дет�
 `white_*` в `custom_funcs.lua`): со старой установкой Zapret GUI winws2
 с ними не поднимется.
 
+С 2.0.0 добавлены пресеты Zapret GUI 2.47–2.51 (MIT) без изменений: «general ALT…»,
+«general FAKE TLS AUTO…», «general SIMPLE FAKE…», «Default…», «Gaming», «Dead by Daylight»,
+«Ultimate Main Riot + Valorant», «ALL TCP & UDP v2/v3…», «tls records», «slow split»,
+«slow disorder». Взяты только те, чьи файлы (bin, списки, функции lua) есть в нашем движке.
+«ALL TCP & UDP v1» не взят: в нём нет части фильтра (`--wf-raw-part`), которую меняет
+охват захвата, и выбор «Лишь сайты / Всё» на нём не действовал бы.
+
 Установка Zapret больше не читается. У неё две папки и полторы сотни файлов,
 почти все — переборные варианты одной стратегии, и решать за человека, какие
 из них показать, приходилось нам. Всякий такой выбор оказывался спорным,

@@ -341,6 +341,8 @@ public partial class OnboardingView : UserControl
                 .Select(f => Path.GetFileNameWithoutExtension(f))
                 .Where(n => n.StartsWith("Zephyron", StringComparison.OrdinalIgnoreCase) || n.StartsWith("Universal", StringComparison.OrdinalIgnoreCase))
                 .OrderByDescending(n => string.Equals(n, AppSettings.DefaultPresetName, StringComparison.OrdinalIgnoreCase))
+                // Наши — над Universal (владелец 01.12: «пресеты Zephyron везде выше остальных»).
+                .ThenByDescending(n => n.StartsWith("Zephyron", StringComparison.OrdinalIgnoreCase))
                 .ThenBy(n => n, StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
