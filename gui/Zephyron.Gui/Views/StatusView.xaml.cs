@@ -1022,8 +1022,9 @@ public partial class StatusView : UserControl
 
         var window = new ServerPickerWindow(items, ToggleFavorite) { Owner = Window.GetWindow(this) };
 
-        if (window.ShowDialogDimmed() == true)
-            await ChooseServerAsync(window.ChosenTag);
+        // Сервер выбирает человек (автоподбора нет): пустой выбор — не действие.
+        if (window.ShowDialogDimmed() == true && window.ChosenTag is { } chosen)
+            await ChooseServerAsync(chosen);
     }
 
     /// <summary>Избранное «Быстрой смены»: не больше восьми; вернёт новое состояние, <c>null</c> — предел или сбой.</summary>
@@ -1056,7 +1057,7 @@ public partial class StatusView : UserControl
         }
     }
 
-    private async Task ChooseServerAsync(string? tag)
+    private async Task ChooseServerAsync(string tag)
     {
         try
         {
@@ -1066,7 +1067,7 @@ public partial class StatusView : UserControl
                 return;
 
             (settings with { PreferredServer = tag }).Save(AppSettings.DefaultPath);
-            ServerDrop.Content = tag is null ? "Выберите сервер" : TunnelStatus.NameOf(tag);
+            ServerDrop.Content = TunnelStatus.NameOf(tag);
 
             // Движки идут — сервер меняется без перезапуска; нет — применится при запуске.
             if (EngineControl.IsRunning && !await EngineControl.SwitchExitAsync(tag))
