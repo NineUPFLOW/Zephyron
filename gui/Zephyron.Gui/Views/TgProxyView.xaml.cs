@@ -322,7 +322,7 @@ public partial class TgProxyView : UserControl
         ShowState();
     }
 
-    private void OnEnabled(object sender, RoutedEventArgs e)
+    private async void OnEnabled(object sender, RoutedEventArgs e)
     {
         bool on = Enabled.IsChecked == true;
 
@@ -330,8 +330,15 @@ public partial class TgProxyView : UserControl
         {
             TgWsProxy.Switch(AppSettings.Load(AppSettings.DefaultPath), on).Save(AppSettings.DefaultPath);
 
-            // Применяется сразу: с работающими движками — их перезапуском.
-            _ = EngineControl.ApplyTelegramProxyAsync("выключатель на вкладке TG Proxy");
+            // Применяется сразу: с работающими движками — их перезапуском. Не удался — всё обратно.
+            if (await EngineControl.ApplyTelegramProxyAsync("выключатель на вкладке TG Proxy") is { Ok: false } failed)
+            {
+                TgWsProxy.Switch(AppSettings.Load(AppSettings.DefaultPath), !on).Save(AppSettings.DefaultPath);
+                Enabled.IsChecked = !on;
+                Status.Text = "Не применилось: " + failed.Message;
+                ShowState();
+                return;
+            }
 
             Status.Text = on
                 ? "Прокси включён. Когда он заработает, нажмите «Подключить в Telegram»."

@@ -777,6 +777,28 @@ public partial class StatusView : UserControl
         bool on = ((ToggleButton)sender).IsChecked == true;
         var mode = WorkModes.Of(settings.Engines);
 
+        // Без подписки и WARP туннеля нет: выключить десинк — значит выключить обход, а не звать в VPN.
+        if (!on && !_powerBusy && !WorkModes.CanChoose(settings, WorkMode.Tunnel))
+        {
+            _powerBusy = true;
+
+            try
+            {
+                await EngineControl.StopAsync("кнопка «Десинк» на «Обзоре»", CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                ShowProblem("Выключить не удалось: " + ex.GetBaseException().Message);
+            }
+            finally
+            {
+                _powerBusy = false;
+            }
+
+            Update();
+            return;
+        }
+
         // Выключить десинк — остаться на туннеле; включить — к туннелю добавляется десинк (гибрид).
         await SetModeAsync(sender, on
             ? mode is WorkMode.Tunnel or WorkMode.Route ? WorkMode.Route : WorkMode.Desync
@@ -787,6 +809,13 @@ public partial class StatusView : UserControl
     private async Task SetModeAsync(object sender, WorkMode target, string who)
     {
         var settings = AppSettings.Load(AppSettings.DefaultPath);
+
+        // Второй щелчок, пока первый ещё меняет режим, — не второй перезапуск движков.
+        if (_powerBusy)
+        {
+            ((ToggleButton)sender).IsChecked = !((ToggleButton)sender).IsChecked;
+            return;
+        }
 
         if (!WorkModes.CanChoose(settings, target))
         {
@@ -830,19 +859,26 @@ public partial class StatusView : UserControl
         BeginStarting();
     }
 
-    private void OnTgPower(object sender, RoutedEventArgs e)
+    private async void OnTgPower(object sender, RoutedEventArgs e)
     {
-        bool on = ((ToggleButton)sender).IsChecked == true;
+        var toggle = (ToggleButton)sender;
+        bool on = toggle.IsChecked == true;
 
         try
         {
             TgWsProxy.Switch(AppSettings.Load(AppSettings.DefaultPath), on).Save(AppSettings.DefaultPath);
 
-            _ = EngineControl.ApplyTelegramProxyAsync("кнопка TG Proxy на «Обзоре»");
+            // Перезапуск не удался — настройка и кнопка возвращаются: иначе «включено» при стоящем прокси.
+            if (await EngineControl.ApplyTelegramProxyAsync("кнопка TG Proxy на «Обзоре»") is { Ok: false } failed)
+            {
+                TgWsProxy.Switch(AppSettings.Load(AppSettings.DefaultPath), !on).Save(AppSettings.DefaultPath);
+                toggle.IsChecked = !on;
+                ShowProblem("Не применилось: " + failed.Message);
+            }
         }
         catch (Exception ex)
         {
-            ((ToggleButton)sender).IsChecked = !on;
+            toggle.IsChecked = !on;
             ShowProblem("Не записалось: " + ex.GetBaseException().Message);
         }
     }

@@ -751,7 +751,7 @@ public partial class MainWindow : Window
 
         if (ctrl && e.Key is >= Key.D1 and <= Key.D5)
             Open(Numbered[e.Key - Key.D1]);
-        else if (ctrl && e.Key == Key.Enter)
+        else if (ctrl && e.Key == Key.Enter && _onboarding is null)
         {
             _ = TogglePowerAsync("Ctrl+Enter");
         }
@@ -984,10 +984,10 @@ public partial class MainWindow : Window
     /// <summary>Сколько маршрутов у человека: считается при открытии окна и после правок, не по таймеру.</summary>
     private int? _routeCount;
 
-    /// <summary>Пересчитывает число маршрутов для пункта меню (вне потока окна).</summary>
     /// <summary>Значения у пунктов меню заново: сменили DNS.</summary>
     internal void RefreshNav() => ShowState();
 
+    /// <summary>Пересчитывает число маршрутов для пункта меню (вне потока окна).</summary>
     public async void RefreshRouteCount()
     {
         try

@@ -41,7 +41,7 @@
                            Text="Обход перезапустится на пару секунд, настройки останутся." />
                 <TextBlock x:Name="ChecksumNote" Margin="0,6,0,0" FontSize="12" TextWrapping="Wrap"
                            Foreground="{DynamicResource Warn}" Visibility="Collapsed"
-                           Text="Контрольная сумма недоступна — архив проверяется только по защищённому соединению." />
+                           Text="У выпуска нет контрольной суммы — поставить автоматически нельзя. Скачайте вручную со страницы выпуска." />
             </StackPanel>
         </Grid>
     </Border>

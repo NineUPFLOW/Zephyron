@@ -41,6 +41,8 @@ env:
   # наши конфиги (1.14 строже прежних к незнакомым полям). Обновлять
   # осознанно, вместе с проверкой вживую.
   SINGBOX_URL: https://github.com/shtorm-7/sing-box-extended/releases/download/v1.14.3-extended-2.7.3/sing-box-1.14.3-extended-2.7.3-windows-amd64.zip
+  # Хеш архива — как его публикует GitHub у выпуска: подменённый sing-box в выпуск не попадёт.
+  SINGBOX_SHA256: ab7a7bddd51524854b853da1e72a8b94626d56aee0acfca46239146df6c099c7
   SINGBOX_DIR: sing-box-1.14.3-extended-2.7.3-windows-amd64
   TGWS_URL: https://github.com/valnesfjord/tg-ws-proxy-rs/releases/download/v2.7.2/tg-ws-proxy-x86_64-pc-windows-gnu.zip
   TGWS_SHA256: eeaa98e1fcba72de7db4f7d328ed8f79e6cb79d3fcafe45c90e5f42436f99546
@@ -49,9 +51,9 @@ env:
   DNSCRYPT_SHA256: d4eaf32b53ed47351d7d4a92675fecd578f1a47f4fcdda0b31464ee6132ee033
   # Сборка форка живёт недолго: старые выпуски там удаляются (22.11 закреплённый дал 404).
   # Проверенный файл лежит в служебном черновике «engines» этого репозитория.
-  WINWS2_TAG: v1.0.7-34-gfd8ae05-native-3-g0de505f-native-113-gbb02010-native
+  WINWS2_TAG: v1.0.8-84-gdb5b734-native
   # Чужой сервер, а движок работает с правами администратора: файл сверяется по хешу.
-  WINWS2_SHA256: d3f878ee511aa81b7b6135bd0fef5e73931a7b55999aa28b30340a6dd53a1c1f
+  WINWS2_SHA256: b67efa7f64ee781464bb58d6eec4dee7134636d2a96fa61be476ff268b23d0d2
 
 jobs:
   release:
@@ -106,6 +108,7 @@ jobs:
           curl -fsSL -o dl/winws2.exe "https://git.zapret.moe/zapretdiscordyoutube/zapret2-fork/releases/download/$WINWS2_TAG/winws2.exe" \
             || gh release download engines --repo "$GITHUB_REPOSITORY" --pattern winws2.exe --dir dl --clobber
           curl -fsSL -o dl/dnscrypt.zip "$DNSCRYPT_URL"
+          echo "$SINGBOX_SHA256  dl/singbox.zip" | sha256sum -c -
           echo "$DNSCRYPT_SHA256  dl/dnscrypt.zip" | sha256sum -c -
           echo "$WINWS2_SHA256  dl/winws2.exe" | sha256sum -c -
           echo "$TGWS_SHA256  dl/tgws.zip" | sha256sum -c -

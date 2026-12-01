@@ -90,6 +90,25 @@ internal static class EngineControl
     }
 
     /// <summary>
+    /// Применить выключатель прокси Telegram сразу. Пока движки работают, прокси держит их надзор,
+    /// и новая настройка встаёт только с перезапуском: делаем его сами, а не просим человека —
+    /// иначе кнопка показывала «выключено» при работающем прокси (30.11).
+    /// </summary>
+    /// <returns>Итог перезапуска; <c>null</c> — движки стоят, прокси держит окно.</returns>
+    public static async Task<EngineOutcome?> ApplyTelegramProxyAsync(string who)
+    {
+        if (!IsRunning)
+        {
+            SyncTelegramProxy();
+            return null;
+        }
+
+        var outcome = await RestartAsync(who, CancellationToken.None);
+        SyncTelegramProxy();
+        return outcome;
+    }
+
+    /// <summary>
     /// Поднять или погасить прокси Telegram, который окно держит без движков
     /// (<see cref="TgWsProxyKeeper"/>), — в пуле, не в потоке окна.
     /// </summary>
@@ -98,23 +117,6 @@ internal static class EngineControl
     /// и остановки движков: надзор, поднятый до включения настройки, держит свой
     /// прокси, и пока он жив, второй на тот же порт не встанет.
     /// </remarks>
-    /// <summary>
-    /// Применить выключатель прокси Telegram сразу. Пока движки работают, прокси держит их надзор,
-    /// и новая настройка встаёт только с перезапуском: делаем его сами, а не просим человека —
-    /// иначе кнопка показывала «выключено» при работающем прокси (30.11).
-    /// </summary>
-    public static async Task ApplyTelegramProxyAsync(string who)
-    {
-        if (!IsRunning)
-        {
-            SyncTelegramProxy();
-            return;
-        }
-
-        await RestartAsync(who, CancellationToken.None);
-        SyncTelegramProxy();
-    }
-
     public static void SyncTelegramProxy() => _ = Task.Run(() =>
     {
         // Выход гасит движки той же остановкой — поднимать прокси посреди

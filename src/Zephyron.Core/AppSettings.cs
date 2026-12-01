@@ -688,7 +688,7 @@ public sealed record AppSettings
     public IReadOnlyList<string> AutoPickExcluded { get; init; } = Array.Empty<string>();
 
     /// <summary>
-    /// Избранные серверы (звёздочка в списке подписок): только они, плюс «Авто», стоят в «Быстрой смене»
+    /// Избранные серверы (звёздочка в списке подписок): только они стоят в «Быстрой смене»
     /// на вкладке VPN, до восьми. Теги те же, что у <see cref="PreferredServer"/>.
     /// </summary>
     public IReadOnlyList<string> FavoriteServers { get; init; } = Array.Empty<string>();
@@ -1352,6 +1352,8 @@ public sealed record AppSettings
             // Испорченный файл настроек не повод не запуститься: берём значения
             // по умолчанию. Копия нужна, чтобы следующее сохранение не стёрло
             // подписку человека без следа.
+            bool kept = false;
+
             try
             {
                 // Один раз на содержимое: каждое чтение испорченного файла плодило копии.
@@ -1362,14 +1364,17 @@ public sealed record AppSettings
 
                 if (!same)
                     File.WriteAllBytes(target + ".bad-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"), bytes);
+
+                kept = true;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
             }
 
-            // Здесь копия уже снята — сохранение лечит файл, а не стирает подписку.
+            // Копия снята — сохранение лечит файл; не снялась — запись запрещена (LoadFailed),
+            // иначе следующее сохранение стёрло бы подписку человека без следа.
             result = ReadResult.Unreadable;
-            return Fresh;
+            return kept ? Fresh : Fresh with { LoadFailed = true };
         }
     }
 

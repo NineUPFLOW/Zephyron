@@ -133,6 +133,12 @@ public static class UpdateInstaller
         System.Net.IWebProxy? tunnel = null,
         IProgress<string>? note = null)
     {
+        // Без известной суммы подлинность архива не проверить, а он ставится в папку программы
+        // и запускается с правами администратора: лучше отказ, чем непроверенный файл.
+        if (string.IsNullOrEmpty(release.ArchiveSha256))
+            throw new InvalidOperationException(
+                "У выпуска нет контрольной суммы — обновление не поставлено. Скачайте вручную со страницы выпуска.");
+
         var staging = PrepareStaging(StagingDirectory);
 
         // Имя своё на каждую попытку: архив прошлой мог остаться в отстойнике

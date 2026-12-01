@@ -43,6 +43,9 @@ public partial class UpdatePanel : UserControl
         var highlights = UpdateNotice.Highlights(release.Notes);
         What.Text = highlights.Count > 0 ? string.Join(" · ", highlights) + "." : "Сейчас стоит " + UpdateCheck.Current + ".";
         ChecksumNote.Visibility = release.ChecksumUnavailable ? Visibility.Visible : Visibility.Collapsed;
+
+        // Без суммы установщик откажется (UpdateInstaller.StageAsync): кнопка не обещает того, чего не будет.
+        InstallButton.IsEnabled = !release.ChecksumUnavailable;
         Visibility = Visibility.Visible;
     }
 

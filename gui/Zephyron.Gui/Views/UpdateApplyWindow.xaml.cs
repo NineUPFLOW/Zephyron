@@ -98,7 +98,25 @@ public partial class UpdateApplyWindow : Window
                 e.Cancel = true;
         };
 
-        Loaded += async (_, _) => await RunAsync();
+        Loaded += async (_, _) => await Safe(RunAsync);
+    }
+
+    /// <summary>
+    /// Сбой посреди замены файлов не роняет окно: файлы могут быть заменены наполовину,
+    /// и человеку нужен выбор — снова или вернуть прежнюю версию.
+    /// </summary>
+    private async Task Safe(Func<Task> work)
+    {
+        try
+        {
+            await work();
+        }
+        catch (Exception ex)
+        {
+            _busy = false;
+            ShowError("Обновление прервалось", ex.GetBaseException().Message,
+                "Попробуйте снова или верните прежнюю версию.", retry: true, rollBack: true, asIs: false);
+        }
     }
 
     /// <summary>● идёт, ○ ждёт, ✓ готово, ✗ сорвалось — признак не только цветом.</summary>
@@ -186,14 +204,16 @@ public partial class UpdateApplyWindow : Window
         if (RetryButton.Tag is true)
         {
             RetryButton.Tag = null;
-            await RunAsync();
+            await Safe(RunAsync);
             return;
         }
 
-        await CopyAsync();
+        await Safe(CopyAsync);
     }
 
-    private async void OnRollBack(object sender, RoutedEventArgs e)
+    private async void OnRollBack(object sender, RoutedEventArgs e) => await Safe(RollBackAsync);
+
+    private async Task RollBackAsync()
     {
         _busy = true;
         ShowProgress($"Возвращаю файлы {_options.From}…");
