@@ -27,8 +27,9 @@ public sealed record OtherBypass(string Name, string Where, bool Running);
 /// C:\Zapret\Dev), и по пути он выглядел бы чужим.
 /// </para>
 /// <para>
-/// Только чтение: процессы и ветка служб в реестре. Останавливать чужое
-/// программа не берётся — это решение человека.
+/// Владелец 01.12: мешающий обход программа обязана не только назвать, но и
+/// остановить — <see cref="StopAll"/> гасит процессы и переводит их службы на
+/// ручной запуск (иначе после перезагрузки служба встала бы раньше нас).
 /// </para>
 /// </remarks>
 public static class OtherBypassScan
@@ -39,7 +40,94 @@ public static class OtherBypassScan
         ("winws", "Zapret (winws)"),
         ("winws2", "Zapret 2 (winws2)"),
         ("goodbyedpi", "GoodbyeDPI"),
+        ("ciadpi", "ByeDPI"),
+        ("byedpi", "ByeDPI"),
+        ("spoofdpi", "SpoofDPI"),
+        ("nodpi", "NoDPI"),
+        ("dpitunnel", "DPI Tunnel"),
+        ("dpitunnel-cli", "DPI Tunnel"),
     ];
+
+    /// <summary>
+    /// Останавливает найденные чужие обходы: процессы — целиком с дочерними,
+    /// службы — остановкой и переводом на ручной запуск.
+    /// </summary>
+    /// <param name="ours">Номера процессов нашего надзора — их не трогаем.</param>
+    /// <returns>Что остановлено, словами для журнала; пусто — мешающих не было.</returns>
+    public static IReadOnlyList<string> StopAll(IReadOnlySet<int> ours)
+    {
+        var stopped = new List<string>();
+
+        foreach (var (process, name) in Known)
+        {
+            Process[] running;
+
+            try
+            {
+                running = Process.GetProcessesByName(process);
+            }
+            catch (Exception)
+            {
+                continue;
+            }
+
+            foreach (var p in running)
+            {
+                using (p)
+                {
+                    if (ours.Contains(p.Id))
+                        continue;
+
+                    try
+                    {
+                        p.Kill(entireProcessTree: true);
+                        // Без имени файла: строка идёт и в простой режим «Последних событий».
+                        stopped.Add(name);
+                    }
+                    catch (Exception)
+                    {
+                        // Уже завершился или закрыт правами — его назовёт следующий поиск.
+                    }
+                }
+            }
+        }
+
+        foreach (var (service, image) in AutoServices())
+        {
+            if (Classify(image) is not { } name)
+                continue;
+
+            // sc.exe, а не ServiceController: без лишней зависимости; аргументы — списком.
+            Sc("stop", service);
+
+            if (Sc("config", service, "start=", "demand"))
+                stopped.Add($"{name} (служба «{service}» — теперь запускается вручную)");
+        }
+
+        return stopped;
+    }
+
+    private static bool Sc(params string[] args)
+    {
+        try
+        {
+            var start = new ProcessStartInfo("sc.exe") { CreateNoWindow = true, UseShellExecute = false };
+
+            foreach (var arg in args)
+                start.ArgumentList.Add(arg);
+
+            using var sc = Process.Start(start);
+
+            if (sc is null || !sc.WaitForExit(10_000))
+                return false;
+
+            return sc.ExitCode == 0;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
 
     /// <param name="ours">Номера процессов нашего надзора — их не считаем.</param>
     public static IReadOnlyList<OtherBypass> Find(IReadOnlySet<int> ours)

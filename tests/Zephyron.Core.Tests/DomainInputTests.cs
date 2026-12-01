@@ -1,4 +1,4 @@
-using Zephyron.Core.Rules;
+﻿using Zephyron.Core.Rules;
 using Xunit;
 
 namespace Zephyron.Core.Tests;
@@ -17,8 +17,18 @@ public sealed class DomainInputTests
     [InlineData("example.com/", "example.com")]
     [InlineData("example.com.", "example.com")]
     [InlineData("пример.рф", "xn--e1afmkfd.xn--p1ai")]
+    [InlineData("https://ПРИМЕР.РФ./путь", "xn--e1afmkfd.xn--p1ai")]
+    [InlineData("*.кремль.рф", "xn--e1ajeds9e.xn--p1ai")]
     public void ANameIsTakenFromWhatPeopleType(string text, string expected) =>
         Assert.Equal(expected, DomainInput.Normalize(text));
+
+    [Theory]
+    [InlineData("xn--e1afmkfd.xn--p1ai", "пример.рф")]
+    [InlineData("*.xn--e1ajeds9e.xn--p1ai", "*.кремль.рф")]
+    [InlineData("example.com", "example.com")]
+    [InlineData("xn--.broken", "xn--.broken")]
+    public void PunycodeIsShownAsPeopleWroteIt(string name, string expected) =>
+        Assert.Equal(expected, DomainInput.Display(name));
 
     /// <summary>Без точки — это поиск по сервису, а не сайт.</summary>
     [Theory]

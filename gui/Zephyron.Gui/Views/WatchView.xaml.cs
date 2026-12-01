@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
@@ -455,7 +455,8 @@ public partial class WatchView : UserControl
             ? "Известно точно: подставной адрес движка, сам движок или домашняя сеть"
             : "Так решили бы правила, движок не спрашивали",
         entry.Process,
-        entry.Endpoint,
+        // Кириллическое имя приходит punycode — показываем так, как его пишут люди.
+        entry.Host is { } host ? entry.Endpoint.Replace(host, DomainInput.Display(host), StringComparison.Ordinal) : entry.Endpoint,
         entry.RuleShown,
         entry);
 

@@ -145,6 +145,13 @@ public sealed class ProcessSupervisor
     {
         Log($"супервизор запущен, PID {Environment.ProcessId}");
 
+        // Чужой обход на WinDivert ломает наш десинк молча: останавливаем его до подъёма своего (владелец 01.12).
+        if (_services.Any(s => s.Name == "winws2"))
+        {
+            foreach (var other in Zephyron.Core.Diagnostics.OtherBypassScan.StopAll(new HashSet<int>()))
+                Log($"остановлена мешающая программа: {other}");
+        }
+
         using var job = new ProcessJob();
 
         if (!job.IsAvailable)

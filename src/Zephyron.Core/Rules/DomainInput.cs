@@ -65,4 +65,28 @@ public static class DomainInput
 
         return raw;
     }
+
+    /// <summary>
+    /// Имя для показа человеку: «xn--e1afmkfd.xn--p1ai» → «пример.рф». Правила и движок
+    /// держат punycode, а читать его человек не может. Не разобралось — как есть.
+    /// </summary>
+    public static string Display(string name)
+    {
+        if (!name.Contains("xn--", StringComparison.OrdinalIgnoreCase))
+            return name;
+
+        // Звёздочка и ведущая точка — не часть имени для IdnMapping.
+        int start = 0;
+        while (start < name.Length && name[start] is '*' or '.')
+            start++;
+
+        try
+        {
+            return name[..start] + new System.Globalization.IdnMapping().GetUnicode(name[start..]);
+        }
+        catch (ArgumentException)
+        {
+            return name;
+        }
+    }
 }

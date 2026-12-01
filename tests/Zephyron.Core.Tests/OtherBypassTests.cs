@@ -10,6 +10,8 @@ public sealed class OtherBypassTests
     [InlineData(@"""C:\zapret-discord-youtube\bin\winws.exe"" --wf-tcp=80,443 --filter-udp=443", "Zapret (winws)")]
     [InlineData(@"C:\Zapret\winws2.exe --lua-init=@lua\zapret-lib.lua", "Zapret 2 (winws2)")]
     [InlineData(@"""C:\Program Files\GoodbyeDPI\x86_64\goodbyedpi.exe"" -5 --blacklist russia.txt", "GoodbyeDPI")]
+    [InlineData(@"C:\byedpi\ciadpi.exe --split 1 --disorder 3", "ByeDPI")]
+    [InlineData(@"""C:\Tools\spoofdpi.exe"" -dns-addr 8.8.8.8", "SpoofDPI")]
     public void Bypass_services_are_recognised(string image, string expected)
     {
         Assert.Equal(expected, OtherBypassScan.Classify(image));

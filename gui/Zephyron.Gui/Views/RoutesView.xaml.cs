@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
@@ -1209,8 +1209,10 @@ public partial class RoutesView : UserControl
             // У списка заголовок — его название, а имя для значка и проб —
             // первое из файла: название человек выбирал сам, и сайтом оно
             // быть не обязано.
-            var title = listed ? OwnLists.NameOf(entry.Value) : entry.Value.TrimStart('*', '.');
-            var domain = listed ? zones.FirstOrDefault() ?? title : title;
+            var name = entry.Value.TrimStart('*', '.');
+            var domain = listed ? zones.FirstOrDefault() ?? OwnLists.NameOf(entry.Value) : name;
+            // Кириллическое имя записано punycode — человеку показываем как вписал.
+            var title = listed ? OwnLists.NameOf(entry.Value) : DomainInput.Display(name);
             var addresses = listed ? OwnLists.Names(entry.Value).Count(n => AddressInput.Normalize(n) is not null) : 0;
 
             var (color, choice) = entry.Off ? ("Muted", PartRow.Off) : entry.Mode switch
@@ -2576,7 +2578,7 @@ public partial class RoutesView : UserControl
 
         if (ExistingRoute(name, domain: true) is { } where)
         {
-            Status.Text = $"Такой маршрут уже записан: {name} — в {where}. Повтор не добавлен: свой дубль перекрыл бы маршрут сервиса.";
+            Status.Text = $"Такой маршрут уже записан: {DomainInput.Display(name)} — в {where}. Повтор не добавлен: свой дубль перекрыл бы маршрут сервиса.";
             return;
         }
 
@@ -2594,10 +2596,10 @@ public partial class RoutesView : UserControl
             // дальше править.
             Reload();
 
-            Status.Text = $"Записано: {name} → напрямую. Режим меняется в его строке ниже. "
+            Status.Text = $"Записано: {DomainInput.Display(name)} → напрямую. Режим меняется в его строке ниже. "
                 + "Вступит в силу после следующего запуска движков.";
 
-            RouteChanged($"Добавлен маршрут: {name}");
+            RouteChanged($"Добавлен маршрут: {DomainInput.Display(name)}");
         }
         catch (Exception ex)
         {
