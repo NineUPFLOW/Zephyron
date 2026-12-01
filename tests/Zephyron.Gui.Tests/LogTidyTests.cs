@@ -22,4 +22,28 @@ public sealed class LogTidyTests
         Assert.Equal("INFO[0730] router: started", lines[1]);
         Assert.Equal(2, hidden);
     }
+
+    [Theory]
+    [InlineData("+0300 2026-12-02 00:09:00 ERROR connection: x", "02.12 00:09:00 ERROR connection: x")]
+    [InlineData("2026-12-01 22:47:58 tg-ws-proxy: запуск", "01.12 22:47:58 tg-ws-proxy: запуск")]
+    [InlineData("LUA v5.1 LuaJIT", "LUA v5.1 LuaJIT")]
+    public void EveryJournalShowsOneDateForm(string line, string expected) =>
+        Assert.Equal(expected, LogView.Stamp(line));
+
+    [Fact]
+    public void UtcTimeBecomesLocal()
+    {
+        var utc = new DateTime(2026, 12, 1, 21, 7, 53, DateTimeKind.Utc);
+        var expected = utc.ToLocalTime().ToString("dd.MM HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture) + "  INFO proxy";
+
+        Assert.Equal(expected, LogView.Stamp("2026-12-01T21:07:53.366890Z  INFO proxy"));
+    }
+
+    [Theory]
+    [InlineData("2026-12-02", "14:05:01", "14:05")]
+    [InlineData("2026-12-01", "14:05:01", "вчера 14:05")]
+    [InlineData("2026-11-28", "14:05:01", "28.11 14:05")]
+    [InlineData("", "14:05:01", "14:05")]
+    public void OlderEventsCarryTheirDay(string date, string time, string expected) =>
+        Assert.Equal(expected, RecentEvents.When(date, time, new DateTime(2026, 12, 2)));
 }

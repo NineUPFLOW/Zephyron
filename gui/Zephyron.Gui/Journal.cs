@@ -25,7 +25,7 @@ internal static class Journal
                 Path.Combine("runtime", "supervisor.log"));
 
             // Свой адрес человека в журнал не попадает (OwnAddress): журнал уходит в отчёты.
-            log?.WriteLine(OwnAddress.Mask($"[{DateTime.Now:HH:mm:ss}] {source}: {message}"));
+            log?.WriteLine(OwnAddress.Mask($"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {source}: {message}"));
         }
         catch (Exception)
         {

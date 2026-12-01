@@ -173,7 +173,7 @@ public partial class LogView : UserControl
 
             foreach (var (name, path) in existing)
             {
-                var lines = ReadTail(path, Tail).Select(Strip);
+                var lines = ReadTail(path, Tail).Select(Strip).Select(Stamp);
 
                 if (_errorsOnly)
                     lines = lines.Where(IsTrouble);
@@ -253,6 +253,35 @@ public partial class LogView : UserControl
     /// Движок красит вывод даже при записи в файл, и без очистки строка
     /// приходит с ESC[31m посреди слова.
     /// </remarks>
+    private static readonly Regex DashDate = new(
+        @"^(?:[+-]\d{4} )?(?<y>\d{4})-(?<m>\d{2})-(?<d>\d{2})[ ](?<t>\d{2}:\d{2}:\d{2})", RegexOptions.Compiled);
+
+    private static readonly Regex UtcDate = new(
+        @"^(?<at>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.\d+)?Z", RegexOptions.Compiled);
+
+    /// <summary>
+    /// Время в начале строки — одним видом у всех журналов: «02.12 00:09:00».
+    /// </summary>
+    /// <remarks>
+    /// Владелец 01.12: журнал «с датами и понятно». Туннель писал «+0300 2026-12-02 00:09:00»,
+    /// прокси Telegram — время UTC с микросекундами, программа — то с датой, то без; рядом
+    /// в общем листе их было не сравнить. Время UTC переводится в местное.
+    /// </remarks>
+    internal static string Stamp(string line)
+    {
+        if (DashDate.Match(line) is { Success: true } dash)
+            return $"{dash.Groups["d"].Value}.{dash.Groups["m"].Value} {dash.Groups["t"].Value}{line[dash.Length..]}";
+
+        if (UtcDate.Match(line) is { Success: true } utc
+            && DateTime.TryParse(utc.Groups["at"].Value, System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var at))
+        {
+            return at.ToLocalTime().ToString("dd.MM HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture) + line[utc.Length..];
+        }
+
+        return line;
+    }
+
     private static string Strip(string line) =>
         Regex.Replace(line, @"\x1B\[[0-9;]*m", string.Empty);
 

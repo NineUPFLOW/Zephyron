@@ -150,15 +150,15 @@
                         <HeaderedContentControl x:Name="EventsCard" Grid.Column="2" Grid.Row="2" Style="{StaticResource CardBox}" Height="214"
                                                 VerticalAlignment="Top" Header="Последние события">
                             <Grid>
-                                <ItemsControl x:Name="Events" Focusable="False">
+                                <ItemsControl x:Name="Events" Focusable="False" Grid.IsSharedSizeScope="True">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <Grid Height="26">
                                                 <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="46" />
+                                                    <ColumnDefinition Width="Auto" MinWidth="46" SharedSizeGroup="EventTime" />
                                                     <ColumnDefinition Width="*" />
                                                 </Grid.ColumnDefinitions>
-                                                <TextBlock Text="{Binding Time}" FontSize="13" Foreground="{DynamicResource Faint}" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding Time}" FontSize="13" Foreground="{DynamicResource Faint}" VerticalAlignment="Center" Margin="0,0,10,0" />
                                                 <TextBlock Grid.Column="1" Text="{Binding Message}" FontSize="13" Foreground="{Binding Color}"
                                                            VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Message}" />
                                             </Grid>

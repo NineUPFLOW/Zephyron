@@ -18,7 +18,7 @@ public sealed record EventLine(string Time, string Message, string Kind)
 internal static class RecentEvents
 {
     private static readonly Regex EventTime = new(
-        @"^(?:\[(?<time>\d{2}:\d{2}:\d{2})\]|(?:\d{4}-\d{2}-\d{2}\s+)?(?<time>\d{2}:\d{2}:\d{2}))\s*(?<rest>.+)$",
+        @"^(?:\[(?<time>\d{2}:\d{2}:\d{2})\]|(?:(?<date>\d{4}-\d{2}-\d{2})\s+)?(?<time>\d{2}:\d{2}:\d{2}))\s*(?<rest>.+)$",
         RegexOptions.Compiled);
 
     public static string Path => System.IO.Path.Combine("runtime", "supervisor.log");
@@ -57,7 +57,7 @@ internal static class RecentEvents
                 if (rest.StartsWith("окно:", StringComparison.Ordinal) || (!advanced && !Everyday(rest)))
                     continue;
 
-                rows.Add(new EventLine(match.Groups["time"].Value[..5], rest, LogView.IsTrouble(line) ? "Warn" : "Text"));
+                rows.Add(new EventLine(When(match.Groups["date"].Value, match.Groups["time"].Value), rest, LogView.IsTrouble(line) ? "Warn" : "Text"));
 
                 if (rows.Count == count)
                     break;
@@ -69,6 +69,19 @@ internal static class RecentEvents
         }
 
         return rows;
+    }
+
+    /// <summary>«14:05» — сегодня; «вчера 14:05» и «28.11 14:05» — раньше: без даты вчерашнее читалось сегодняшним.</summary>
+    internal static string When(string date, string time, DateTime? today = null)
+    {
+        var clock = time[..5];
+        var now = (today ?? DateTime.Today).Date;
+
+        if (!DateTime.TryParseExact(date, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var day) || day.Date == now)
+            return clock;
+
+        return day.Date == now.AddDays(-1) ? "вчера " + clock : $"{day:dd.MM} {clock}";
     }
 
     /// <summary>Событие, понятное без знания устройства программы.</summary>
