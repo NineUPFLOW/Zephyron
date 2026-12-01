@@ -2238,8 +2238,8 @@
                     <Grid SnapsToDevicePixels="True" Background="Transparent">
                         <Border x:Name="Shape" Background="{DynamicResource Chip}" BorderBrush="{DynamicResource Divider}"
                                 BorderThickness="{StaticResource Stroke}" CornerRadius="{StaticResource RXL}" />
-                        <Border x:Name="Orbit" CornerRadius="{StaticResource RXL}" BorderThickness="1.5" Opacity="0.6"
-                                IsHitTestVisible="False">
+                        <Border x:Name="Orbit" CornerRadius="{StaticResource RXL}" BorderThickness="1.5" Opacity="0.9"
+                                IsHitTestVisible="False" Visibility="Collapsed">
                             <Border.BorderBrush>
                                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
                                     <LinearGradientBrush.RelativeTransform>
@@ -2272,18 +2272,22 @@
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Shape" Property="Background" Value="{DynamicResource PowerFill}" />
                             <Setter TargetName="Shape" Property="BorderBrush" Value="{DynamicResource PowerOnEdge}" />
-                            <Setter TargetName="Orbit" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <!-- Владелец 01.12: движение — только пока обход запускается, выключается или
+                             перезапускается (Tag="busy" ставит окно); в покое кнопка не крутится. -->
+                        <Trigger Property="Tag" Value="busy">
+                            <Setter TargetName="Orbit" Property="Visibility" Value="Visible" />
                         </Trigger>
                         <MultiTrigger>
                             <MultiTrigger.Conditions>
-                                <Condition Property="IsChecked" Value="False" />
+                                <Condition Property="Tag" Value="busy" />
                                 <Condition Property="local:Motion.Still" Value="False" />
                             </MultiTrigger.Conditions>
                             <MultiTrigger.EnterActions>
                                 <BeginStoryboard x:Name="OrbitRun">
                                     <Storyboard>
                                         <DoubleAnimation Storyboard.TargetName="Spin" Storyboard.TargetProperty="Angle"
-                                                         From="0" To="360" Duration="0:0:3" RepeatBehavior="Forever" />
+                                                         From="0" To="360" Duration="0:0:1.4" RepeatBehavior="Forever" />
                                     </Storyboard>
                                 </BeginStoryboard>
                             </MultiTrigger.EnterActions>
@@ -2294,6 +2298,10 @@
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.45" />
                             <Setter Property="Cursor" Value="Arrow" />
+                        </Trigger>
+                        <!-- Занятая кнопка не бледнеет: «Перезапускаю…» должно читаться, а не теряться. -->
+                        <Trigger Property="Tag" Value="busy">
+                            <Setter Property="Opacity" Value="1" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -2315,13 +2323,38 @@
                     <Grid Background="Transparent">
                         <Border x:Name="Shape" Background="{DynamicResource Chip}" BorderBrush="{DynamicResource Divider}"
                                 BorderThickness="{StaticResource Stroke}" CornerRadius="{StaticResource RXL}" />
-                        <Path Width="20" Height="20" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
-                              Data="{TemplateBinding local:Slots.Icon}" Fill="{TemplateBinding Foreground}" />
+                        <Path x:Name="Chevron" Width="20" Height="20" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
+                              Data="{TemplateBinding local:Slots.Icon}" Fill="{TemplateBinding Foreground}" RenderTransformOrigin="0.5,0.5">
+                            <Path.RenderTransform>
+                                <RotateTransform Angle="0" />
+                            </Path.RenderTransform>
+                        </Path>
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Shape" Property="BorderBrush" Value="{DynamicResource LineStrong}" />
                             <Setter Property="Foreground" Value="{DynamicResource Text}" />
+                        </Trigger>
+                        <!-- Меню открыто (Tag="open" ставит окно): стрелка разворачивается вверх, рамка — акцентом. -->
+                        <Trigger Property="Tag" Value="open">
+                            <Setter TargetName="Shape" Property="BorderBrush" Value="{DynamicResource AccentEdge}" />
+                            <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Chevron" Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                                         To="180" Duration="0:0:0.18" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Chevron" Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                                         To="0" Duration="0:0:0.18" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.45" />

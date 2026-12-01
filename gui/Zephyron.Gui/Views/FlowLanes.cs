@@ -13,63 +13,84 @@ namespace Zephyron.Gui.Views;
 public enum HomeState { Off, Starting, Running, Degraded, Failed }
 
 /// <summary>
-/// Схема «Состояние» на «Обзоре» (docs/design/screens, drawFlow): компьютер слева, сеть справа
-/// и три пути между ними — «десинк», «напрямую», «туннель».
+/// «Состояние» на «Обзоре»: знак обхода с крупной подписью слева и три пути справа —
+/// «десинк», «напрямую», «туннель», у каждого свой огонёк.
 /// </summary>
 /// <remarks>
 /// <para>
-/// Ничего не придумывает: путь окрашен состоянием своего движка. Работает — линия акцентом
-/// и по ней бегут светящиеся точки (по три на десинк и туннель за 3,6 с, две бледные на
-/// «напрямую» за 5 с); выключен — серый пунктир без движения; сбой — красная линия с крестом.
-/// Подписи («десинк», «напрямую», «туннель») без имён пресетов и серверов — это переходы
-/// на свои страницы (<see cref="Go"/>).
+/// Владелец 01.12: прежняя схема с бегущими по кривым точками «не нравится» — по ней не
+/// читалось, что происходит. Теперь состояние сказано словами («Обход работает»,
+/// «Запускается…», «Работает частично», «Сбой», «Обход выключен»), а движение его
+/// подтверждает: работает — знак мягко дышит кольцом, огоньки работающих путей пульсируют;
+/// запускается — вокруг знака бежит дуга; сбой — красный знак с восклицанием, без движения;
+/// выключен — серый, без движения.
 /// </para>
 /// <para>
-/// Точки — <see cref="MatrixAnimationUsingPath"/> на RenderTransform, единственная бесконечная
-/// анимация страницы. Стоит, когда <see cref="Motion.StillProperty"/> (окно скрыто или не
-/// активно, анимации выключены, профиль «Лёгкий»), и пока схема не на экране.
+/// Ничего не придумывает: огонёк пути окрашен состоянием своего движка. Подписи путей —
+/// переходы на свои страницы (<see cref="Go"/>).
+/// </para>
+/// <para>
+/// Все циклы стоят, когда <see cref="Motion.StillProperty"/> (окно скрыто или не активно,
+/// анимации выключены, профиль «Лёгкий»), и пока блок не на экране.
 /// </para>
 /// </remarks>
 public sealed class FlowLanes : Grid
 {
-    private const double Width0 = 760;
+    private const double Orb = 46;
 
-    private static readonly DoubleCollection Dashed = Frozen(3, 4);
-
-    private sealed class Lane(string name, string go, int dots, double seconds, bool direct)
+    private sealed class Lane(string name, string go, string hint)
     {
         public readonly string Name = name;
         public readonly string Go = go;
-        public readonly double Seconds = seconds;
-        public readonly bool Direct = direct;
-        public readonly double Y = direct ? 52 : go == "desync" ? 17 : 87;
-        public readonly Path Rail = new() { StrokeThickness = 1.2, StrokeLineJoin = PenLineJoin.Round, IsHitTestVisible = false };
-        public readonly Path Cross = new()
+        public readonly Ellipse Core = new() { Width = 8, Height = 8 };
+        public readonly Ellipse Halo = new()
         {
-            Data = Geometry.Parse("M -4,-4 L 4,4 M -4,4 L 4,-4"),
-            StrokeThickness = 2,
-            StrokeStartLineCap = PenLineCap.Round,
-            StrokeEndLineCap = PenLineCap.Round,
-            Visibility = Visibility.Collapsed,
-            IsHitTestVisible = false,
+            Width = 8,
+            Height = 8,
+            Opacity = 0,
+            RenderTransformOrigin = new Point(0.5, 0.5),
+            RenderTransform = new ScaleTransform(1, 1),
         };
-        public readonly Grid[] Dots = Enumerable.Range(0, dots).Select(_ => Dot(direct)).ToArray();
-        public readonly ContentControl Tag = new() { Cursor = Cursors.Hand };
-        public readonly TextBlock Label = new() { FontSize = 12, Text = name, VerticalAlignment = VerticalAlignment.Center };
-        public readonly Path Gear = new() { Width = 14, Height = 14, Stretch = Stretch.Uniform, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        public PathGeometry? Route;
+        public readonly TextBlock Label = new() { FontSize = 13, Text = name, Width = 74, VerticalAlignment = VerticalAlignment.Center };
+        public readonly TextBlock Word = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+        public readonly Border Row = new() { Cursor = Cursors.Hand, Background = Brushes.Transparent, Padding = new Thickness(8, 3, 8, 3), CornerRadius = new CornerRadius(6), ToolTip = hint };
         public HomeState State;
         public bool Moving;
     }
 
-    private readonly Lane _desync = new("десинк", "desync", 3, 3.6, direct: false);
-    private readonly Lane _direct = new("напрямую", "routes", 2, 5, direct: true);
-    private readonly Lane _tunnel = new("туннель", "vpn", 3, 3.6, direct: false);
-    private readonly Path _from = new() { Width = 20, Height = 20, Stretch = Stretch.Uniform, IsHitTestVisible = false };
-    private readonly Path _to = new() { Width = 20, Height = 20, Stretch = Stretch.Uniform, IsHitTestVisible = false };
-    private readonly Canvas _canvas = new() { ClipToBounds = false };
+    private readonly Lane _desync = new("Десинк", "desync", "Настройки десинка");
+    private readonly Lane _direct = new("Напрямую", "routes", "Маршруты: что идёт напрямую");
+    private readonly Lane _tunnel = new("Туннель", "vpn", "Настройки VPN");
+
+    private readonly Ellipse _orb = new() { Width = Orb, Height = Orb };
+    private readonly Ellipse _ring = new()
+    {
+        Width = Orb,
+        Height = Orb,
+        StrokeThickness = 2,
+        Opacity = 0,
+        RenderTransformOrigin = new Point(0.5, 0.5),
+        RenderTransform = new ScaleTransform(1, 1),
+    };
+    private readonly Path _arc = new()
+    {
+        Width = Orb + 10,
+        Height = Orb + 10,
+        StrokeThickness = 2.5,
+        StrokeStartLineCap = PenLineCap.Round,
+        StrokeEndLineCap = PenLineCap.Round,
+        Visibility = Visibility.Hidden,
+        RenderTransformOrigin = new Point(0.5, 0.5),
+        RenderTransform = new RotateTransform(0),
+        // Четверть окружности радиусом 28 вокруг центра (28; 28).
+        Data = Geometry.Parse("M 28,2 A 26,26 0 0 1 54,28"),
+    };
+    private readonly Path _glyph = new() { Width = 20, Height = 20, Stretch = Stretch.Uniform };
+    private readonly TextBlock _headline = new() { FontSize = 18, TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly TextBlock _subline = new() { FontSize = 12.5, Margin = new Thickness(0, 3, 0, 0), TextWrapping = TextWrapping.Wrap };
 
     private HomeState _state;
+    private bool _orbMoving;
 
     /// <summary>Нажата подпись пути: <c>desync</c>, <c>routes</c> или <c>vpn</c> — Tag пункта меню.</summary>
     public event Action<string>? Go;
@@ -77,53 +98,66 @@ public sealed class FlowLanes : Grid
     public FlowLanes()
     {
         Height = 104;
-        SnapsToDevicePixels = false;
-        Children.Add(_canvas);
+        Margin = new Thickness(20, 0, 20, 0);
 
-        _from.SetResourceReference(Path.DataProperty, "IcoDisplay");
-        _to.SetResourceReference(Path.DataProperty, "IcoEarthLine");
-        Canvas.SetLeft(_from, 20);
-        Canvas.SetTop(_from, 42);
+        ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Orb + 22) });
+        ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        // Знак обхода: кольцо-пульс, дуга запуска, круг и значок.
+        var sign = new Grid { Width = Orb + 10, Height = Orb + 10, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
+        sign.Children.Add(Centered(_ring));
+        sign.Children.Add(Centered(_orb));
+        sign.Children.Add(_arc);
+        sign.Children.Add(Centered(_glyph));
+        Children.Add(sign);
+
+        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
+        words.Children.Add(_headline);
+        words.Children.Add(_subline);
+        SetColumn(words, 1);
+        Children.Add(words);
+
+        _headline.SetResourceReference(TextBlock.ForegroundProperty, "Text");
+        _subline.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+
+        var lanes = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        SetColumn(lanes, 2);
+        Children.Add(lanes);
 
         foreach (var lane in Lanes())
         {
-            lane.Cross.SetResourceReference(Shape.StrokeProperty, "Danger");
-            lane.Gear.SetResourceReference(Path.DataProperty, "IcoSettings3Fill1");
-            lane.Gear.SetResourceReference(Shape.FillProperty, "Muted");
             lane.Label.SetResourceReference(TextBlock.ForegroundProperty, "Text");
 
-            var content = new StackPanel { Orientation = Orientation.Horizontal };
-            content.Children.Add(lane.Label);
+            var light = new Grid { Width = 22, Height = 22, Margin = new Thickness(0, 0, 4, 0), IsHitTestVisible = false };
+            light.Children.Add(Centered(lane.Halo));
+            light.Children.Add(Centered(lane.Core));
 
-            if (!lane.Direct)
-                content.Children.Add(lane.Gear);
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            row.Children.Add(light);
+            row.Children.Add(lane.Label);
+            row.Children.Add(lane.Word);
 
-            lane.Tag.Content = content;
-            lane.Tag.ToolTip = lane.Direct ? "Маршруты: что идёт напрямую" : lane.Go == "desync" ? "Настройки десинка" : "Настройки VPN";
-            System.Windows.Automation.AutomationProperties.SetName(lane.Tag, lane.Name);
-            lane.Tag.MouseLeftButtonUp += (_, _) => Go?.Invoke(lane.Go);
-
-            Canvas.SetTop(lane.Tag, lane.Y - 12);
-
-            _canvas.Children.Add(lane.Rail);
-            _canvas.Children.Add(lane.Cross);
-            _canvas.Children.Add(lane.Tag);
-
-            foreach (var dot in lane.Dots)
-                _canvas.Children.Add(dot);
+            lane.Row.Child = row;
+            System.Windows.Automation.AutomationProperties.SetName(lane.Row, lane.Name);
+            lane.Row.MouseLeftButtonUp += (_, _) => Go?.Invoke(lane.Go);
+            lane.Row.MouseEnter += (_, _) => lane.Row.SetResourceReference(Border.BackgroundProperty, "WashHover");
+            lane.Row.MouseLeave += (_, _) => lane.Row.Background = Brushes.Transparent;
+            lanes.Children.Add(lane.Row);
         }
 
-        _canvas.Children.Add(_from);
-        _canvas.Children.Add(_to);
-
-        SizeChanged += (_, _) => Layout();
         IsVisibleChanged += (_, _) => Animate();
         Loaded += (_, _) => Animate();
         Unloaded += (_, _) => Stop();
+
+        Show(HomeState.Off, HomeState.Off, HomeState.Off);
     }
 
-    /// <summary>Сколько путей сейчас в движении (для проверок).</summary>
+    /// <summary>Сколько путей сейчас пульсирует (для проверок).</summary>
     internal int RunningLanes => Lanes().Count(l => l.Moving);
+
+    /// <summary>Крупная подпись состояния — для проверок и диктора.</summary>
+    internal string Headline => _headline.Text;
 
     /// <summary><see cref="Motion"/> выставил «движение выключено» (окно скрыто или не активно, профиль «Лёгкий»).</summary>
     protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
@@ -134,7 +168,7 @@ public sealed class FlowLanes : Grid
             Animate();
     }
 
-    /// <summary>Состояние путей: общее и каждого движка (<see cref="HomeState.Off"/> — движок не поднимали).</summary>
+    /// <summary>Состояние: общее и каждого движка (<see cref="HomeState.Off"/> — движок не поднимали).</summary>
     public void Show(HomeState state, HomeState desync, HomeState tunnel)
     {
         _state = state;
@@ -145,176 +179,161 @@ public sealed class FlowLanes : Grid
         _desync.State = desync;
         _tunnel.State = tunnel;
 
-        foreach (var lane in Lanes())
-            Paint(lane);
-
+        Paint();
         Animate();
     }
 
     private IEnumerable<Lane> Lanes() => [_desync, _direct, _tunnel];
 
-    private static DoubleCollection Frozen(params double[] values)
+    private static FrameworkElement Centered(FrameworkElement element)
     {
-        var collection = new DoubleCollection(values);
-        collection.Freeze();
-        return collection;
+        element.HorizontalAlignment = HorizontalAlignment.Center;
+        element.VerticalAlignment = VerticalAlignment.Center;
+        return element;
     }
 
-    /// <summary>Светящаяся точка: ядро и мягкий ореол, оба цветом акцента (бледная — у «напрямую»).</summary>
-    private static Grid Dot(bool dim)
+    private static string Key(HomeState state) => state switch
     {
-        var halo = new Ellipse { Width = 14, Height = 14, Opacity = 0.25 };
-        var core = new Ellipse { Width = 5.2, Height = 5.2 };
-        halo.SetResourceReference(Shape.FillProperty, "Accent");
-        core.SetResourceReference(Shape.FillProperty, "Accent");
+        HomeState.Starting or HomeState.Running => "Accent",
+        HomeState.Degraded => "Warn",
+        HomeState.Failed => "Danger",
+        _ => "Faint",
+    };
 
-        var grid = new Grid
+    private void Paint()
+    {
+        var key = Key(_state);
+
+        _orb.SetResourceReference(Shape.FillProperty, key);
+        _orb.Opacity = _state == HomeState.Off ? 0.35 : 0.22;
+        _ring.SetResourceReference(Shape.StrokeProperty, key);
+        _arc.SetResourceReference(Shape.StrokeProperty, key);
+        _glyph.SetResourceReference(Shape.FillProperty, key);
+        _glyph.SetResourceReference(Path.DataProperty, _state switch
         {
-            Width = 14,
-            Height = 14,
-            IsHitTestVisible = false,
-            Visibility = Visibility.Hidden,
-            Opacity = dim ? 0.5 : 1,
-            RenderTransform = new MatrixTransform(),
+            HomeState.Failed => "IcoErrorWarningLine",
+            HomeState.Degraded => "IcoErrorWarningLine",
+            HomeState.Off => "IcoOutlinePowerSettingsNew",
+            _ => "IcoShieldKeyholeLine",
+        });
+
+        var carrying = Lanes().Where(l => l.State is HomeState.Running or HomeState.Degraded).Select(l => l.Name.ToLowerInvariant()).ToList();
+
+        (_headline.Text, _subline.Text) = _state switch
+        {
+            HomeState.Starting => ("Запускается…", "Движки поднимаются — обычно до полуминуты."),
+            HomeState.Running => ("Обход работает", "Трафик идёт: " + string.Join(", ", carrying) + "."),
+            HomeState.Degraded => ("Работает частично", "Часть движков не в порядке — подробности в «Диагностике»."),
+            HomeState.Failed => ("Сбой", "Обход не работает — что упало, сказано выше."),
+            _ => ("Обход выключен", "Сайты идут как без программы. Включить — кнопкой слева вверху."),
         };
-        grid.Children.Add(halo);
-        grid.Children.Add(core);
-        Canvas.SetLeft(grid, -7);
-        Canvas.SetTop(grid, -7);
 
-        return grid;
-    }
-
-    /// <summary>
-    /// Раскладка по сетке прототипа (760×104): путь выходит из точки (44; 52), расходится
-    /// плавной кривой, идёт ровно и сходится у правого узла.
-    /// </summary>
-    private void Layout()
-    {
-        double w = ActualWidth;
-
-        if (w < 200)
-            return;
-
-        double right = w - 41;
+        System.Windows.Automation.AutomationProperties.SetName(this, _headline.Text);
 
         foreach (var lane in Lanes())
         {
-            var figure = new PathFigure { StartPoint = new Point(44, 52), IsClosed = false };
-
-            if (lane.Direct)
+            var laneKey = Key(lane.State);
+            lane.Core.SetResourceReference(Shape.FillProperty, laneKey);
+            lane.Halo.SetResourceReference(Shape.FillProperty, laneKey);
+            lane.Word.SetResourceReference(TextBlock.ForegroundProperty, lane.State == HomeState.Off ? "Faint" : laneKey);
+            lane.Word.Text = lane.State switch
             {
-                figure.Segments.Add(new LineSegment(new Point(right, 52), true));
-            }
-            else
-            {
-                double y = lane.Y;
-                figure.Segments.Add(new BezierSegment(new Point(80, 52), new Point(80, y), new Point(130, y), true));
-                figure.Segments.Add(new LineSegment(new Point(w - 86, y), true));
-                figure.Segments.Add(new BezierSegment(new Point(w - 51, y), new Point(w - 51, 52), new Point(right, 52), true));
-            }
-
-            var geometry = new PathGeometry();
-            geometry.Figures.Add(figure);
-            geometry.Freeze();
-            lane.Route = geometry;
-            lane.Rail.Data = geometry;
-
-            Canvas.SetLeft(lane.Tag, Math.Max(150, w * 290 / Width0));
-            Canvas.SetLeft(lane.Cross, w / 2);
-            Canvas.SetTop(lane.Cross, lane.Y);
-
-            // Новая геометрия — анимации заново по ней.
-            Stop(lane);
+                HomeState.Starting => "запуск",
+                HomeState.Running => "работает",
+                HomeState.Degraded => "с перебоями",
+                HomeState.Failed => "сбой",
+                _ => "выключен",
+            };
         }
-
-        Canvas.SetLeft(_to, w - 43);
-        Canvas.SetTop(_to, 42);
-
-        foreach (var lane in Lanes())
-            Paint(lane);
-
-        Animate();
     }
 
-    /// <summary>Раскраска пути по состоянию: работает — акцент, выключен — серый пунктир, сбой — красный с крестом.</summary>
-    private void Paint(Lane lane)
-    {
-        bool on = lane.State is HomeState.Starting or HomeState.Running or HomeState.Degraded;
-
-        var (key, opacity, dash) = lane.State switch
-        {
-            HomeState.Starting or HomeState.Running => (lane.Direct ? "Text" : "Accent", lane.Direct ? 0.3 : 1.0, null),
-            HomeState.Degraded => ("Warn", 1.0, Dashed),
-            HomeState.Failed => ("Danger", 1.0, null),
-            _ => ("Text", 0.18, Dashed),
-        };
-
-        lane.Rail.SetResourceReference(Shape.StrokeProperty, key);
-        lane.Rail.Opacity = opacity;
-        lane.Rail.StrokeDashArray = dash;
-        lane.Cross.Visibility = lane.State == HomeState.Failed ? Visibility.Visible : Visibility.Collapsed;
-
-        lane.Tag.SetResourceReference(StyleProperty, on && !lane.Direct ? "TagAcc" : "Tag");
-
-        string icon = _state is HomeState.Off or HomeState.Failed ? "Faint" : "Accent";
-        _from.SetResourceReference(Shape.FillProperty, icon);
-        _to.SetResourceReference(Shape.FillProperty, icon);
-    }
-
-    /// <summary>Запускает бег точек по работающим путям или гасит его.</summary>
+    /// <summary>Запускает пульс работающих путей и знак обхода или гасит их.</summary>
     private void Animate()
     {
         bool run = IsVisible && IsLoaded && Motion.Enabled && !Motion.GetStill(this);
 
         foreach (var lane in Lanes())
         {
-            bool flows = run && lane.State is HomeState.Running or HomeState.Degraded && lane.Route is not null;
+            bool pulse = run && lane.State is HomeState.Running or HomeState.Degraded;
 
-            if (flows && !lane.Moving)
+            if (pulse && !lane.Moving)
             {
-                int n = lane.Dots.Length;
-
-                for (int k = 0; k < n; k++)
-                {
-                    var animation = new MatrixAnimationUsingPath
-                    {
-                        PathGeometry = lane.Route,
-                        Duration = TimeSpan.FromSeconds(lane.Seconds),
-                        BeginTime = TimeSpan.FromSeconds(-lane.Seconds / n * k),
-                        RepeatBehavior = RepeatBehavior.Forever,
-                        // У частично работающего пути точки идут медленнее.
-                        SpeedRatio = lane.State == HomeState.Degraded ? 0.4 : 1,
-                    };
-                    Timeline.SetDesiredFrameRate(animation, 30);
-
-                    lane.Dots[k].Visibility = Visibility.Visible;
-                    ((MatrixTransform)lane.Dots[k].RenderTransform).BeginAnimation(MatrixTransform.MatrixProperty, animation);
-                }
-
+                // У частично работающего пути пульс реже.
+                Breathe(lane.Halo, lane.State == HomeState.Degraded ? 3.2 : 1.8, 2.6, 0.55);
                 lane.Moving = true;
             }
-            else if (!flows && lane.Moving)
+            else if (!pulse && lane.Moving)
             {
-                Stop(lane);
+                Still(lane.Halo);
+                lane.Moving = false;
             }
         }
+
+        bool spin = run && _state == HomeState.Starting;
+        bool breathe = run && _state is HomeState.Running or HomeState.Degraded;
+
+        Still(_ring);
+        _arc.RenderTransform.BeginAnimation(RotateTransform.AngleProperty, null);
+        _arc.Visibility = Visibility.Hidden;
+        _orbMoving = false;
+
+        if (spin)
+        {
+            var turn = new DoubleAnimation(0, 360, TimeSpan.FromSeconds(1.1)) { RepeatBehavior = RepeatBehavior.Forever };
+            Timeline.SetDesiredFrameRate(turn, 30);
+            _arc.Visibility = Visibility.Visible;
+            _arc.RenderTransform.BeginAnimation(RotateTransform.AngleProperty, turn);
+            _orbMoving = true;
+        }
+        else if (breathe)
+        {
+            Breathe(_ring, _state == HomeState.Degraded ? 3.6 : 2.6, 1.45, 0.6);
+            _orbMoving = true;
+        }
+        else if (!run && _state == HomeState.Starting)
+        {
+            // Без движения запуск всё равно виден: дуга стоит.
+            _arc.Visibility = Visibility.Visible;
+        }
     }
+
+    /// <summary>Расходящееся кольцо: растёт и тает, заново по кругу.</summary>
+    private static void Breathe(Shape shape, double seconds, double scale, double opacity)
+    {
+        var period = TimeSpan.FromSeconds(seconds);
+        var grow = new DoubleAnimation(1, scale, period) { RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } };
+        var fade = new DoubleAnimation(opacity, 0, period) { RepeatBehavior = RepeatBehavior.Forever };
+        Timeline.SetDesiredFrameRate(grow, 30);
+        Timeline.SetDesiredFrameRate(fade, 30);
+
+        var transform = (ScaleTransform)shape.RenderTransform;
+        transform.BeginAnimation(ScaleTransform.ScaleXProperty, grow);
+        transform.BeginAnimation(ScaleTransform.ScaleYProperty, grow);
+        shape.BeginAnimation(OpacityProperty, fade);
+    }
+
+    private static void Still(Shape shape)
+    {
+        var transform = (ScaleTransform)shape.RenderTransform;
+        transform.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+        transform.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+        shape.BeginAnimation(OpacityProperty, null);
+        shape.Opacity = 0;
+    }
+
+    /// <summary>Идёт ли движение у знака обхода (для проверок).</summary>
+    internal bool OrbMoving => _orbMoving;
 
     private void Stop()
     {
         foreach (var lane in Lanes())
-            Stop(lane);
-    }
-
-    private static void Stop(Lane lane)
-    {
-        foreach (var dot in lane.Dots)
         {
-            ((MatrixTransform)dot.RenderTransform).BeginAnimation(MatrixTransform.MatrixProperty, null);
-            dot.Visibility = Visibility.Hidden;
+            Still(lane.Halo);
+            lane.Moving = false;
         }
 
-        lane.Moving = false;
+        Still(_ring);
+        _arc.RenderTransform.BeginAnimation(RotateTransform.AngleProperty, null);
+        _orbMoving = false;
     }
 }

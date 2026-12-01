@@ -77,37 +77,6 @@ public partial class StatusView : UserControl
 
     private bool? _oneColumn;
 
-    /// <summary>В узком окне карточки VPN / Десинк / TG Proxy / События идут в один столбец.</summary>
-    private bool? _noticesInline;
-
-    /// <summary>Справа от страницы уведомлениям место с 1210 точек; уже — над карточками, чтобы ничего не перекрывали.</summary>
-    private void OnRootSize(object sender, SizeChangedEventArgs e)
-    {
-        bool inline = e.NewSize.Width < 1210;
-
-        if (_noticesInline == inline)
-            return;
-
-        _noticesInline = inline;
-        Root.Children.Remove(Notices);
-        NoticeInline.Child = null;
-
-        if (inline)
-        {
-            Notices.Width = double.NaN;
-            Notices.HorizontalAlignment = HorizontalAlignment.Stretch;
-            Notices.Margin = new Thickness(0, 0, 0, 12);
-            NoticeInline.Child = Notices;
-        }
-        else
-        {
-            Notices.Width = 340;
-            Notices.HorizontalAlignment = HorizontalAlignment.Right;
-            Notices.Margin = new Thickness(0, 24, 30, 0);
-            Root.Children.Add(Notices);
-        }
-    }
-
     private void OnCardsSize(object sender, SizeChangedEventArgs e)
     {
         bool one = e.NewSize.Width < 640;

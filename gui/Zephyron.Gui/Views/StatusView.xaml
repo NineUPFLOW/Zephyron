@@ -10,19 +10,16 @@
         ниже сетка карточек VPN / Десинк / TG Proxy. Справа сверху, поверх страницы, —
         уведомления: «Вышла версия» и просьба о звезде.
     -->
-    <Grid x:Name="Root" SizeChanged="OnRootSize">
+    <Grid x:Name="Root">
         <ScrollViewer x:Name="PageScroller" Style="{StaticResource PageScroll}" Padding="0,24,0,24" HorizontalScrollBarVisibility="Disabled">
             <Grid>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" MaxWidth="760" />
+                    <ColumnDefinition Width="*" MaxWidth="700" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
                 <StackPanel x:Name="Page">
                     <ContentControl Style="{StaticResource PageHead}" local:PageHead.Title="Обзор" />
-
-                    <!-- Узкое окно: уведомления встают сюда, а не поверх карточек. -->
-                    <Border x:Name="NoticeInline" />
 
                     <TextBlock x:Name="Problem" Foreground="{DynamicResource Danger}" FontSize="13" Margin="0,0,0,10"
                                TextWrapping="Wrap" Visibility="Collapsed" />
@@ -36,7 +33,7 @@
                                            HorizontalAlignment="Right" Typography.NumeralAlignment="Tabular" />
                             </Grid>
 
-                            <views:FlowLanes x:Name="Lanes" Margin="0,6,0,4"
+                            <views:FlowLanes x:Name="Lanes" Margin="20,4,20,6"
                                              AutomationProperties.Name="Пути трафика: десинк, напрямую, туннель" />
 
                             <StackPanel Orientation="Horizontal" Margin="20,12,20,22">
@@ -169,36 +166,40 @@
                             </Grid>
                         </HeaderedContentControl>
                     </Grid>
+                    <!-- Уведомления — под карточками, во всю ширину (владелец 01.12: вниз, под «TG Proxy»
+                         и «Последние события», а не поверх страницы справа). -->
+                    <StackPanel x:Name="Notices" Margin="0,11,0,0">
+                        <views:UpdatePanel x:Name="Updates" Visibility="Collapsed" Margin="0,0,0,11" />
+
+                        <Border x:Name="SupportCard" Style="{StaticResource Card}" Padding="20,14,12,14" Visibility="Collapsed">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Path Width="22" Height="22" Stretch="Uniform" Data="{StaticResource IcoDonateHeart}" Fill="{DynamicResource Accent}"
+                                      VerticalAlignment="Center" Margin="0,0,16,0" />
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                                    <TextBlock Text="Нравится Zephyron?" FontSize="15" Foreground="{DynamicResource Accent}" />
+                                    <TextBlock FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,3,0,0"
+                                               Text="Программа бесплатная. Звезда на GitHub и канал в Telegram помогают ей расти." />
+                                </StackPanel>
+                                <WrapPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                    <Button Style="{StaticResource SmallButton}" Content="★ Звезда" Margin="0,4,10,4" Click="OnStar" />
+                                    <Button Style="{StaticResource SmallButton}" Content="Новости" Margin="0,4,10,4" Click="OnTelegram" />
+                                    <Button Style="{StaticResource SmallPrimary}" Content="Поддержать" Margin="0,4,0,4" Click="OnSupport" />
+                                </WrapPanel>
+                                <Button Grid.Column="3" Style="{StaticResource HideMark}" VerticalAlignment="Top" Margin="8,0,0,0"
+                                        Click="OnSupportHide" ToolTip="Скрыть и больше не показывать"
+                                        AutomationProperties.Name="Скрыть и больше не показывать" />
+                            </Grid>
+                        </Border>
+                    </StackPanel>
                 </StackPanel>
             </Grid>
         </ScrollViewer>
 
-        <!-- Уведомления: справа сверху, поверх страницы. -->
-        <StackPanel x:Name="Notices" HorizontalAlignment="Right" VerticalAlignment="Top" Width="340" Margin="0,24,30,0"
-                    Panel.ZIndex="3">
-            <views:UpdatePanel x:Name="Updates" Visibility="Collapsed" Margin="0,0,0,10" />
-
-            <Border x:Name="SupportCard" Style="{StaticResource Card}" Padding="0" Visibility="Collapsed">
-                <StackPanel>
-                    <Border Height="40" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Divider}">
-                        <Grid Margin="14,0,6,0">
-                            <TextBlock Text="Нравится Zephyron?" FontSize="14" Foreground="{DynamicResource Accent}" VerticalAlignment="Center" />
-                            <Button Style="{StaticResource HideMark}" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                    Click="OnSupportHide" ToolTip="Скрыть и больше не показывать"
-                                    AutomationProperties.Name="Скрыть и больше не показывать" />
-                        </Grid>
-                    </Border>
-                    <StackPanel Margin="14,10,14,12">
-                        <TextBlock FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"
-                                   Text="Программа бесплатная. Звезда на GitHub и канал в Telegram помогают ей расти." />
-                        <WrapPanel Margin="0,12,0,0">
-                            <Button Style="{StaticResource SmallButton}" Content="★ Звезда" Margin="0,0,12,0" Click="OnStar" />
-                            <Button Style="{StaticResource SmallButton}" Content="Новости" Margin="0,0,12,0" Click="OnTelegram" />
-                            <Button Style="{StaticResource SmallPrimary}" Content="Поддержать" Click="OnSupport" />
-                        </WrapPanel>
-                    </StackPanel>
-                </StackPanel>
-            </Border>
-        </StackPanel>
     </Grid>
 </UserControl>

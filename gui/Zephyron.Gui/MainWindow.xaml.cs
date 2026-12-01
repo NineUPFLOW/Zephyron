@@ -882,9 +882,13 @@ public partial class MainWindow : Window
 
         if (!_powerBusy)
         {
+            // Движки поднимаются сами (автозапуск, трей, автоподбор): кнопка говорит это и крутится,
+            // но остаётся нажимаемой — запуск можно прервать.
+            bool starting = mode == FieldMode.Starting;
+            PowerButton.Tag = starting ? "busy" : null;
             PowerButton.IsChecked = on;
-            PowerButton.Content = on ? "Выключить обход" : "Включить обход";
-            PowerButton.ToolTip = $"{PowerButton.Content} · Ctrl+Enter";
+            PowerButton.Content = starting ? "Запускается…" : on ? "Выключить обход" : "Включить обход";
+            PowerButton.ToolTip = starting ? "Обход запускается. Нажмите, чтобы выключить · Ctrl+Enter" : $"{PowerButton.Content} · Ctrl+Enter";
         }
 
         bool pending = _restartPending && on && mode != FieldMode.Starting;
@@ -1149,10 +1153,16 @@ public partial class MainWindow : Window
     /// </remarks>
     private async void OnToastRestart(object sender, RoutedEventArgs e)
     {
+        if (_powerBusy)
+            return;
+
         ToastAct.IsEnabled = false;
         ToastTitle.Text = "Перезапускаю обход…";
         _toastArmed = false;
         _toastTimer.Stop();
+
+        // Кнопка обхода говорит то же, что панель: перезапуск идёт.
+        PowerBusy("Перезапускаю…");
 
         EngineOutcome outcome;
         try
@@ -1163,6 +1173,11 @@ public partial class MainWindow : Window
         {
             // async void: необработанное исключение уронило бы приложение.
             outcome = new(false, "Перезапуск не удался: " + ex.GetBaseException().Message);
+        }
+        finally
+        {
+            PowerBusy(null);
+            ShowTopDot();
         }
 
         if (!outcome.Ok)
@@ -1277,6 +1292,27 @@ public partial class MainWindow : Window
 
     private bool _powerBusy;
 
+    /// <summary>
+    /// Кнопка обхода занята делом: подпись говорит каким («Перезапускаю…»), обводка крутится;
+    /// <c>null</c> — дело кончено, подпись вернёт <see cref="ShowState"/>.
+    /// </summary>
+    /// <remarks>
+    /// Отчёт пользователя 29.11: «Перезапустить» нажимали трижды за минуту — бледная кнопка
+    /// без слов не говорила, идёт ли перезапуск.
+    /// </remarks>
+    private void PowerBusy(string? doing)
+    {
+        _powerBusy = doing is not null;
+        PowerButton.IsEnabled = doing is null;
+        PowerButton.Tag = doing is null ? null : "busy";
+
+        if (doing is not null)
+        {
+            PowerButton.Content = doing;
+            PowerButton.ToolTip = doing;
+        }
+    }
+
     private async void OnPower(object sender, RoutedEventArgs e) => await TogglePowerAsync("кнопка в боковом меню");
 
     /// <summary>Включить обход или выключить: та же логика, что в трее, и Ctrl+Enter.</summary>
@@ -1285,11 +1321,9 @@ public partial class MainWindow : Window
         if (_powerBusy)
             return;
 
-        _powerBusy = true;
         bool stopping = EffectiveMode() != FieldMode.Off || EngineControl.IsRunning;
-        PowerButton.IsEnabled = false;
+        PowerBusy(stopping ? "Выключаю…" : "Запускаю…");
         PowerButton.IsChecked = stopping;
-        PowerButton.Content = stopping ? "Выключаю…" : "Запускаю…";
 
         try
         {
@@ -1304,14 +1338,32 @@ public partial class MainWindow : Window
         }
         finally
         {
-            _powerBusy = false;
-            PowerButton.IsEnabled = true;
+            PowerBusy(null);
             ShowTopDot();
         }
     }
 
+    /// <summary>Когда меню режима закрылось само (щелчок мимо него).</summary>
+    private DateTime _modeMenuClosedAt;
+
+    private void OnModeMenuOpened(object? sender, EventArgs e) => PowerMoreButton.Tag = "open";
+
+    private void OnModeMenuClosed(object? sender, EventArgs e)
+    {
+        PowerMoreButton.Tag = null;
+        _modeMenuClosedAt = DateTime.UtcNow;
+    }
+
     private void OnPowerMore(object sender, RoutedEventArgs e)
     {
+        // Второе нажатие закрывает меню (владелец 01.12). Меню со StaysOpen="False" закрывается
+        // уже на нажатии мыши по кнопке, и Click тут же открывал его снова — закрыть было нельзя.
+        if (ModeMenu.IsOpen || DateTime.UtcNow - _modeMenuClosedAt < TimeSpan.FromMilliseconds(250))
+        {
+            ModeMenu.IsOpen = false;
+            return;
+        }
+
         try
         {
             var settings = AppSettings.Load(AppSettings.DefaultPath);
@@ -1330,7 +1382,7 @@ public partial class MainWindow : Window
         }
 
         RestartButton.IsEnabled = EngineControl.IsRunning;
-        ModeMenu.IsOpen = !ModeMenu.IsOpen;
+        ModeMenu.IsOpen = true;
     }
 
     private async void OnMode(object sender, RoutedEventArgs e)
@@ -1341,8 +1393,7 @@ public partial class MainWindow : Window
             return;
 
         var mode = Enum.Parse<Zephyron.Core.Rules.WorkMode>(tag);
-        _powerBusy = true;
-        PowerButton.IsEnabled = false;
+        PowerBusy("Меняю режим…");
 
         try
         {
@@ -1356,8 +1407,7 @@ public partial class MainWindow : Window
         }
         finally
         {
-            _powerBusy = false;
-            PowerButton.IsEnabled = true;
+            PowerBusy(null);
             ShowTopDot();
         }
     }
@@ -1369,8 +1419,7 @@ public partial class MainWindow : Window
         if (_powerBusy || !EngineControl.IsRunning)
             return;
 
-        _powerBusy = true;
-        PowerButton.IsEnabled = false;
+        PowerBusy("Перезапускаю…");
 
         try
         {
@@ -1387,8 +1436,7 @@ public partial class MainWindow : Window
         }
         finally
         {
-            _powerBusy = false;
-            PowerButton.IsEnabled = true;
+            PowerBusy(null);
             ShowTopDot();
         }
     }

@@ -31,7 +31,8 @@ public sealed class HomeStateTests
             view.Measure(new System.Windows.Size(1500, 900));
             view.Arrange(new System.Windows.Rect(0, 0, 1500, 900));
             view.UpdateLayout();
-            Assert.Equal(760, view.Page.ActualWidth, 1);
+            // 700, а не 760: владелец 01.12 просил карточки «Обзора» чуть уже.
+            Assert.Equal(700, view.Page.ActualWidth, 1);
 
             view.Measure(new System.Windows.Size(600, 900));
             view.Arrange(new System.Windows.Rect(0, 0, 600, 900));

@@ -268,7 +268,8 @@
 
                         <!-- Режим работы и перезапуск (.tray): всплывающее меню под кнопкой обхода. -->
                         <Popup x:Name="ModeMenu" PlacementTarget="{Binding ElementName=PowerRow}" Placement="Bottom"
-                               VerticalOffset="6" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
+                               VerticalOffset="6" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade"
+                               Opened="OnModeMenuOpened" Closed="OnModeMenuClosed">
                             <Border Width="310" Background="{DynamicResource Raised}" BorderBrush="{DynamicResource LineStrong}"
                                     BorderThickness="{StaticResource Stroke}" CornerRadius="{StaticResource RXL}" ClipToBounds="True">
                                 <StackPanel>
