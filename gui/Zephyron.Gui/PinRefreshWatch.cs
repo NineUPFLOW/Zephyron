@@ -1,4 +1,4 @@
-using Zephyron.Core;
+﻿using Zephyron.Core;
 using Zephyron.Proxy;
 
 namespace Zephyron.Gui;
@@ -37,12 +37,52 @@ internal static class PinRefreshWatch
             try
             {
                 if (await PinRefresh.RunIfDueAsync(CancellationToken.None).ConfigureAwait(false) is { } result)
-                    Write("сама", result);
+                {
+                    Write(Scheduled, result);
+                    await FallBackAsync(result).ConfigureAwait(false);
+                }
             }
             catch (Exception ex)
             {
                 Journal.Write("пин", "плановая проверка пинов не удалась: " + ex.GetBaseException().Message);
             }
+        }
+    }
+
+    /// <summary>Как назвать плановую проверку в журнале (прежде — непонятное «сама»).</summary>
+    internal const string Scheduled = "плановая проверка";
+
+    /// <summary>
+    /// Пин без живой замены: маршрут «напрямую» на нём переходит на десинк, мёртвые строки
+    /// снимаются (<see cref="PinFallback"/>), движки перезапускаются, чтобы правило вступило в силу.
+    /// </summary>
+    /// <returns>Что сделано, словами; <c>null</c> — нечего было делать.</returns>
+    internal static async Task<string?> FallBackAsync(PinRefreshResult result)
+    {
+        // Без связи или с ошибкой записи «мёртвым» выглядит всё — тогда ничего не трогаем.
+        if (result.Dead.Count == 0 || result.Error is not null)
+            return null;
+
+        try
+        {
+            var moved = PinFallback.Apply(result.Dead);
+
+            if (moved.Count == 0)
+                return null;
+
+            var text = "живой замены пину не нашлось, сайт переведён на десинк: " + string.Join("; ", moved);
+            Journal.Write("пин", text);
+            HostsEditor.FlushDns();
+
+            if (EngineControl.IsRunning)
+                await EngineControl.RestartAsync("пин", CancellationToken.None).ConfigureAwait(false);
+
+            return text;
+        }
+        catch (Exception ex)
+        {
+            Journal.Write("пин", "перевести сайт с мёртвого пина не удалось: " + ex.GetBaseException().Message);
+            return null;
         }
     }
 
@@ -66,7 +106,7 @@ internal static class PinRefreshWatch
                 + (result.Dead.Count > 8 ? $" и ещё {result.Dead.Count - 8}" : string.Empty));
 
         if (result.Silent.Count > 0)
-            Journal.Write("пин", $"посредники не ответили по DoH ({how}): {string.Join(", ", result.Silent)}");
+            Journal.Write("пин", $"посредники сейчас недоступны, их пины проверены без них ({how}): {string.Join(", ", result.Silent)}");
 
         if (result.Error is { } error)
             Journal.Write("пин", $"проверка пинов ({how}): {error}");
@@ -107,7 +147,7 @@ internal static class PinRefreshWatch
                 + (result.Dead.Count > 6 ? $" и ещё {result.Dead.Count - 6}." : "."));
 
         if (result.Silent.Count > 0)
-            parts.Add($"По DoH не ответили: {string.Join(", ", result.Silent)}.");
+            parts.Add($"Сейчас недоступны посредники: {string.Join(", ", result.Silent)} — пины проверены через остальных.");
 
         if (parts.Count == 0)
             parts.Add($"Проверено адресов: {result.Checked}, все отвечают, менять нечего.");

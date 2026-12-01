@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using Zephyron.Core;
@@ -621,8 +621,8 @@ public partial class HostsView : UserControl
         try
         {
             // Сначала наши пины чинятся тем же ходом, что и по расписанию (PinRefresh):
-            // одна кнопка вместо двух. Имя с пина не снимается никогда: если живой
-            // замены нет, пин остаётся как был.
+            // одна кнопка вместо двух. Живой замены нет — пин маршрута «напрямую»
+            // снимается, а сайт переходит на десинк (PinFallback): мёртвым он не остаётся.
             string? repaired = null;
 
             if (HostsEditor.PinsAll().Count > 0)
@@ -632,11 +632,13 @@ public partial class HostsView : UserControl
                 var fixedPins = await Task.Run(() => PinRefresh.RunAsync(_work.Token, byHand: true));
 
                 PinRefreshWatch.Write("кнопкой", fixedPins);
+                var fellBack = await PinRefreshWatch.FallBackAsync(fixedPins);
 
                 if (fixedPins.Changes.Count + fixedPins.Moved.Count + fixedPins.Reordered.Count + fixedPins.Pruned.Count > 0
                     || fixedPins.Dead.Count > 0 || fixedPins.Error is not null)
                 {
                     repaired = PinRefreshWatch.Describe(fixedPins)
+                        + (fellBack is null ? string.Empty : " " + char.ToUpperInvariant(fellBack[0]) + fellBack[1..] + ".")
                         + (engines ? string.Empty : " Обход выключен — часть записей без десинка не отвечает.");
                 }
 
