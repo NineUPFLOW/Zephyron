@@ -387,10 +387,20 @@ public partial class StatusView : UserControl
 
     private void SetState(HomeState home, HomeState desync, HomeState tunnel)
     {
+        // Перезапуск: движки ещё живы или уже подняты заново, но обход в эти секунды не тот,
+        // что был, — «Состояние» говорит то же, что кнопка («Перезапускаю…»), а не «работает».
+        if (EngineControl.Restarting)
+        {
+            home = HomeState.Starting;
+            desync = desync == HomeState.Off ? HomeState.Off : HomeState.Starting;
+            tunnel = tunnel == HomeState.Off ? HomeState.Off : HomeState.Starting;
+        }
+
         _home = home;
         _desyncMark = desync;
         _tunnelMark = tunnel;
 
+        Lanes.Restarting = EngineControl.Restarting;
         Lanes.Show(home, desync, tunnel);
         ShowUptime();
     }

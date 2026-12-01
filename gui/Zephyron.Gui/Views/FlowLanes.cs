@@ -92,6 +92,9 @@ public sealed class FlowLanes : Grid
     private HomeState _state;
     private bool _orbMoving;
 
+    /// <summary>Запуск — это перезапуск: подпись «Перезапускается…».</summary>
+    public bool Restarting { get; set; }
+
     /// <summary>Нажата подпись пути: <c>desync</c>, <c>routes</c> или <c>vpn</c> — Tag пункта меню.</summary>
     public event Action<string>? Go;
 
@@ -221,6 +224,7 @@ public sealed class FlowLanes : Grid
 
         (_headline.Text, _subline.Text) = _state switch
         {
+            HomeState.Starting when Restarting => ("Перезапускается…", "Движки останавливаются и поднимаются заново — обычно до полуминуты."),
             HomeState.Starting => ("Запускается…", "Движки поднимаются — обычно до полуминуты."),
             HomeState.Running => ("Обход работает", "Трафик идёт: " + string.Join(", ", carrying) + "."),
             HomeState.Degraded => ("Работает частично", "Часть движков не в порядке — подробности в «Диагностике»."),

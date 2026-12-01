@@ -63,6 +63,11 @@ internal static class EngineControl
         && Volatile.Read(ref _starting) == 0
         && !IsRunning;
 
+    private static int _restarting;
+
+    /// <summary>Идёт перезапуск: «Обзор» говорит «Перезапускается…», а не «Обход работает».</summary>
+    public static bool Restarting => Volatile.Read(ref _restarting) > 0;
+
     public static bool Coming =>
         Volatile.Read(ref _stopping) == 0
         && (Volatile.Read(ref _starting) > 0 || IsRunning);
@@ -456,6 +461,7 @@ internal static class EngineControl
     {
         Journal.Write("движки", $"перезапуск — {who}");
         Interlocked.Increment(ref _starting);
+        Interlocked.Increment(ref _restarting);
 
         try
         {
@@ -463,6 +469,7 @@ internal static class EngineControl
         }
         finally
         {
+            Interlocked.Decrement(ref _restarting);
             Interlocked.Decrement(ref _starting);
         }
     }
