@@ -1343,22 +1343,27 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>Когда меню режима закрылось само (щелчок мимо него).</summary>
-    private DateTime _modeMenuClosedAt;
-
-    private void OnModeMenuOpened(object? sender, EventArgs e) => PowerMoreButton.Tag = "open";
+    /// <remarks>
+    /// Второе нажатие закрывает меню (владелец 01.12). Пока меню открыто, стрелка не ловит мышь:
+    /// щелчок по ней — щелчок мимо меню, оно закрывается само (StaysOpen="False") и не
+    /// открывается тут же снова тем же Click, как было.
+    /// </remarks>
+    private void OnModeMenuOpened(object? sender, EventArgs e)
+    {
+        PowerMoreButton.Tag = "open";
+        PowerMoreButton.IsHitTestVisible = false;
+    }
 
     private void OnModeMenuClosed(object? sender, EventArgs e)
     {
         PowerMoreButton.Tag = null;
-        _modeMenuClosedAt = DateTime.UtcNow;
+        PowerMoreButton.IsHitTestVisible = true;
     }
 
     private void OnPowerMore(object sender, RoutedEventArgs e)
     {
-        // Второе нажатие закрывает меню (владелец 01.12). Меню со StaysOpen="False" закрывается
-        // уже на нажатии мыши по кнопке, и Click тут же открывал его снова — закрыть было нельзя.
-        if (ModeMenu.IsOpen || DateTime.UtcNow - _modeMenuClosedAt < TimeSpan.FromMilliseconds(250))
+        // С клавиатуры (Enter, пробел) кнопка нажимается и при открытом меню — тогда закрываем.
+        if (ModeMenu.IsOpen)
         {
             ModeMenu.IsOpen = false;
             return;

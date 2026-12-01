@@ -40,6 +40,14 @@ public sealed class LogTidyTests
     }
 
     [Theory]
+    [InlineData("sing-box: работает, PID 308", "Туннель: работает")]
+    [InlineData("tg-ws-proxy: запуск", "TG Proxy: запуск")]
+    [InlineData("dnscrypt: работает, PID 14636", "DNS: работает")]
+    [InlineData("автозапуск: движки подняты с попытки 1", "Автозапуск: движки подняты с попытки 1")]
+    public void EventsReadAsPeopleSpeak(string line, string expected) =>
+        Assert.Equal(expected, RecentEvents.Human(line));
+
+    [Theory]
     [InlineData("2026-12-02", "14:05:01", "14:05")]
     [InlineData("2026-12-01", "14:05:01", "вчера 14:05")]
     [InlineData("2026-11-28", "14:05:01", "28.11 14:05")]

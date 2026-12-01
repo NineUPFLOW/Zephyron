@@ -57,7 +57,7 @@ internal static class RecentEvents
                 if (rest.StartsWith("окно:", StringComparison.Ordinal) || (!advanced && !Everyday(rest)))
                     continue;
 
-                rows.Add(new EventLine(When(match.Groups["date"].Value, match.Groups["time"].Value), rest, LogView.IsTrouble(line) ? "Warn" : "Text"));
+                rows.Add(new EventLine(When(match.Groups["date"].Value, match.Groups["time"].Value), Human(rest), LogView.IsTrouble(line) ? "Warn" : "Text"));
 
                 if (rows.Count == count)
                     break;
@@ -69,6 +69,32 @@ internal static class RecentEvents
         }
 
         return rows;
+    }
+
+    private static readonly (string Engine, string Name)[] Engines =
+    [
+        ("tg-ws-proxy", "TG Proxy"), ("sing-box", "Туннель"), ("winws2", "Десинк"), ("dnscrypt-proxy", "DNS"), ("dnscrypt", "DNS"),
+    ];
+
+    private static readonly Regex Pid = new(@",?\s*PID\s*\d+", RegexOptions.Compiled);
+
+    /// <summary>
+    /// Строка журнала словами человека: «sing-box: работает, PID 308» → «Туннель: работает».
+    /// </summary>
+    /// <remarks>Владелец 01.12: «Последние события» должны быть понятны; имена движков и номера процессов — для журнала.</remarks>
+    internal static string Human(string text)
+    {
+        foreach (var (engine, name) in Engines)
+        {
+            if (text.StartsWith(engine + ":", StringComparison.OrdinalIgnoreCase))
+            {
+                text = name + text[engine.Length..];
+                break;
+            }
+        }
+
+        text = Pid.Replace(text, string.Empty);
+        return text.Length > 0 ? char.ToUpperInvariant(text[0]) + text[1..] : text;
     }
 
     /// <summary>«14:05» — сегодня; «вчера 14:05» и «28.11 14:05» — раньше: без даты вчерашнее читалось сегодняшним.</summary>
