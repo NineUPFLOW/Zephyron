@@ -830,36 +830,6 @@
         </Setter>
     </Style>
 
-    <!--
-        Заголовок папки. Нажимается строка целиком, а не значок: попасть
-        в строку легче, чем в треугольник в её начале, а другого действия
-        у заголовка нет — промахнуться не во что.
-    -->
-    <Style x:Key="Folder" TargetType="Button">
-        <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="Button">
-                    <Border x:Name="Shape"
-                            Background="{DynamicResource CardGlow}"
-                            BorderBrush="{DynamicResource Divider}"
-                            BorderThickness="{StaticResource Stroke}"
-                            CornerRadius="{StaticResource RXL}"
-                            Padding="14,10"
-                            MinHeight="64">
-                        <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Shape" Property="BorderBrush" Value="{DynamicResource LineStrong}" />
-                            <Setter TargetName="Shape" Property="Background" Value="{DynamicResource Raised}" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
 
 <!--
         Значки из Assets: info.svg и pin.svg, обведённые контуром.
@@ -1461,7 +1431,7 @@
         «Сигнал»: неявные стили для элементов, у которых раньше своего не было
         (владелец: «голые» CheckBox, RadioButton, ListBox, Slider, ProgressBar
         выходили светлыми системными). Явные стили со своим шаблоном
-        (Tick в hosts, ModeCard, ModeSegment, RailItem) их не наследуют.
+        (Tick в hosts, ModeCard, RailItem) их не наследуют.
         ====================================================================
     -->
 
@@ -2003,34 +1973,6 @@
     </Style>
 
 
-    <!--
-        Сегмент выбора выхода («Главная», вкладка VPN): выбранный отмечен рамкой Accent и подложкой AccentSoft,
-        без свечения — как выбранный пункт меню.
-    -->
-    <Style x:Key="ModeSegment" TargetType="RadioButton">
-        <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="Foreground" Value="{DynamicResource Text}" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="RadioButton">
-                    <Border x:Name="Shape" Background="{DynamicResource Wash}"
-                            BorderBrush="{DynamicResource Divider}" BorderThickness="{StaticResource Stroke}"
-                            CornerRadius="{StaticResource RLg}" Padding="14,8">
-                        <ContentPresenter HorizontalAlignment="Center" />
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Shape" Property="Background" Value="{DynamicResource WashHover}" />
-                        </Trigger>
-                        <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Shape" Property="BorderBrush" Value="{DynamicResource AccentLine}" />
-                            <Setter TargetName="Shape" Property="Background" Value="{DynamicResource AccentSeg}" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
 
     <!--
         ====================================================================

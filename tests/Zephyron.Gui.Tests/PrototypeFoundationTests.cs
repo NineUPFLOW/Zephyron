@@ -148,7 +148,6 @@ public sealed class PrototypeFoundationTests
             panel.Children.Add(new Button { Style = (Style)Res("PowerMore") });
             panel.Children.Add(new RadioButton { Style = (Style)Res("Segment"), Content = "Простой", IsChecked = true });
             panel.Children.Add(new RadioButton { Style = (Style)Res("Option"), Content = "Вариант" });
-            panel.Children.Add(new RadioButton { Style = (Style)Res("ModeSegment"), Content = "Режим" });
             panel.Children.Add(new HeaderedContentControl { Style = (Style)Res("Row"), Header = "Подпись", Content = "значение" });
             panel.Children.Add(new Button { Style = (Style)Res("SmallButton"), Content = "Малая" });
             panel.Children.Add(new Button { Style = (Style)Res("SmallPrimary"), Content = "Малая главная" });
