@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -45,6 +45,11 @@ public partial class MainWindow : Window
         // (BackdropVideo): кисть с проигрывателем словарь заморозил бы.
         BackdropVideo.Attach(BackdropLayer);
         Closed += (_, _) => BackdropVideo.Detach(BackdropLayer);
+
+        Themes.Swapped += ShowPlacedArt;
+        Closed += (_, _) => Themes.Swapped -= ShowPlacedArt;
+        Root.SizeChanged += (_, _) => ShowPlacedArt();
+        Loaded += (_, _) => ShowPlacedArt();
 
         VersionLabel.Text = Version();
         FootVersion.Text = "Zephyron v" + Version();
@@ -828,6 +833,34 @@ public partial class MainWindow : Window
             _restartPending = false;
 
         ShowState();
+    }
+
+    /// <summary>
+    /// Картинка темы, уложенная руками в редакторе (место и размер — доли окна, <see cref="SideArtLayout.Place"/>):
+    /// края растворены, под ней градиент из фона в её цвет. Не уложена — фон темы как есть (BackdropLayer).
+    /// </summary>
+    /// <remarks>Владелец 02.12: «настройку как раньше, чтоб полностью настраивать, как помещать картинку».</remarks>
+    private void ShowPlacedArt()
+    {
+        if (TryFindResource(HomePlacement.Key) is HomePlacement placed
+            && TryFindResource("SideArt") is ImageBrush { ImageSource: System.Windows.Media.Imaging.BitmapSource image }
+            && image.PixelHeight > 0 && Root.ActualWidth > 0 && Root.ActualHeight > 0)
+        {
+            double aspect = (double)image.PixelWidth / image.PixelHeight;
+            var (left, top, width, height) = Zephyron.Core.Themes.SideArtLayout.Place(Root.ActualWidth, Root.ActualHeight, aspect, placed.X, placed.Y, placed.Size);
+            var place = new Rect(left, top, width, height);
+
+            PlacedGround.Fill = TryFindResource(HomePlacement.GroundKey) as Brush;
+            PlacedArt.Fill = new ImageBrush(image) { Stretch = Stretch.Fill, ViewportUnits = BrushMappingMode.Absolute, Viewport = place };
+            PlacedArt.OpacityMask = HomePlacement.Feather(place);
+            PlacedGround.Visibility = PlacedArt.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            PlacedGround.Visibility = PlacedArt.Visibility = Visibility.Collapsed;
+            PlacedGround.Fill = PlacedArt.Fill = null;
+            PlacedArt.OpacityMask = null;
+        }
     }
 
     /// <summary>Режим слоя и знака по ключу цвета состояния (ShowTopDot).</summary>

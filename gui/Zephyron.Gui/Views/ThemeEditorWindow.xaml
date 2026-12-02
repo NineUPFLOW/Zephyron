@@ -32,9 +32,16 @@
         </ResourceDictionary>
     </Window.Resources>
 
-    <StackPanel LayoutTransform="{DynamicResource UiScaleTransform}" Margin="22,20,22,22">
+    <!-- Предпросмотр и кнопки на месте, середина прокручивается: окно не выше экрана (владелец 02.12). -->
+    <DockPanel LayoutTransform="{DynamicResource UiScaleTransform}" Margin="22,20,22,22">
         <!-- Предпросмотр (как в 1.8.4): каждая правка сразу видна здесь; окно перекрасится по «Сохранить». -->
-        <views:ThemePreview x:Name="Preview" Margin="0,0,0,16" />
+        <views:ThemePreview x:Name="Preview" DockPanel.Dock="Top" Margin="0,0,0,16" />
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+            <Button Style="{StaticResource Ghost}" Content="Отмена" IsCancel="True" Click="OnCancel" Margin="0,0,12,0" />
+            <Button Style="{StaticResource Primary}" Content="Сохранить" IsDefault="True" Click="OnSave" />
+        </StackPanel>
+        <ScrollViewer Style="{StaticResource PageScroll}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="0,0,6,0">
         <TextBlock Text="Название" Style="{StaticResource Caption}" FontSize="13" Margin="0,0,0,8" />
         <TextBox x:Name="NameField" MaxLength="40" AutomationProperties.Name="Название темы" TextChanged="OnName" />
 
@@ -54,6 +61,17 @@
             <HeaderedContentControl Style="{StaticResource SetRow}" Header="Текст" MinHeight="40">
                 <Button x:Name="TextSwatch" Style="{StaticResource Swatch}" Tag="text" Click="OnPick" AutomationProperties.Name="Цвет текста" />
             </HeaderedContentControl>
+            <!-- Остальные цвета окна — каждый правится сам (владелец 01.12: «каждый элемент реально настраивается»). -->
+            <ItemsControl x:Name="SlotRows" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <HeaderedContentControl Style="{StaticResource SetRow}" Header="{Binding Label}" MinHeight="40">
+                            <Button Style="{StaticResource Swatch}" Tag="{Binding Slot}" Click="OnPickSlot" Background="{Binding Swatch}"
+                                    AutomationProperties.Name="{Binding Label}" />
+                        </HeaderedContentControl>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
 
             <HeaderedContentControl Style="{StaticResource SetRow}" Header="Прозрачность блоков" MinHeight="40">
                 <StackPanel Orientation="Horizontal">
@@ -67,14 +85,42 @@
                     Content="Исправить плохо читаемое" Click="OnFix" />
         </StackPanel>
 
+        <!-- Укладка картинки (как в 1.8.4): тянуть — двигать, колесо или ползунок — размер. -->
+        <HeaderedContentControl Style="{StaticResource SetRow}" Header="Картинка или видео" MinHeight="40" Margin="0,6,0,0">
+            <StackPanel Orientation="Horizontal">
+                <Button Style="{StaticResource SmallButton}" Content="Выбрать…" Click="OnPickArt"
+                        ToolTip="PNG, JPG или живой фон — видео MP4: крутится по кругу без звука" />
+                <Button x:Name="ArtNone" Style="{StaticResource SmallButton}" Content="Без картинки" Click="OnNoArt" Margin="10,0,0,0" />
+            </StackPanel>
+        </HeaderedContentControl>
+        <TextBlock x:Name="ArtName" Style="{StaticResource Caption}" FontSize="13" TextTrimming="CharacterEllipsis" Margin="0,0,0,4" />
+
+        <StackPanel x:Name="ArtPlace" Visibility="Collapsed" Margin="0,8,0,0">
+            <TextBlock Style="{StaticResource Caption}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,8"
+                       Text="Тяните картинку прямо в предпросмотре выше, колесом или ползунком — размер. Что картинка не закрывает, зальётся градиентом из фона в её цвет." />
+            <Grid Margin="0,10,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Размер" VerticalAlignment="Center" Margin="0,0,12,0" />
+                <Slider Grid.Column="1" x:Name="SizeSlider" Minimum="0.2" Maximum="3" VerticalAlignment="Center" ValueChanged="OnSize"
+                        AutomationProperties.Name="Размер картинки" />
+                <TextBlock Grid.Column="2" x:Name="SizeText" Style="{StaticResource Caption}" FontSize="13" Width="96" TextAlignment="Right"
+                           VerticalAlignment="Center" />
+                <Button Grid.Column="3" Style="{StaticResource SmallButton}" Content="На весь экран" Margin="12,0,0,0" Click="OnArtReset"
+                        ToolTip="Убрать укладку: картинка снова на всё окно, как задумано темой" />
+            </Grid>
+        </StackPanel>
+
         <TextBlock x:Name="Problems" Style="{StaticResource Caption}" FontSize="13" Margin="0,8,0,0" TextWrapping="Wrap"
                    Foreground="{DynamicResource Warn}" Visibility="Collapsed" />
         <TextBlock Style="{StaticResource Caption}" FontSize="13" Margin="0,8,0,0" TextWrapping="Wrap"
                    Text="Правки видны сразу — в предпросмотре выше. Окно перекрасится, когда нажмёте «Сохранить»." />
 
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
-            <Button Style="{StaticResource Ghost}" Content="Отмена" IsCancel="True" Click="OnCancel" Margin="0,0,12,0" />
-            <Button Style="{StaticResource Primary}" Content="Сохранить" IsDefault="True" Click="OnSave" />
         </StackPanel>
-    </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
 </Window>

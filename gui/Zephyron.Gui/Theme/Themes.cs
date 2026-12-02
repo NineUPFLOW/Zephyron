@@ -770,13 +770,18 @@ public static class Themes
             {
                 merged[i] = dictionary;
                 TitleBar.RefreshAll();
+                Swapped?.Invoke();
                 return;
             }
         }
 
         merged.Insert(0, dictionary);
         TitleBar.RefreshAll();
+        Swapped?.Invoke();
     }
+
+    /// <summary>Ресурсы темы сменились: окно перекладывает то, что считается кодом (картинку, уложенную руками).</summary>
+    public static event Action? Swapped;
 
     private static Color ToColor(ThemeColor color) => Color.FromArgb(color.A, color.R, color.G, color.B);
 

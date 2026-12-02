@@ -213,6 +213,9 @@
             У встроенных тем картинки нет, и оба слоя сливаются с подложкой.
         -->
         <Rectangle x:Name="BackdropLayer" IsHitTestVisible="False" Fill="{DynamicResource BackdropImage}" />
+        <!-- Картинка, уложенная руками в редакторе темы (HomePlacement): градиент под ней и она сама с растворёнными краями. -->
+        <Rectangle x:Name="PlacedGround" IsHitTestVisible="False" Visibility="Collapsed" />
+        <Rectangle x:Name="PlacedArt" IsHitTestVisible="False" Visibility="Collapsed" />
         <Rectangle IsHitTestVisible="False" Fill="{DynamicResource Backdrop}" Opacity="{DynamicResource BackdropDim}" />
 
         <Grid>
