@@ -124,16 +124,6 @@
                             </Border>
                         </StackPanel>
 
-                        <StackPanel x:Name="FitRow" Margin="0,10,0,0" Visibility="{DynamicResource AdvVisible}">
-                            <TextBlock Text="Как разместить картинку" Foreground="{DynamicResource Text}" FontSize="15" />
-                            <Border Style="{StaticResource SegmentBar}" Margin="0,8,0,0">
-                                <StackPanel Orientation="Horizontal">
-                                    <RadioButton x:Name="Fit0" Style="{StaticResource Segment}" GroupName="fit" Content="На всё окно" Tag="0" Click="OnFit" />
-                                    <RadioButton x:Name="Fit1" Style="{StaticResource Segment}" GroupName="fit" Content="Целиком" Tag="1" Click="OnFit" />
-                                    <RadioButton x:Name="Fit2" Style="{StaticResource Segment}" GroupName="fit" Content="Мозаикой" Tag="2" Click="OnFit" Margin="0" />
-                                </StackPanel>
-                            </Border>
-                        </StackPanel>
                     </StackPanel>
                 </Expander>
 
@@ -152,47 +142,17 @@
 
                 <Expander Style="{StaticResource CardFold}" Header="Движение" IsExpanded="True" Margin="0,0,0,12">
                     <StackPanel>
-                        <HeaderedContentControl Style="{StaticResource BigRow}" Header="Анимация окон">
-                            <ToggleButton x:Name="AnimationsSwitch" Style="{StaticResource Switch}" Click="OnAnimations" AutomationProperties.Name="Анимация окон" />
+                        <!-- Одна настройка вместо переключателя и четырёх профилей (владелец 02.12: «зачем так много»):
+                             выключено — без анимаций и тяжёлых эффектов, для слабых компьютеров. -->
+                        <HeaderedContentControl Style="{StaticResource BigRow}" Header="Анимации и плавность">
+                            <ToggleButton x:Name="AnimationsSwitch" Style="{StaticResource Switch}" Click="OnAnimations" AutomationProperties.Name="Анимации и плавность" />
                         </HeaderedContentControl>
+                        <TextBlock Style="{StaticResource Caption}" FontSize="13" TextWrapping="Wrap" Margin="0,2,0,0"
+                                   Text="Выключите, если компьютер слабый: окно станет проще и легче." />
 
-                        <StackPanel Visibility="{DynamicResource AdvVisible}">
-                            <TextBlock Style="{StaticResource Caption}" FontSize="13" Margin="0,10,0,8" Text="Профиль эффектов" />
-                            <RadioButton x:Name="Fx0" AutomationProperties.Name="Эффекты: Авто" Style="{StaticResource Option}" GroupName="fx" Tag="0" Click="OnEffects">
-                                <StackPanel>
-                                    <TextBlock Text="Авто" FontSize="15" />
-                                    <TextBlock Style="{StaticResource Caption}" FontSize="13" Margin="0,4,0,0" TextWrapping="Wrap" Text="Сам подстраивается под компьютер. Подходит почти всем." />
-                                </StackPanel>
-                            </RadioButton>
-                            <RadioButton x:Name="Fx1" AutomationProperties.Name="Эффекты: Полный" Style="{StaticResource Option}" GroupName="fx" Tag="1" Click="OnEffects">
-                                <StackPanel>
-                                    <TextBlock Text="Полный" FontSize="15" />
-                                    <TextBlock Style="{StaticResource Caption}" FontSize="13" Margin="0,4,0,0" TextWrapping="Wrap" Text="Все эффекты и плавность. Для мощных компьютеров." />
-                                </StackPanel>
-                            </RadioButton>
-                            <RadioButton x:Name="Fx2" AutomationProperties.Name="Эффекты: Сбалансированный" Style="{StaticResource Option}" GroupName="fx" Tag="2" Click="OnEffects">
-                                <StackPanel>
-                                    <TextBlock Text="Сбалансированный" FontSize="15" />
-                                    <TextBlock Style="{StaticResource Caption}" FontSize="13" Margin="0,4,0,0" TextWrapping="Wrap" Text="Меньше размытия, анимация остаётся." />
-                                </StackPanel>
-                            </RadioButton>
-                            <RadioButton x:Name="Fx3" AutomationProperties.Name="Эффекты: Лёгкий" Style="{StaticResource Option}" GroupName="fx" Tag="3" Click="OnEffects" Margin="0">
-                                <StackPanel>
-                                    <TextBlock Text="Лёгкий" FontSize="15" />
-                                    <TextBlock Style="{StaticResource Caption}" FontSize="13" Margin="0,4,0,0" TextWrapping="Wrap" Text="Без размытия и анимаций. Для слабых ноутбуков." />
-                                </StackPanel>
-                            </RadioButton>
-                        </StackPanel>
                     </StackPanel>
                 </Expander>
 
-                <Border Visibility="{DynamicResource AdvVisible}">
-                    <HeaderedContentControl Style="{StaticResource CardBox}" Header="Обзор" Margin="0,0,0,12">
-                        <HeaderedContentControl Style="{StaticResource BigRow}" Header="Карточки на всю ширину окна">
-                            <ToggleButton x:Name="WideSwitch" Style="{StaticResource Switch}" Click="OnWide" AutomationProperties.Name="Карточки на всю ширину окна" />
-                        </HeaderedContentControl>
-                    </HeaderedContentControl>
-                </Border>
 
                 <Border Visibility="{DynamicResource AdvVisible}">
                     <HeaderedContentControl Style="{StaticResource CardBox}" Header="Меню значка в трее" Margin="0,0,0,12">

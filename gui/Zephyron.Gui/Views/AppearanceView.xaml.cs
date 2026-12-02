@@ -21,7 +21,6 @@ namespace Zephyron.Gui.Views;
 public partial class AppearanceView : UserControl
 {
     /// <summary>Профили в порядке пунктов списка; «Авто» — null.</summary>
-    private static readonly EffectsProfile?[] Profiles = [null, EffectsProfile.Full, EffectsProfile.Balanced, EffectsProfile.Lite];
 
     private const string ThemeFont = "как в теме";
 
@@ -112,7 +111,7 @@ public partial class AppearanceView : UserControl
             // Размытие, затемнение и укладка — только у картинки, и только пока она включена.
             bool shown = art && _set.ThemeBackgroundShown;
 
-            foreach (UIElement part in new UIElement[] { BlurRow, DimRow, FitRow })
+            foreach (UIElement part in new UIElement[] { BlurRow, DimRow })
             {
                 part.IsEnabled = shown;
                 part.Opacity = shown ? 1 : 0.5;
@@ -127,18 +126,13 @@ public partial class AppearanceView : UserControl
             RadioButton[] dims = [Dim0, Dim1, Dim2];
             dims[Math.Clamp(_set.ThemeDimSteps, 0, 2)].IsChecked = true;
 
-            RadioButton[] fits = [Fit0, Fit1, Fit2];
-            fits[(int)(_theme?.Background?.Fit ?? BackgroundFit.Cover)].IsChecked = true;
 
             FontDrop.Content = FontChoices.FirstOrDefault(f => f.Family == _set.UiFont).Label ?? _set.UiFont;
             ScaleDrop.Content = $"{Math.Round(_set.UiScale * 100):0} %";
 
-            AnimationsSwitch.IsChecked = _set.Animations;
+            AnimationsSwitch.IsChecked = _set.Animations && _set.Effects != EffectsProfile.Lite;
 
-            RadioButton[] fx = [Fx0, Fx1, Fx2, Fx3];
-            fx[Math.Max(0, Array.IndexOf(Profiles, _set.Effects))].IsChecked = true;
 
-            WideSwitch.IsChecked = _set.HomeFullWidth;
             TrayBlurSwitch.IsChecked = _set.TrayBlur;
             TrayAlpha.Value = Math.Clamp(_set.TrayDensity, 40, 100);
             TrayAlphaText.Text = $"{TrayAlpha.Value:0} %";
@@ -172,14 +166,12 @@ public partial class AppearanceView : UserControl
     private void OnDim(object sender, RoutedEventArgs e) =>
         Draft(s => s with { ThemeDimSteps = int.Parse((string)((FrameworkElement)sender).Tag) });
 
-    private void OnAnimations(object sender, RoutedEventArgs e) =>
-        Draft(s => s with { Animations = AnimationsSwitch.IsChecked == true });
-
-    private void OnEffects(object sender, RoutedEventArgs e) =>
-        Draft(s => s with { Effects = Profiles[int.Parse((string)((FrameworkElement)sender).Tag)] });
-
-    private void OnWide(object sender, RoutedEventArgs e) =>
-        Draft(s => s with { HomeFullWidth = WideSwitch.IsChecked == true });
+    /// <summary>Анимации и плавность: включено — профиль «Авто», выключено — «Лёгкий» (без анимаций и размытия).</summary>
+    private void OnAnimations(object sender, RoutedEventArgs e)
+    {
+        bool on = AnimationsSwitch.IsChecked == true;
+        Draft(s => s with { Animations = on, Effects = on ? null : EffectsProfile.Lite });
+    }
 
     private void OnTrayBlur(object sender, RoutedEventArgs e) =>
         Draft(s => s with { TrayBlur = TrayBlurSwitch.IsChecked == true });
@@ -191,15 +183,6 @@ public partial class AppearanceView : UserControl
             return;
 
         Draft(s => s with { TrayDensity = (int)Math.Round(e.NewValue) });
-    }
-
-    private void OnFit(object sender, RoutedEventArgs e)
-    {
-        if (_showing || _theme?.Background is not { } background)
-            return;
-
-        _theme = _theme with { Background = background with { Fit = (BackgroundFit)int.Parse((string)((FrameworkElement)sender).Tag) } };
-        Redraw();
     }
 
     // ---------- шрифт и масштаб ----------

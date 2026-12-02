@@ -442,6 +442,16 @@ public sealed class SupportReportTests : IDisposable
     [InlineData("connection: open connection to 149.154.167.220:443 using outbound/selector[auto]: context deadline exceeded", "Telegram шёл через VPN")]
     [InlineData("connection: open connection to x2.c.lencr.org:80 using outbound/selector[auto]: unexpected HTTP response status: 525", "за Cloudflare")]
     [InlineData("connection download closed: stream error: stream ID 19; PROTOCOL_ERROR; received from peer", "оборвался посреди передачи")]
+    [InlineData("connection: open connection to 9.9.9.9:5053 using outbound/direct[direct]: dial tcp 9.9.9.9:5053: i/o timeout", "Резолвер DNS не ответил")]
+    [InlineData("router: process DNS packet: tls: failed to verify certificate: x509: certificate has expired or is not yet valid", "Сертификат DNS-сервера")]
+    [InlineData("connection: open connection to 149.154.167.51:443 using outbound/selector[auto]: dial tcp 1.2.3.4:443: connectex: The requested address is not valid in its context.", "сеть переподключалась")]
     public void TunnelServerErrorsAreExplained(string line, string expected) =>
         Assert.Contains(expected, SupportReport.Explain("sing-box.log", line));
+
+    [Theory]
+    [InlineData("WARN tg_ws_proxy_rs::ws_client: CF WS DC4 failed on kws4.example.co.uk: IO error: invalid peer certificate: Other(OtherError(UnsupportedCertVersion))", "подменён сертификат")]
+    [InlineData("WARN tg_ws_proxy_rs::ws_client: WS DC4m timed out on kws4.web.telegram.org", "Прямой путь прокси к Telegram")]
+    [InlineData("WARN tg_ws_proxy_rs::server: Link shows 127.0.0.1 — only the local machine can use this link.", "так и задумано")]
+    public void TelegramProxyWarningsAreExplained(string line, string expected) =>
+        Assert.Contains(expected, SupportReport.Explain("tg-ws-proxy.log", line));
 }

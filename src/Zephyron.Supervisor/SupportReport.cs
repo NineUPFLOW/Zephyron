@@ -153,11 +153,14 @@ public static class SupportReport
         // Журналы сменяются по размеру (RollingLog, 4 МБ), а не по запуску:
         // winws2 пишет строку на соединение, и начало запуска с его первой
         // ошибкой к сбору отчёта нередко уже в прошлом поколении.
-        foreach (var log in new[] { "supervisor.log", "sing-box.log", "winws2.log", "tg-ws-proxy.log" })
+        foreach (var log in new[] { "supervisor.log", "sing-box.log", "winws2.log", "tg-ws-proxy.log", "dnscrypt-proxy.log" })
         {
             AddLog(parts, log, At(root, Path.Combine("runtime", log)));
             AddLog(parts, Path.GetFileNameWithoutExtension(log) + ".1.log", At(root, Path.Combine("runtime", log + ".1")));
         }
+
+        // Сбои самого окна (необработанные исключения App) — их нет ни в одном журнале движков.
+        AddLog(parts, "gui.log", At(root, Path.Combine("logs", "gui.log")));
         // Наблюдение (владелец 10.10: «и отдельно по программам, и отдельно
         // полностью журнал»). Сводка — всегда, и без журнала: «не включали»
         // тоже ответ, а пустое место читалось бы как «не попало в отчёт».
@@ -177,9 +180,10 @@ public static class SupportReport
         // Сводка ошибок по всем поколениям журналов: выдержка выше теряет середину,
         // а сырые 90 таймаутов без пояснения разбирать вручную (владелец 15.11).
         parts.Insert(1, ("errors.txt", Section(() => ErrorDigest(
-            new[] { "sing-box.log", "tg-ws-proxy.log", "winws2.log", "supervisor.log" }
+            new[] { "sing-box.log", "tg-ws-proxy.log", "winws2.log", "supervisor.log", "dnscrypt-proxy.log" }
                 .Select(log => (log, (Read(At(root, Path.Combine("runtime", log + ".1"))) ?? string.Empty)
-                    + "\n" + (Read(At(root, Path.Combine("runtime", log))) ?? string.Empty)))))));
+                    + "\n" + (Read(At(root, Path.Combine("runtime", log))) ?? string.Empty)))
+                .Append(("gui.log", Read(At(root, Path.Combine("logs", "gui.log"))) ?? string.Empty))))));
 
         // Что автоподбор записал в маршруты и hosts — без него не понять, откуда правило или пин.
         AddFile(parts, "autopick-journal.json", At(root, AutoPickJournal.DefaultPath));
@@ -708,7 +712,9 @@ public static class SupportReport
                     continue;
 
                 var body = Noise.Replace(clean, string.Empty).Trim();
-                var key = Digits.Replace(Host.Replace(Endpoint.Replace(body, "АДРЕС"), "ИМЯ"), "N");
+                // Пояснение — часть вида: строки, одинаковые до адресов, но разные по смыслу
+                // (Telegram напрямую и DoH к Quad9 на 5053), иначе сливались под одно пояснение (отчёт 02.12).
+                var key = Explain(source, clean) + "|" + Digits.Replace(Host.Replace(Endpoint.Replace(body, "АДРЕС"), "ИМЯ"), "N");
 
                 // Куда: внешний адрес или имя; свои (TUN, петля, подменные) ничего не говорят.
                 var where = Endpoint.Matches(body).Select(m => m.Value.Trim('[', ']')).FirstOrDefault(v => !IsLocal(v))
@@ -781,6 +787,40 @@ public static class SupportReport
     {
         bool Has(string word) => line.Contains(word, StringComparison.OrdinalIgnoreCase);
         bool telegram = Has("149.154.") || Has("91.108.") || Has("91.105.") || Has("95.161.") || Has("185.76.151.");
+
+        // DNS-запросы движка (DoH/DoT к резолверу «DNS»), а не трафик сайтов.
+        if (Has("process DNS packet") || Has(":5053") || Has(":853"))
+        {
+            if (Has("certificate") || Has("x509"))
+                return "Сертификат DNS-сервера не принят: у резолвера он просрочен или часы компьютера сбиты. Выберите другой DNS во вкладке DNS или проверьте дату и время Windows.";
+
+            if (Has("no route") || Has("unreachable"))
+                return "Резолвер не был доступен: сети не было в этот момент (сон, смена Wi-Fi). Не сбой, если не повторяется.";
+
+            return "Резолвер DNS не ответил вовремя: провайдер режет шифрованный DNS к нему. Много таких — выберите другой DNS во вкладке DNS.";
+        }
+
+        // Прокси Telegram (tg-ws-proxy): его пути к Telegram и мостам перебираются по очереди.
+        if (source.StartsWith("tg-ws", StringComparison.Ordinal))
+        {
+            if (Has("certificate"))
+                return "На пути к Telegram или мосту подменён сертификат (так режет провайдер) — этот путь закрыт, прокси берёт следующий. Не сбой, если Telegram работает.";
+
+            if (Has("only the local machine"))
+                return "Подсказка прокси: ссылка работает только на этом компьютере — так и задумано. Не сбой.";
+
+            if (Has("web.telegram.org") && (Has("timed out") || Has("принудительно разорвал") || Has("forcibly closed")))
+                return "Прямой путь прокси к Telegram (kws*.web.telegram.org) не ответил или оборван — провайдер его режет, прокси уходит на мосты. Не сбой, если мосты отвечают.";
+        }
+
+        if (Has("urltest") && Has("EOF"))
+            return "Замер задержки сервера VPN оборвался: сервер закрыл соединение. Изредка — норма; часто — сервер нестабилен.";
+
+        if (Has("принудительно разорвал"))
+            return "Соединение закрыла одна из сторон (закрыли вкладку, сервер оборвал). Обычное дело, не сбой.";
+
+        if (Has("not valid in its context") || Has("10049"))
+            return "Адрес выхода был недоступен в этот момент: сеть переподключалась (сон, смена Wi-Fi). Не сбой, если не повторяется.";
 
         if (Has("tunnel not initialized") || Has("tun not initialized"))
             return "Туннель ещё поднимался, а соединения уже шли — так бывает первые секунды после запуска движков. Не сбой, если не повторяется позже.";

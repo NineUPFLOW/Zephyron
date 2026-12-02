@@ -213,7 +213,9 @@ public static class Themes
         {
             // Настройка «темнее» прибавляет к задуманному, но не убавляет:
             // затемнение — то, чем тема проходит проверку читаемости.
-            double dim = Math.Min(0.95, background.Dim + Appearance.DimStep * look.DimSteps);
+            // Шаг — доля пути от затемнения темы к почти чёрному, а не прибавка: у темы с 0,9 «чуть темнее»
+            // и «значительно темнее» упирались в один потолок 0,95 и были одним и тем же (владелец 02.12).
+            double dim = background.Dim + (Appearance.DimCeiling - background.Dim) * Math.Clamp(look.DimSteps, 0, 2) / 2.0 * (background.Dim < Appearance.DimCeiling ? 1 : 0);
 
             // Живой фон (07.10) картинки не имеет: он играет кистью, и стекла
             // под ним нет — карточки полупрозрачные прямо поверх (владелец:
@@ -805,6 +807,9 @@ public sealed record Appearance(bool Background, bool Blur, int DimSteps,
 
     /// <summary>На сколько темнее за одну ступень «темнее».</summary>
     public const double DimStep = 0.12;
+
+    /// <summary>Самое тёмное притемнение («значительно темнее»): картинка ещё угадывается.</summary>
+    public const double DimCeiling = 0.97;
 
     public static Appearance Default { get; } = new(true, true, 0);
 
