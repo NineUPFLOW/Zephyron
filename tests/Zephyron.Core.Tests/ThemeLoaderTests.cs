@@ -170,12 +170,21 @@ public sealed class ThemeLoaderTests : IDisposable
     [InlineData(@"C:\Windows\bg.jpg")]
     [InlineData("../dark/bg.jpg")]
     [InlineData("bg.gif")]
-    [InlineData("missing.png")]
     public void ABackgroundOutsideTheFolderIsRefused(string image)
     {
         var load = Write("escape", $$"""{ "base": "dark", "background": { "image": {{System.Text.Json.JsonSerializer.Serialize(image)}} } }""");
 
         Assert.False(load.Ok);
+        Assert.Null(load.Theme!.Background);
+    }
+
+    /// <summary>Пропавшая картинка — тема без картинки, а не сломанная (аудит 05.12: «Сигнал» без background.jpg).</summary>
+    [Fact]
+    public void AMissingBackgroundLeavesAThemeWithoutAPicture()
+    {
+        var load = Write("missing", """{ "base": "dark", "background": { "image": "missing.png" } }""");
+
+        Assert.True(load.Ok, string.Join("; ", load.Problems));
         Assert.Null(load.Theme!.Background);
     }
 

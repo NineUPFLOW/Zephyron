@@ -280,7 +280,7 @@ if errorlevel 8 exit /b 1
 rem Themes: only the shipped ones and the format description. Named one
 rem by one on purpose - themes\ in a working copy also holds the owner's and
 rem artists' own themes (git ignores them), and a folder copy would ship them.
-for %%T in (dark light zefir grey tinted violet ocean coffee rose cream) do (
+for %%T in (light zefir grey tinted violet ocean coffee rose cream) do (
     robocopy "%ROOT%themes\%%T" "%STAGE%\themes\%%T" theme.json /R:2 /W:1 /NJH /NJS /NP /NDL /NFL >nul
     if errorlevel 8 exit /b 1
 )
@@ -289,7 +289,9 @@ rem own background (12.10); NyaView - a looping
 rem video background, the owner's file; HotGr and Peach Static - the owner's
 rem art (12.10, uploaded by him). Every other picture theme in a working copy
 rem is somebody else's art and stays out.
-for %%T in (aurora NyaView HotGr "Peach Static") do (
+rem dark - the Signal theme; its picture is part of the reference design. Without it the theme failed
+rem validation and Appearance could not save anything (audit 05.12).
+for %%T in (dark aurora NyaView HotGr "Peach Static") do (
     robocopy "%ROOT%themes\%%~T" "%STAGE%\themes\%%~T" theme.json background.jpg background.mp4 /R:2 /W:1 /NJH /NJS /NP /NDL /NFL >nul
     if errorlevel 8 exit /b 1
 )

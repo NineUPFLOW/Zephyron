@@ -574,6 +574,14 @@ public partial class AppearanceView : UserControl
             if (!result.Ok)
             {
                 Say($"Тема не применилась: {string.Join("; ", result.Problems.Take(2))}");
+
+                // Тема не встала — остальное (анимации, притемнение, шрифт) всё равно пишется, с прежней темой.
+                // Аудит 05.12: без этого переключатель анимаций «возвращался», если тема не проходила проверку.
+                var kept = _set with { Theme = _applied.Theme };
+                kept.Save(AppSettings.DefaultPath);
+                _applied = _set = kept;
+                Motion.Refresh();
+                Pick(_appliedId);
                 return;
             }
 

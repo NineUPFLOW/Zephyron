@@ -336,11 +336,10 @@ public static class ThemeLoader
 
         var info = new FileInfo(full);
 
+        // Пропавшая картинка — тема без картинки, а не сломанная тема. Аудит 05.12: «Сигнал» ушёл в выпуск
+        // без background.jpg, тема не проходила проверку, и «Оформление» не сохраняло ни одной настройки.
         if (!info.Exists)
-        {
-            problems.Add($"{what} «{name}»: файла нет в папке темы");
             return null;
-        }
 
         if (info.Length > maxBytes)
         {

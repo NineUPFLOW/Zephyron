@@ -152,11 +152,12 @@ jobs:
           mkdir -p "$STAGE/presets"
           cp "$ROOT"/presets/*.txt "$STAGE/presets/"
 
-          for t in dark light zefir grey tinted violet ocean coffee rose cream; do
+          for t in light zefir grey tinted violet ocean coffee rose cream; do
             mkdir -p "$STAGE/themes/$t"
             cp "$ROOT/themes/$t/theme.json" "$STAGE/themes/$t/theme.json"
           done
-          for t in aurora NyaView HotGr "Peach Static"; do
+          # dark («Сигнал») — с картинкой: без неё тема не проходила проверку (аудит 05.12).
+          for t in dark aurora NyaView HotGr "Peach Static"; do
             mkdir -p "$STAGE/themes/$t"
             cp "$ROOT/themes/$t/"* "$STAGE/themes/$t/"
           done
