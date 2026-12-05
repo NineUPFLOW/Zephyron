@@ -444,6 +444,7 @@ public sealed class SupportReportTests : IDisposable
     [InlineData("connection download closed: stream error: stream ID 19; PROTOCOL_ERROR; received from peer", "оборвался посреди передачи")]
     [InlineData("connection: open connection to 9.9.9.9:5053 using outbound/direct[direct]: dial tcp 9.9.9.9:5053: i/o timeout", "Резолвер DNS не ответил")]
     [InlineData("router: process DNS packet: tls: failed to verify certificate: x509: certificate has expired or is not yet valid", "Сертификат DNS-сервера")]
+    [InlineData("router: process DNS packet: dial tcp 1.1.1.1:443: connectex: An attempt was made to access a socket in a way forbidden by its access permissions.", "брандмауэр или антивирус")]
     [InlineData("connection: open connection to 149.154.167.51:443 using outbound/selector[auto]: dial tcp 1.2.3.4:443: connectex: The requested address is not valid in its context.", "сеть переподключалась")]
     public void TunnelServerErrorsAreExplained(string line, string expected) =>
         Assert.Contains(expected, SupportReport.Explain("sing-box.log", line));

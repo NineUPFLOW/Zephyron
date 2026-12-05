@@ -109,7 +109,16 @@ internal static class YouTubeWatch
         if (results.All(r => r.Kind == BlockKind.None))
         {
             if (_switched)
-                Journal.Write("YouTube", adaptive ? $"YouTube снова открывается — способ обхода {YouTubeRecipes.Read() + 1}." : "YouTube снова открывается.");
+            {
+                // Десинк лежит, а YouTube открылся — значит, другим путём (VPN, напрямую), и заслуги способа
+                // обхода тут нет (аудит 05.12: журнал хвалил способ, пока winws2 был мёртв).
+                bool desyncUp = Zephyron.Supervisor.SupervisorState.Load(Zephyron.Supervisor.SupervisorState.DefaultPath)?.Services
+                    .Any(s => s.Name == "winws2" && s.Health == Zephyron.Supervisor.ServiceHealth.Healthy) == true;
+
+                Journal.Write("YouTube", !desyncUp
+                    ? "YouTube открывается, но десинк сейчас не работает — видео идёт другим путём (через VPN или напрямую)."
+                    : adaptive ? $"YouTube снова открывается — способ обхода {YouTubeRecipes.Read() + 1}." : "YouTube снова открывается.");
+            }
 
             _streak = 0;
             _switched = false;

@@ -801,6 +801,11 @@ public static class SupportReport
         if (source.StartsWith("winws", StringComparison.Ordinal) && Has("windivert"))
             return "Десинк не запустился: драйвер WinDivert не открылся. Частые причины — другой обход рядом (Zapret, GoodbyeDPI) или антивирус; подробности — в «Диагностике».";
 
+        // WSAEACCES (10013): сокет запрещён правами — сеть движку закрывает брандмауэр или антивирус, а не DNS
+        // (аудит 05.12: отчёт советовал сменить DNS, и человек менял его зря).
+        if (Has("access permissions") || Has("10013"))
+            return "Движку закрыт выход в сеть: брандмауэр или антивирус не пускают его. Разрешите sing-box и Zephyron в брандмауэре и антивирусе — смена DNS тут не поможет.";
+
         // DNS-запросы движка (DoH/DoT к резолверу «DNS»), а не трафик сайтов.
         if (Has("process DNS packet") || Has(":5053") || Has(":853"))
         {
