@@ -87,6 +87,45 @@ public static class UpdateInstaller
     /// cmd.exe держит файл открытым, пока читает его построчно. Поэтому остаток
     /// убирается здесь — при следующем запуске, когда держать его уже некому.
     /// </remarks>
+    /// <summary>
+    /// Копия настроек перед обновлением: config целиком в backupsefore-ВЕРСИЯ-дата; хранятся три последние.
+    /// </summary>
+    /// <remarks>
+    /// Аудит 05.12: перед обновлением настройки не копировались, и обновление, сломавшее их,
+    /// вернуть было не из чего. Папка config небольшая: настройки, подписки, свои маршруты и списки.
+    /// </remarks>
+    /// <returns>Папка копии; <c>null</c> — копировать нечего или не вышло.</returns>
+    public static string? BackUpSettings(string currentVersion, string? root = null)
+    {
+        try
+        {
+            var config = Path.Combine(root ?? ".", "config");
+
+            if (!Directory.Exists(config))
+                return null;
+
+            var backups = Path.Combine(root ?? ".", "backups");
+            var target = Path.Combine(backups, $"before-{currentVersion}-{DateTime.Now:yyyyMMdd-HHmmss}");
+
+            foreach (var file in Directory.EnumerateFiles(config, "*", SearchOption.AllDirectories))
+            {
+                var copy = Path.Combine(target, "config", Path.GetRelativePath(config, file));
+                Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+                File.Copy(file, copy, overwrite: true);
+            }
+
+            foreach (var old in new DirectoryInfo(backups).GetDirectories("before-*").OrderByDescending(d => d.CreationTimeUtc).Skip(3))
+                old.Delete(recursive: true);
+
+            return Path.GetFullPath(target);
+        }
+        catch (Exception)
+        {
+            // Копия — подстраховка, а не условие: без неё обновление всё равно ставится.
+            return null;
+        }
+    }
+
     public static void CleanUp()
     {
         try

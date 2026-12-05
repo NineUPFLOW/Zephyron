@@ -223,6 +223,9 @@ public partial class UpdatePanel : UserControl
 
             // Закачка — в окне со счётом МБ, скоростью и шагами (прототип #w-updating).
             var owner = Window.GetWindow(this) as MainWindow;
+            if (UpdateInstaller.BackUpSettings(UpdateCheck.Current) is { } copy)
+                Journal.Write("обновление", "копия настроек перед обновлением: " + copy);
+
             var shown = window = new UpdateProgressWindow(_release.Version, _release.ArchiveSize) { Owner = owner };
             owner?.SetScrim(true);
             scrimmed = owner;
