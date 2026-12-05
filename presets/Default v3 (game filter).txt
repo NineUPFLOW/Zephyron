@@ -266,14 +266,6 @@
 
 --new
 
---name=Игровые UDP порты
---filter-udp=5056,27002
---out-range=-n8
---payload=all
---lua-desync=fake:blob=0x00
-
---new
-
 --name=Мои сайты
 --filter-tcp=80,443-65535
 --ipset=lists/ipset-all.txt
@@ -398,6 +390,14 @@
 --name=WhatsApp UDP wide
 --filter-udp=443-65535
 --ipset=lists/ipset-whatsapp.txt
+--out-range=-n8
+--payload=all
+--lua-desync=fake:blob=0x00
+
+--new
+
+--name=Игровые UDP порты
+--filter-udp=5056,27002
 --out-range=-n8
 --payload=all
 --lua-desync=fake:blob=0x00

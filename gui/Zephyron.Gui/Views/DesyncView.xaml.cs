@@ -82,6 +82,8 @@ public sealed record PresetRow(string Name, string Version, string Fake) : INoti
         var n when n.StartsWith("shadow probes") => "Если провайдер проверяет соединения повторно.",
         var n when n.StartsWith("universal") && n.Contains("lite") => "Облегчённый: меньше нагрузка, подходит слабым компьютерам.",
         var n when n.StartsWith("universal") => "Полный набор: YouTube, Discord, игры и сайты на Cloudflare.",
+        // Аудит 05.12: «ALT11» у Flowseal и здесь — разные наборы с одним именем; человек ждал одного, получал другое.
+        var n when n.StartsWith("general") => "Вариант Zapret GUI. Не то же самое, что одноимённый .bat у Flowseal.",
         _ => "Набор из сообщества.",
     };
 

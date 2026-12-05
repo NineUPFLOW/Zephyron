@@ -125,26 +125,6 @@
 
 --new
 
---name=Все сайты (айпи)
---filter-tcp=80,443-65535
---ipset-exclude=lists/ipset-ru.txt
---ipset-exclude=lists/ipset-dns.txt
---ipset-exclude=lists/ipset-exclude.txt
---out-range=-d8
---lua-desync=fake:blob=tls_google:repeats=6:tcp_seq=2
-
---new
-
---name=Все сайты UDP (айпи)
---filter-udp=443-65535
---ipset-exclude=lists/ipset-ru.txt
---ipset-exclude=lists/ipset-dns.txt
---ipset-exclude=lists/ipset-exclude.txt
---out-range=-n8
---lua-desync=fake:blob=quic_google:repeats=6
-
---new
-
 --name=Голосовые звонки/чаты
 --filter-l7=stun,discord
 --out-range=-n8
@@ -246,3 +226,23 @@
 --hostlist=lists/whatsapp.txt
 --out-range=-d10
 --lua-desync=fake:blob=tls_google:repeats=6:tcp_seq=2
+
+--new
+
+--name=Все сайты (айпи)
+--filter-tcp=80,443-65535
+--ipset-exclude=lists/ipset-ru.txt
+--ipset-exclude=lists/ipset-dns.txt
+--ipset-exclude=lists/ipset-exclude.txt
+--out-range=-d8
+--lua-desync=fake:blob=tls_google:repeats=6:tcp_seq=2
+
+--new
+
+--name=Все сайты UDP (айпи)
+--filter-udp=443-65535
+--ipset-exclude=lists/ipset-ru.txt
+--ipset-exclude=lists/ipset-dns.txt
+--ipset-exclude=lists/ipset-exclude.txt
+--out-range=-n8
+--lua-desync=fake:blob=quic_google:repeats=6

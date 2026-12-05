@@ -46,6 +46,14 @@
 
 --new
 
+--name=Голосовые звонки/чаты
+--filter-l7=stun,discord
+--out-range=-n8
+--payload=stun,discord_ip_discovery
+--lua-desync=fake:blob=fake_default_udp:repeats=6
+
+--new
+
 --name=Все сайты (айпи)
 --filter-tcp=80,443-65535
 --ipset-exclude=lists/ipset-ru.txt
@@ -67,11 +75,3 @@
 --out-range=-n8
 --payload=quic_initial
 --lua-desync=fake:blob=quic_google:repeats=11
-
---new
-
---name=Голосовые звонки/чаты
---filter-l7=stun,discord
---out-range=-n8
---payload=stun,discord_ip_discovery
---lua-desync=fake:blob=fake_default_udp:repeats=6
