@@ -2297,11 +2297,42 @@ public sealed class WinwsService : SupervisedService
     private readonly IReadOnlyList<string> _arguments;
     private readonly string _workingDirectory;
 
+    /// <summary>
+    /// Строки запуска с перехватом попроще — на случай, если WinDivert не примет фильтр.
+    /// </summary>
+    /// <remarks>
+    /// Аудит 05.12: у человека winws2 пять раз подряд падал с кодом 87 («windivert: error opening filter:
+    /// The parameter is incorrect»), и надзор сдавался — десинка не было ни на одном пресете. Фильтр
+    /// перехвата мы дописываем сами (серверы туннеля, подменные адреса, локалки), и он бывает слишком
+    /// тяжёл для WinDivert на чужой машине. Повторять тот же отказ бессмысленно: следующий запуск
+    /// берёт следующую ступень.
+    /// </remarks>
+    public IReadOnlyList<IReadOnlyList<string>> Fallbacks { get; init; } = [];
+
+    private int _step;
+    private volatile bool _filterRejected;
+
+    /// <summary>Какая ступень перехвата сейчас: 0 — полная.</summary>
+    public int CaptureStep => _step;
+
     public WinwsService(string executablePath, IReadOnlyList<string> arguments, string workingDirectory)
     {
         _executablePath = executablePath;
         _arguments = arguments;
         _workingDirectory = workingDirectory;
+    }
+
+    /// <summary>Строка запуска для этой попытки: после отказа WinDivert — следующая ступень, если она есть.</summary>
+    internal IReadOnlyList<string> NextArguments()
+    {
+        if (_filterRejected && _step < Fallbacks.Count)
+        {
+            _step++;
+            Console.WriteLine($"{DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss} {Name}: WinDivert не принял фильтр перехвата — запускаю с упрощённым перехватом (ступень {_step} из {Fallbacks.Count})");
+        }
+
+        _filterRejected = false;
+        return _step == 0 ? _arguments : Fallbacks[_step - 1];
     }
 
     public override string Name => "winws2";
@@ -2329,7 +2360,7 @@ public sealed class WinwsService : SupervisedService
             StandardErrorEncoding = new UTF8Encoding(false),
         };
 
-        foreach (var argument in _arguments)
+        foreach (var argument in NextArguments())
             startInfo.ArgumentList.Add(argument);
 
         return startInfo;
@@ -2367,7 +2398,14 @@ public sealed class WinwsService : SupervisedService
     {
         if (line.Contains(CaptureStarted, StringComparison.OrdinalIgnoreCase))
             _capturing = true;
+
+        if (IsFilterRejected(line))
+            _filterRejected = true;
     }
+
+    /// <summary>WinDivert не принял сам фильтр (а не драйвер или права): «error opening filter».</summary>
+    public static bool IsFilterRejected(string line) =>
+        line.Contains("error opening filter", StringComparison.OrdinalIgnoreCase);
 
     protected override void ForgetRunState() => _capturing = false;
 

@@ -122,7 +122,8 @@ public static class SupportReport
 
             // Что у человека не открывается — сейчас, его путём. Отчёты 29.11: проверку блокировок
             // не запускали, наблюдение не включали, и по отчёту было не понять, что сломано.
-            parts.Add(("sites-now.txt", Section(() => SitesNow(state is not null && state.IsSupervisorAlive(), root))));
+            parts.Add(("sites-now.txt", Section(() => SitesNow(state is not null && state.IsSupervisorAlive(), root,
+                state?.Services.Where(s => s.Health is ServiceHealth.Dead or ServiceHealth.Faulted).Select(s => s.Name).ToList() ?? []))));
 
             // YouTube тем путём, каким он идёт сейчас. Отчёт 15.11: проверка блокировок была
             // снята с выключенными движками, и что ломается при включённом обходе, видно не было.
@@ -564,7 +565,7 @@ public static class SupportReport
     /// Быстрая проба ключевых сайтов и своих маршрутов: на каком шаге отказ (DNS, TCP, TLS, данные).
     /// Адресов в тексте нет — только имя и вердикт.
     /// </summary>
-    private static string SitesNow(bool engines, string? root)
+    private static string SitesNow(bool engines, string? root, IReadOnlyList<string> dead)
     {
         var own = UserRulesFile.Load(At(root, Path.Combine("config", "rules.user.yaml"))).Entries
             .Where(e => !e.Off && e.Match == MatchKind.Domain)
@@ -590,7 +591,10 @@ public static class SupportReport
             // Упавшая проба — тоже ответ: пишем, что успели.
         }
 
-        var text = new StringBuilder(engines
+        // Надзор жив, а движок лежит — «через работающий обход» было бы неправдой (аудит 05.12).
+        var text = new StringBuilder(engines && dead.Count > 0
+            ? $"Сайты сейчас: надзор работает, но не работает {string.Join(" и ", dead)} — эта часть обхода не действует. Вердикт, TLS, данные.\n\n"
+            : engines
             ? "Сайты сейчас, через работающий обход (движки запущены): вердикт, TLS, данные.\n\n"
             : "Сайты сейчас, БЕЗ обхода (движки не запущены) — так их видит провайдер: вердикт, TLS, данные.\n\n");
 
@@ -777,7 +781,10 @@ public static class SupportReport
         || endpoint.StartsWith("::1", StringComparison.Ordinal);
 
     private static bool IsProblem(string line) =>
-        line.Contains("ERROR", StringComparison.Ordinal) || line.Contains("FATAL", StringComparison.Ordinal)
+        // winws2 FATAL не пишет: его отказ — строка «windivert: error opening filter» (аудит 05.12:
+        // в отчёте стояло «winws2.log: ошибок нет» при мёртвом десинке).
+        line.StartsWith("windivert:", StringComparison.OrdinalIgnoreCase) && line.Contains("error", StringComparison.OrdinalIgnoreCase)
+        || line.Contains("ERROR", StringComparison.Ordinal) || line.Contains("FATAL", StringComparison.Ordinal)
         || line.Contains(" WARN ", StringComparison.Ordinal) || line.StartsWith("WARN", StringComparison.Ordinal)
         || line.Contains("ошибк", StringComparison.OrdinalIgnoreCase) || line.Contains("не удалось", StringComparison.OrdinalIgnoreCase)
         || line.Contains("упал", StringComparison.OrdinalIgnoreCase);
@@ -787,6 +794,12 @@ public static class SupportReport
     {
         bool Has(string word) => line.Contains(word, StringComparison.OrdinalIgnoreCase);
         bool telegram = Has("149.154.") || Has("91.108.") || Has("91.105.") || Has("95.161.") || Has("185.76.151.");
+
+        if (Has("error opening filter"))
+            return "Десинк не запустился: WinDivert не принял фильтр перехвата (код 87). Программа сама пробует перехват попроще; не помогло — выберите другой пресет или выключите Game Filter.";
+
+        if (source.StartsWith("winws", StringComparison.Ordinal) && Has("windivert"))
+            return "Десинк не запустился: драйвер WinDivert не открылся. Частые причины — другой обход рядом (Zapret, GoodbyeDPI) или антивирус; подробности — в «Диагностике».";
 
         // DNS-запросы движка (DoH/DoT к резолверу «DNS»), а не трафик сайтов.
         if (Has("process DNS packet") || Has(":5053") || Has(":853"))

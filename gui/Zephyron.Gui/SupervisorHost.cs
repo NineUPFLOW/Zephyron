@@ -765,9 +765,34 @@ internal static class SupervisorHost
         // папку — у нас её нет, и без неё winws2 не поднимается (08.10).
         WinwsCommandLine.PrepareWritable(arguments, paths.Root);
 
+        // Ступени попроще на случай, если WinDivert не примет фильтр (WinwsService.Fallbacks, аудит 05.12):
+        // меньше серверов туннеля; без серверов, подменных адресов и локалок; без всего своего и без game filter.
+        List<string> Simpler(IReadOnlyList<System.Net.IPAddress> s, string? fake, IReadOnlyList<string> udp,
+            IReadOnlyList<System.Net.IPAddress> tunAddresses, IReadOnlyList<string> lanList, bool game)
+        {
+            var simpler = WinwsCommandLine.Build(preset, exclude, own, game, s, fake, udp, tunAddresses, settings.Capture, keep, lanList,
+                warpApi: settings.WarpEnabled && !options.NoProxy, videoWindow: settings.GuardVideoNodes,
+                directList: DirectAddresses.WithServers(
+                    File.Exists(DirectAddresses.DefaultPath) ? Path.GetFullPath(DirectAddresses.DefaultPath) : null,
+                    servers, Path.Combine("runtime", "desync-skip.txt")),
+                panelHosts: Zephyron.Subscriptions.SubscriptionHosts.From(
+                    [settings.SubscriptionUrl, .. SubscriptionBook.Load().Entries.Select(e => e.Url)]),
+                zapretRoot: paths.Root).ToList();
+
+            FakeChoice.Apply(simpler, Path.GetFileNameWithoutExtension(presetPath), settings.FakeSwaps);
+            WinwsCommandLine.PrepareWritable(simpler, paths.Root);
+            return simpler;
+        }
+
         services.Add(new WinwsService(paths.ExecutablePath, arguments, paths.Root)
         {
             OutputLogPath = Path.Combine("runtime", "winws2.log"),
+            Fallbacks =
+            [
+                Simpler([.. servers.Take(8)], fakeRange, udpOff, tun, lans, gameFilter),
+                Simpler([], null, [], tun, [], gameFilter),
+                Simpler([], null, [], [], [], game: false),
+            ],
         });
     }
 

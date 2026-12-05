@@ -454,4 +454,14 @@ public sealed class SupportReportTests : IDisposable
     [InlineData("WARN tg_ws_proxy_rs::server: Link shows 127.0.0.1 — only the local machine can use this link.", "так и задумано")]
     public void TelegramProxyWarningsAreExplained(string line, string expected) =>
         Assert.Contains(expected, SupportReport.Explain("tg-ws-proxy.log", line));
+
+    /// <summary>Отказ WinDivert виден в сводке (аудит 05.12: было «winws2.log: ошибок нет»).</summary>
+    [Fact]
+    public void A_rejected_WinDivert_filter_is_an_error_with_a_reason()
+    {
+        var text = SupportReport.ErrorDigest([("winws2.log", "loading lists\nwindivert: error opening filter: The parameter is incorrect.\n")]);
+
+        Assert.DoesNotContain("winws2.log: ошибок нет", text);
+        Assert.Contains("WinDivert не принял фильтр", text);
+    }
 }
