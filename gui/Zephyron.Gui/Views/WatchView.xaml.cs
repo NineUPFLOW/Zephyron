@@ -251,6 +251,9 @@ public partial class WatchView : UserControl
     /// </remarks>
     private static string? _auto;
 
+    private static bool _toldNoAdmin;
+    private static readonly HashSet<string> _toldFailed = new(StringComparer.OrdinalIgnoreCase);
+
     private static string? AutoNote() => _auto is { } program
         ? $"Начато само: запущена {program}, у её маршрута включено автопополнение. Остановится через полминуты после её выхода."
         : null;
@@ -262,12 +265,28 @@ public partial class WatchView : UserControl
         if (_watch is not null || _starting)
             return;
 
+        // Без прав администратора сеанс ETW не начнётся: не пытаться при каждом запуске игры и не сыпать
+        // в «Последние события» длинной английской ошибкой — сказать один раз и понятно (отчёт 06.12).
+        if (!new System.Security.Principal.WindowsPrincipal(System.Security.Principal.WindowsIdentity.GetCurrent())
+                .IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator))
+        {
+            if (!_toldNoAdmin)
+                Journal.Write("маршрут программы", "автопополнение маршрутов программ не работает: Zephyron запущен без прав администратора. Перезапустите его от имени администратора.");
+
+            _toldNoAdmin = true;
+            return;
+        }
+
         _auto = program;
 
         if (!await StartSessionAsync())
         {
             _auto = null;
-            Journal.Write("маршрут программы", $"запущена {program}, а наблюдение для автопополнения не началось: {_note}");
+
+            // Один раз на программу за сеанс окна: игра перезапускается часто, а причина та же.
+            if (_toldFailed.Add(program))
+                Journal.Write("маршрут программы", $"запущена {program}, а наблюдение для автопополнения не началось: {_note}");
+
             return;
         }
 

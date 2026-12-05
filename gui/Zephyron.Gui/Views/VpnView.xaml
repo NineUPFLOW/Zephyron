@@ -401,6 +401,12 @@
                     <Expander x:Name="SubsCard" Style="{StaticResource CardFold}" IsExpanded="True"
                               Header="Подписки" Margin="0,0,0,12">
                         <StackPanel>
+                            <!-- Аудит 05.12: «добавить вторую подписку негде» — кнопка в шапке не находилась.
+                                 Владелец 06.12: наверх карточки, над поиском. -->
+                            <Button Style="{StaticResource SmallButton}" Content="+ Добавить подписку или ключ" Click="OnAddToggle"
+                                    HorizontalAlignment="Left" Margin="0,0,0,12"
+                                    AutomationProperties.Name="Добавить подписку или ключ" />
+
                             <TextBox x:Name="SubSearch" gui:Hint.Text="найти сервер или страну" Margin="0,0,0,10"
                                      AutomationProperties.Name="Найти сервер или страну" TextChanged="OnSubSearch" />
 
@@ -422,11 +428,6 @@
                                          AutomationProperties.Name="Замер серверов" />
 
                             <ItemsControl x:Name="SubsList" Focusable="False" />
-
-                            <!-- Аудит 05.12: «добавить вторую подписку негде» — кнопка в шапке не находилась. Здесь она на виду. -->
-                            <Button Style="{StaticResource SmallButton}" Content="+ Добавить подписку или ключ" Click="OnAddToggle"
-                                    HorizontalAlignment="Left" Margin="0,10,0,0"
-                                    AutomationProperties.Name="Добавить подписку или ключ" />
 
                             <TextBlock x:Name="SubsEmpty" Style="{StaticResource Caption}" TextWrapping="Wrap"
                                        Visibility="Collapsed" />

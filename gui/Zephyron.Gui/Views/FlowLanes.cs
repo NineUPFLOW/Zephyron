@@ -177,7 +177,9 @@ public sealed class FlowLanes : Grid
         _state = state;
 
         // «Напрямую» открыт, пока обход жив; у сбоя и выключенного — как у выключенного.
-        _direct.State = state is HomeState.Running or HomeState.Degraded ? HomeState.Running
+        // «Напрямую» идёт, пока обход включён, — и при сбое одного движка: напрямую трафик никто не ведёт,
+        // и «выключен» рядом с работающим туннелем было неправдой (отчёт 06.12).
+        _direct.State = state is HomeState.Running or HomeState.Degraded or HomeState.Failed ? HomeState.Running
             : state == HomeState.Starting ? HomeState.Starting : HomeState.Off;
         _desync.State = desync;
         _tunnel.State = tunnel;
@@ -228,6 +230,8 @@ public sealed class FlowLanes : Grid
             HomeState.Starting => ("Запускается…", "Движки поднимаются — обычно до полуминуты."),
             HomeState.Running => ("Обход работает", "Трафик идёт: " + string.Join(", ", carrying) + "."),
             HomeState.Degraded => ("Работает частично", "Часть движков не в порядке — подробности в «Диагностике»."),
+            HomeState.Failed when _desync.State is HomeState.Running or HomeState.Degraded || _tunnel.State is HomeState.Running or HomeState.Degraded
+                => ("Сбой", "Часть обхода не работает — что упало, сказано выше. Работает: " + string.Join(", ", carrying) + "."),
             HomeState.Failed => ("Сбой", "Обход не работает — что упало, сказано выше."),
             _ => ("Обход выключен", "Сайты идут как без программы. Включить — кнопкой слева вверху."),
         };
