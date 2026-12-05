@@ -67,6 +67,13 @@ sc delete WinDivert >nul 2>&1
 sc stop Monkey >nul 2>&1
 sc delete Monkey >nul 2>&1
 
+rem Our block in hosts (pins), between the begin/end markers. Lines outside it
+rem are not ours (Zapret GUI writes there too) and stay. A copy of the old file
+rem is kept next to it. Audit 05.12: uninstall used to leave dead pins behind.
+echo   Removing the program's entries from hosts...
+powershell -NoProfile -Command "$h=Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'; $t=[IO.File]::ReadAllLines($h); $o=New-Object System.Collections.Generic.List[string]; $in=$false; foreach($l in $t){ if($l.StartsWith('# >>> zephyron begin >>>')){ $in=$true; continue }; if($in -and $l.StartsWith('# <<< zephyron end <<<')){ $in=$false; continue }; if(-not $in){ $o.Add($l) } }; if($o.Count -ne $t.Length){ Copy-Item $h ($h + '.before-zephyron-uninstall') -Force; [IO.File]::WriteAllLines($h, $o) }" >nul 2>&1
+ipconfig /flushdns >nul 2>&1
+
 echo   Removing the Defender exclusion...
 powershell -NoProfile -Command "Remove-MpPreference -ExclusionPath '%ROOT:~0,-1%' -ErrorAction SilentlyContinue" >nul 2>&1
 
@@ -78,8 +85,9 @@ echo   Done.
 echo.
 echo   What is left:
 echo     - this folder, including your settings in config\
-echo     - entries this program never wrote: the hosts file is edited by
-echo       Zapret GUI too, and we do not clean up after it
+echo     - hosts entries this program never wrote (Zapret GUI writes
+echo       there too); ours are removed, a copy of the old file is
+echo       hosts.before-zephyron-uninstall
 echo.
 echo   Delete the folder to finish.
 echo.
