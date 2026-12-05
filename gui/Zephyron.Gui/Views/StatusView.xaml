@@ -74,8 +74,8 @@
                         </Grid.RowDefinitions>
 
                         <!-- VPN: питание — режим «Десинк» без туннеля. -->
-                        <HeaderedContentControl x:Name="VpnCard" Grid.Column="0" Grid.Row="0" Style="{StaticResource CardBox}" Height="214"
-                                                VerticalAlignment="Top">
+                        <HeaderedContentControl x:Name="VpnCard" Grid.Column="0" Grid.Row="0" Style="{StaticResource CardBox}" MinHeight="214"
+                                                VerticalAlignment="Stretch">
                             <HeaderedContentControl.Header>
                                 <TextBlock x:Name="VpnHead" Text="VPN" Foreground="{DynamicResource Accent}" />
                             </HeaderedContentControl.Header>
@@ -100,8 +100,8 @@
                         </HeaderedContentControl>
 
                         <!-- Десинк: питание — режим «VPN» без десинка. -->
-                        <HeaderedContentControl x:Name="DesyncCard" Grid.Column="2" Grid.Row="0" Style="{StaticResource CardBox}" Height="214"
-                                                VerticalAlignment="Top" Header="Десинк">
+                        <HeaderedContentControl x:Name="DesyncCard" Grid.Column="2" Grid.Row="0" Style="{StaticResource CardBox}" MinHeight="214"
+                                                VerticalAlignment="Stretch" Header="Десинк">
                             <StackPanel>
                                 <HeaderedContentControl Style="{StaticResource Row}" Header="Пресет">
                                     <Button x:Name="PresetDrop" Style="{StaticResource Drop}" Click="OnPresetMenu" Content="—"
@@ -118,8 +118,8 @@
                         </HeaderedContentControl>
 
                         <!-- TG Proxy: питание — настройка TelegramProxy. -->
-                        <HeaderedContentControl x:Name="TgCard" Grid.Column="0" Grid.Row="2" Style="{StaticResource CardBox}" Height="214"
-                                                VerticalAlignment="Top" Header="TG Proxy">
+                        <HeaderedContentControl x:Name="TgCard" Grid.Column="0" Grid.Row="2" Style="{StaticResource CardBox}" MinHeight="214"
+                                                VerticalAlignment="Stretch" Header="TG Proxy">
                             <StackPanel>
                                 <HeaderedContentControl Style="{StaticResource Row}" Header="Держать включенным">
                                     <ToggleButton x:Name="TgAlways" Style="{StaticResource CardCheck}" Click="OnTgAlways"
@@ -144,8 +144,8 @@
                         </HeaderedContentControl>
 
                         <!-- Последние события журнала; «Весь журнал» — вкладка в Диагностике. -->
-                        <HeaderedContentControl x:Name="EventsCard" Grid.Column="2" Grid.Row="2" Style="{StaticResource CardBox}" Height="214"
-                                                VerticalAlignment="Top" Header="Последние события">
+                        <HeaderedContentControl x:Name="EventsCard" Grid.Column="2" Grid.Row="2" Style="{StaticResource CardBox}" MinHeight="214"
+                                                VerticalAlignment="Stretch" Header="Последние события">
                             <Grid>
                                 <ItemsControl x:Name="Events" Focusable="False" Grid.IsSharedSizeScope="True">
                                     <ItemsControl.ItemTemplate>

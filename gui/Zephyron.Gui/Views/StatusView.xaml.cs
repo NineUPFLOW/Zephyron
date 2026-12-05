@@ -144,12 +144,18 @@ public partial class StatusView : UserControl
             UpdateNotice.Changed += OnUpdateChanged;
             ShowUpdate(settings);
 
+            // Цвет строки события берётся из темы при сборке строки: после смены темы строки
+            // перестраиваются, иначе текст оставался цветом прежней темы (аудит 05.12).
+            Themes.Swapped -= OnThemeSwapped;
+            Themes.Swapped += OnThemeSwapped;
+
             Pulse();
         };
 
         Unloaded += (_, _) =>
         {
             UpdateNotice.Changed -= OnUpdateChanged;
+            Themes.Swapped -= OnThemeSwapped;
             _refresh.Stop();
             _clock.Stop();
 
@@ -679,6 +685,12 @@ public partial class StatusView : UserControl
         {
             _readingExit = false;
         }
+    }
+
+    private void OnThemeSwapped()
+    {
+        _eventsSeen = default;
+        ShowEvents();
     }
 
     private (DateTime Written, bool Advanced) _eventsSeen;

@@ -146,6 +146,8 @@
             LayoutTransform="{DynamicResource UiScaleTransform}">
 
         <Border x:Name="Plate" CornerRadius="14">
+            <!-- Низкий экран или крупный масштаб: меню прокручивается, а не уходит за край (аудит 05.12). -->
+            <ScrollViewer Style="{StaticResource PageScroll}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <Grid>
                 <Border Background="{DynamicResource CardGlow}" CornerRadius="14" IsHitTestVisible="False" />
 
@@ -242,6 +244,7 @@
                     </StackPanel>
                 </Border>
             </Grid>
+            </ScrollViewer>
         </Border>
     </Border>
 </Window>

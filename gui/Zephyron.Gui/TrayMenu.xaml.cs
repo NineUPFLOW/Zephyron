@@ -117,6 +117,7 @@ public partial class TrayMenu : Window
         _restart = restart;
 
         InitializeComponent();
+        MaxHeight = SystemParameters.WorkArea.Height - 16;
 
         _hold.Tick += (_, _) =>
         {
