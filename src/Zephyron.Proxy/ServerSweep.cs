@@ -89,71 +89,79 @@ public static class ServerSweep
             onMeasured?.Invoke(tag);
         }
 
-        var rest = servers;
-
-        // Движок поднят — всё, что лежит в конфиге, меряет сам движок: без
-        // процесса на сервер, как у пробника (владелец 28.09: «ускорь проверку
-        // ключей»). Пробнику остаётся то, чего в движке нет.
-        if (engineRunning)
+        // Замеренное сохраняется и при отмене: уход с вкладки отменял замер, и всё уже замеренное
+        // пропадало — «замерил, а пусто» (аудит 05.12).
+        try
         {
-            using var api = new ClashApi();
+            var rest = servers;
 
-            if (await api.MembersAsync(selectorGroup, cancellationToken) is { } members)
+            // Движок поднят — всё, что лежит в конфиге, меряет сам движок: без
+            // процесса на сервер, как у пробника (владелец 28.09: «ускорь проверку
+            // ключей»). Пробнику остаётся то, чего в движке нет.
+            if (engineRunning)
             {
-                var inEngine = members.ToHashSet(StringComparer.Ordinal);
+                using var api = new ClashApi();
 
-                rest = servers.Where(s => !inEngine.Contains(s.Tag)).ToList();
+                if (await api.MembersAsync(selectorGroup, cancellationToken) is { } members)
+                {
+                    var inEngine = members.ToHashSet(StringComparer.Ordinal);
 
-                await api.MeasureGentlyAsync(
-                    servers.Where(s => inEngine.Contains(s.Tag)).Select(s => (s.Tag, Entry(s))).ToList(),
-                    url,
-                    timeout,
-                    (tag, delay) => Record(tag, delay is not null, delay?.TotalMilliseconds),
-                    cancellationToken,
-                    perEntry: PerEntry);
+                    rest = servers.Where(s => !inEngine.Contains(s.Tag)).ToList();
+
+                    await api.MeasureGentlyAsync(
+                        servers.Where(s => inEngine.Contains(s.Tag)).Select(s => (s.Tag, Entry(s))).ToList(),
+                        url,
+                        timeout,
+                        (tag, delay) => Record(tag, delay is not null, delay?.TotalMilliseconds),
+                        cancellationToken,
+                        perEntry: PerEntry);
+                }
             }
+
+            // Остановлен посреди замера движком — дальше не идём, и итог не сохраняем:
+            // это решает зовущий («Остановить» сохраняет замеренное, уход с вкладки — нет).
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var probe = new ProxyProbe(singBox);
+
+            // Внешний адрес здесь не нужен, а его поиск стоит секунд на каждом сервере.
+            // Выбранный адрес проверки — первым, прочие — запасом: отказ одного
+            // адреса не должен выглядеть отказом сервера.
+            var defaults = new ProbeOptions();
+
+            // Потолок ожидания сервера — тот же, что у движка; пробнику сверху —
+            // время поднять свой sing-box, сервер тут ни при чём.
+            var options = defaults with
+            {
+                LookupExternalIp = false,
+                LogLevel = "warn",
+                ConnectivityUrls = [url, .. defaults.ConnectivityUrls.Where(u => !string.Equals(u, url, StringComparison.OrdinalIgnoreCase))],
+                Fragment = settings.TlsFragment,
+                RequestTimeout = timeout,
+                TotalTimeout = defaults.StartupTimeout + timeout,
+            };
+
+            // Пробнику — все разом, до восьми одновременно (ProbeOptions.Parallelism),
+            // без оглядки на вход. С 07.10 (a931cc9) он шёл волнами, не больше двух
+            // с входа, и двадцать серверов Trust мерились десятью волнами; владелец
+            // в тот же вечер: «верни проверку как была, а то 2 за раз это очень
+            // медленно». Что восемь разом закрывают вход Trust, не замерено:
+            // закрывали 16–26 (28.09).
+            await probe.RunManyAsync(
+                rest,
+                options,
+                result => Record(result.ServerTag, result.Success, result.Latency?.TotalMilliseconds),
+                cancellationToken);
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            return servers.Count(s => health.Find(s.Tag) is { Success: true });
         }
-
-        // Остановлен посреди замера движком — дальше не идём, и итог не сохраняем:
-        // это решает зовущий («Остановить» сохраняет замеренное, уход с вкладки — нет).
-        cancellationToken.ThrowIfCancellationRequested();
-
-        var probe = new ProxyProbe(singBox);
-
-        // Внешний адрес здесь не нужен, а его поиск стоит секунд на каждом сервере.
-        // Выбранный адрес проверки — первым, прочие — запасом: отказ одного
-        // адреса не должен выглядеть отказом сервера.
-        var defaults = new ProbeOptions();
-
-        // Потолок ожидания сервера — тот же, что у движка; пробнику сверху —
-        // время поднять свой sing-box, сервер тут ни при чём.
-        var options = defaults with
+        finally
         {
-            LookupExternalIp = false,
-            LogLevel = "warn",
-            ConnectivityUrls = [url, .. defaults.ConnectivityUrls.Where(u => !string.Equals(u, url, StringComparison.OrdinalIgnoreCase))],
-            Fragment = settings.TlsFragment,
-            RequestTimeout = timeout,
-            TotalTimeout = defaults.StartupTimeout + timeout,
-        };
-
-        // Пробнику — все разом, до восьми одновременно (ProbeOptions.Parallelism),
-        // без оглядки на вход. С 07.10 (a931cc9) он шёл волнами, не больше двух
-        // с входа, и двадцать серверов Trust мерились десятью волнами; владелец
-        // в тот же вечер: «верни проверку как была, а то 2 за раз это очень
-        // медленно». Что восемь разом закрывают вход Trust, не замерено:
-        // закрывали 16–26 (28.09).
-        await probe.RunManyAsync(
-            rest,
-            options,
-            result => Record(result.ServerTag, result.Success, result.Latency?.TotalMilliseconds),
-            cancellationToken);
-
-        cancellationToken.ThrowIfCancellationRequested();
-
-        health.Save();
-
-        return servers.Count(s => health.Find(s.Tag) is { Success: true });
+            lock (sync)
+                health.Save();
+        }
     }
 
     /// <summary>

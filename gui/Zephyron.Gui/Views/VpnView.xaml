@@ -285,7 +285,7 @@
                 <StackPanel x:Name="SubsRight" Orientation="Horizontal">
                     <Button x:Name="ShowAllButton" Style="{StaticResource LinkButton}" Content="Раскрыть все"
                             Click="OnShowAll" Margin="0,0,8,0" />
-                    <Button x:Name="AddToggle" Style="{StaticResource SmallButton}" Content="Добавить"
+                    <Button x:Name="AddToggle" Style="{StaticResource SmallButton}" Content="+ Подписка или ключ"
                             Click="OnAddToggle" AutomationProperties.Name="Добавить подписку или ключи" />
                 </StackPanel>
                 <Button x:Name="PoolsRight" Style="{StaticResource SmallButton}" Content="Создать группу" Click="OnNewPool" />
@@ -401,8 +401,22 @@
                     <Expander x:Name="SubsCard" Style="{StaticResource CardFold}" IsExpanded="True"
                               Header="Подписки" Margin="0,0,0,12">
                         <StackPanel>
-                            <TextBox x:Name="SubSearch" gui:Hint.Text="найти сервер или страну" Margin="0,0,0,12"
+                            <TextBox x:Name="SubSearch" gui:Hint.Text="найти сервер или страну" Margin="0,0,0,10"
                                      AutomationProperties.Name="Найти сервер или страну" TextChanged="OnSubSearch" />
+
+                            <!-- Сотни серверов в подписке (аудит 05.12: у человека 800) — быстрые сверху и без молчащих. -->
+                            <WrapPanel Margin="0,0,0,12">
+                                <Border Style="{StaticResource SegmentBar}" Margin="0,0,12,0">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton x:Name="SortOrder" Style="{StaticResource Segment}" GroupName="srvsort" Content="Как в подписке"
+                                                     IsChecked="True" Click="OnSort" />
+                                        <RadioButton x:Name="SortFast" Style="{StaticResource Segment}" GroupName="srvsort" Content="Быстрые сверху"
+                                                     Click="OnSort" Margin="0" />
+                                    </StackPanel>
+                                </Border>
+                                <CheckBox x:Name="AliveOnly" Content="Только отвечающие" VerticalAlignment="Center" Click="OnSort"
+                                          ToolTip="Скрыть серверы, не ответившие на последний замер, и ещё не замеренные" />
+                            </WrapPanel>
 
                             <ProgressBar x:Name="Progress" Margin="0,0,0,12" Visibility="Collapsed" Minimum="0"
                                          AutomationProperties.Name="Замер серверов" />

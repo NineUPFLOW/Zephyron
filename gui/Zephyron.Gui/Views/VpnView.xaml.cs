@@ -403,6 +403,9 @@ public partial class VpnView : UserControl
         InitializeComponent();
         StatusLook.Attach(StatusBox, Status, StatusMark);
 
+        SortFast.IsChecked = _byLatency;
+        AliveOnly.IsChecked = _aliveOnly;
+
         Shelve(NowCard, NowPill);
         Shelve(SubsCard, SubsRight);
         Shelve(PoolsCard, PoolsRight);
@@ -1347,8 +1350,11 @@ public partial class VpnView : UserControl
 
         return Seen(tag) switch
         {
+            // Подпись говорит, что меряли: v2rayN показывает время до сервера (TCP) — оно всегда меньше,
+            // и 40 мс там против 150 здесь читались как поломка (аудит 05.12).
             { Success: true, LatencyMs: { } ms } and var seen =>
-                ($"{ms:0} мс", (Brush)FindResource(ms > 250 || seen.Flaky ? "Warn" : "Ok"), null, true),
+                ($"{ms:0} мс", (Brush)FindResource(ms > 250 || seen.Flaky ? "Warn" : "Ok"),
+                    "Время ответа сайта через этот сервер (проверочный запрос через VPN). Это не ping: время до самого сервера, как в v2rayN, всегда меньше.", true),
             { Success: true } => ("откликается", (Brush)FindResource("Ok"), null, true),
             { Success: false } when tcp is { } ms =>
                 ($"{ms:0} мс", (Brush)FindResource("Muted"), "Сервер на связи, но сайты через него не открылись на последней проверке.", false),
@@ -1410,6 +1416,16 @@ public partial class VpnView : UserControl
         _ => 3,
     };
 
+    /// <summary>«Быстрые сверху» и «Только отвечающие» — на время работы окна, общие для всех заходов на вкладку.</summary>
+    private static bool _byLatency, _aliveOnly;
+
+    private void OnSort(object sender, RoutedEventArgs e)
+    {
+        _byLatency = SortFast.IsChecked == true;
+        _aliveOnly = AliveOnly.IsChecked == true;
+        ShowPage();
+    }
+
     /// <summary>«Сначала стабильные» — из настроек, обновляется при каждой пересборке строк.</summary>
     private bool _stableFirst = true;
 
@@ -1429,7 +1445,15 @@ public partial class VpnView : UserControl
         {
             row.Fade = _paused ? 0.55 : 1;
 
-            var matched = q.Length == 0 ? row.Servers : [.. row.Servers.Where(s => Matches(s, q))];
+            IEnumerable<ServerRow> found = q.Length == 0 ? row.Servers : row.Servers.Where(s => Matches(s, q));
+
+            if (_aliveOnly)
+                found = found.Where(s => Seen(s.Tag) is { Success: true });
+
+            if (_byLatency)
+                found = found.OrderBy(Rank).ThenBy(Ms);
+
+            List<ServerRow> matched = [.. found];
 
             row.Searching = q.Length > 0 && matched.Count > 0;
             row.Shown = [.. matched.Take(row.Limit)];
@@ -2267,6 +2291,13 @@ public partial class VpnView : UserControl
             if (book.Entries.Any(entry => string.Equals(entry.Name, name, StringComparison.OrdinalIgnoreCase)))
             {
                 Status.Text = $"Подписка с именем «{name}» уже есть. Дайте другое.";
+                return;
+            }
+
+            // Та же ссылка второй раз — те же серверы дважды под разными именами (аудит 05.12).
+            if (book.Entries.FirstOrDefault(entry => string.Equals(entry.Url?.Trim(), url.Trim(), StringComparison.Ordinal)) is { } same)
+            {
+                Status.Text = $"Эта подписка уже добавлена — «{same.Name}».";
                 return;
             }
 
