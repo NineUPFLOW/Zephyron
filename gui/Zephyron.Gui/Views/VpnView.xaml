@@ -423,6 +423,11 @@
 
                             <ItemsControl x:Name="SubsList" Focusable="False" />
 
+                            <!-- Аудит 05.12: «добавить вторую подписку негде» — кнопка в шапке не находилась. Здесь она на виду. -->
+                            <Button Style="{StaticResource SmallButton}" Content="+ Добавить подписку или ключ" Click="OnAddToggle"
+                                    HorizontalAlignment="Left" Margin="0,10,0,0"
+                                    AutomationProperties.Name="Добавить подписку или ключ" />
+
                             <TextBlock x:Name="SubsEmpty" Style="{StaticResource Caption}" TextWrapping="Wrap"
                                        Visibility="Collapsed" />
                         </StackPanel>
