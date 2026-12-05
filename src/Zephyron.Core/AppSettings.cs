@@ -349,6 +349,12 @@ public sealed record AppSettings
     /// </remarks>
     public bool AutoInstallUpdates { get; init; }
 
+    /// <summary>
+    /// Бета-канал: предлагать и предварительные версии. По умолчанию выключен — обычному
+    /// человеку бета сама не приходит (аудит 05.12: каналов Stable и Pre-release не было).
+    /// </summary>
+    public bool PreReleases { get; init; }
+
     /// <summary>Отключать узлы видео YouTube, которые фильтр режет по адресу (VideoNodeGuard): плеер сразу берёт другой.</summary>
     public bool GuardVideoNodes { get; init; } = true;
 

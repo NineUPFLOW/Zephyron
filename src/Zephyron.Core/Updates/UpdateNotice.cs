@@ -39,7 +39,7 @@ public static class UpdateNotice
         if (!settings.CheckForUpdates)
             return;
 
-        Remember(await UpdateCheck.LatestAsync(cancellationToken));
+        Remember(await UpdateCheck.LatestAsync(cancellationToken, settings.PreReleases));
     }
 
     /// <summary>

@@ -533,6 +533,7 @@ public partial class MoreView : UserControl
     {
         UpdatesCheck.IsChecked = settings.CheckForUpdates;
         AutoUpdateCheck.IsChecked = settings.AutoInstallUpdates;
+        BetaCheck.IsChecked = settings.PreReleases;
         LogsCheck.IsChecked = settings.LogsEnabled;
     }
 
@@ -560,6 +561,35 @@ public partial class MoreView : UserControl
         // Движкам безразлично: читается окном при его запуске.
         Change(s => s with { CheckForUpdates = on },
             on ? "Обновления будут проверяться при запуске" : "При запуске обновления не проверяются");
+    }
+
+    private void OnBetaCheck(object sender, RoutedEventArgs e)
+    {
+        bool on = BetaCheck.IsChecked == true;
+
+        Change(s => s with { PreReleases = on },
+            on ? "Будут предлагаться и бета-версии" : "Только стабильные версии. Вернуться со беты — «Вернуть прошлую версию»");
+    }
+
+    /// <summary>Окно версий: там прошлую можно выбрать и вернуть (UpdateWindow).</summary>
+    private async void OnRollback(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var current = (await UpdateCheck.ReleasesAsync(CancellationToken.None))
+                .FirstOrDefault(r => string.Equals(r.Version, UpdateCheck.Current, StringComparison.OrdinalIgnoreCase));
+
+            var latest = await UpdateCheck.LatestAsync(CancellationToken.None, AppSettings.Load(AppSettings.DefaultPath).PreReleases);
+
+            if ((latest ?? current) is { } shown)
+                (Window.GetWindow(this) as MainWindow)?.ShowUpdateWindow(shown);
+            else
+                Say("Список версий получить не удалось: GitHub не ответил");
+        }
+        catch (Exception ex)
+        {
+            Say("Список версий получить не удалось: " + ex.GetBaseException().Message);
+        }
     }
 
     private void OnAutoUpdateCheck(object sender, RoutedEventArgs e)
@@ -895,7 +925,7 @@ public partial class MoreView : UserControl
 
         try
         {
-            var release = await UpdateCheck.LatestAsync(CancellationToken.None);
+            var release = await UpdateCheck.LatestAsync(CancellationToken.None, AppSettings.Load(AppSettings.DefaultPath).PreReleases);
 
             UpdateNotice.Remember(release);
             ShowVersion();

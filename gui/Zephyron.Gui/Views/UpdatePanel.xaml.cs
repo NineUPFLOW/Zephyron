@@ -54,6 +54,13 @@ public partial class UpdatePanel : UserControl
     /// <c>false</c> — из окна «Доступно обновление»: «Обновить» там и есть
     /// согласие, а что произойдёт, сказано в его «Подробностях».
     /// </param>
+    /// <summary>Ставит выбранную версию — и прошлую (откат из окна версий).</summary>
+    public void Install(ReleaseInfo release, bool askFirst)
+    {
+        _release = release;
+        Install(askFirst);
+    }
+
     public void Install(bool askFirst = true)
     {
         if (_release is null && UpdateNotice.Available is { } found)

@@ -55,6 +55,15 @@
                                 <CheckBox x:Name="AutoUpdateCheck" Style="{StaticResource IconCheck}" Click="OnAutoUpdateCheck"
                                           AutomationProperties.Name="Ставить обновления автоматически" />
                             </HeaderedContentControl>
+                            <HeaderedContentControl Style="{StaticResource SetRow}" Header="Предварительные версии (бета)">
+                                <CheckBox x:Name="BetaCheck" Style="{StaticResource IconCheck}" Click="OnBetaCheck"
+                                          AutomationProperties.Name="Предварительные версии (бета)"
+                                          ToolTip="Предлагать и бета-версии: новое раньше, но бывают ошибки. Выключено — только стабильные." />
+                            </HeaderedContentControl>
+                            <HeaderedContentControl Style="{StaticResource SetRow}" Header="Вернуть прошлую версию">
+                                <Button Style="{StaticResource LinkButton}" Content="Выбрать версию" Click="OnRollback"
+                                        ToolTip="Список версий: выберите прошлую и верните её. Настройки и подписки остаются." />
+                            </HeaderedContentControl>
                         </StackPanel>
                     </HeaderedContentControl>
 

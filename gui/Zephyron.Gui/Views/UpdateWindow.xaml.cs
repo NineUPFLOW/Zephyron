@@ -61,7 +61,7 @@ public partial class UpdateWindow : Window
 
         Loaded += async (_, _) =>
         {
-            var all = await UpdateCheck.ReleasesAsync(_work.Token);
+            var all = await UpdateCheck.ReleasesAsync(_work.Token, Zephyron.Core.AppSettings.Load(Zephyron.Core.AppSettings.DefaultPath).PreReleases);
 
             if (all.Count == 0 || !IsLoaded)
                 return;
@@ -78,6 +78,9 @@ public partial class UpdateWindow : Window
 
     /// <summary>Выбранная в ленте версия — для проверок.</summary>
     internal string? Selected { get; private set; }
+
+    /// <summary>Что ставить: найденная новая или выбранная прошлая (откат).</summary>
+    internal ReleaseInfo? Chosen { get; private set; }
 
     private static bool Is(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
@@ -139,6 +142,16 @@ public partial class UpdateWindow : Window
     private void ShowNotes(ReleaseInfo release)
     {
         Selected = release.Version;
+        Chosen = release;
+
+        // Откат (аудит 05.12): выбрана версия не новее стоящей и не она сама — её можно вернуть.
+        bool older = UpdateCheck.IsNewer(UpdateCheck.Current, release.Version);
+        bool newest = _newer && Is(release.Version, _latest.Version);
+
+        InstallButton.IsEnabled = newest || older;
+        InstallButton.Content = older ? $"Вернуть {release.Version}" : "Обновить сейчас";
+        InstallButton.ToolTip = older ? "Поставить эту версию вместо нынешней. Настройки и подписки остаются."
+            : newest ? null : "Эта версия уже стоит.";
 
         bool found = Is(release.Version, _latest.Version);
 

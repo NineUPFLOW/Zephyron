@@ -402,8 +402,9 @@ public partial class MainWindow : Window
                 // Ставит карточка «Обновление» на «Обзоре»: там прогресс
                 // закачки и ошибки, и путь установки один.
                 Open("status");
+                var chosen = window.Chosen ?? release;
                 Dispatcher.BeginInvoke(new Action(() =>
-                    (Section.Content as StatusView)?.Updates.Install(askFirst: false)),
+                    (Section.Content as StatusView)?.Updates.Install(chosen, askFirst: false)),
                     DispatcherPriority.Loaded);
                 break;
         }

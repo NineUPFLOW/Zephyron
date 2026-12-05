@@ -27,6 +27,9 @@ public sealed record ReleaseInfo
     public string? Notes { get; init; }
 
     public DateTimeOffset? Published { get; init; }
+
+    /// <summary>Предварительная версия (pre-release на GitHub): только тем, кто включил бета-канал.</summary>
+    public bool PreRelease { get; init; }
 }
 
 /// <summary>
@@ -58,6 +61,24 @@ public static class UpdateCheck
     /// недоступен, лимит запросов исчерпан. Молчание в таком случае честнее
     /// сообщения о поломке — обновление не состоялось, только и всего.
     /// </remarks>
+    /// <param name="preReleases">
+    /// Бета-канал: среди кандидатов и предварительные версии. Выключен — только стабильные:
+    /// обычному человеку бета не приходит сама (аудит 05.12).
+    /// </param>
+    public static async Task<ReleaseInfo?> LatestAsync(CancellationToken cancellationToken, bool preReleases)
+    {
+        var stable = await LatestAsync(cancellationToken);
+
+        if (!preReleases)
+            return stable;
+
+        var beta = (await ReleasesAsync(cancellationToken, includePreReleases: true))
+            .Where(r => r.PreRelease)
+            .MaxBy(r => r.Version, Order);
+
+        return beta is not null && (stable is null || IsNewer(beta.Version, stable.Version)) ? beta : stable;
+    }
+
     public static async Task<ReleaseInfo?> LatestAsync(CancellationToken cancellationToken)
     {
         try
@@ -169,7 +190,7 @@ public static class UpdateCheck
     /// иначе не узнал бы, что пришло в 0.12.1–0.13.0. Тридцати хватает
     /// с запасом: столько выходит недели за три.
     /// </remarks>
-    public static async Task<IReadOnlyList<ReleaseInfo>> ReleasesAsync(CancellationToken cancellationToken)
+    public static async Task<IReadOnlyList<ReleaseInfo>> ReleasesAsync(CancellationToken cancellationToken, bool includePreReleases = false)
     {
         try
         {
@@ -182,7 +203,7 @@ public static class UpdateCheck
                 $"https://api.github.com/repos/{Repository}/releases?per_page=30",
                 cancellationToken);
 
-            return FromReleases(json);
+            return FromReleases(json, includePreReleases);
         }
         catch (Exception)
         {
@@ -191,7 +212,7 @@ public static class UpdateCheck
     }
 
     /// <summary>Разбирает ответ GitHub со списком выпусков; черновики и предварительные — мимо.</summary>
-    public static IReadOnlyList<ReleaseInfo> FromReleases(string json)
+    public static IReadOnlyList<ReleaseInfo> FromReleases(string json, bool includePreReleases = false)
     {
         using var document = JsonDocument.Parse(json);
 
@@ -202,11 +223,12 @@ public static class UpdateCheck
 
         foreach (var item in document.RootElement.EnumerateArray())
         {
-            bool skipped = item.TryGetProperty("draft", out var d) && d.ValueKind == JsonValueKind.True
-                || item.TryGetProperty("prerelease", out var p) && p.ValueKind == JsonValueKind.True;
+            bool draft = item.TryGetProperty("draft", out var d) && d.ValueKind == JsonValueKind.True;
+            bool pre = item.TryGetProperty("prerelease", out var p) && p.ValueKind == JsonValueKind.True;
 
-            if (!skipped && Read(item) is { } release)
-                result.Add(release);
+            // Черновик — никогда; предварительная — только в бета-канале.
+            if (!draft && (!pre || includePreReleases) && Read(item) is { } release)
+                result.Add(release with { PreRelease = pre });
         }
 
         return result;

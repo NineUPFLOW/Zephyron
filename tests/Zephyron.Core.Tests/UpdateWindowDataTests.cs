@@ -25,6 +25,17 @@ public sealed class UpdateWindowDataTests
         ]
         """;
 
+    /// <summary>Бета-канал видит предварительные версии с пометкой; черновик — никто (аудит 05.12).</summary>
+    [Fact]
+    public void TheBetaChannelSeesPrereleasesButNeverDrafts()
+    {
+        var all = UpdateCheck.FromReleases(Releases, includePreReleases: true);
+
+        Assert.DoesNotContain(all, r => r.Version == "0.13.2");
+        Assert.True(Assert.Single(all, r => r.Version == "0.12.3").PreRelease);
+        Assert.False(Assert.Single(all, r => r.Version == "0.13.1").PreRelease);
+    }
+
     [Fact]
     public void DraftsAndPrereleasesAreSkipped()
     {
