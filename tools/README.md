@@ -15,13 +15,15 @@
 | `engines\zapret\` | `exe`, `lists`, `lua`, `bin`, `windivert.filter`, `system` из `vendor\zapret-gui` | ~13 МБ |
 | `engines\zapret\exe\winws2.exe` | `winws2.exe` из `tools\` (любая подпапка); нет его — нет и десинка, а `pack.cmd` не соберёт | ~1 МБ |
 | `engines\tg-ws-proxy\` | каталог с `tg-ws-proxy.exe` из `tools\` — прокси вкладки «TG Proxy»; `build.cmd` без него соберёт, `pack.cmd` — нет | ~4 МБ |
+| `engines\dnscrypt\` | `dnscrypt-proxy.exe` из `tools\dnscrypt\` — шифрованный DNS (DNSCrypt, ODoH) | ~10 МБ |
 | `presets\` | `presets\` этого репозитория | 40 КБ |
 
 Прокси Telegram с 07.10 — [valnesfjord/tg-ws-proxy-rs](https://github.com/valnesfjord/tg-ws-proxy-rs/releases),
 порт программы [Flowseal/tg-ws-proxy](https://github.com/Flowseal/tg-ws-proxy) на Rust, MIT.
 Сборка `tg-ws-proxy-x86_64-pc-windows-gnu.zip`, распакованная с файлом `LICENSE`
-в `tools\tg-ws-proxy-rs-<версия>\`; сейчас — 2.5.2 (архив сверен с их `SHA256SUMS`:
-`573ad9f4…cd1dcd`, сам exe — `739d8577…05caec`). Порт, а не оригинал: у оригинала
+в `tools\tg-ws-proxy-rs-<версия>\`; сейчас — 2.7.2. Выпуск собирает workflow `release`, и версии всех движков с хешами
+архивов закреплены там (`.github/workflows/release.yml`): подменённый архив в выпуск
+не попадёт. Порт, а не оригинал: у оригинала
 под Windows есть только программа с треем и окнами, а этот консольный и встаёт
 под надзор, как winws2 и sing-box.
 
