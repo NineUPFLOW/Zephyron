@@ -164,10 +164,13 @@ public sealed class ProcessSupervisor
         {
             // Подъём — внутри try: остановку могут попросить и посреди него
             // (SupervisorStop), и поднятое к тому мигу гасится тем же порядком.
+            // Состояние — после каждого движка: прокси Telegram подбирает мосты ~25 с, и окно ждало его,
+            // держа «Запускается…» при давно работающих десинке и туннеле (владелец 06.12: «очень долго»).
             foreach (var service in _services)
+            {
                 await StartServiceAsync(service, cancellationToken);
-
-            SaveState();
+                SaveState();
+            }
 
             while (!cancellationToken.IsCancellationRequested)
             {

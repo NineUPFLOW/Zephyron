@@ -132,7 +132,8 @@ public partial class TgProxyView : UserControl
         {
             ServiceHealth.Healthy => new Look(Tone.Good, "работает", Works),
             ServiceHealth.Degraded => new Look(Tone.Wait, "не отвечает", "Прокси запущен, но не отвечает."),
-            ServiceHealth.Stopped => new Look(Tone.Off, "выключен", "Прокси остановлен."),
+            // Живой супервизор с «остановленной» службой — он ещё поднимает её: состояние пишется после каждого движка.
+            ServiceHealth.Stopped => new Look(Tone.Wait, "запускается", "Прокси подбирает мосты — обычно до 20 секунд."),
             _ => new Look(Tone.Bad, "не работает", "Прокси не удалось запустить."),
         };
     }

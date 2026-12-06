@@ -352,7 +352,9 @@ public partial class StatusView : UserControl
         // Резолвер, который не отвечает, — не «Работает»: 25.10 у владельца умер Comss DNS, каждое имя
         // ждало 11–12 с, «всё виснет», а страница была зелёной.
         bool dnsDown = services.Any(s => s.DnsDown);
-        bool healthy = services.All(s => s.Health == ServiceHealth.Healthy) && !dnsDown;
+        // Прокси Telegram, ещё подбирающий мосты, — не «работает частично»: его состояние в карточке TG Proxy.
+        bool healthy = services.Where(s => s.Name != "tg-ws-proxy" || s.Health is ServiceHealth.Dead or ServiceHealth.Faulted)
+            .All(s => s.Health == ServiceHealth.Healthy) && !dnsDown;
 
         // Три состояния, а не два: движок, которому не удалась глубокая проверка, ещё несёт трафик,
         // а умерший не несёт ничего.
@@ -384,7 +386,8 @@ public partial class StatusView : UserControl
         return service.Health switch
         {
             ServiceHealth.Healthy => HomeState.Running,
-            ServiceHealth.Degraded or ServiceHealth.Dead when starting => HomeState.Starting,
+            // Stopped у живого супервизора — движок ещё в очереди подъёма.
+            ServiceHealth.Degraded or ServiceHealth.Dead or ServiceHealth.Stopped when starting => HomeState.Starting,
             ServiceHealth.Degraded => HomeState.Degraded,
             ServiceHealth.Dead or ServiceHealth.Faulted => HomeState.Failed,
             _ => HomeState.Off,
@@ -447,7 +450,10 @@ public partial class StatusView : UserControl
         var since = _startingSince!.Value;
         var services = running ? state!.Services : [];
 
-        bool ready = services.Count > 0 && services.All(s => s.Health == ServiceHealth.Healthy);
+        // Обход поднят, когда работают десинк и туннель. Прокси Telegram подбирает мосты до 20 с и догоняет
+        // в своей карточке: ждать его «Запускается…» значило держать человека полминуты (владелец 06.12: «очень долго»).
+        var main = services.Where(s => s.Name != "tg-ws-proxy").ToList();
+        bool ready = main.Count > 0 && main.All(s => s.Health == ServiceHealth.Healthy);
         bool gaveUp = services.Any(s => s.Health == ServiceHealth.Faulted);
 
         // Ни состояния, ни живого супервизора, ни запуска в очереди — значит, он ушёл, не подняв движков.

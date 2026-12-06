@@ -410,18 +410,33 @@
                             <TextBox x:Name="SubSearch" gui:Hint.Text="найти сервер или страну" Margin="0,0,0,10"
                                      AutomationProperties.Name="Найти сервер или страну" TextChanged="OnSubSearch" />
 
-                            <!-- Сотни серверов в подписке (аудит 05.12: у человека 800) — быстрые сверху и без молчащих. -->
+                            <!-- Сотни серверов в подписке (аудит 05.12: у человека 800). Сортировка и способ пинга — по образцу,
+                                 который принёс владелец 06.12; оба способа настоящие, выбор сохраняется. -->
                             <WrapPanel Margin="0,0,0,12">
-                                <Border Style="{StaticResource SegmentBar}" Margin="0,0,12,0">
+                                <TextBlock Text="Сортировка" Style="{StaticResource Caption}" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,8" />
+                                <Border Style="{StaticResource SegmentBar}" Margin="0,0,18,8">
                                     <StackPanel Orientation="Horizontal">
-                                        <RadioButton x:Name="SortOrder" Style="{StaticResource Segment}" GroupName="srvsort" Content="Как в подписке"
-                                                     IsChecked="True" Click="OnSort" />
-                                        <RadioButton x:Name="SortFast" Style="{StaticResource Segment}" GroupName="srvsort" Content="Быстрые сверху"
+                                        <RadioButton x:Name="SortDefault" Style="{StaticResource Segment}" GroupName="srvsort" Content="По умолчанию"
+                                                     IsChecked="True" Click="OnSort" ToolTip="Как в подписке" />
+                                        <RadioButton x:Name="SortPing" Style="{StaticResource Segment}" GroupName="srvsort" Content="По пингу"
+                                                     Click="OnSort" ToolTip="Сначала отвечающие быстрее" />
+                                        <RadioButton x:Name="SortName" Style="{StaticResource Segment}" GroupName="srvsort" Content="По имени"
                                                      Click="OnSort" Margin="0" />
                                     </StackPanel>
                                 </Border>
-                                <CheckBox x:Name="AliveOnly" Content="Только отвечающие" VerticalAlignment="Center" Click="OnSort"
-                                          ToolTip="Скрыть серверы, не ответившие на последний замер, и ещё не замеренные" />
+                                <TextBlock Text="Пинг" Style="{StaticResource Caption}" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,8" />
+                                <Border Style="{StaticResource SegmentBar}" Margin="0,0,18,8">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton x:Name="PingTcp" Style="{StaticResource Segment}" GroupName="pingway" Content="TCP"
+                                                     IsChecked="True" Click="OnPingWay"
+                                                     ToolTip="Время до самого сервера — как в v2rayN. Быстро и для всех серверов, но не говорит, работает ли через сервер VPN." />
+                                        <RadioButton x:Name="PingVpn" Style="{StaticResource Segment}" GroupName="pingway" Content="Через VPN"
+                                                     Click="OnPingWay" Margin="0"
+                                                     ToolTip="Время ответа сайта через сервер (проверочный запрос через VPN). Дольше и больше по числу, зато видно, работает ли сервер на деле." />
+                                    </StackPanel>
+                                </Border>
+                                <CheckBox x:Name="AliveOnly" Content="Только отвечающие" VerticalAlignment="Center" Click="OnSort" Margin="0,0,0,8"
+                                          ToolTip="Скрыть серверы, не ответившие на последний замер выбранным способом, и ещё не замеренные" />
                             </WrapPanel>
 
                             <ProgressBar x:Name="Progress" Margin="0,0,0,12" Visibility="Collapsed" Minimum="0"

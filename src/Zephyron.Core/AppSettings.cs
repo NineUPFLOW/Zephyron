@@ -355,6 +355,15 @@ public sealed record AppSettings
     /// </summary>
     public bool PreReleases { get; init; }
 
+    /// <summary>
+    /// Как мерить пинг серверов: <c>false</c> — TCP, время до самого сервера (как в v2rayN);
+    /// <c>true</c> — через VPN, время ответа сайта через сервер (прежний способ). Владелец 06.12: «и тот, и этот».
+    /// </summary>
+    public bool PingThroughVpn { get; init; }
+
+    /// <summary>Порядок серверов в подписках: 0 — как в подписке, 1 — по пингу, 2 — по имени.</summary>
+    public int ServerSort { get; init; }
+
     /// <summary>Отключать узлы видео YouTube, которые фильтр режет по адресу (VideoNodeGuard): плеер сразу берёт другой.</summary>
     public bool GuardVideoNodes { get; init; } = true;
 

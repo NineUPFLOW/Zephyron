@@ -39,9 +39,36 @@ public static class TcpPing
             await socket.ConnectAsync(host.Trim(), port, limit.Token);
             return clock.Elapsed.TotalMilliseconds;
         }
+        catch (SocketException ex) when (ex.SocketErrorCode is SocketError.HostNotFound or SocketError.NoData or SocketError.TryAgain)
+        {
+            // Имя не разрешил системный DNS — его разрешает движок своим шифрованным. 06.12: серверы
+            // «Моб. Интернет» системный резолвер не знал, и TCP-пинг показывал «—» у живых серверов.
+            return await ViaHonestDnsAsync(host.Trim(), port, limit.Token, cancellationToken);
+        }
         catch (Exception ex) when (ex is SocketException or OperationCanceledException or ObjectDisposedException)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            return null;
+        }
+    }
+
+    private static async Task<double?> ViaHonestDnsAsync(string host, int port, CancellationToken limit, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var answer = await DnsSurvey.HonestAsync(host, DnsWire.TypeA, DnsSurvey.PhysicalInterface(), limit);
+
+            if (answer?.Addresses.FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork) is not { } address)
+                return null;
+
+            using var socket = new Socket(SocketType.Stream, ProtocolType.Tcp);
+            var clock = Stopwatch.StartNew();
+
+            await socket.ConnectAsync(address, port, limit);
+            return clock.Elapsed.TotalMilliseconds;
+        }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        {
             return null;
         }
     }

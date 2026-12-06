@@ -403,7 +403,11 @@ public partial class VpnView : UserControl
         InitializeComponent();
         StatusLook.Attach(StatusBox, Status, StatusMark);
 
-        SortFast.IsChecked = _byLatency;
+        var look = AppSettings.Load(AppSettings.DefaultPath);
+        _sort = Math.Clamp(look.ServerSort, 0, 2);
+        _pingVpn = look.PingThroughVpn;
+        (_sort switch { 1 => SortPing, 2 => SortName, _ => SortDefault }).IsChecked = true;
+        (_pingVpn ? PingVpn : PingTcp).IsChecked = true;
         AliveOnly.IsChecked = _aliveOnly;
 
         Shelve(NowCard, NowPill);
@@ -1317,7 +1321,8 @@ public partial class VpnView : UserControl
     {
         try
         {
-            var servers = _rows.SelectMany(row => row.Pooled)
+            // Все серверы подписок, а не только тех, что в работе: TCP ничего не стоит движку.
+            var servers = _rows.SelectMany(row => row.Raw.Count > 0 ? row.Raw : row.Pooled)
                 .Where(s => s.IsUsableOutbound)
                 .DistinctBy(s => s.Tag)
                 .ToList();
@@ -1347,6 +1352,17 @@ public partial class VpnView : UserControl
     {
         var faint = (Brush)FindResource("Faint");
         double? tcp = _tcp.TryGetValue(tag, out var t) ? t : null;
+
+        // Выбран TCP — только время до сервера, как в v2rayN (владелец 06.12).
+        if (!_pingVpn)
+        {
+            return _tcp.ContainsKey(tag)
+                ? tcp is { } ms
+                    ? ($"{ms:0} мс", (Brush)FindResource(ms > 200 ? "Warn" : "Ok"),
+                        "Время до сервера (TCP), как в v2rayN. Работает ли через сервер VPN, этот замер не говорит — для этого «Через VPN».", true)
+                    : ("—", faint, "Не ответил на TCP. У Hysteria2, TUIC и WireGuard TCP нет — их меряет «Через VPN».", false)
+                : ("—", faint, "ещё не замеряли — «Замерить все»", false);
+        }
 
         return Seen(tag) switch
         {
@@ -1404,32 +1420,53 @@ public partial class VpnView : UserControl
     /// <summary>Серверы идут в порядке подписки.</summary>
     private static IReadOnlyList<ServerRow> InChosenOrder(IReadOnlyList<ServerRow> rows) => rows;
 
-    /// <summary>
-    /// Ранг для сортировки по задержке: живые, затем — при «Сначала стабильные» —
-    /// живые, но мигающие, затем незамеренные и мёртвые.
-    /// </summary>
-    private int Rank(ServerRow row) => Seen(row.Tag) switch
-    {
-        { Success: true, Flaky: true } when _stableFirst => 1,
-        { Success: true } => 0,
-        null => 2,
-        _ => 3,
-    };
+    /// <summary>Порядок (0 — как в подписке, 1 — по пингу, 2 — по имени) и способ пинга — из настроек.</summary>
+    private int _sort;
+    private bool _pingVpn;
 
-    /// <summary>«Быстрые сверху» и «Только отвечающие» — на время работы окна, общие для всех заходов на вкладку.</summary>
-    private static bool _byLatency, _aliveOnly;
+    /// <summary>«Только отвечающие» — на время работы окна.</summary>
+    private static bool _aliveOnly;
+
+    /// <summary>Пинг строки выбранным способом; <c>null</c> — не ответил или не замеряли.</summary>
+    private double? PingOf(ServerRow row) => _pingVpn
+        ? Seen(row.Tag) is { Success: true, LatencyMs: { } ms } ? ms : null
+        : _tcp.TryGetValue(row.Tag, out var tcp) ? tcp : null;
+
+    /// <summary>Замеряли выбранным способом, и сервер не ответил.</summary>
+    private bool Silent(ServerRow row) => _pingVpn
+        ? Seen(row.Tag) is { Success: false }
+        : _tcp.TryGetValue(row.Tag, out var tcp) && tcp is null;
 
     private void OnSort(object sender, RoutedEventArgs e)
     {
-        _byLatency = SortFast.IsChecked == true;
+        _sort = SortPing.IsChecked == true ? 1 : SortName.IsChecked == true ? 2 : 0;
         _aliveOnly = AliveOnly.IsChecked == true;
+        Save(s => s with { ServerSort = _sort });
         ShowPage();
     }
 
-    /// <summary>«Сначала стабильные» — из настроек, обновляется при каждой пересборке строк.</summary>
-    private bool _stableFirst = true;
+    /// <summary>Способ пинга: строки пересобираются (подпись и цвет), а TCP, если его ещё не мерили, меряется сразу.</summary>
+    private void OnPingWay(object sender, RoutedEventArgs e)
+    {
+        _pingVpn = PingVpn.IsChecked == true;
+        Save(s => s with { PingThroughVpn = _pingVpn });
+        Reshow();
 
-    private double Ms(ServerRow row) => Seen(row.Tag)?.LatencyMs ?? double.MaxValue;
+        if (!_pingVpn && _tcp.Count == 0)
+            _ = TcpSweepAsync();
+    }
+
+    private static void Save(Func<AppSettings, AppSettings> change)
+    {
+        try
+        {
+            change(AppSettings.Load(AppSettings.DefaultPath)).Save(AppSettings.DefaultPath);
+        }
+        catch (Exception)
+        {
+            // Не записалось — выбор действует до закрытия окна.
+        }
+    }
 
     /// <summary>Списки вкладки: подписки (с поиском и пределом строк) и группы — по месту, без замены источника.</summary>
     /// <remarks>
@@ -1448,10 +1485,16 @@ public partial class VpnView : UserControl
             IEnumerable<ServerRow> found = q.Length == 0 ? row.Servers : row.Servers.Where(s => Matches(s, q));
 
             if (_aliveOnly)
-                found = found.Where(s => Seen(s.Tag) is { Success: true });
+                found = found.Where(s => PingOf(s) is not null);
 
-            if (_byLatency)
-                found = found.OrderBy(Rank).ThenBy(Ms);
+            // По пингу — отвечающие по возрастанию, затем незамеренные, затем молчащие. Мигание не в счёт:
+            // «Сначала стабильные» ставили 353 мс выше 163 мс, и сортировка казалась сломанной (06.12).
+            found = _sort switch
+            {
+                1 => found.OrderBy(s => PingOf(s) is not null ? 0 : Silent(s) ? 2 : 1).ThenBy(s => PingOf(s) ?? double.MaxValue),
+                2 => found.OrderBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase),
+                _ => found,
+            };
 
             List<ServerRow> matched = [.. found];
 
@@ -1599,7 +1642,6 @@ public partial class VpnView : UserControl
     private void Reshow()
     {
         var settings = AppSettings.Load(AppSettings.DefaultPath);
-        _stableFirst = settings.StableFirst;
 
         // Выходы WARP живут в карточке, а не в списке, и общий обход строк
         // их не касается — пересобираем отдельно, иначе замер по ним виден
@@ -2824,7 +2866,9 @@ public partial class VpnView : UserControl
     {
         e.Handled = true;
 
-        if (sender is not FrameworkElement { Tag: string tag } anchor)
+        // Тег — из строки сервера (DataContext): у кнопки «⋯» своего Tag нет, и меню молча не открывалось (06.12).
+        if (sender is not FrameworkElement anchor
+            || (anchor.Tag as string ?? (anchor.DataContext as ServerRow)?.Tag) is not { } tag)
             return;
 
         var owner = _rows.FirstOrDefault(r => r.Servers.Any(s => s.Tag == tag));
@@ -2940,6 +2984,38 @@ public partial class VpnView : UserControl
     private async Task MeasureCoreAsync(IReadOnlyList<SubRow> which, string? onlyTag)
     {
         var settings = AppSettings.Load(AppSettings.DefaultPath);
+
+        // Выбран TCP: «Замерить все» меряет время до каждого сервера — быстро, без движка.
+        if (!_pingVpn)
+        {
+            var targets = which.SelectMany(row => row.Raw.Count > 0 ? row.Raw : row.Pooled)
+                .Where(s => s.IsUsableOutbound && (onlyTag is null || s.Tag == onlyTag))
+                .DistinctBy(s => s.Tag)
+                .ToList();
+
+            MeasureButton.Content = "Замеряю…";
+
+            try
+            {
+                var found = await TcpPing.MeasureManyAsync(targets, TimeSpan.FromSeconds(3), CancellationToken.None);
+
+                foreach (var (tag, ms) in found)
+                    _tcp[tag] = ms;
+
+                // Не TCP-протокол (Hysteria2, TUIC, WireGuard) в ответ не попадает — он «не ответил на TCP», а не «не замеряли».
+                foreach (var server in targets.Where(s => !found.ContainsKey(s.Tag)))
+                    _tcp[server.Tag] = null;
+
+                Status.Text = $"Пинг TCP: ответили {found.Count(p => p.Value is not null)} из {targets.Count}.";
+            }
+            finally
+            {
+                MeasureButton.Content = "Замерить все";
+                Reshow();
+            }
+
+            return;
+        }
 
         // Уже прочитанные серверы, с тегами пула, а не свежее чтение панели:
         // замер ложится под тот тег, под которым сервер знает движок, —
