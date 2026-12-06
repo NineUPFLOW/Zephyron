@@ -102,7 +102,10 @@ public partial class TgProxyView : UserControl
     /// </remarks>
     private static Look Describe(AppSettings settings)
     {
-        const string Works = "Telegram открывается без VPN: прокси работает на этом компьютере.";
+        // Telegram в VPN — «без VPN» неправда, и строкой ниже стоит «уже идёт через VPN» (06.12 обе сразу).
+        string Works = TgWsProxy.ViaTunnel(settings, RouteWhy.ModeOf("telegram.org", settings))
+            ? "Прокси работает на этом компьютере."
+            : "Telegram открывается без VPN: прокси работает на этом компьютере.";
 
         if (!File.Exists(TgWsProxy.Executable()))
             return new Look(Tone.Bad, "нет файла", "Файла прокси нет в папке программы — переустановите её.");
