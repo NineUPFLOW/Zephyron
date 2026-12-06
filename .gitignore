@@ -122,3 +122,6 @@ config/*.tmp
 # Python bytecode
 __pycache__/
 *.pyc
+
+# Снимки окна для сверки с макетом: в них бывают данные с машины, в репозиторий не идут.
+docs/design/screens/png/

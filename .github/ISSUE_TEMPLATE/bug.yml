@@ -44,7 +44,7 @@ body:
     attributes:
       label: Версия Zephyron
       description: Вкладка «Прочее» → «О программе».
-      placeholder: 2.0.0
+      placeholder: 2.0.1
     validations:
       required: true
 
