@@ -134,7 +134,9 @@ public sealed class FieldReportsTests : IDisposable
     {
         DnsTrust.Record([new DnsSurveyRow { Provider = new DnsProvider("Bad", ["1.1.1.1"], "1.1.1.1", "one.one"), DohMs = 20, UdpAnswered = 1, Intercepted = true }]);
 
-        Assert.Single(Zephyron.Supervisor.Doctor.InterceptedResolver(new AppSettings { DnsServer = "1.1.1.1" }));
+        // Движок ходит к резолверу по DoH: подмена обычного DNS — предупреждение, а не ошибка.
+        Assert.Equal(Zephyron.Supervisor.DoctorLevel.Warn,
+            Assert.Single(Zephyron.Supervisor.Doctor.InterceptedResolver(new AppSettings { DnsServer = "1.1.1.1" })).Level);
         Assert.Empty(Zephyron.Supervisor.Doctor.InterceptedResolver(new AppSettings { DnsServer = "1.1.1.1", DnsCrypt = "dnscrypt" }));
     }
 }
