@@ -67,6 +67,14 @@ public static class ProgramRoutes
     /// <summary>Список адресов программы — значение правила.</summary>
     public static string AddressesPath(string program) => Folder + Slug(program) + ".addresses.txt";
 
+    /// <summary>
+    /// Жалоба разворота правил — пустой список программы: он копится, пока программа ходит
+    /// в сеть, и у ещё не запускавшейся это не поломка (отчёт 22.11).
+    /// </summary>
+    public static bool IsStillLearning(string problem) =>
+        problem.Contains(Folder, StringComparison.OrdinalIgnoreCase)
+        && problem.Contains("список пуст", StringComparison.Ordinal);
+
     /// <summary>Список ли это программы, а не свой список сайта.</summary>
     public static bool IsProgramList(string? value) =>
         value is not null

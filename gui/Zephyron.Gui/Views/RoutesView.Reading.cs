@@ -222,7 +222,9 @@ public partial class RoutesView
         }
 
         var engine = RuleSetLoader.LoadFor(settings);
-        var problems = RuleSetExpander.Expand(engine.RuleSet, zapretRoot);
+        // Пустой список только что добавленной программы — не «не нашёлся»: 06.12 строка ругалась
+        // на него сразу после выбора «Через VPN», хотя «Диагностика» его уже не считала поломкой.
+        var problems = RuleSetExpander.Expand(engine.RuleSet, zapretRoot).Where(p => !ProgramRoutes.IsStillLearning(p)).ToList();
 
         var services = ServiceCatalog.All
             .Select(service => (service, ServiceRouting.Describe(service, engine, zapretRoot, userRules)))

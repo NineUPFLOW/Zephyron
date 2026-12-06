@@ -1418,12 +1418,21 @@ public partial class CheckView : UserControl
     private static (string Label, string Text, string Action) Plain(TargetReport report) => report.Kind switch
     {
         BlockKind.None => ("открывается", "Открывается.", "Починить"),
+        _ when report.PinHelps => ("закрыт провайдером",
+            $"Адрес из DNS закрыт, но у сервиса есть рабочие адреса — откроется без VPN: включите пин «{report.PinFix}» "
+            + "(«Маршруты» → «Параметры» → «Пины напрямую») или нажмите «Починить». Не поможет — VPN.", "Починить"),
+        BlockKind.TlsDpi when report.Cut == CutBy.Address =>
+            ("закрыт провайдером", "Провайдер не пускает к этому адресу с любым именем. Поможет VPN.", "Открыть через VPN"),
         BlockKind.TlsDpi or BlockKind.LongHello => ("закрыт провайдером", "Провайдер режет по имени сайта. Поможет десинк.", "Починить"),
         BlockKind.Stall => ("обрывается", "Страница начинает грузиться и замирает.", "Починить"),
         BlockKind.HttpsPort or BlockKind.Full or BlockKind.Sinkhole =>
             ("закрыт провайдером", "Провайдер не пускает к этому адресу. Поможет VPN.", "Открыть через VPN"),
-        BlockKind.GeoBlock or BlockKind.Forbidden =>
+        BlockKind.GeoBlock =>
             ("сайт отказывает", "Сайт сам не работает в вашей стране — связь в порядке. Поможет VPN.", "Открыть через VPN"),
+        // Голый 403 страну не называет: у сетей доставки (cdn.discordapp.com) им отвечает сам корень,
+        // а файлы отдаются (06.12). «Не работает в вашей стране» тут было неправдой.
+        BlockKind.Forbidden =>
+            ("сайт отказывает", "Сайт ответил отказом и причину не назвал — связь в порядке. Откройте его в браузере: отказ и там — поможет VPN.", "Открыть через VPN"),
         BlockKind.BotWall => ("проверка на робота", "Сайт просит доказать, что вы не робот. Откройте его в браузере.", "Починить"),
         BlockKind.Dns or BlockKind.BrokenCname => ("неверный адрес", "Адрес сайта подменён или оборван. Поможет другой DNS или запись в hosts.", "Починить"),
         BlockKind.NoAddress => ("нет адреса", "У этого имени нет адреса.", "Починить"),
@@ -1477,7 +1486,9 @@ public partial class CheckView : UserControl
         // нечего: браузер умеет больше версий, чем наша проба.
         var byKind = Collected
             .Where(r => r.Actionable)
-            .GroupBy(r => r.Verdict)
+            // И по совету: один вердикт «закрыт полностью» лечится у Instagram пином, у прочих — VPN,
+            // а итог берёт совет первого в группе.
+            .GroupBy(r => (r.Verdict, Cure: Cure(r.Host)))
             .OrderByDescending(g => g.Count())
             .ToList();
 
@@ -1493,8 +1504,8 @@ public partial class CheckView : UserControl
             : new SectionRow(
                 "Итог",
                 string.Join("\n", byKind.Select(g =>
-                    $"{g.Key}: {g.Count()} — {string.Join(", ", g.Select(r => r.Host).Take(6))}"
-                    + Cure(g.First().Host))),
+                    $"{g.Key.Verdict}: {g.Count()} — {string.Join(", ", g.Select(r => r.Host).Take(6))}"
+                    + g.Key.Cure)),
                 (Brush)FindResource("Warn")));
 
         // Почерки — то, чего одно имя не покажет: байты до обрыва, адрес

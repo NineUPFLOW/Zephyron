@@ -26,7 +26,8 @@ solutions:
     note: "Адреса самой Meta."
     desync: true
     pins:
-      - addresses: [157.240.245.174]
+      # 06.12: 157.240.245.174 молчал (таймаут), узел www.instagram.com отвечает и за эти имена.
+      - addresses: [163.70.151.174]
         names:
           - b.i.instagram.com
           - help.instagram.com

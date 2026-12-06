@@ -274,6 +274,7 @@ public abstract class SupervisedService
                 }
 
                 _repairs = 0;
+                OnExitedOnStart(Process.ExitCode);
                 LastError = ExitReason(Process.ExitCode, _fatal)
                     + (Advice(Process.ExitCode) is { } advice ? " — " + advice : string.Empty);
                 return false;
@@ -394,6 +395,11 @@ public abstract class SupervisedService
 
     /// <summary>Что значит код выхода движка и что делать; <c>null</c> — сказать нечего.</summary>
     protected virtual string? Advice(int exitCode) => null;
+
+    /// <summary>Процесс вышел, не поднявшись: код выхода — до повтора.</summary>
+    protected virtual void OnExitedOnStart(int exitCode)
+    {
+    }
 
     private const int MaxRepairs = 20;
     private int _repairs;
@@ -2422,6 +2428,15 @@ public sealed class WinwsService : SupervisedService
         && line.Contains("error", StringComparison.OrdinalIgnoreCase);
 
     protected override bool IsFailureLine(string line) => base.IsFailureLine(line) || IsFailure(line);
+
+    /// <summary>
+    /// «error opening filter» winws2 пишет при любом отказе WinDivert; упрощать перехват стоит только
+    /// при непринятом фильтре (код 87), а не при занятом или выгружающемся драйвере.
+    /// </summary>
+    protected override void OnExitedOnStart(int exitCode) => _filterRejected &= LowersStep(exitCode);
+
+    /// <summary>Ведёт ли этот код выхода на ступень перехвата попроще.</summary>
+    public static bool LowersStep(int exitCode) => exitCode == Zephyron.Zapret.WinDivertDriver.FilterRejected;
 
     protected override string? Advice(int exitCode) =>
         Zephyron.Zapret.WinDivertDriver.Explain(exitCode,

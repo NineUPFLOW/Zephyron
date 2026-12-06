@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
@@ -472,6 +472,21 @@ public sealed record TargetReport
     /// отвечает из-за границы.
     /// </remarks>
     public bool PinFirst { get; init; }
+
+    /// <summary>
+    /// Решение из <c>pin-solutions.yaml</c>, которое накрывает закрытое по адресу имя и ещё не включено;
+    /// <c>null</c> — такого нет.
+    /// </summary>
+    /// <remarks>
+    /// 06.12 instagram.com стоял «только VPN», хотя на адресах Meta из решения «Instagram»
+    /// под десинком открывался (замер: www — 200, scontent — 204): адрес из DNS закрыт, а свой — нет.
+    /// </remarks>
+    public string? PinFix { get; init; }
+
+    /// <summary>Закрыт адрес из DNS, а у сервиса есть свои рабочие (<see cref="PinFix"/>).</summary>
+    public bool PinHelps => PinFix is not null
+        && (Kind is BlockKind.Full or BlockKind.HttpsPort or BlockKind.Sinkhole
+            || Kind == BlockKind.TlsDpi && Cut == CutBy.Address);
     /// <summary>
     /// Общее имя ECH из записи HTTPS; <c>null</c> — ECH у имени нет или не спрашивали.
     /// </summary>
@@ -524,6 +539,9 @@ public sealed record TargetReport
     public string Describe() => Kind switch
     {
         BlockKind.None => "доступен",
+        // Свой вердикт, а не «DPI по TLS»: итог собирается по вердикту и берёт совет первого,
+        // и 06.12 dropbox.com с notion.com звались «лечится десинком» при молчащем с любым именем адресе.
+        BlockKind.TlsDpi when Cut == CutBy.Address => "TLS закрыт по адресу",
         BlockKind.TlsDpi => "DPI по TLS",
         BlockKind.TunnelFailed => "туннель не доставил",
         BlockKind.ForeignFakeIp => "подменный адрес не от Zephyron",
@@ -620,6 +638,8 @@ public sealed record TargetReport
     public string Remedy() => Kind switch
     {
         BlockKind.None => "ничего не нужно",
+        _ when PinHelps => $"пин «{PinFix}» («Маршруты» → «Параметры» → «Пины напрямую»), не помогло — VPN",
+        BlockKind.TlsDpi when Cut == CutBy.Address => "другой адрес или VPN — десинк не поможет",
         BlockKind.TlsDpi => "десинк",
         BlockKind.TunnelFailed => "другой сервер подписки — десинк тут ни при чём",
         BlockKind.ForeignFakeIp => "закрыть другой VPN-клиент или выключить в нём TUN",
@@ -1270,10 +1290,16 @@ public static class BlockCheck
             Tunnelled = viaTunnel,
             ExpectedTunnel = throughTunnel,
             PinFirst = pinFirst,
+            PinFix = viaTunnel || PinnedTo(host, real) is not null ? null : PinFixFor(host),
         };
     }
 
     /// <summary>«Доступен» у закрытой по стране нейросети без пина — это отказ по стране, по списку.</summary>
+    /// <summary>Имя решения из <c>pin-solutions.yaml</c>, где есть это имя; <c>null</c> — нет такого.</summary>
+    internal static string? PinFixFor(string host, IReadOnlyList<PinSolution>? solutions = null) =>
+        (solutions ?? PinSolutions.Load())
+            .FirstOrDefault(s => s.Names.Contains(host.TrimEnd('.'), StringComparer.OrdinalIgnoreCase))?.Name;
+
     internal static (BlockKind Kind, ProbeOutcome Data) ClosedByCountry(BlockKind kind, ProbeOutcome data, bool pinFirst) =>
         pinFirst && kind == BlockKind.None
             ? (BlockKind.GeoBlock, data with

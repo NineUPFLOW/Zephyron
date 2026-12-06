@@ -43,6 +43,14 @@ public sealed class ProgramRoutesTests : IDisposable
         Assert.Equal(expected, ProgramRoutes.Normalize(input));
 
     [Fact]
+    public void AnEmptyProgramListIsLearningNotMissing()
+    {
+        Assert.True(ProgramRoutes.IsStillLearning($"правило #1: {ProgramRoutes.AddressesPath("curl.exe")}: список пуст"));
+        Assert.False(ProgramRoutes.IsStillLearning($"правило #1: {ProgramRoutes.AddressesPath("curl.exe")}: файл не найден"));
+        Assert.False(ProgramRoutes.IsStillLearning("правило #2: config/lists/own/site.txt: список пуст"));
+    }
+
+    [Fact]
     public void ANewProgramIsTwoEmptyListsSwitchedOffAtTheTop()
     {
         var rules = UserRulesFile.Load(Rules);

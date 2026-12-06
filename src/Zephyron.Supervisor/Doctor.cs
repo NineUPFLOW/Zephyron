@@ -439,8 +439,7 @@ public static class Doctor
             // Адреса правила программы копятся, пока она ходит в сеть: пустой список у
             // программы, которую ещё не запускали, — не поломка (отчёт 22.11: java.exe
             // и лаунчер стояли красным у человека, у которого всё работало).
-            int learning = problems.RemoveAll(p => p.Contains(ProgramRoutes.Folder, StringComparison.OrdinalIgnoreCase)
-                && p.Contains("список пуст", StringComparison.Ordinal));
+            int learning = problems.RemoveAll(ProgramRoutes.IsStillLearning);
 
             int own = engine.RuleSet.Rules.Count(r => r.Source == RuleSource.User);
 

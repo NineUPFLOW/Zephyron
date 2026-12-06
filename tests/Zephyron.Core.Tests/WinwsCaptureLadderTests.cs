@@ -39,6 +39,22 @@ public sealed class WinwsCaptureLadderTests
         Assert.Equal(["bare"], service.NextArguments());
     }
 
+    /// <summary>06.12: драйвер выгружался (код 1058), а строка та же «error opening filter» — три ступени зря.</summary>
+    [Fact]
+    public void A_driver_still_unloading_keeps_the_full_capture()
+    {
+        var service = Service();
+        service.NextArguments();
+
+        See(service, "windivert: error opening filter: The service cannot be started, either because it is disabled or because it has no enabled devices associated with it.");
+        typeof(WinwsService).GetMethod("OnExitedOnStart", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(service, [1058]);
+
+        Assert.Equal(["full"], service.NextArguments());
+        Assert.True(WinwsService.LowersStep(87));
+        Assert.False(WinwsService.LowersStep(1058));
+        Assert.NotNull(Zephyron.Zapret.WinDivertDriver.Explain(1058));
+    }
+
     [Fact]
     public void Other_failures_keep_the_full_capture()
     {

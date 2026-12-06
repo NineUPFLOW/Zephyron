@@ -53,6 +53,21 @@ public static class WinDivertDriver
     /// </summary>
     public const int FilterInUse = unchecked((int)0x8032000A);
 
+    /// <summary>
+    /// Код выхода winws2, когда WinDivert не принял сам фильтр: ERROR_INVALID_PARAMETER,
+    /// «The parameter is incorrect». Только он лечится перехватом попроще.
+    /// </summary>
+    public const int FilterRejected = 87;
+
+    /// <summary>
+    /// Код выхода winws2, когда служба драйвера помечена на удаление и не стартует: ERROR_SERVICE_DISABLED.
+    /// </summary>
+    /// <remarks>
+    /// Прежний драйвер выгружается и удаляет свою службу, пока кто-то держит её описатель; 06.12 так было
+    /// около минуты после перезапуска движков, и та же строка «error opening filter» уводила перехват на упрощённые ступени.
+    /// </remarks>
+    public const int ServiceDisabled = 1058;
+
     /// <summary>Что значит код выхода winws2 и что делать; <c>null</c> — объяснения нет.</summary>
     /// <remarks>
     /// <para>
@@ -69,6 +84,12 @@ public static class WinDivertDriver
     /// <param name="nearby">Чужие обходы рядом (<see cref="Core.Diagnostics.OtherBypassScan"/>).</param>
     public static string? Explain(int exitCode, IReadOnlyList<Core.Diagnostics.OtherBypass>? nearby = null)
     {
+        if (exitCode == ServiceDisabled)
+        {
+            return "драйвер перехвата WinDivert ещё выгружается после прошлого запуска — "
+                + "программа повторит запуск сама; не пройдёт за пару минут — перезагрузите компьютер";
+        }
+
         if (exitCode == FilterInUse)
         {
             return "Windows не дала драйверу перехвата WinDivert открыть фильтр: прежний ещё не освобождён. "

@@ -908,9 +908,9 @@ public partial class RoutesView : UserControl
 
         Order.ItemsSource = rows;
 
-        OrderSummary.Text = $"{ruleSet.Rules.Count} правил, порядок: process → domain → ip → default. "
-            + "Побеждает то правило, до которого очередь дойдёт раньше. Свои правила с ручкой ⠿ можно переставлять в пределах их группы."
-            + "";
+        // Правил по процессу больше нет (сняты 04.10, программа — два своих списка): «process» в порядке вводил в заблуждение.
+        OrderSummary.Text = $"{ruleSet.Rules.Count} правил, порядок: домены → адреса → остальное. "
+            + "Побеждает то правило, до которого очередь дойдёт раньше. Свои правила с ручкой ⠿ можно переставлять в пределах их группы.";
 
         OrderNote.Text = ruleSet.Operating != OperatingMode.Selective
             ? "В этом режиме правила не применяются, они показаны для справки."

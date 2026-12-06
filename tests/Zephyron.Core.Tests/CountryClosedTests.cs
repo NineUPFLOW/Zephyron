@@ -1,4 +1,4 @@
-using Zephyron.Proxy;
+﻿using Zephyron.Proxy;
 using Xunit;
 
 namespace Zephyron.Core.Tests;
@@ -82,6 +82,35 @@ public class CountryClosedTests
         Assert.StartsWith("пин", remedy);
         Assert.True(remedy.IndexOf("пин", StringComparison.Ordinal) < remedy.IndexOf("VPN", StringComparison.Ordinal));
         Assert.DoesNotContain("пин", (report with { PinFirst = false }).Remedy());
+    }
+
+    /// <summary>06.12: instagram.com «только VPN», хотя пин «Instagram» открывал его без VPN.</summary>
+    [Fact]
+    public void An_address_closed_service_with_a_pin_solution_is_advised_the_pin_before_vpn()
+    {
+        var solutions = PinSolutions.Load(Path.Combine(RepoRoot(), "config", "pin-solutions.yaml"));
+        Assert.Equal("Instagram", BlockCheck.PinFixFor("www.instagram.com", solutions));
+        Assert.Null(BlockCheck.PinFixFor("dropbox.com", solutions));
+
+        var report = new TargetReport
+        {
+            Host = "instagram.com",
+            Tcp = new ProbeOutcome { Ok = false },
+            Tls = new ProbeOutcome { Ok = false },
+            Http = new ProbeOutcome { Ok = false },
+            Data = new ProbeOutcome { Ok = false },
+            Kind = BlockKind.Full,
+            PinFix = "Instagram",
+        };
+
+        Assert.StartsWith("пин «Instagram»", report.Remedy());
+        Assert.Equal("только VPN", (report with { PinFix = null }).Remedy());
+
+        // Режут имя, а не адрес, — пин тут не совет: лечит десинк.
+        Assert.Equal("десинк", (report with { Kind = BlockKind.TlsDpi, Cut = CutBy.Name }).Remedy());
+        Assert.StartsWith("пин", (report with { Kind = BlockKind.TlsDpi, Cut = CutBy.Address }).Remedy());
+        Assert.Equal("другой адрес или VPN — десинк не поможет",
+            (report with { Kind = BlockKind.TlsDpi, Cut = CutBy.Address, PinFix = null }).Remedy());
     }
 
     private static string RepoRoot()
