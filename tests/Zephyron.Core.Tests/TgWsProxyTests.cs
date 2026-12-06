@@ -9,6 +9,23 @@ namespace Zephyron.Core.Tests;
 /// </summary>
 public sealed class TgWsProxyTests
 {
+    /// <summary>По этому адресу судим о части «Приложение»: он должен лежать в её подсетях (06.12).</summary>
+    [Fact]
+    public void The_app_probe_address_is_in_the_telegram_app_subnets()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "config", "lists", "ipset-telegram.txt")))
+            dir = dir.Parent;
+
+        var address = System.Net.IPAddress.Parse(TgWsProxy.AppAddress);
+        var subnets = File.ReadLines(Path.Combine(dir!.FullName, "config", "lists", "ipset-telegram.txt"))
+            .Select(l => l.Trim())
+            .Where(l => l.Length > 0 && !l.StartsWith('#'))
+            .Select(System.Net.IPNetwork.Parse);
+
+        Assert.Contains(subnets, n => n.Contains(address));
+    }
+
     [Fact]
     public void SecretIsThirtyTwoHexDigitsAndFresh()
     {

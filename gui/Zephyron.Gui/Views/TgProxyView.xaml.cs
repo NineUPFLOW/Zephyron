@@ -68,7 +68,7 @@ public partial class TgProxyView : UserControl
         // и доменам за Cloudflare режет DPI (жалоба пользователя 11.10).
         // Но если Telegram идёт через VPN, соединения прокси уходят в него
         // и десинк им не нужен — тогда предупреждение было бы неверным.
-        bool viaTunnel = TgWsProxy.ViaTunnel(settings, RouteWhy.ModeOf("telegram.org", settings));
+        bool viaTunnel = TgWsProxy.ViaTunnel(settings, RouteWhy.ModeOf(TgWsProxy.AppAddress, settings));
 
         ViaTunnelNote.Visibility = viaTunnel ? Visibility.Visible : Visibility.Collapsed;
         DesyncWarning.Visibility = settings.TelegramProxy && !settings.NeedsDesync && !viaTunnel
@@ -103,7 +103,7 @@ public partial class TgProxyView : UserControl
     private static Look Describe(AppSettings settings)
     {
         // Telegram в VPN — «без VPN» неправда, и строкой ниже стоит «уже идёт через VPN» (06.12 обе сразу).
-        string Works = TgWsProxy.ViaTunnel(settings, RouteWhy.ModeOf("telegram.org", settings))
+        string Works = TgWsProxy.ViaTunnel(settings, RouteWhy.ModeOf(TgWsProxy.AppAddress, settings))
             ? "Прокси работает на этом компьютере."
             : "Telegram открывается без VPN: прокси работает на этом компьютере.";
 

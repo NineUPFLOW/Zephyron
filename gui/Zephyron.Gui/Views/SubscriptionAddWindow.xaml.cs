@@ -278,6 +278,12 @@ public partial class SubscriptionAddWindow : Window
         {
             // Спросили о другой ссылке или закрыли окно — ответ уже не нужен.
         }
+        catch (System.IO.InvalidDataException ex) when (!cancel.IsCancellationRequested && ex.Message.Contains(KeyImport.HappCrypt, StringComparison.Ordinal))
+        {
+            // Панель ответила — страницей для Happ. «Не ответила» и «добавить всё равно можно» здесь неправда:
+            // переспрос даст ту же страницу.
+            Say("Ссылка " + ex.Message + ".");
+        }
         catch (Exception ex)
         {
             if (!cancel.IsCancellationRequested)

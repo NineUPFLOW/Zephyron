@@ -285,6 +285,11 @@ public sealed class SubscriptionClient : IDisposable
         LastBody = body;
         var (servers, errors) = SubscriptionParser.ParseBody(body);
 
+        // Страница «Открываю Happ» вместо подписки: внутри только запертая ссылка happ://crypt.
+        // 06.12 (gate.vpnomni.com/dl/happ-link/…) такая ссылка читалась как пустая подписка без объяснения.
+        if (servers.Count == 0 && body.Contains("happ://crypt", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("по ссылке не подписка, а страница для Happ: " + KeyImport.HappCrypt);
+
         if (servers.Count > MaxServers)
             servers = servers.Take(MaxServers).ToList();
 

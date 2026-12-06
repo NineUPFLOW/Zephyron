@@ -78,6 +78,15 @@ public static class TgWsProxy
     };
 
     /// <summary>
+    /// Адрес дата-центра Telegram (DC2): по нему судим, куда идёт само приложение.
+    /// </summary>
+    /// <remarks>
+    /// Не telegram.org: у Telegram две части — «Приложение» (подсети) и «Сайт и веб-версия» (домены),
+    /// и 06.12 сайт стоял на VPN, приложение на десинке, а страница писала «Telegram уже идёт через VPN».
+    /// </remarks>
+    public const string AppAddress = "149.154.167.51";
+
+    /// <summary>
     /// Идёт ли Telegram через туннель при этих настройках: туннель поднят, а маршрут Telegram ведёт в него.
     /// </summary>
     /// <param name="telegram">Как правила решают для Telegram (например, для telegram.org).</param>

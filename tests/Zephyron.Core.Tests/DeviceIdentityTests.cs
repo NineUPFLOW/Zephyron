@@ -186,6 +186,27 @@ public sealed class DeviceIdentityTests
         }
     }
 
+    /// <summary>06.12: ссылка отдала страницу «Открываю Happ» с happ://crypt — не пустая подписка, а понятный отказ.</summary>
+    [Fact]
+    public async Task A_happ_landing_page_is_explained_not_read_as_empty()
+    {
+        using var client = new SubscriptionClient(new HttpClient(new Page()), memoryPath: Path.GetTempFileName());
+
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() =>
+            client.FetchAsync(new Uri("https://panel.example/dl/happ-link/x"), CancellationToken.None));
+
+        Assert.Contains(KeyImport.HappCrypt, error.Message);
+    }
+
+    private sealed class Page : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("<!doctype html><title>Открываю Happ</title><a href=\"happ://crypt5/AAAA\">Открыть Happ</a>"),
+            });
+    }
+
     private sealed class Capture : HttpMessageHandler
     {
         public HttpRequestMessage? Request { get; private set; }

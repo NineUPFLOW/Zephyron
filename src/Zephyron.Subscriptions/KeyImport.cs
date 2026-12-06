@@ -28,6 +28,14 @@ public sealed record ImportFound(IReadOnlyList<string> Keys, string? Subscriptio
 /// </remarks>
 public static class KeyImport
 {
+    /// <summary>
+    /// Что сказать про запертую ссылку Happ: продавец шифрует её, чтобы подписку открывал только Happ.
+    /// Расшифровка — обход его защиты, её нет; человеку — куда идти за обычной ссылкой.
+    /// </summary>
+    public const string HappCrypt =
+        "это зашифрованная ссылка Happ — её открывает только Happ. Попросите у продавца обычную ссылку "
+        + "подписки (https://…) или ключи vless:// — обычно она есть в личном кабинете или в боте («для других приложений»)";
+
     /// <param name="text">Вставленный текст или содержимое файла.</param>
     /// <param name="name">Имя для сервера из файла .conf — обычно имя файла.</param>
     public static ImportFound FromText(string? text, string? name = null)
@@ -68,11 +76,7 @@ public static class KeyImport
         // Запертая ссылка Happ: продавец шифрует её, чтобы подписку открывал только Happ.
         // Расшифровка — обход его защиты, её нет; человеку — куда идти за обычной ссылкой.
         if (text.TrimStart().StartsWith("happ://crypt", StringComparison.OrdinalIgnoreCase))
-        {
-            return new([], null,
-                "это зашифрованная ссылка Happ — её открывает только Happ. Попросите у продавца обычную ссылку "
-                + "подписки (https://…) или ключи vless:// — обычно она есть в личном кабинете или в боте («для других приложений»)");
-        }
+            return new([], null, HappCrypt);
 
         var keys = KeyRing.Split(text);
 
