@@ -7,9 +7,7 @@
 #
 # Убраны и страновые заглушки soundcloud.de, .fr, .co.uk и прочие: они
 # ведут на тот же сайт.
+# 08.12: убраны имена, которых больше нет в DNS: soundcloudstatus.com, soundclouddesign.com, soundcloudpress.com.
 soundcloud.com
 sndcdn.com
-soundcloudstatus.com
 soundcloudforartists.com
-soundclouddesign.com
-soundcloudpress.com

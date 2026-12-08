@@ -42,6 +42,11 @@ public static class BrowserSetup
         ("Brave", @"BraveSoftware\Brave-Browser\User Data", @"SOFTWARE\Policies\BraveSoftware\Brave", "brave"),
         ("Vivaldi", @"Vivaldi\User Data", @"SOFTWARE\Policies\Vivaldi", "vivaldi"),
         ("Opera", @"Opera Software\Opera Stable", @"SOFTWARE\Policies\Opera Software\Opera", "opera"),
+
+        // Helium (imputnet): пути — из его патча брендинга; процесс зовётся chrome.exe, как у Chrome,
+        // поэтому открытый Chrome тоже удержит правку — в безопасную сторону. 08.12: вход в ChatGPT
+        // не проходил — свой «безопасный DNS» браузера обходил подменные адреса туннеля.
+        ("Helium", @"imput\Helium\User Data", @"SOFTWARE\Policies\Helium", "chrome"),
     ];
 
     /// <summary>Что мешает обходу в установленных браузерах.</summary>

@@ -524,6 +524,23 @@ public static class ServiceCatalog
             ],
         },
 
+        // Patreon — сайт и картинки одним списком: отказывают России оба, а порознь
+        // (08.12) сайт шёл через VPN, картинки напрямую — и лента была без картинок.
+        new ServiceDefinition
+        {
+            Name = "Patreon",
+            Parts =
+            [
+                new ServicePart
+                {
+                    Name = "Сайт и картинки",
+                    List = "config/lists/patreon.txt",
+                    Probe = "www.patreon.com",
+                    Note = "отказ по стране: открывается только через VPN",
+                },
+            ],
+        },
+
         new ServiceDefinition
         {
             Name = "Valheim",

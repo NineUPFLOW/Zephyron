@@ -314,7 +314,7 @@ public partial class SubscriptionAddWindow : Window
 
     private void OnAdd(object sender, RoutedEventArgs e)
     {
-        bool inPool = InPool.IsChecked == true;
+        const bool inPool = true;
 
         // Ключи, вставленные в поле ссылки, — тоже ключи: прежде одно поле
         // принимало и то и другое, и люди так и будут вставлять.

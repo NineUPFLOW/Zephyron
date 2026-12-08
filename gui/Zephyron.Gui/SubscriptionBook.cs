@@ -264,6 +264,57 @@ public sealed class SubscriptionBook
     /// в работе: по нему консоль собирает свой конфиг, по нему окно судит,
     /// есть ли вообще выход. Никого в работе — указателя нет.
     /// </remarks>
+    /// <summary>
+    /// Ставит в работу все подписки и отдельные ключи — выключателя «Использовать» больше нет.
+    /// </summary>
+    /// <remarks>
+    /// Он остался от автовыбора и сбивал людей (07.12: «зачем кнопка, всё равно всё замеряется»);
+    /// владелец 08.12 велел убрать. Сервер выбирает человек, и переключаться без перезапуска
+    /// можно только между серверами в работе — поэтому в работе все. Выключенные прежде
+    /// включаются здесь один раз, при запуске.
+    /// </remarks>
+    /// <returns>Изменилось ли что-то.</returns>
+    public static bool UseAll(string? path = null)
+    {
+        var book = Load(path);
+        bool changed = false;
+
+        foreach (var entry in book.Entries.Where(e => e.InPool != true))
+        {
+            entry.InPool = true;
+            changed = true;
+        }
+
+        bool keys = !book.KeysInPool && book.Keys.Count > 0;
+
+        if (keys)
+        {
+            book.KeysInPool = true;
+            changed = true;
+        }
+
+        if (!changed)
+            return false;
+
+        book.Save(path);
+
+        if (path is null)
+        {
+            var settings = AppSettings.Load(AppSettings.DefaultPath);
+            var first = book.Pool.FirstOrDefault()?.Url;
+            var next = settings with
+            {
+                SubscriptionUrl = first,
+                KeysEnabled = settings.KeysEnabled || keys,
+            };
+
+            if (next != settings)
+                next.Save(AppSettings.DefaultPath);
+        }
+
+        return true;
+    }
+
     public static void SetWorking(string url, bool working)
     {
         var book = Load();

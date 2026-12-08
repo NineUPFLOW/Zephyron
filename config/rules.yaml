@@ -257,6 +257,12 @@ rules:
     value: config/lists/chatgpt.txt
     mode: proxy
 
+  # Patreon отказывает России и сайту, и картинкам (patreonusercontent.com):
+  # 08.12 сайт был в туннеле, а картинки шли напрямую и получали 403.
+  - match: hostlist
+    value: config/lists/patreon.txt
+    mode: proxy
+
   - match: hostlist
     value: config/lists/claude.txt
     mode: proxy

@@ -3,3 +3,5 @@
 # realtimeboard.com — прежнее имя, живо до сих пор.
 miro.com
 realtimeboard.com
+# 08.12: статика Miro — сайт грузит с этих имён, а списка на них не было.
+mirostatic.com

@@ -121,8 +121,6 @@
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Text="{Binding Name}" FontSize="16" TextTrimming="CharacterEllipsis"
                                                VerticalAlignment="Center" />
-                                    <ContentControl Grid.Column="1" Style="{StaticResource PillAcc}" Content="{Binding ActiveWord}"
-                                                    HorizontalAlignment="Left" Margin="10,0,0,0" Visibility="{Binding ActiveShown}" />
                                 </Grid>
 
                                 <Grid Height="6" Margin="0,10,0,0" HorizontalAlignment="Left" Width="360"

@@ -348,10 +348,6 @@ public sealed class SubRow : System.ComponentModel.INotifyPropertyChanged
     /// <summary>Прозрачность папки: при WARP подписки на паузе — бледнее.</summary>
     public double Fade { get; set; } = 1;
 
-    public Visibility ActiveShown => Active ? Visibility.Visible : Visibility.Collapsed;
-
-    /// <summary>Выход не «VPN»: папка «в работе», но трафик через неё не идёт.</summary>
-    public string ActiveWord => Fade < 1 ? "не используется" : "используется";
 
     }
 
@@ -1279,7 +1275,7 @@ public partial class VpnView : UserControl
         // Незамеряемого пробником меряет сам движок — и тогда у него обычный
         // замер, как у всех. «Только в работе» остаётся лишь на то время,
         // пока движки стоят и спросить некого.
-        var latency = known ? Latency(server.Tag) : "только если подписка используется";
+        var latency = known ? Latency(server.Tag) : "замерится, когда обход запущен";
 
         var (reliability, tip, color, bars) = ReliabilityOf(server.Tag);
         var (pingText, pingBrush, pingTip, dot) = PingLook(server.Tag, known);
@@ -1376,7 +1372,7 @@ public partial class VpnView : UserControl
                 ($"{ms:0} мс", (Brush)FindResource("Muted"), "Сервер на связи, но сайты через него не открылись на последней проверке.", false),
             { Success: false } => ("—", faint, "не ответил на замер", false),
             _ when tcp is { } ms => ($"{ms:0} мс", (Brush)FindResource("Ok"), "Время до сервера. Через VPN ещё не проверяли.", true),
-            _ => ("—", faint, known ? "ещё не замеряли" : "замерится, когда подписка используется", false),
+            _ => ("—", faint, known ? "ещё не замеряли" : "замерится, когда обход запущен", false),
         };
     }
 
@@ -2368,57 +2364,6 @@ public partial class VpnView : UserControl
         }
     }
 
-    /// <summary>Ставит подписку в работу или выводит из неё: «Использовать» в меню блока.</summary>
-    private void SetActive(string name)
-    {
-        var row = _rows.FirstOrDefault(r => r.Entry.Name == name);
-
-        if (row is null)
-            return;
-
-        bool working = !row.Active;
-
-        try
-        {
-            if (row.IsKeys)
-                SubscriptionBook.SaveKeys(_book.Keys, working);
-            else
-                SubscriptionBook.SetWorking(row.Entry.Url, working);
-
-            _book = SubscriptionBook.Load();
-
-            foreach (var r in _rows)
-            {
-                r.Entry.InPool = r.IsKeys
-                    ? _book.KeysInPool
-                    : _book.Entries.FirstOrDefault(e => e.Url == r.Entry.Url)?.InPool;
-                r.Active = r.Entry.Working;
-            }
-
-            // Метки пула зависят от того, кто в работе: вторая подписка
-            // с тем же именем сервера добавляет метку и первой.
-            ApplyPool(AppSettings.Load(AppSettings.DefaultPath));
-            Reshow();
-
-            int inPool = _rows.Count(r => r.Active);
-
-            Status.Text = working
-                ? $"«{name}» в работе: её серверы доступны для выбора. В работе подписок: {inPool}. "
-                  + "Вступит в силу после следующего запуска движков."
-                : inPool == 0
-                    ? $"«{name}» выведена из работы, и в работе не осталось ни одной — VPN будет "
-                      + (TunnelPaths.Of(AppSettings.Load(AppSettings.DefaultPath)) == TunnelPath.Warp ? "только через WARP." : "недоступен.")
-                    : $"«{name}» выведена из работы. В работе подписок: {inPool}. "
-                      + "Вступит в силу после следующего запуска движков.";
-
-            this.Offer(working ? $"Подписка «{name}» в работе" : $"Подписка «{name}» выведена из работы");
-        }
-        catch (Exception ex)
-        {
-            Status.Text = "Переключить не удалось: " + ex.GetBaseException().Message;
-        }
-    }
-
     /// <summary>«1 ключ, 2 ключа, 5 ключей» — как в «Маршрутах».</summary>
     private static string Count(int n, string one, string few, string many)
     {
@@ -2616,12 +2561,10 @@ public partial class VpnView : UserControl
             return;
 
         var menu = new ContextMenu { PlacementTarget = anchor, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
-        var use = Item(string.Empty, row.Active ? "Не использовать" : "Использовать", () => SetActive(name));
-
+        // «Использовать / Не использовать» убрано (владелец 08.12): все подписки в работе (SubscriptionBook.UseAll).
         // У папки ключей — своё меню: ни ссылки, ни места в списке у неё нет.
         if (row.IsKeys)
         {
-            menu.Items.Add(use);
             menu.Items.Add(Item(string.Empty, "Проверить отклик", async () => await MeasureAsync([row]), row.CanCheck));
             menu.Items.Add(new Separator { Style = (Style)FindResource("MenuLine") });
             menu.Items.Add(Item(string.Empty, "Стереть все ключи…", ConfirmRemoveKeys));
@@ -2632,7 +2575,6 @@ public partial class VpnView : UserControl
         bool first = _rows.Count > 0 && ReferenceEquals(_rows[0], row);
 
         menu.Items.Add(Item(string.Empty, "Страница подписки (продлить)", () => OpenLink(row.WebPageUrl), row.WebPageUrl is not null));
-        menu.Items.Add(use);
         menu.Items.Add(Item(string.Empty, "Проверить отклик", async () => await MeasureAsync([row]), row.CanCheck));
         menu.Items.Add(Item(string.Empty, first ? "Уже на первом месте" : "Поднять наверх", () => MoveToTop(name), !first));
         menu.Items.Add(Item(string.Empty, "Скопировать ссылку", () => CopyUrl(row)));

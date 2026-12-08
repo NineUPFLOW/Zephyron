@@ -1,2 +1,4 @@
 # Rockstar Games и Social Club.
 rockstargames.com
+# 08.12: картинки Rockstar на Akamai — только этот узел, не вся зона — сайт грузит с этих имён, а списка на них не было.
+media-rockstargames-com.akamaized.net

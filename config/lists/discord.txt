@@ -11,6 +11,7 @@
 #
 # cloudflare-ech.com тоже убран: это домен Cloudflare, и его место в
 # cloudflare.txt, а не здесь.
+# 08.12: убраны имена, которых больше нет в DNS: discord.status, discordpartygames.com.
 discord.com
 discordapp.com
 discordapp.net
@@ -31,9 +32,7 @@ discord-attachments-uploads-prd.storage.googleapis.com
 discord.app
 discord.design
 discord.store
-discord.status
 discordmerch.com
-discordpartygames.com
 discordsez.com
 
 # Капча Discord — hCaptcha, и она обязана идти тем же путём, что Discord.

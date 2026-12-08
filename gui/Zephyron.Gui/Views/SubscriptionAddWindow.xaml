@@ -9,7 +9,7 @@
 
     <!--
         Окно «Добавить подписку» (#w-addsub прототипа): «Из буфера обмена» и «Из файла или QR-картинки…»
-        сверху, ниже — «Подписка (ссылка) | Ключи», название, ссылка или ключи, «Сразу использовать».
+        сверху, ниже — «Подписка (ссылка) | Ключи», название, ссылка или ключи. Новая подписка сразу в работе: выключателя «Использовать» нет (08.12).
         Ссылка и ключи — паролем: они равносильны паролю и нигде не показываются.
     -->
     <StackPanel LayoutTransform="{DynamicResource UiScaleTransform}" Margin="22">
@@ -41,11 +41,6 @@
             <TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" TextWrapping="Wrap"
                        Text="Попадут в папку «Отдельные ключи»; имя каждого берётся из самого ключа." />
         </StackPanel>
-
-        <HeaderedContentControl Style="{StaticResource Row}" Header="Сразу использовать" Margin="0,14,0,0">
-            <ToggleButton x:Name="InPool" Style="{StaticResource Switch}" IsChecked="True"
-                          AutomationProperties.Name="Сразу использовать" />
-        </HeaderedContentControl>
 
         <TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" TextWrapping="Wrap"
                    Text="Ссылка и ключи как пароль: после добавления они нигде не показываются." />

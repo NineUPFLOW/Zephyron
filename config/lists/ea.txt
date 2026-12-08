@@ -8,3 +8,6 @@ origin.com
 # Служебные имена Apex (apexstatic.cdn.origin.com и др.) уже покрыты origin.com.
 apexlegends.com
 respawn.com
+
+# 08.12: раздача EA на Akamai — только этот узел, не вся зона — сайт грузит с этих имён, а списка на них не было.
+origin-a.akamaihd.net

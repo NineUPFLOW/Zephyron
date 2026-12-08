@@ -3,6 +3,7 @@
 # Перенесено как есть, включая riotgames.es. Здесь всё работает, и трогать
 # состав незачем: античиты плохо переносят и десинк, и туннель, так что
 # цена ошибки в этом списке выше обычной.
+# 08.12: убраны имена, которых больше нет в DNS: riotclientservices.com.
 riotgames.com
 valorant.com
 playvalorant.com
@@ -12,5 +13,4 @@ riotgames.es
 rgpub.io
 rdatasrv.net
 pvp.net
-RiotClientServices.com
 LeagueofLegends.com

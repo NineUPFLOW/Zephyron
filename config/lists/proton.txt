@@ -6,3 +6,5 @@ proton.me
 protonmail.com
 protonmail.ch
 protonvpn.com
+# 08.12: статика сайта Proton — сайт грузит с этих имён, а списка на них не было.
+protonweb.com

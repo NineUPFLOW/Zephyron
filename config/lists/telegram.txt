@@ -5,11 +5,11 @@
 #
 # telegram.me и telegram.dog опущены — это алиасы t.me, и в отчёте они
 # повторяли бы строку про него.
+# 08.12: убраны имена, которых больше нет в DNS: telegram-cdn.org.
 telegram.org
 t.me
 telesco.pe
 telegramusercontent.com
-telegram-cdn.org
 tdesktop.com
 telegram.tips
 telegram.me

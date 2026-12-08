@@ -42,6 +42,7 @@ public static class BrowserDns
         ("Brave", @"BraveSoftware\Brave-Browser\User Data", @"SOFTWARE\Policies\BraveSoftware\Brave"),
         ("Vivaldi", @"Vivaldi\User Data", @"SOFTWARE\Policies\Vivaldi"),
         ("Opera", @"Opera Software\Opera Stable", @"SOFTWARE\Policies\Opera Software\Opera"),
+        ("Helium", @"imput\Helium\User Data", @"SOFTWARE\Policies\Helium"),
     ];
 
     /// <summary>Браузеры, у которых сейчас включён свой DNS.</summary>

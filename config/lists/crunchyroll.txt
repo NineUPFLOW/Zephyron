@@ -3,3 +3,5 @@
 # vrv.co оставлен: часть плееров до сих пор ходит за потоком туда.
 crunchyroll.com
 vrv.co
+# 08.12: API Crunchyroll — сайт грузит с этих имён, а списка на них не было.
+crunchyrollsvc.com

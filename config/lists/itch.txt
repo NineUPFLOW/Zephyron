@@ -10,6 +10,6 @@
 # правило по нему действует, картинки грузятся.
 #
 # itchapp.com, itchfunding.com и itchstatus.net не перенесены: припаркованы.
+# 08.12: убраны имена, которых больше нет в DNS: itchstatus.com.
 itch.io
 itch.zone
-itchstatus.com

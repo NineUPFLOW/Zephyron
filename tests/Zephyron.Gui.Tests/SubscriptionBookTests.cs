@@ -39,6 +39,33 @@ public sealed class SubscriptionBookTests : IDisposable
 
     private static void Settings(AppSettings settings) => settings.Save(AppSettings.DefaultPath);
 
+    /// <summary>08.12: выключателя «Использовать» нет — выведенные прежде подписки и ключи встают в работу.</summary>
+    [Fact]
+    public void Use_all_puts_paused_subscriptions_and_keys_back_to_work()
+    {
+        Settings(new AppSettings());
+
+        var book = new SubscriptionBook
+        {
+            Entries =
+            [
+                new SubscriptionEntry { Name = "1", Url = "https://a.example/sub", InPool = false },
+                new SubscriptionEntry { Name = "2", Url = "https://b.example/sub", InPool = true },
+            ],
+            Keys = ["vless://00000000-0000-0000-0000-000000000000@k.example:443"],
+            KeysInPool = false,
+        };
+        book.Save();
+
+        Assert.True(SubscriptionBook.UseAll());
+
+        var after = SubscriptionBook.Load();
+        Assert.All(after.Entries, e => Assert.True(e.Working));
+        Assert.True(after.KeysInPool);
+        Assert.True(AppSettings.Load(AppSettings.DefaultPath).KeysEnabled);
+        Assert.False(SubscriptionBook.UseAll());
+    }
+
     /// <summary>
     /// Ссылка из настроек подтягивается в список.
     /// </summary>
