@@ -44,7 +44,7 @@
 
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,4,12,4">
                             <TextBlock Text="{Binding Name}" FontSize="14" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Text="{Binding Spec}" Style="{StaticResource Caption}" FontSize="11"
+                            <TextBlock Text="{Binding Spec}" Style="{StaticResource Caption}" FontSize="11" Visibility="{DynamicResource AdvVisible}"
                                        Foreground="{DynamicResource Faint}" TextTrimming="CharacterEllipsis"
                                        ToolTip="{Binding DescriptionTip}" />
                             <!-- Для опытных: «копия». -->
@@ -342,7 +342,7 @@
                             <TextBlock x:Name="CurrentSub" Style="{StaticResource Caption}" Margin="0,2,0,0"
                                        TextWrapping="Wrap" />
                             <Border Visibility="{DynamicResource AdvVisible}">
-                                <TextBlock x:Name="CurrentTech" Style="{StaticResource Caption}" Margin="0,2,0,0"
+                                <TextBlock x:Name="CurrentTech" Visibility="{DynamicResource AdvVisible}" Style="{StaticResource Caption}" Margin="0,2,0,0"
                                            TextTrimming="CharacterEllipsis" />
                             </Border>
                         </StackPanel>
