@@ -350,7 +350,8 @@ public static class AutoPick
         // Владелец 26.10: «мы должны экономить трафик VPN». Заводской VPN (ChatGPT,
         // Gemini, Claude) — только предложением без галочки: такие сайты отказывают
         // по стране внутри приложения, а проба видит лишь первую страницу.
-        if (current == true && row.CurrentMode == RoutingMode.Proxy && top == 2)
+        // Не мерили VPN (проба VPN выключена) — так же: путь без VPN проверен, VPN — нет (09.12, notion.so).
+        if (current != false && row.CurrentMode == RoutingMode.Proxy && top == 2)
         {
             return Best(tries, top, pageOnly: true, pins: row.Pins, allowExit: false) is { Way: not AutoPickWay.Vpn } lighter
                 ? lighter with { Optional = row.FactoryVpn, Why = "без VPN: " + lighter.Why }

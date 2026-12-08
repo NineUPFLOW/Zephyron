@@ -147,6 +147,22 @@ public sealed class AutoPickPinTests : IDisposable
         Assert.True(AutoPick.WantsPin(new AutoPickRow(Site, RoutingMode.Desync, null)));
     }
 
+    /// <summary>
+    /// VPN не мерили (проба VPN выключена), а без VPN сайт открывается — предлагается путь без VPN
+    /// (владелец 09.12: «чем меньше через VPN, тем лучше»; notion.so через пин).
+    /// </summary>
+    [Fact]
+    public void Unmeasured_vpn_gives_way_to_a_working_path_without_it()
+    {
+        var row = Row(RoutingMode.Proxy, Try(AutoPickWay.Direct, false), PinTry(), PinTry());
+
+        var choice = AutoPick.Choose(row);
+
+        Assert.NotNull(choice);
+        Assert.Equal(AutoPickWay.Pin, choice!.Way);
+        Assert.StartsWith("без VPN", choice.Why);
+    }
+
     /// <summary>Пин от посредника пишется с его меткой: по ней плановая проверка переспрашивает адрес (09.12, notion.com).</summary>
     [Fact]
     public void Pin_from_an_intermediary_keeps_its_mark()
