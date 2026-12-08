@@ -256,6 +256,15 @@ public static class AutoPick
     public static bool Works(RecipeTrial.Flow flow) =>
         flow.Page || (flow.Status is >= 300 and < 500 and not 451 && flow.CertValid);
 
+    /// <summary>Пробовать ли этой строке пин в hosts.</summary>
+    /// <remarks>
+    /// Часть сервиса через VPN — нет: её маршрут шире одного-двух прибитых имён (ревью 26.10). Свой сайт
+    /// через VPN — да: пин покрывает его имя и www, а чем меньше через VPN, тем лучше (владелец 09.12).
+    /// </remarks>
+    public static bool WantsPin(AutoPickRow row) =>
+        (row.CurrentMode != RoutingMode.Proxy || row.Target.List is null) && NotASite(row) is null
+        && !row.Tries.Any(t => t.Level == 2 && t.Way != AutoPickWay.Vpn);
+
     /// <summary>
     /// Почему имя не сайт, если ни один способ его не открыл; <c>null</c> — сайт
     /// (или что-то открылось, или пробы не говорят ничего определённого).
@@ -1025,10 +1034,7 @@ public static class AutoPick
             // сервиса — весь список: снять с него VPN ради пина значило бы оставить
             // без туннеля и его CDN и API. И рабочий VPN не меняем на посредника,
             // который живёт, пока живёт его узел (ревью 26.10).
-            var wanted = live
-                .Where(r => r.CurrentMode != RoutingMode.Proxy && NotASite(r) is null
-                    && !r.Tries.Any(t => t.Level == 2 && t.Way != AutoPickWay.Vpn))
-                .ToList();
+            var wanted = live.Where(WantsPin).ToList();
 
             if (wanted.Count == 0)
                 return;

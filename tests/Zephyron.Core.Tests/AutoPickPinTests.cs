@@ -135,6 +135,18 @@ public sealed class AutoPickPinTests : IDisposable
         Assert.Null(AutoPick.NotASite(row));
     }
 
+    /// <summary>
+    /// Свой сайт через VPN пробует пин: чем меньше через VPN, тем лучше (владелец 09.12, notion.so).
+    /// Часть сервиса через VPN — нет: её маршрут шире одного-двух прибитых имён.
+    /// </summary>
+    [Fact]
+    public void Own_site_on_vpn_tries_a_pin_but_a_service_part_does_not()
+    {
+        Assert.True(AutoPick.WantsPin(new AutoPickRow(new AutoPickTarget("notion.so", "notion.so"), RoutingMode.Proxy, null)));
+        Assert.False(AutoPick.WantsPin(new AutoPickRow(new AutoPickTarget("t.me", "Telegram", List: "config/lists/telegram.txt"), RoutingMode.Proxy, null)));
+        Assert.True(AutoPick.WantsPin(new AutoPickRow(Site, RoutingMode.Desync, null)));
+    }
+
     /// <summary>Пин от посредника пишется с его меткой: по ней плановая проверка переспрашивает адрес (09.12, notion.com).</summary>
     [Fact]
     public void Pin_from_an_intermediary_keeps_its_mark()
