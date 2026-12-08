@@ -163,6 +163,23 @@ public sealed class AutoPickPinTests : IDisposable
         Assert.StartsWith("без VPN", choice.Why);
     }
 
+    /// <summary>
+    /// Адрес закрыт с любым именем — рецепты не перебираются (09.12: notion.so ждал минуту на 22 рецептах).
+    /// </summary>
+    [Fact]
+    public void Rows_with_an_address_cut_skip_the_recipes()
+    {
+        var cut = new AutoPickRow(new AutoPickTarget("notion.so", "notion.so"), RoutingMode.Proxy, null);
+        var name = new AutoPickRow(Site, RoutingMode.Desync, null);
+
+        var worth = AutoPick.WorthRecipes([cut, name], row => row == cut);
+
+        Assert.Equal([name], worth);
+        var note = Assert.Single(cut.Tries);
+        Assert.False(note.Works);
+        Assert.Contains("десинк не поможет", note.Detail);
+    }
+
     /// <summary>Пин от посредника пишется с его меткой: по ней плановая проверка переспрашивает адрес (09.12, notion.com).</summary>
     [Fact]
     public void Pin_from_an_intermediary_keeps_its_mark()

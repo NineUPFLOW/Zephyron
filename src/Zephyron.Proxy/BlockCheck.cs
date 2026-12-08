@@ -1427,6 +1427,15 @@ public static class BlockCheck
             : CutBy.Address;
     }
 
+    /// <summary>
+    /// Адрес закрыт для любого имени, и короткое приветствие (Cloudflare режет длину) тоже не проходит:
+    /// десинк тут не поможет, нужен другой адрес или VPN.
+    /// </summary>
+    public static async Task<bool> AddressCutAsync(IPAddress address, CancellationToken cancellationToken) =>
+        await CutAsync(address, cancellationToken) == CutBy.Address
+        && !(CloudflareNet.Contains(address)
+            && Got(await BrowserHello.AskAsync(address, NeutralNames[0], Timeout, cancellationToken, compact: true)));
+
     public static string CutText(CutBy cut) => cut switch
     {
         CutBy.Name => "с чужим именем адрес отвечает — режут имя, поможет десинк",

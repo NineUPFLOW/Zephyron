@@ -256,6 +256,29 @@ public static class AutoPick
     public static bool Works(RecipeTrial.Flow flow) =>
         flow.Page || (flow.Status is >= 300 and < 500 and not 451 && flow.CertValid);
 
+    /// <summary>
+    /// Строки, которым есть смысл перебирать рецепты: адрес, закрытый с любым именем, десинк не откроет.
+    /// Таким строкам пишется проба-пометка, и перебор их не ждёт.
+    /// </summary>
+    public static List<AutoPickRow> WorthRecipes(IEnumerable<AutoPickRow> rows, Func<AutoPickRow, bool> addressCut)
+    {
+        var worth = new List<AutoPickRow>();
+
+        foreach (var row in rows)
+        {
+            if (!addressCut(row))
+            {
+                worth.Add(row);
+                continue;
+            }
+
+            row.Add(new AutoPickTry(AutoPickWay.Recipe, null, "рецепты десинка", null, false, TimeSpan.Zero,
+                "пропущены: адрес закрыт с любым именем — десинк не поможет"));
+        }
+
+        return worth;
+    }
+
     /// <summary>Пробовать ли этой строке пин в hosts.</summary>
     /// <remarks>
     /// Часть сервиса через VPN — нет: её маршрут шире одного-двух прибитых имён (ревью 26.10). Свой сайт
@@ -963,6 +986,12 @@ public static class AutoPick
                 // Рецепт, который стоит сейчас, мерим всегда - даже если имя уже открылось
                 // напрямую: без его пробы не узнать, сломан он или нет.
                 var current = live.Where(r => !open.Contains(r) && !string.IsNullOrEmpty(r.CurrentRecipe)).ToList();
+
+                // Адрес закрыт с любым именем — десинк его не откроет, а перебор рецептов шёл минуту (09.12).
+                var cutByAddress = new ConcurrentDictionary<AutoPickRow, bool>();
+                await Each(open, async row => cutByAddress[row] = addresses.TryGetValue(row, out var at)
+                    && await BlockCheck.AddressCutAsync(at, cancellationToken), cancellationToken);
+                open = WorthRecipes(open, row => cutByAddress.GetValueOrDefault(row));
 
                 if (open.Count == 0 && current.Count == 0)
                     return;
