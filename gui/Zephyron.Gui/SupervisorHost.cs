@@ -578,7 +578,6 @@ internal static class SupervisorHost
             preferredExit: Warp.PreferredExit(settings),
             fallbackExit: Warp.UsesFallback(settings) ? Warp.Exits()[0].Tag : null,
             exitCheckSeconds: settings.ExitCheckSeconds,
-            replacePinned: settings.ReplaceSilentServer,
             dnsViaAuto: options.DnsViaAuto,
             watchUrl: Ping.UrlOf(settings),
             pools: settings.EnginePools,

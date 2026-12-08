@@ -43,7 +43,6 @@ public partial class TunnelSettingsWindow : Window
         var engines = settings.Engines;
 
         MeasureOnStart.IsChecked = settings.MeasureOnStart;
-        StableSwitch.IsChecked = settings.StableFirst;
         RefreshNoLive.IsChecked = settings.RefreshSubscriptionWhenNoLiveExits;
 
         HideVpn.IsChecked = settings.HideVpnFromRussianApps;
@@ -53,15 +52,6 @@ public partial class TunnelSettingsWindow : Window
             ? "Работает, пока туннель включён."
             : engines.IgnoreExclusions && settings.HideVpnFromRussianApps
                 ? "Сейчас не работает: включено «Всё через VPN, без исключений»."
-                : string.Empty);
-
-        Replace.IsChecked = settings.ReplaceSilentServer;
-
-        // Замену ищет проверка текущего сервера; выключена — сказать, а не молчать.
-        Line(ReplaceLine, TunnelPaths.Of(settings) == TunnelPath.Warp
-            ? "Сейчас выход — WARP; выбор сервера действует, когда туннель идёт через VPN."
-            : settings.ExitCheckSeconds <= 0
-                ? "Проверка текущего сервера выключена, замену искать некому. Включите её ниже."
                 : string.Empty);
 
         // Выбор «не пускать» — kill switch (весь трафик) либо выключенный обход; иначе — обход.
@@ -208,12 +198,6 @@ public partial class TunnelSettingsWindow : Window
                 ? "У российских приложений будет домашний адрес: двенадцать имён пойдут напрямую."
                 : "Имена, по которым приложения узнают адрес, снова идут по общим правилам.");
 
-    private void OnReplace(object sender, RoutedEventArgs e) =>
-        Save(s => s with { ReplaceSilentServer = Replace.IsChecked == true },
-            Replace.IsChecked == true
-                ? "Для выбранного сервера будет искаться замена, пока он молчит."
-                : "Выбранный сервер не заменяется: пока он молчит, туннель ждёт его.");
-
     private void OnFakeIpMemory(object sender, RoutedEventArgs e) =>
         Save(s => s with { FakeIpMemory = FakeIpMemory.IsChecked == true },
             FakeIpMemory.IsChecked == true
@@ -250,12 +234,6 @@ public partial class TunnelSettingsWindow : Window
     private void OnKillDirect(object sender, RoutedEventArgs e) =>
         Save(s => s with { KillSwitch = false, BypassWhenTunnelDead = true },
             "Если VPN не работает, трафик пойдёт напрямую.");
-
-    private void OnStable(object sender, RoutedEventArgs e) =>
-        Save(s => s with { StableFirst = StableSwitch.IsChecked == true },
-            StableSwitch.IsChecked == true
-                ? "Стабильные серверы выше: мигающие — в конце списка."
-                : "Только по отклику: нестабильные серверы наравне с остальными.");
 
     private void OnFragment(object sender, SelectionChangedEventArgs e)
     {

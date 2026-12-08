@@ -121,10 +121,10 @@ public partial class PathWindow : Window
 
     private string ProxyNote() => PoolsHint is not null ? PoolsHint
         : ServerPools.Find(_pools, Pool) is { } pool
-        ? $"Пул «{pool.Name}»."
+        ? $"Группа «{pool.Name}»."
         : _pools.Count == 0
             ? "Через серверы подписок: лучший по замеру или выбранный во вкладке VPN."
-            : "Общий пул — все серверы.";
+            : "Общая группа — все серверы.";
 
     private RadioButton Card(PathPick pick, string head, string note, UIElement? inside = null)
     {
@@ -171,12 +171,12 @@ public partial class PathWindow : Window
     {
         var list = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
 
-        list.Children.Add(PoolCard(null, "Общий пул", "Все рабочие серверы подписок."));
+        list.Children.Add(PoolCard(null, "Общая группа", "Все рабочие серверы подписок."));
 
         foreach (var pool in _pools)
         {
             var note = pool.Servers.Count == 0
-                ? "Пусто: пока в пуле нет серверов, маршрут пойдёт через общий пул."
+                ? "Пусто: пока в группе нет серверов, маршрут пойдёт через общую группу."
                 : $"{Servers(pool.Servers.Count)} · " + (pool.Preferred is { } pinned ? $"закреплён «{pinned}»" : "сервер не выбран");
 
             list.Children.Add(PoolCard(pool.Id, pool.Name, note));
@@ -186,7 +186,7 @@ public partial class PathWindow : Window
         {
             var hint = new TextBlock
             {
-                Text = "Свои пулы — папки с серверами, например «Россия» или «Скоростной» — создаются во вкладке VPN.",
+                Text = "Свои группы — папки с серверами, например «Россия» или «Скоростной» — создаются во вкладке VPN.",
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(2, 2, 0, 0),
             };

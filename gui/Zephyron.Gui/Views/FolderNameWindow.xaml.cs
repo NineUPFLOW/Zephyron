@@ -37,9 +37,9 @@ public partial class FolderNameWindow : Window
 
         if (pool)
         {
-            Title = "Пул серверов";
-            Note.Text = "Пул — это папка с серверами из любых подписок. Маршрут «через VPN», направленный в пул, идёт только через его серверы.";
-            NameLabel.Text = "Имя пула";
+            Title = "Группа серверов";
+            Note.Text = "Группа — это папка с серверами из любых подписок. Маршрут «через VPN», направленный в группу, идёт только через её серверы.";
+            NameLabel.Text = "Название группы";
             NameBox.SetValue(Hint.TextProperty, "например, Россия");
         }
 
@@ -66,7 +66,7 @@ public partial class FolderNameWindow : Window
         if (_reserved.Contains(name, StringComparer.OrdinalIgnoreCase))
         {
             Problem.Text = _pool
-                ? $"«{name}» уже занято: такой пул уже есть."
+                ? $"«{name}» уже занято: такая группа уже есть."
                 : $"«{name}» уже занято: такая папка или программа уже есть.";
             Problem.Visibility = Visibility.Visible;
             return;

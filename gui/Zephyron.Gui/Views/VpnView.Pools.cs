@@ -202,11 +202,11 @@ public partial class VpnView
             Status.Text = routed ? done + " Вступит в силу после следующего запуска движков." : done;
 
             if (routed)
-                this.Offer("Пул обновлён");
+                this.Offer("Группа обновлена");
         }
         catch (Exception ex)
         {
-            Status.Text = "Пулы не записались: " + ex.GetBaseException().Message;
+            Status.Text = "Группы не записались: " + ex.GetBaseException().Message;
         }
     }
 
@@ -217,7 +217,7 @@ public partial class VpnView
     {
         var settings = AppSettings.Load(AppSettings.DefaultPath);
 
-        var window = new FolderNameWindow("Пул серверов без названия", [.. settings.Pools.Select(p => p.Name)], pool: true);
+        var window = new FolderNameWindow("Группа серверов без названия", [.. settings.Pools.Select(p => p.Name)], pool: true);
 
         if (window.ShowDialogDimmed() != true || window.Chosen is not { } name)
             return;
@@ -234,8 +234,8 @@ public partial class VpnView
 
             SavePools(pools => [.. pools, pool],
                 tag is null
-                    ? $"Пул «{name}» заведён. Перетащите в него серверы, а маршрут направьте в него в «Маршрутах»."
-                    : $"Пул «{name}» заведён, в нём «{first!.Name}». Маршрут направьте в него в «Маршрутах».",
+                    ? $"Группа «{name}» заведена. Перетащите в неё серверы, а маршрут направьте в неё в «Маршрутах»."
+                    : $"Группа «{name}» заведена, в ней «{first!.Name}». Маршрут направьте в неё в «Маршрутах».",
                 pool.Id);
         }
         catch (Exception ex)
@@ -310,7 +310,7 @@ public partial class VpnView
         // Маршруты ссылаются на ключ пула, а не на имя: переименование их не трогает.
         SavePools(
             pools => [.. pools.Select(p => p.Id == pool.Id ? p with { Name = name } : p)],
-            $"Пул «{pool.Name}» теперь «{name}».",
+            $"Группа «{pool.Name}» теперь «{name}».",
             poolId: null);
     }
 
@@ -324,9 +324,9 @@ public partial class VpnView
 
         var answer = ConfirmDialog.Show(
             routed > 0
-                ? $"Удалить пул «{pool.Name}»? Маршруты, ведущие в него ({routed}), пойдут в пул по умолчанию. Серверы останутся в своих подписках."
-                : $"Удалить пул «{pool.Name}»? Серверы останутся в своих подписках.",
-            "Удалить пул",
+                ? $"Удалить группу «{pool.Name}»? Маршруты, ведущие в неё ({routed}), пойдут в общую группу. Серверы останутся в своих подписках."
+                : $"Удалить группу «{pool.Name}»? Серверы останутся в своих подписках.",
+            "Удалить группу",
             MessageBoxButton.OKCancel,
             MessageBoxImage.Question);
 
@@ -351,16 +351,16 @@ public partial class VpnView
         }
         catch (Exception ex)
         {
-            Status.Text = "Не удалось переписать маршруты пула: " + ex.GetBaseException().Message;
+            Status.Text = "Не удалось переписать маршруты группы: " + ex.GetBaseException().Message;
             return;
         }
 
         OpenPools.Remove(pool.Id);
 
-        SavePools(pools => [.. pools.Where(p => p.Id != pool.Id)], $"Пул «{pool.Name}» удалён.", poolId: null);
+        SavePools(pools => [.. pools.Where(p => p.Id != pool.Id)], $"Группа «{pool.Name}» удалена.", poolId: null);
 
         if (routed > 0)
-            this.Offer("Пул убран");
+            this.Offer("Группа удалена");
     }
 
     /// <summary>Пункты пулов в меню строки сервера.</summary>
@@ -377,9 +377,9 @@ public partial class VpnView
 
         if (row.PoolId is { } id && ServerPools.Find(pools, id) is { } own)
         {
-            menu.Items.Add(Item("", $"Удалить из пула «{own.Name}»", () => SavePools(
+            menu.Items.Add(Item("", $"Убрать из группы «{own.Name}»", () => SavePools(
                 all => ServerPools.Take(all, own.Id, row.Tag),
-                $"«{row.Name}» убран из пула «{own.Name}».",
+                $"«{row.Name}» убран из группы «{own.Name}».",
                 own.Id)));
 
             return;
@@ -395,11 +395,11 @@ public partial class VpnView
             var target = pool;
 
             menu.Items.Add(inside
-                ? Item("", $"Этот сервер уже в пуле «{pool.Name}»", () => { }, enabled: false)
-                : Item("", $"Добавить в пул «{pool.Name}»", () => PutIntoPool(target, row)));
+                ? Item("", $"Этот сервер уже в группе «{pool.Name}»", () => { }, enabled: false)
+                : Item("", $"Добавить в группу «{pool.Name}»", () => PutIntoPool(target, row)));
         }
 
-        menu.Items.Add(Item("", "Создать пул с этим сервером…", () => NewPool(row)));
+        menu.Items.Add(Item("", "Создать группу с этим сервером…", () => NewPool(row)));
     }
 
     /// <summary>Кладёт сервер в пул; подписку вне работы ставит в работу — иначе его нет в конфиге.</summary>
@@ -412,8 +412,8 @@ public partial class VpnView
             SavePools(
                 pools => ServerPools.Put(pools, pool.Id, tag),
                 switched
-                    ? $"«{row.Name}» в пуле «{pool.Name}», и подписка «{row.Owner}» поставлена в работу."
-                    : $"«{row.Name}» в пуле «{pool.Name}».",
+                    ? $"«{row.Name}» в группе «{pool.Name}», и подписка «{row.Owner}» поставлена в работу."
+                    : $"«{row.Name}» в группе «{pool.Name}».",
                 pool.Id);
         }
         catch (Exception ex)
@@ -432,7 +432,7 @@ public partial class VpnView
 
         SavePools(
             pools => ServerPools.Pin(pools, poolId, row.Tag),
-            $"В пуле «{pool.Name}» закреплён «{row.Name}».",
+            $"В группе «{pool.Name}» выбран «{row.Name}».",
             poolId);
     }
 

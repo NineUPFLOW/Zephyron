@@ -52,7 +52,7 @@ public partial class RoutesView
             "Чинит пресет. Свой рецепт части останется, если она уже на десинке.", _pools)
         {
             Owner = Window.GetWindow(this),
-            PoolsHint = _path == TunnelPath.Warp ? "Туннель идёт через WARP: пулы серверов работают с VPN."
+            PoolsHint = _path == TunnelPath.Warp ? "Туннель идёт через WARP: группы серверов работают с VPN."
                 : !_tunnelOn ? "Режим «Десинк»: туннеля нет, пока режим не сменён на «Обзоре», такой маршрут идёт через десинк." : null,
         };
 

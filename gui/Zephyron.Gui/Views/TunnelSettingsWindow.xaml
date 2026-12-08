@@ -65,15 +65,6 @@
 
                 <HeaderedContentControl Style="{StaticResource ParamRow}">
                     <HeaderedContentControl.Header>
-                        <TextBlock Text="Стабильные серверы выше в списке"
-                                   ToolTip="Серверы, что отвечают через раз, ставятся в списке после стабильных." />
-                    </HeaderedContentControl.Header>
-                    <ToggleButton x:Name="StableSwitch" Style="{StaticResource Switch}" Click="OnStable"
-                                  AutomationProperties.Name="Стабильные серверы выше в списке" />
-                </HeaderedContentControl>
-
-                <HeaderedContentControl Style="{StaticResource ParamRow}">
-                    <HeaderedContentControl.Header>
                         <TextBlock Text="Перечитывать подписку, если живых серверов не осталось"
                                    ToolTip="Не чаще раза в 30 минут." />
                     </HeaderedContentControl.Header>
@@ -92,17 +83,6 @@
                                       AutomationProperties.Name="Скрывать VPN от российских приложений" />
                     </HeaderedContentControl>
                     <TextBlock x:Name="HideVpnLine" Style="{StaticResource Caption}" TextWrapping="Wrap"
-                               Margin="0,-4,0,6" Visibility="Collapsed" />
-
-                    <HeaderedContentControl Style="{StaticResource ParamRow}">
-                        <HeaderedContentControl.Header>
-                            <TextBlock Text="Если сервер замолчал — сменить на другой сам"
-                                       ToolTip="Для выбранного вручную сервера ищется замена, пока он молчит. Её ищет проверка текущего сервера." />
-                        </HeaderedContentControl.Header>
-                        <ToggleButton x:Name="Replace" Style="{StaticResource Switch}" Click="OnReplace"
-                                      AutomationProperties.Name="Если сервер замолчал — сменить на другой сам" />
-                    </HeaderedContentControl>
-                    <TextBlock x:Name="ReplaceLine" Style="{StaticResource Caption}" TextWrapping="Wrap"
                                Margin="0,-4,0,6" Visibility="Collapsed" />
 
                     <StackPanel Margin="0,6,0,10">

@@ -520,7 +520,7 @@ public sealed class SingBoxService : SupervisedService
     /// Закреплённый в настройках выход; <c>null</c> — автоподбор.
     /// </param>
     /// <param name="replacePinned">
-    /// Подменять ли закреплённый выход, пока он молчит (AppSettings.ReplaceSilentServer).
+    /// Подменять ли закреплённый выход, пока он молчит (с 09.12 не подменяется: сервер выбирает человек).
     /// </param>
     /// <param name="dnsOnly">
     /// Движок без выхода, только ради DNS (<see cref="DnsEngine"/>): группы выбора

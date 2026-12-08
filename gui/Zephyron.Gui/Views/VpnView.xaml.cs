@@ -2685,7 +2685,7 @@ public partial class VpnView : UserControl
     private void ConfirmRemoveKeys()
     {
         var answer = ConfirmDialog.Show(
-            $"Удалить все отдельные ключи ({_book.Keys.Count})? Их серверы уйдут из пула, а ключи придётся вставлять заново.",
+            $"Удалить все отдельные ключи ({_book.Keys.Count})? Их серверы уйдут из списка, а ключи придётся вставлять заново.",
             "Стереть ключи",
             MessageBoxButton.OKCancel,
             MessageBoxImage.Question);
@@ -2711,7 +2711,7 @@ public partial class VpnView : UserControl
     private void ConfirmRemove(string name)
     {
         var answer = ConfirmDialog.Show(
-            $"Удалить подписку «{name}»? Её серверы уйдут из пула, а ссылку придётся вставлять заново.",
+            $"Удалить подписку «{name}»? Её серверы уйдут из списка, а ссылку придётся вставлять заново.",
             "Отключить подписку",
             MessageBoxButton.OKCancel,
             MessageBoxImage.Question);

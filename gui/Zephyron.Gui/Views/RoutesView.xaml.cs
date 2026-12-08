@@ -1147,7 +1147,7 @@ public partial class RoutesView : UserControl
 
             part.PoolId = pool.Id;
             part.PoolName = pool.Name;
-            part.Mode += $" · пул «{pool.Name}»";
+            part.Mode += $" · группа «{pool.Name}»";
         }
     }
 
@@ -2847,7 +2847,7 @@ public partial class RoutesView : UserControl
         var window = new PathWindow(row.Title, current, row.PoolId, row.DefaultLabel, canRecipe, desyncNote, _pools)
         {
             Owner = Window.GetWindow(this),
-            PoolsHint = _path == TunnelPath.Warp ? "Туннель идёт через WARP: пулы серверов работают с VPN."
+            PoolsHint = _path == TunnelPath.Warp ? "Туннель идёт через WARP: группы серверов работают с VPN."
                 : !_tunnelOn ? "Режим «Десинк»: туннеля нет, пока режим не сменён на «Обзоре», такой маршрут идёт через десинк." : null,
         };
 
@@ -3040,7 +3040,7 @@ public partial class RoutesView : UserControl
             var pool = ServerPools.Find(_pools ?? [], ServerPools.IdOf(server));
 
             Status.Text = pool is not null
-                ? $"Записано: {parts[1]} → через туннель, пул «{pool.Name}». Вступит в силу после следующего запуска движков."
+                ? $"Записано: {parts[1]} → через туннель, группа «{pool.Name}». Вступит в силу после следующего запуска движков."
                 : string.IsNullOrEmpty(recipe)
                 ? $"Записано: {parts[1]} → {Describe(mode)}. Вступит в силу после следующего запуска движков."
                 : $"Записано: {parts[1]} → десинк рецептом «{recipe}». "
