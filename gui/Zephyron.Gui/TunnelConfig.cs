@@ -441,7 +441,12 @@ internal static class TunnelConfig
             UdpOffDesync.Write(UdpOffDesync.Choose(new RuleEngine(ruleSet), zapretRoot));
 
             // Сети, поставленные человеком «напрямую», — мимо всех секций winws2 (жалоба 13.11, HoN).
-            DirectAddresses.Write(DirectAddresses.Choose(UserRulesFile.Load().Entries, zapretRoot));
+            // Имена «напрямую» — их адресами: секции по адресам имени на SYN не видят (arena.ai, 08.12).
+            var userEntries = UserRulesFile.Load().Entries;
+            using var doh = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(3) };
+            DirectAddresses.Write([.. DirectAddresses.Choose(userEntries, zapretRoot),
+                .. DirectAddresses.Resolve(DirectAddresses.Names(userEntries), TimeSpan.FromSeconds(3),
+                    (name, token) => DohResolver.ResolveAllAsync(name, doh, token))]);
 
             // Секции пресета по адресам, чья часть в «Маршрутах» выключена.
             AddressSectionsOff.Write(AddressSectionsOff.Choose(UserRulesFile.Load()));

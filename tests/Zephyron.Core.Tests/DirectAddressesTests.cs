@@ -24,6 +24,29 @@ public sealed class DirectAddressesTests
         Assert.Equal(["203.0.113.0/24"], networks);
     }
 
+    /// <summary>Имена «напрямую» дают свои адреса: SYN к ним секции по адресам не подделывают.</summary>
+    [Fact]
+    public void DirectNamesAreTakenForResolving()
+    {
+        var names = DirectAddresses.Names(
+        [
+            Rule(MatchKind.Domain, "*.arena.ai", RoutingMode.Direct),
+            Rule(MatchKind.Domain, "Arena.AI", RoutingMode.Direct),
+            Rule(MatchKind.Domain, "proxied.example", RoutingMode.Proxy),
+            Rule(MatchKind.Domain, "off.example", RoutingMode.Direct, off: true),
+            Rule(MatchKind.Domain, "*", RoutingMode.Direct),
+            Rule(MatchKind.Ip, "203.0.113.0/24", RoutingMode.Direct),
+        ]);
+
+        Assert.Equal(["arena.ai"], names);
+        Assert.Empty(DirectAddresses.Resolve(["127.0.0.1"], TimeSpan.FromSeconds(3)));
+        Assert.Empty(DirectAddresses.Resolve(["no-such-name.invalid"], TimeSpan.FromSeconds(3)));
+
+        // Адреса DoH добавляются к системным: Cloudflare отвечает им разными адресами.
+        Assert.Equal(["104.18.14.206"], DirectAddresses.Resolve(["no-such-name.invalid"], TimeSpan.FromSeconds(3),
+            (_, _) => Task.FromResult<IReadOnlyList<System.Net.IPAddress>>([System.Net.IPAddress.Parse("104.18.14.206")])));
+    }
+
     [Fact]
     public void FileNeverEmpty()
     {

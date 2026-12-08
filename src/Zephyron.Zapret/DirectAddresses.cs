@@ -49,6 +49,73 @@ public static class DirectAddresses
         return sources.Count == 0 ? [] : AddressListReader.Expand(sources, zapretRoot, out _);
     }
 
+    /// <summary>Имена правил человека «напрямую»: их адреса узнаются при сборке списка.</summary>
+    /// <remarks>
+    /// SYN имени не несёт, и щит по именам его не выводит: «discord.com (IP fallback)» подделывал SYN
+    /// к arena.ai (Cloudflare 104.18.x на «напрямую») — 08.12 с Zephyron соединение не устанавливалось,
+    /// без него открывалось. <c>*.x</c> даёт сам <c>x</c>: поддомены у таких сайтов обычно на тех же адресах.
+    /// </remarks>
+    public static IReadOnlyList<string> Names(IEnumerable<UserRuleEntry> entries) =>
+        entries.Where(e => e.Enabled && !e.Off && e.Mode == RoutingMode.Direct && e.Match == MatchKind.Domain)
+            .Select(e => e.Value.Trim().TrimStart('*', '.').TrimEnd('.').ToLowerInvariant())
+            .Where(name => name.Contains('.') && !name.Contains('*'))
+            .Distinct()
+            .Take(MaxNames)
+            .ToList();
+
+    /// <summary>Больше имён не разрешается: каждое — запрос DNS перед запуском.</summary>
+    public const int MaxNames = 64;
+
+    /// <summary>Адреса имён у системы и у <paramref name="also"/>; что не ответило за <paramref name="timeout"/>, пропускается.</summary>
+    /// <remarks>
+    /// Одной системы мало: до подъёма движков она спрашивает DNS оператора, а браузер потом — DNS программы,
+    /// и Cloudflare им отвечает разными адресами (08.12, arena.ai: Билайн — 8.47.69.0, DoH — 104.18.14.206).
+    /// </remarks>
+    public static IReadOnlyList<string> Resolve(
+        IReadOnlyList<string> names,
+        TimeSpan timeout,
+        Func<string, CancellationToken, Task<IReadOnlyList<System.Net.IPAddress>>>? also = null)
+    {
+        if (names.Count == 0)
+            return [];
+
+        using var cancel = new CancellationTokenSource(timeout);
+
+        async Task<IReadOnlyList<System.Net.IPAddress>> Safe(Func<Task<IReadOnlyList<System.Net.IPAddress>>> lookup)
+        {
+            try
+            {
+                return await lookup().ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is System.Net.Sockets.SocketException or OperationCanceledException
+                or ArgumentException or HttpRequestException or IOException or FormatException)
+            {
+                return [];
+            }
+        }
+
+        var lookups = names.SelectMany(name => also is null
+            ? new[] { Safe(async () => await System.Net.Dns.GetHostAddressesAsync(name, cancel.Token).ConfigureAwait(false)) }
+            : [Safe(async () => await System.Net.Dns.GetHostAddressesAsync(name, cancel.Token).ConfigureAwait(false)),
+               Safe(() => also(name, cancel.Token))]).ToArray();
+
+        try
+        {
+            Task.WhenAll(lookups).Wait(timeout);
+        }
+        catch (AggregateException)
+        {
+            // Каждый запрос свои сбои глотает сам; сюда — только отмена ожидания.
+        }
+
+        return lookups.Where(t => t.IsCompletedSuccessfully)
+            .SelectMany(t => t.Result)
+            .Where(a => !System.Net.IPAddress.IsLoopback(a) && !a.Equals(System.Net.IPAddress.Any))
+            .Select(a => a.ToString())
+            .Distinct()
+            .ToList();
+    }
+
     /// <summary>Пишет сети; без них — одну заглушку.</summary>
     public static void Write(IReadOnlyList<string> networks, string? path = null)
     {
