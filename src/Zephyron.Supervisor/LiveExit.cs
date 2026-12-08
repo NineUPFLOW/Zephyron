@@ -23,10 +23,15 @@ public static class LiveExit
 
         using var api = new ClashApi(keys: EngineKeys.Current());
 
-        var target = string.IsNullOrWhiteSpace(tag) ? SingBoxService.LatencyGroup : tag;
+        var members = await api.MembersAsync(SingBoxService.SelectorGroup, cancellationToken);
+
+        // Тот же сервер может стоять в запущенном конфиге без метки подписки или с ней (SingBoxConfigCompiler.PinnedTag).
+        var target = string.IsNullOrWhiteSpace(tag)
+            ? SingBoxService.LatencyGroup
+            : members is null ? tag : SingBoxConfigCompiler.PinnedTag(tag, members) ?? tag;
 
         // Тег берём из запущенного конфига, а не из файла: файл могли пересобрать после старта.
-        if (!CanSelect(await api.MembersAsync(SingBoxService.SelectorGroup, cancellationToken), target))
+        if (!CanSelect(members, target))
             return false;
 
         if (!await SingBoxService.SelectMainAsync(api, target, cancellationToken))

@@ -52,7 +52,10 @@ public static class TunnelStatus
     public static ExitStanding Standing(string? server, string? preferred) =>
         string.IsNullOrWhiteSpace(preferred)
             ? ExitStanding.Auto
-            : server == preferred ? ExitStanding.Pinned : ExitStanding.Other;
+            // Тот же сервер под меткой подписки или без неё — тоже он (SingBoxConfigCompiler.PinnedTag).
+            : server == preferred || server is not null && SingBoxConfigCompiler.PinnedTag(preferred, [server]) == server
+                ? ExitStanding.Pinned
+                : ExitStanding.Other;
 
     /// <summary>
     /// Как назвать выход в <c>zy status</c> и в отчёте: закреплён, автоподбор

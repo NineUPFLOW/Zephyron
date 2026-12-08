@@ -2514,6 +2514,13 @@ public partial class VpnView : UserControl
         OpenAdd(pasteOnOpen: true);
     }
 
+    /// <summary>«Замерить» у подписки: только её серверы, выбранным способом пинга.</summary>
+    private async void OnMeasureOne(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string name } && _rows.FirstOrDefault(r => r.Entry.Name == name) is { CanCheck: true } row)
+            await MeasureAsync([row]);
+    }
+
     private async void OnRefreshOne(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { Tag: string name })

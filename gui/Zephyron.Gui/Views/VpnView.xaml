@@ -148,10 +148,17 @@
                                            Visibility="{Binding TrustShown}" />
                             </StackPanel>
 
-                            <Button Grid.Column="2" Style="{StaticResource SmallButton}" Content="Обновить" Margin="0,14,12,0"
-                                    VerticalAlignment="Top" Tag="{Binding Name}" Click="OnRefreshOne"
-                                    Visibility="{Binding RefreshShown}" ToolTip="Заново прочитать подписку"
-                                    AutomationProperties.Name="Обновить подписку" />
+                            <!-- Замер и обновление у каждой подписки — как на образце владельца 08.12. -->
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top" Margin="0,14,12,0">
+                                <Button Style="{StaticResource SmallButton}" Content="Замерить" Margin="0,0,8,0"
+                                        Tag="{Binding Name}" Click="OnMeasureOne" IsEnabled="{Binding CanCheck}"
+                                        ToolTip="Замерить серверы этой подписки выбранным способом пинга"
+                                        AutomationProperties.Name="Замерить подписку" />
+                                <Button Style="{StaticResource SmallButton}" Content="Обновить"
+                                        Tag="{Binding Name}" Click="OnRefreshOne"
+                                        Visibility="{Binding RefreshShown}" ToolTip="Заново прочитать подписку"
+                                        AutomationProperties.Name="Обновить подписку" />
+                            </StackPanel>
 
                             <Button Grid.Column="3" Style="{StaticResource RowButton}" Padding="10,0" Margin="0,14,12,0"
                                     VerticalAlignment="Top" Height="30" Tag="{Binding Name}" Click="OnMore"
@@ -294,9 +301,7 @@
                 <ContentControl Style="{StaticResource PageHead}" gui:PageHead.Title="VPN" gui:PageHead.Subtitle="">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Button x:Name="SettingsButton" Style="{StaticResource Ghost}" Content="Параметры"
-                                Click="OnSettings" Margin="0,0,12,0" />
-                        <Button x:Name="MeasureButton" Style="{StaticResource Primary}" Content="Замерить все"
-                                Click="OnMeasure" AutomationProperties.Name="Замерить все серверы" />
+                                Click="OnSettings" />
                     </StackPanel>
                 </ContentControl>
 
@@ -396,50 +401,58 @@
                         </StackPanel>
                     </Expander>
 
+                    <!-- Поиск, сортировка, пинг и замер — над подписками, а не внутри их карточки (владелец 08.12). -->
+                    <Border x:Name="ServersBar" Style="{StaticResource Card}" Margin="0,0,0,12">
+                        <StackPanel>
+                        <!-- Аудит 05.12: «добавить вторую подписку негде» — кнопка в шапке не находилась.
+                             Владелец 06.12: наверх карточки, над поиском. -->
+                        <Button Style="{StaticResource SmallButton}" Content="+ Добавить подписку или ключ" Click="OnAddToggle"
+                                HorizontalAlignment="Left" Margin="0,0,0,12"
+                                AutomationProperties.Name="Добавить подписку или ключ" />
+
+                        <TextBox x:Name="SubSearch" gui:Hint.Text="найти сервер или страну" Margin="0,0,0,10"
+                                 AutomationProperties.Name="Найти сервер или страну" TextChanged="OnSubSearch" />
+
+                        <!-- Сотни серверов в подписке (аудит 05.12: у человека 800). Сортировка и способ пинга — по образцу,
+                             который принёс владелец 06.12; оба способа настоящие, выбор сохраняется. -->
+                        <WrapPanel Margin="0,0,0,12">
+                            <TextBlock Text="Сортировка" Style="{StaticResource Caption}" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,8" />
+                            <Border Style="{StaticResource SegmentBar}" Margin="0,0,18,8">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton x:Name="SortDefault" Style="{StaticResource Segment}" GroupName="srvsort" Content="По умолчанию"
+                                                 IsChecked="True" Click="OnSort" ToolTip="Как в подписке" />
+                                    <RadioButton x:Name="SortPing" Style="{StaticResource Segment}" GroupName="srvsort" Content="По пингу"
+                                                 Click="OnSort" ToolTip="Сначала отвечающие быстрее" />
+                                    <RadioButton x:Name="SortName" Style="{StaticResource Segment}" GroupName="srvsort" Content="По имени"
+                                                 Click="OnSort" Margin="0" />
+                                </StackPanel>
+                            </Border>
+                            <TextBlock Text="Пинг" Style="{StaticResource Caption}" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,8" />
+                            <Border Style="{StaticResource SegmentBar}" Margin="0,0,18,8">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton x:Name="PingTcp" Style="{StaticResource Segment}" GroupName="pingway" Content="TCP"
+                                                 IsChecked="True" Click="OnPingWay"
+                                                 ToolTip="Время до самого сервера — как в v2rayN. Быстро и для всех серверов, но не говорит, работает ли через сервер VPN." />
+                                    <RadioButton x:Name="PingVpn" Style="{StaticResource Segment}" GroupName="pingway" Content="Через VPN"
+                                                 Click="OnPingWay" Margin="0"
+                                                 ToolTip="Время ответа сайта через сервер (проверочный запрос через VPN). Дольше и больше по числу, зато видно, работает ли сервер на деле." />
+                                </StackPanel>
+                            </Border>
+                            <!-- Замер — здесь, у способа пинга и над серверами, а не в шапке страницы (владелец 08.12). -->
+                            <Button x:Name="MeasureButton" Style="{StaticResource Primary}" Content="Замерить все"
+                                    Click="OnMeasure" AutomationProperties.Name="Замерить все серверы" Margin="0,0,18,8" />
+                            <CheckBox x:Name="AliveOnly" Content="Только отвечающие" VerticalAlignment="Center" Click="OnSort" Margin="0,0,0,8"
+                                      ToolTip="Скрыть серверы, не ответившие на последний замер выбранным способом, и ещё не замеренные" />
+                        </WrapPanel>
+
+                        <ProgressBar x:Name="Progress" Margin="0,0,0,12" Visibility="Collapsed" Minimum="0"
+                                     AutomationProperties.Name="Замер серверов" />
+                        </StackPanel>
+                    </Border>
+
                     <Expander x:Name="SubsCard" Style="{StaticResource CardFold}" IsExpanded="True"
                               Header="Подписки" Margin="0,0,0,12">
                         <StackPanel>
-                            <!-- Аудит 05.12: «добавить вторую подписку негде» — кнопка в шапке не находилась.
-                                 Владелец 06.12: наверх карточки, над поиском. -->
-                            <Button Style="{StaticResource SmallButton}" Content="+ Добавить подписку или ключ" Click="OnAddToggle"
-                                    HorizontalAlignment="Left" Margin="0,0,0,12"
-                                    AutomationProperties.Name="Добавить подписку или ключ" />
-
-                            <TextBox x:Name="SubSearch" gui:Hint.Text="найти сервер или страну" Margin="0,0,0,10"
-                                     AutomationProperties.Name="Найти сервер или страну" TextChanged="OnSubSearch" />
-
-                            <!-- Сотни серверов в подписке (аудит 05.12: у человека 800). Сортировка и способ пинга — по образцу,
-                                 который принёс владелец 06.12; оба способа настоящие, выбор сохраняется. -->
-                            <WrapPanel Margin="0,0,0,12">
-                                <TextBlock Text="Сортировка" Style="{StaticResource Caption}" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,8" />
-                                <Border Style="{StaticResource SegmentBar}" Margin="0,0,18,8">
-                                    <StackPanel Orientation="Horizontal">
-                                        <RadioButton x:Name="SortDefault" Style="{StaticResource Segment}" GroupName="srvsort" Content="По умолчанию"
-                                                     IsChecked="True" Click="OnSort" ToolTip="Как в подписке" />
-                                        <RadioButton x:Name="SortPing" Style="{StaticResource Segment}" GroupName="srvsort" Content="По пингу"
-                                                     Click="OnSort" ToolTip="Сначала отвечающие быстрее" />
-                                        <RadioButton x:Name="SortName" Style="{StaticResource Segment}" GroupName="srvsort" Content="По имени"
-                                                     Click="OnSort" Margin="0" />
-                                    </StackPanel>
-                                </Border>
-                                <TextBlock Text="Пинг" Style="{StaticResource Caption}" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,8" />
-                                <Border Style="{StaticResource SegmentBar}" Margin="0,0,18,8">
-                                    <StackPanel Orientation="Horizontal">
-                                        <RadioButton x:Name="PingTcp" Style="{StaticResource Segment}" GroupName="pingway" Content="TCP"
-                                                     IsChecked="True" Click="OnPingWay"
-                                                     ToolTip="Время до самого сервера — как в v2rayN. Быстро и для всех серверов, но не говорит, работает ли через сервер VPN." />
-                                        <RadioButton x:Name="PingVpn" Style="{StaticResource Segment}" GroupName="pingway" Content="Через VPN"
-                                                     Click="OnPingWay" Margin="0"
-                                                     ToolTip="Время ответа сайта через сервер (проверочный запрос через VPN). Дольше и больше по числу, зато видно, работает ли сервер на деле." />
-                                    </StackPanel>
-                                </Border>
-                                <CheckBox x:Name="AliveOnly" Content="Только отвечающие" VerticalAlignment="Center" Click="OnSort" Margin="0,0,0,8"
-                                          ToolTip="Скрыть серверы, не ответившие на последний замер выбранным способом, и ещё не замеренные" />
-                            </WrapPanel>
-
-                            <ProgressBar x:Name="Progress" Margin="0,0,0,12" Visibility="Collapsed" Minimum="0"
-                                         AutomationProperties.Name="Замер серверов" />
-
                             <ItemsControl x:Name="SubsList" Focusable="False" />
 
                             <TextBlock x:Name="SubsEmpty" Style="{StaticResource Caption}" TextWrapping="Wrap"

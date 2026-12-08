@@ -9,6 +9,26 @@ public sealed class YouTubeWatchTests
 {
     private static readonly DateTime Now = new(2026, 11, 15, 20, 0, 0, DateTimeKind.Utc);
 
+    /// <summary>08.12: «наше приветствие отвергнуто» у одной пробы из четырёх давало 16 перезапусков за сутки.</summary>
+    [Fact]
+    public void OurRejectedHelloIsNotAFailure()
+    {
+        static Zephyron.Proxy.TargetReport Report(Zephyron.Proxy.BlockKind kind) => new()
+        {
+            Host = "www.youtube.com",
+            Tcp = new Zephyron.Proxy.ProbeOutcome { Ok = true },
+            Tls = new Zephyron.Proxy.ProbeOutcome { Ok = false },
+            Http = new Zephyron.Proxy.ProbeOutcome { Ok = false },
+            Data = new Zephyron.Proxy.ProbeOutcome { Ok = false },
+            Kind = kind,
+        };
+
+        Assert.True(YouTubeWatch.Opens(Report(Zephyron.Proxy.BlockKind.None)));
+        Assert.True(YouTubeWatch.Opens(Report(Zephyron.Proxy.BlockKind.Handshake)));
+        Assert.False(YouTubeWatch.Opens(Report(Zephyron.Proxy.BlockKind.LongHello)));
+        Assert.False(YouTubeWatch.Opens(Report(Zephyron.Proxy.BlockKind.TlsDpi)));
+    }
+
     [Fact]
     public void OneFailureIsNotEnough() =>
         Assert.False(YouTubeWatch.Due(1, Now, DateTime.MinValue, new Queue<DateTime>()));

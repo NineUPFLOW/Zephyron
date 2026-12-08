@@ -312,10 +312,11 @@
 
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                    <!-- Без стекла (сотня карточек не следит за раскладкой): тёмная подложка гасит резкий рисунок фона. -->
+                    <!-- Стекло, как у остальных карточек (владелец 08.12): размытие фона под папкой и свечение сверху.
+                         Без картинки у темы или с выключенным размытием стекла нет, и остаётся тёмная подложка. -->
                     <Border Background="{DynamicResource CardBase}" BorderBrush="{DynamicResource Divider}"
                             BorderThickness="{StaticResource Stroke}" CornerRadius="{StaticResource RXL}"
-                            Margin="0,0,0,3" Visibility="{Binding CardShown}">
+                            Margin="0,0,0,3" Visibility="{Binding CardShown}" gui:Glass.IsOn="True">
                         <Border Background="{DynamicResource CardGlow}" CornerRadius="{StaticResource RXL}">
                         <StackPanel>
 

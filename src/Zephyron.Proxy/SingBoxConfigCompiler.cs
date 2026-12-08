@@ -730,6 +730,36 @@ public sealed class SingBoxConfigCompiler
     /// <summary>Тег автоподбора по задержке; спрятан за селектором.</summary>
     private const string LatencyTag = "auto-latency";
 
+    /// <summary>Метка подписки у одноимённых серверов пула: «🇸🇪 Швеция · 1» (SubscriptionPool.Tags).</summary>
+    private const string PoolLabel = " · ";
+
+    /// <summary>
+    /// Выбранный человеком сервер среди тегов сборки; <c>null</c> — такого нет.
+    /// </summary>
+    /// <remarks>
+    /// Метка « · подписка» есть, только пока одноимённый сервер есть и в другой подписке пула. Не прочиталась
+    /// одна из них при запуске — метки у собранных нет, и точное сравнение промахивалось: 08.12 выбор
+    /// «🇸🇪 Швеция · 1» не нашёлся среди «🇸🇪 Швеция», и движок молча ушёл на «авто по задержке».
+    /// Поэтому сначала точное имя, затем то же имя без метки, затем — единственный сервер с этим именем под меткой.
+    /// </remarks>
+    public static string? PinnedTag(string wanted, IReadOnlyList<string> available)
+    {
+        var exact = available.FirstOrDefault(t => t.Equals(wanted, StringComparison.OrdinalIgnoreCase));
+
+        if (exact is not null)
+            return exact;
+
+        int cut = wanted.LastIndexOf(PoolLabel, StringComparison.Ordinal);
+
+        if (cut > 0 && available.FirstOrDefault(t => t.Equals(wanted[..cut], StringComparison.OrdinalIgnoreCase)) is { } bare)
+            return bare;
+
+        var labeled = available.Where(t => t.StartsWith(wanted + PoolLabel, StringComparison.OrdinalIgnoreCase)).ToList();
+
+        // Под меткой у нескольких подписок — чей сервер выбран, не узнать; гадать не будем.
+        return labeled.Count == 1 ? labeled[0] : null;
+    }
+
     /// <summary>Выход WARP — встроенный MASQUE или свой файл: имя у обоих одно.</summary>
     private static bool IsWarp(ProxyServer server) => server.IsSelfRegistering || server.Tag == Warp.MasqueTag;
 
@@ -1694,7 +1724,7 @@ public sealed class SingBoxConfigCompiler
         // от прежней подписки, а ссылка на отсутствующий outbound не даст
         // конфигу даже запуститься.
         var pinned = options.PreferredServerTag is { } wanted
-            ? servers.Select(s => tags[s]).FirstOrDefault(t => t.Equals(wanted, StringComparison.OrdinalIgnoreCase))
+            ? PinnedTag(wanted, servers.Select(s => tags[s]).ToList())
             : null;
 
         outbounds.Add(new JsonObject

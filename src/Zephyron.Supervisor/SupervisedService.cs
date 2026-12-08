@@ -906,6 +906,17 @@ public sealed class SingBoxService : SupervisedService
 
         using var api = new ClashApi($"127.0.0.1:{_healthPort}", Talk, EngineKeys.Current(_configPath));
 
+        // Выбранный сервер мог собраться без метки подписки или с ней (SingBoxConfigCompiler.PinnedTag):
+        // 08.12 «🇸🇪 Швеция · 1» не нашёлся среди «🇸🇪 Швеция», и надзор поставил «авто по задержке».
+        if (_preferredExit is { } wanted
+            && await api.MembersAsync(SelectorGroup, cancellationToken) is { } members
+            && SingBoxConfigCompiler.PinnedTag(wanted, members) is { } found
+            && found != wanted)
+        {
+            _preferredExit = found;
+            _watch.Repin(found);
+        }
+
         bool placed = false;
 
         foreach (var exit in StartExits(_preferredExit))

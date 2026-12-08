@@ -88,7 +88,7 @@ internal static class YouTubeWatch
 
         var control = await BlockCheck.CheckAsync("ya.ru", null, cancel.Token).ConfigureAwait(false);
 
-        if (control.Kind != BlockKind.None)
+        if (!Opens(control))
         {
             _streak = 0;
             return;
@@ -106,7 +106,7 @@ internal static class YouTubeWatch
         var results = await Task.WhenAll(probes.Select(h => BlockCheck.CheckAsync(h, "YouTube", cancel.Token))).ConfigureAwait(false);
 
         // Страница открылась, а видео нет — для человека YouTube тоже не работает.
-        if (results.All(r => r.Kind == BlockKind.None))
+        if (results.All(Opens))
         {
             if (_switched)
             {
@@ -128,7 +128,7 @@ internal static class YouTubeWatch
 
         // Не открылся один узел, а страница и картинки — да: узел мог смениться или уйти под отказ.
         // Сначала узнаём свой узел заново, и засчитывается только отказ и нового.
-        if (results.Take(Probes.Length).All(r => r.Kind == BlockKind.None) && !_nodeRefreshed)
+        if (results.Take(Probes.Length).All(Opens) && !_nodeRefreshed)
         {
             _videoNode = null;
             _nodeRefreshed = true;
@@ -186,6 +186,17 @@ internal static class YouTubeWatch
         if (!outcome.Ok)
             TrayIcon.Current?.Notify("Zephyron", outcome.Message, link: null);
     }
+
+    /// <summary>
+    /// Открылось ли для человека. «Наше приветствие TLS отвергнуто» (<see cref="BlockKind.Handshake"/>) —
+    /// отказ нашей пробе, а не браузеру: по замеру того же вердикта браузерное приветствие принимают.
+    /// </summary>
+    /// <remarks>
+    /// Отчёт 08.12 (Ростелеком, Zephyron Strict): 16 перезапусков обхода за сутки, и почти каждый — из-за
+    /// одной такой пробы из четырёх («наше приветствие TLS отвергнуто; доступен; доступен; доступен»).
+    /// Перезапуск рвёт все соединения, голос Discord в том числе, а YouTube и так работал.
+    /// </remarks>
+    internal static bool Opens(TargetReport report) => report.Kind is BlockKind.None or BlockKind.Handshake;
 
     /// <summary>Пора ли менять способ: два отказа подряд, пауза после прошлой смены и не больше круга за полчаса.</summary>
     internal static bool Due(int streak, DateTime now, DateTime lastSwitch, Queue<DateTime> switches)

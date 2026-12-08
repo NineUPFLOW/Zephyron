@@ -83,6 +83,18 @@ public sealed class TunnelStatusTests
     }
 
     /// <summary>Обычный случай: селектор указывает прямо на сервер.</summary>
+    /// <summary>08.12: выбор «Швеция · 1» не нашёлся среди «Швеция» — движок ушёл на «авто по задержке».</summary>
+    [Fact]
+    public void A_chosen_server_is_found_with_or_without_the_subscription_label()
+    {
+        Assert.Equal("🇸🇪 Швеция", SingBoxConfigCompiler.PinnedTag("🇸🇪 Швеция · 1", ["🇩🇪 Германия", "🇸🇪 Швеция"]));
+        Assert.Equal("🇸🇪 Швеция · 1", SingBoxConfigCompiler.PinnedTag("🇸🇪 Швеция", ["🇸🇪 Швеция · 1"]));
+        Assert.Null(SingBoxConfigCompiler.PinnedTag("🇸🇪 Швеция", ["🇸🇪 Швеция · 1", "🇸🇪 Швеция · 2"]));
+        Assert.Null(SingBoxConfigCompiler.PinnedTag("🇫🇮 Финляндия", ["🇸🇪 Швеция"]));
+        Assert.Equal(ExitStanding.Pinned, TunnelStatus.Standing("🇸🇪 Швеция", "🇸🇪 Швеция · 1"));
+        Assert.Equal(ExitStanding.Other, TunnelStatus.Standing("🇩🇪 Германия", "🇸🇪 Швеция · 1"));
+    }
+
     [Fact]
     public async Task The_chosen_server_is_named()
     {
