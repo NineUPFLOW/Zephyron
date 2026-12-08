@@ -288,6 +288,16 @@ public sealed class SingBoxOptions
         new Dictionary<string, string>();
 
     /// <summary>
+    /// Отвечающий адрес сервера, у имени которого есть и молчащие (<see cref="ServerReach"/>).
+    /// </summary>
+    /// <remarks>
+    /// DNS отдаёт адреса по кругу, а движок пробует их по очереди и ждёт мёртвый до пяти секунд:
+    /// 09.12 swe…: из двух адресов один молчал, и каждое второе соединение через туннель шло 5,3 с.
+    /// </remarks>
+    public IReadOnlyDictionary<string, string> LiveServerAddresses { get; init; } =
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
     /// Адрес для замера задержки. Запрос уходит через сам прокси, поэтому
     /// проверяется не доступность сайта, а работоспособность сервера.
     /// </summary>
@@ -1596,7 +1606,7 @@ public sealed class SingBoxConfigCompiler
         // Endpoint'ы описаны отдельным разделом, но в группы входят наравне
         // с исходящими: для urltest и селектора это такой же тег.
         foreach (var server in servers.Where(s => !s.IsEndpoint))
-            outbounds.Add(Fragment(BuildOutbound(server, tags[server]), options.TlsFragment, server));
+            outbounds.Add(Fragment(PinAddress(BuildOutbound(server, tags[server]), server, Live(server, options)), options.TlsFragment, server));
 
         // Скрытый выход под регистрацию и страну WARP: только как detour у MASQUE.
         // Занятый тег уступает ему: в тегах подписки мог оказаться и такой.
@@ -1607,7 +1617,7 @@ public sealed class SingBoxConfigCompiler
             while (tags.Values.Contains(hidden, StringComparer.OrdinalIgnoreCase))
                 hidden += "'";
 
-            outbounds.Add(Fragment(BuildOutbound(via, hidden), options.TlsFragment, via));
+            outbounds.Add(Fragment(PinAddress(BuildOutbound(via, hidden), via, Live(via, options)), options.TlsFragment, via));
             var wrapped = (JsonObject)outbounds.First(o => (string?)o?["tag"] == tags[masque])!;
             wrapped["profile"] = new JsonObject { ["detour"] = hidden };
 
@@ -1891,6 +1901,13 @@ public sealed class SingBoxConfigCompiler
     /// вместо того, чтобы чинить разрешение имён.
     /// </para>
     /// </remarks>
+    /// <summary>Отвечающий адрес сервера; <c>null</c> — оставить имя.</summary>
+    /// <remarks>Только TCP без своего транспорта: у WebSocket и прочих имя может стоять в заголовке Host.</remarks>
+    private static string? Live(ProxyServer server, SingBoxOptions options) =>
+        server.Transport is "tcp" or "" && options.LiveServerAddresses.TryGetValue(server.Host, out var address)
+            ? address
+            : null;
+
     private static JsonObject PinAddress(JsonObject outbound, ProxyServer server, string? resolvedAddress)
     {
         // У MASQUE узла нет: движок выбирает его сам и поле server не примет.

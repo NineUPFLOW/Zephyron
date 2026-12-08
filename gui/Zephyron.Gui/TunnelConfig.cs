@@ -214,8 +214,15 @@ internal static class TunnelConfig
             int clashPort = EnginePorts.Pick(TunnelStatus.DefaultClashPort, settings.ProxyConfigPath, busy);
             int healthPort = EnginePorts.Pick(SingBoxOptions.DefaultHealthPort, settings.ProxyConfigPath, [.. busy, clashPort]);
 
+            // Имена серверов с молчащими адресами — сразу на отвечающий (ServerReach, 09.12).
+            var live = await ServerReach.LiveAsync(servers, TimeSpan.FromSeconds(1.5), cancellationToken);
+
+            if (live.Count > 0)
+                Journal.Write("движки", $"у серверов есть молчащие адреса, взяты отвечающие: {string.Join(", ", live.Keys)}");
+
             var result = new SingBoxConfigCompiler().Compile(ruleSet, servers, new SingBoxOptions
             {
+                LiveServerAddresses = live,
                 Scope = narrow ? TunnelScope.ProxyOnly : TunnelScope.Everything,
                 Ipv6 = !Zephyron.Core.Diagnostics.WindowsIpv6.Disabled(),
                 DnsServerAddresses = narrow ? SystemResolvers.Discover() : Array.Empty<string>(),
