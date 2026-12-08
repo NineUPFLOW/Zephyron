@@ -141,9 +141,9 @@ jobs:
             cp "$ROOT/config/$f" "$STAGE/config/$f"
           done
           cp "$ROOT"/config/lists/*.txt "$STAGE/config/lists/"
-          cp "$ROOT/config/lists/README.md" "$STAGE/config/lists/"
 
-          cp "$ROOT/docs/README.dist.md" "$STAGE/README.md"
+          # Документации в архиве нет (владелец 08.12): только то, на чём работает
+          # программа, и уведомления о лицензиях, которых требуют её компоненты.
           cp "$ROOT/dist-template/uninstall.cmd" "$STAGE/uninstall.cmd"
           cp "$ROOT/LICENSE" "$STAGE/LICENSE"
           cp "$ROOT/docs/THIRD-PARTY.md" "$STAGE/THIRD-PARTY.md"
@@ -161,7 +161,6 @@ jobs:
             mkdir -p "$STAGE/themes/$t"
             cp "$ROOT/themes/$t/"* "$STAGE/themes/$t/"
           done
-          cp "$ROOT/themes/README.md" "$STAGE/themes/README.md"
 
           # Движки. Раскладка повторяет pack.cmd, чтобы Engines.FindIn нашёл их.
           mkdir -p "$STAGE/engines/sing-box" "$STAGE/engines/tg-ws-proxy"
@@ -177,6 +176,7 @@ jobs:
           cp -r "$K/bin" "$Z/bin"
           cp -r "$K/lists" "$Z/lists"
           cp -r "$K/windivert.filter" "$Z/windivert.filter"
+          rm -f "$Z/windivert.filter/"*.md
           cp -r "$K/system" "$Z/system"
 
           # Пользовательские списки Zapret GUI учатся на просмотре сайтов

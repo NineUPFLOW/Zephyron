@@ -138,12 +138,9 @@ rem "Russian networks go direct" rule that means the whole domestic traffic
 rem in the tunnel, which is why ipset-ru.txt travels here too.
 mkdir "%STAGE%\config\lists" 2>nul
 copy /y "%ROOT%config\lists\*.txt" "%STAGE%\config\lists\" >nul
-copy /y "%ROOT%config\lists\README.md" "%STAGE%\config\lists\" >nul
 
-rem A separate README for the archive. The repository one is written for
-rem someone with the sources - it explains building and the module layout,
-rem and tells the reader to run build.cmd, which does not exist here.
-copy /y "%ROOT%docs\README.dist.md" "%STAGE%\README.md" >nul
+rem No documentation in the archive (owner, 08.12): only what the program runs on,
+rem plus the license notices its components require. Docs live on GitHub.
 
 rem Removal script. Kept out of the repository root deliberately: it stops
 rem engines and strips a Defender exclusion for whatever folder it sits in,
@@ -220,7 +217,7 @@ if not exist "%ZAPRET%\lists" (
 echo Bundling Zapret GUI files from vendor\zapret-gui
 
 for %%D in (exe lists lua bin windivert.filter) do (
-    robocopy "%ZAPRET%\%%D" "%ENGINES%\zapret\%%D" /E /R:2 /W:1 /NJH /NJS /NP /NDL /NFL >nul
+    robocopy "%ZAPRET%\%%D" "%ENGINES%\zapret\%%D" /E /XF *.md /R:2 /W:1 /NJH /NJS /NP /NDL /NFL >nul
     if errorlevel 8 exit /b 1
 )
 
@@ -295,7 +292,6 @@ for %%T in (dark aurora NyaView HotGr "Peach Static") do (
     robocopy "%ROOT%themes\%%~T" "%STAGE%\themes\%%~T" theme.json background.jpg background.mp4 /R:2 /W:1 /NJH /NJS /NP /NDL /NFL >nul
     if errorlevel 8 exit /b 1
 )
-copy /y "%ROOT%themes\README.md" "%STAGE%\themes\" >nul
 
 rem The service catalogue: seven sets of proxy addresses for services that
 rem shut Russia out themselves. Without it that whole section is missing for
