@@ -28,6 +28,9 @@ public sealed class AutoPickJournalEntry
     /// </summary>
     public Dictionary<string, string>? Pins { get; set; }
 
+    /// <summary>Посредник, через которого прибиты <see cref="Pins"/>; <c>null</c> — свой адрес.</summary>
+    public string? PinVia { get; set; }
+
     public string Why { get; set; } = "";
 
     public bool Restored { get; set; }

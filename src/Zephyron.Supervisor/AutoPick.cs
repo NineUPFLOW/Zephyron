@@ -166,6 +166,9 @@ public sealed class AutoPickRow
     /// </summary>
     public IReadOnlyDictionary<string, string>? Pins { get; set; }
 
+    /// <summary>Посредник пина (<see cref="PinCandidate.Via"/>): по нему пин перепроверяют и заменяют.</summary>
+    public string? PinVia { get; set; }
+
     /// <summary>Решение; <c>null</c> — менять нечего.</summary>
     public AutoPickChoice? Choice { get; set; }
 
@@ -1379,6 +1382,7 @@ public static class AutoPick
 
         row.Add(PinTry(best));
         row.Pins = pins;
+        row.PinVia = best.Candidate.Via;
     }
 
     private static async Task Stage(string name, Dictionary<string, TimeSpan> timings, IProgress<string>? stages, Func<Task> work)
@@ -1655,6 +1659,7 @@ public static class AutoPick
                     Value = SiteFixer.RuleValue(row.Host),
                     Why = choice.Why,
                     Pins = pins,
+                    PinVia = row.PinVia,
                 }, []));
                 continue;
             }
@@ -1720,6 +1725,7 @@ public static class AutoPick
                 Wrote = file.Entries.First(e => e.Match == match && e.Matches(value)),
                 Why = choice.Why,
                 Pins = pins,
+                PinVia = row.PinVia,
             }, undone));
         }
 
@@ -1785,7 +1791,12 @@ public static class AutoPick
 
         if (toPin.Count > 0)
         {
-            var result = HostsEditor.Pin(toPin, hostsPath, "автоподбор Zephyron");
+            // Метка посредника: без неё плановая проверка пинов не знает, у кого переспросить адрес (09.12).
+            var via = kept.Where(e => e.Pins is not null && e.PinVia is not null)
+                .SelectMany(e => e.Pins!.Keys.Select(host => (host, e.PinVia!)))
+                .ToDictionary(p => p.host, p => p.Item2, StringComparer.OrdinalIgnoreCase);
+
+            var result = HostsEditor.Pin(toPin, hostsPath, "автоподбор Zephyron", via);
 
             if (result.Reverted is { } why)
             {
