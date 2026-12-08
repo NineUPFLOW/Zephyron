@@ -135,6 +135,21 @@ public sealed class AutoPickPinTests : IDisposable
         Assert.Null(AutoPick.NotASite(row));
     }
 
+    /// <summary>Пин от посредника пишется с его меткой: по ней плановая проверка переспрашивает адрес (09.12, notion.com).</summary>
+    [Fact]
+    public void Pin_from_an_intermediary_keeps_its_mark()
+    {
+        var row = Row(RoutingMode.Direct, Try(AutoPickWay.Direct, false), PinTry(), PinTry());
+        row.PinVia = "xbox";
+        row.Choice = AutoPick.Choose(row);
+
+        AutoPick.Apply(Report(row), Rules, Journal, _ => (RoutingMode.Direct, null, null), Hosts);
+
+        var via = HostsEditor.PinsVia(Hosts);
+        Assert.Equal("xbox", via["netflix.com"]);
+        Assert.Equal("xbox", via["www.netflix.com"]);
+    }
+
     [Fact]
     public void Proxy_row_gets_a_direct_rule_and_a_pin()
     {
