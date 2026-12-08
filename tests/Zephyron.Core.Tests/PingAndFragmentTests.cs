@@ -218,6 +218,8 @@ public sealed class PingAndFragmentTests
         var result = new SingBoxConfigCompiler().Compile(engine.RuleSet, [cut, plain], new SingBoxOptions());
 
         Assert.True(Outbound(result.Json, "A")["tls"]!["fragment"]!.GetValue<bool>());
+        // Без короткой паузы движок на Windows ждёт 500 мс после каждого куска (09.12: 5,3 с на рукопожатие).
+        Assert.Equal("20ms", Outbound(result.Json, "A")["tls"]!["fragment_fallback_delay"]!.GetValue<string>());
         Assert.Null(Outbound(result.Json, "B")["tls"]!["fragment"]);
         var check = SingBoxCheck.Run(result.Json);
         Assert.True(check.Ok, check.Said);

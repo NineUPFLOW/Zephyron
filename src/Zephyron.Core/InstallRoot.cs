@@ -40,7 +40,11 @@ public static class InstallRoot
         && string.Equals(Path.GetFileName(exe), "Zephyron.exe", StringComparison.OrdinalIgnoreCase)
         && Path.GetDirectoryName(exe) is { } folder
             ? folder + Path.DirectorySeparatorChar
-            : AppContext.BaseDirectory;
+            : Is(Directory.GetCurrentDirectory())
+                // zy и прочие помощники, запущенные из установки: движки — там, а не рядом с их exe
+                // (09.12: доктор zy из папки сборки звал поломкой sing-box и TG Proxy, которые на месте).
+                ? Path.GetFullPath(Directory.GetCurrentDirectory()) + Path.DirectorySeparatorChar
+                : AppContext.BaseDirectory;
 
     /// <summary>Установка ли это.</summary>
     public static bool Is(string directory) =>

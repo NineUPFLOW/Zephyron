@@ -2118,6 +2118,9 @@ public sealed class SingBoxConfigCompiler
     /// который режут, — не проверено, с REALITY — тоже.
     /// </para>
     /// </remarks>
+    /// <summary>Пауза между кусками приветствия при резке «пакетами».</summary>
+    internal const string FragmentPause = "20ms";
+
     internal static JsonObject Fragment(JsonObject outbound, TlsFragment mode, ProxyServer? server = null)
     {
         // Маска от поставщика (finalmask/fm) включает резку приветствия для этого сервера,
@@ -2133,9 +2136,17 @@ public sealed class SingBoxConfigCompiler
         }
 
         if (mode == TlsFragment.Records)
+        {
             tls["record_fragment"] = true;
+        }
         else
+        {
             tls["fragment"] = true;
+
+            // Паузу между кусками движок на Windows сам не подбирает и ждёт после каждого по 500 мс:
+            // замер 09.12 — рукопожатие 5,3 с на каждое соединение, с 20 мс — 0,2 с (у Xray те же 10–20 мс).
+            tls["fragment_fallback_delay"] = FragmentPause;
+        }
 
         return outbound;
     }
