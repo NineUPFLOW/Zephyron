@@ -11,3 +11,9 @@ respawn.com
 
 # 08.12: раздача EA на Akamai — только этот узел, не вся зона — сайт грузит с этих имён, а списка на них не было.
 origin-a.akamaihd.net
+# 08.12: служебные домены EA App и Apex (телеметрия, инициализация), игры Battlefield.
+# Узел ассетов Apex на Akamai — только он, не вся зона.
+tnt-ea.com
+battlefield.com
+battlelog.com
+apexlegends-a.akamaihd.net

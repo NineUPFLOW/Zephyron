@@ -125,8 +125,19 @@ public static class AmneziaKey
             }
         }
 
+        // Ключ сервиса Amnezia (Premium, Free): серверов внутри нет, клиент получает их от закрытого шлюза
+        // Amnezia по выданному доступу. Прежде такой ключ отвечал общим «WireGuard внутри нет».
+        if (configs.Count == 0 && ServiceFields.Any(f => root.TryGetProperty(f, out JsonElement _)))
+        {
+            throw new FormatException("это ключ сервиса Amnezia (Premium или Free): готового сервера внутри нет, "
+                + "он работает только в приложении AmneziaVPN. Нужен ключ «Поделиться» своего сервера Amnezia или ключ vless://");
+        }
+
         return (configs, string.IsNullOrWhiteSpace(name) ? null : name);
     }
+
+    /// <summary>Поля, по которым узнаётся ключ сервиса Amnezia, а не своего сервера.</summary>
+    private static readonly string[] ServiceFields = ["api_config", "auth_data", "api_endpoint", "service_type", "subscription"];
 
     private static string? Conf(string? lastConfig)
     {

@@ -7,3 +7,5 @@ ubisoftconnect.com
 uplay.com
 ubisoftclub.com
 ubi.com
+# 08.12: бэкенд-сервисы Ubisoft Connect.
+ubiservices.com

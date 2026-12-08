@@ -412,7 +412,7 @@ internal static class SupervisorHost
     /// посреди подъёма его не находила.
     /// </para>
     /// </remarks>
-    public static async Task<string> StopAsync(CancellationToken cancellationToken, int? spawned = null)
+    public static async Task<string> StopAsync(CancellationToken cancellationToken, int? spawned = null, bool unloadDriver = true)
     {
         var statePath = SupervisorState.DefaultPath;
         var targets = Supervisors(spawned);
@@ -421,6 +421,11 @@ internal static class SupervisorHost
             await KillAsync(target, cancellationToken);
 
         SupervisorState.Clear(statePath);
+
+        // На перезапуске драйвер не выгружается: через секунды его снова откроет новый winws2,
+        // а служба, удалённая посреди этого, отвечает 1058 и роняет подъём захвата.
+        if (!unloadDriver)
+            return targets.Count == 0 ? "Супервизор не запущен." : "Остановлено.";
 
         // Драйвер выгружается и без супервизора: WinDivert от прошлого
         // запуска может держать файл до перезагрузки. Замер 23.09: движки

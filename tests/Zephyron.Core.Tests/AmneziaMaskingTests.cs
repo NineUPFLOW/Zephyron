@@ -35,6 +35,27 @@ public sealed class AmneziaMaskingTests
         return packed.ToArray();
     }
 
+    /// <summary>Новый формат AmneziaVPN (07.12): вместо длины — сигнатура 00 00 00 FF; ключ сервиса — понятный отказ.</summary>
+    [Fact]
+    public void Signature_ff_keys_unpack_and_service_keys_are_named()
+    {
+        var json = JsonSerializer.Serialize(new
+        {
+            description = "Мой",
+            containers = new[] { new { awg = new { last_config = JsonSerializer.Serialize(new { config = Conf }) } } },
+        });
+        var packed = QCompress(json);
+        packed[0] = 0; packed[1] = 0; packed[2] = 0; packed[3] = 0xFF;
+
+        var (configs, name) = AmneziaKey.Decode(Url(packed));
+        Assert.Single(configs);
+        Assert.Equal("Мой", name);
+
+        var service = QCompress("""{"api_config":{"service_type":"amnezia-premium"},"auth_data":{}}""");
+        var error = Assert.Throws<FormatException>(() => AmneziaKey.Decode(Url(service)));
+        Assert.Contains("ключ сервиса Amnezia", error.Message);
+    }
+
     [Fact]
     public void Masking_the_engine_does_not_know_is_kept_and_named()
     {

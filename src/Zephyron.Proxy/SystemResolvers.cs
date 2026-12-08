@@ -20,6 +20,28 @@ public static class SystemResolvers
     private static readonly string[] TunnelMarkers = ["sing-tun", "wintun", "zephyron"];
 
     /// <summary>
+    /// Ждёт, пока у Windows появится хоть один резолвер; сразу, если уже есть.
+    /// </summary>
+    /// <remarks>
+    /// На холодном входе задача автозапуска опережает DHCP медленных адаптеров (USB Wi-Fi):
+    /// туннель, собранный без резолверов, не перехватывал бы запросы к ним, а DNS через движок не поднимался вовсе.
+    /// </remarks>
+    public static async Task<IReadOnlyList<string>> WaitForAnyAsync(TimeSpan timeout, TimeSpan step, CancellationToken cancellationToken)
+    {
+        var until = DateTime.UtcNow + timeout;
+
+        while (true)
+        {
+            var found = Discover();
+
+            if (found.Count > 0 || DateTime.UtcNow >= until)
+                return found;
+
+            await Task.Delay(step, cancellationToken);
+        }
+    }
+
+    /// <summary>
     /// Возвращает адреса резолверов активных интерфейсов в виде префиксов.
     /// </summary>
     /// <remarks>

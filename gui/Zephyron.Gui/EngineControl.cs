@@ -480,7 +480,7 @@ internal static class EngineControl
 
         try
         {
-            await SupervisorHost.StopAsync(cancellationToken, _spawned);
+            await SupervisorHost.StopAsync(cancellationToken, _spawned, unloadDriver: false);
             _spawned = null;
 
             // Пауза, а не гонка: супервизор освобождает TUN и снимает фильтр

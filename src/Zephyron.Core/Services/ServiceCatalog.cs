@@ -917,6 +917,20 @@ public static class ServiceCatalog
                 },
                 new ServicePart { Name = "Minecraft: моды и лаунчеры", List = "config/lists/minecraft-mods.txt" },
                 new ServicePart { Name = "HoYoverse: Genshin и Honkai", List = "config/lists/hoyoverse.txt" },
+
+                // 08.12: готовые маршруты на случай, если лаунчер или игра не открываются; в играх не проверялись.
+                new ServicePart { Name = "Dead by Daylight", List = "config/lists/dbd.txt" },
+                new ServicePart { Name = "Arknights", List = "config/lists/arknights.txt" },
+                new ServicePart { Name = "Goose Goose Duck", List = "config/lists/goose-goose-duck.txt" },
+                new ServicePart { Name = "Magic: The Gathering Arena", List = "config/lists/mtg-arena.txt" },
+                new ServicePart { Name = "Nexon и Blue Archive", List = "config/lists/nexon.txt" },
+                new ServicePart
+                {
+                    Name = "Easy Anti-Cheat",
+                    List = "config/lists/easyanticheat.txt",
+                    Note = "античит: трогать, только если не грузится сам античит",
+                    DefaultOff = true,
+                },
             ],
         },
 

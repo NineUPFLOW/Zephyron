@@ -99,10 +99,21 @@ public static class GameFilter
             "--ipset=lists/ipset-all.txt",
             "--ipset-exclude=lists/ipset-exclude.txt",
             "--out-range=-n4",
-            "--payload=all",
-            $"--lua-desync=fake:blob={BlobStun}:tcp_ts=-1000:repeats=8:payload=all",
-            $"--lua-desync=fake:blob={BlobTls}:tcp_ts=-1000:repeats=8:payload=all",
-            $"--lua-desync=multisplit:pos=1:seqovl=664:seqovl_pattern={BlobTls}:payload=all",
+
+            // По general (ALT11).bat Flowseal 2.0.0 (03.12): TCP разделён по виду полезной нагрузки,
+            // tcp_ts=-600000, seqovl=661 — ровно размер tls_clienthello_www_sferum_ru.bin (661 байт).
+            // Прежние 664 остались от max_ru.bin и на три байта не совпадали с подделкой.
+            "--payload=tls_client_hello",
+            $"--lua-desync=fake:blob={BlobStun}:tcp_ts=-600000:repeats=8",
+            $"--lua-desync=fake:blob={BlobTls}:tcp_ts=-600000:repeats=8",
+            $"--lua-desync=multisplit:pos=1:seqovl=661:seqovl_pattern={BlobTls}",
+            "--payload=http_req",
+            $"--lua-desync=fake:blob={BlobTls}:tcp_ts=-600000:repeats=8",
+            $"--lua-desync=multisplit:pos=1:seqovl=661:seqovl_pattern={BlobTls}",
+            "--payload=unknown",
+            $"--lua-desync=fake:blob={BlobStun}:tcp_ts=-600000:repeats=8:payload=all",
+            $"--lua-desync=fake:blob={BlobTls}:tcp_ts=-600000:repeats=8:payload=all",
+            $"--lua-desync=multisplit:pos=1:seqovl=661:seqovl_pattern={BlobTls}:payload=all",
 
             "--new",
             $"--name={UdpName}",

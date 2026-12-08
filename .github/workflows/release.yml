@@ -44,8 +44,8 @@ env:
   # Хеш архива — как его публикует GitHub у выпуска: подменённый sing-box в выпуск не попадёт.
   SINGBOX_SHA256: ab7a7bddd51524854b853da1e72a8b94626d56aee0acfca46239146df6c099c7
   SINGBOX_DIR: sing-box-1.14.3-extended-2.7.3-windows-amd64
-  TGWS_URL: https://github.com/valnesfjord/tg-ws-proxy-rs/releases/download/v2.7.2/tg-ws-proxy-x86_64-pc-windows-gnu.zip
-  TGWS_SHA256: eeaa98e1fcba72de7db4f7d328ed8f79e6cb79d3fcafe45c90e5f42436f99546
+  TGWS_URL: https://github.com/valnesfjord/tg-ws-proxy-rs/releases/download/v2.8.2/tg-ws-proxy-x86_64-pc-windows-gnu.zip
+  TGWS_SHA256: c2d00f3804f973d090ee3a0cd0ca47e8876c3469f9f4fa461bb08d10426c791e
   # dnscrypt-proxy (ISC): шифрованный DNS. Хеш — защита от подмены архива.
   DNSCRYPT_URL: https://github.com/DNSCrypt/dnscrypt-proxy/releases/download/2.1.21/dnscrypt-proxy-win64-2.1.21.zip
   DNSCRYPT_SHA256: d4eaf32b53ed47351d7d4a92675fecd578f1a47f4fcdda0b31464ee6132ee033

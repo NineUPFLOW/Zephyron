@@ -10,3 +10,5 @@
 exitgames.com
 photonengine.io
 photonengine.com
+# 08.12: ещё одна зона Photon Engine.
+photonengine.net

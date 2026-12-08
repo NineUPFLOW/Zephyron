@@ -48,6 +48,7 @@ public sealed class EngineExitReasonTests
     {
         Assert.Contains("перезагрузите компьютер", Zephyron.Zapret.WinDivertDriver.Explain(433));
         Assert.Null(Zephyron.Zapret.WinDivertDriver.Explain(1));
+        Assert.Contains("Monkey64.sys", Zephyron.Zapret.WinDivertDriver.Explain(2));
     }
 
     /// <summary>FWP_E_IN_USE так и показывает «Главная»: знаковым числом.</summary>

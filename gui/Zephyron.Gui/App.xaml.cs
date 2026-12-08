@@ -364,6 +364,18 @@ public partial class App : Application
                 if (State()?.IsSupervisorAlive() == true)
                     await EngineControl.StopAsync("автозапуск при входе: прежние движки", CancellationToken.None);
 
+                if (attempt == 0)
+                {
+                    var waited = System.Diagnostics.Stopwatch.StartNew();
+                    var resolvers = await Zephyron.Proxy.SystemResolvers.WaitForAnyAsync(
+                        TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(1), CancellationToken.None);
+
+                    if (resolvers.Count == 0)
+                        Note("автозапуск: за 15 с у Windows не появилось DNS-серверов — запускаю как есть");
+                    else if (waited.Elapsed >= TimeSpan.FromSeconds(1))
+                        Note($"автозапуск: дождался DNS-серверов Windows за {waited.Elapsed.TotalSeconds:0} с");
+                }
+
                 var outcome = await EngineControl.StartAsync("автозапуск при входе", CancellationToken.None);
 
                 if (!outcome.Ok)

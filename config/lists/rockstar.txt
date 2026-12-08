@@ -2,3 +2,5 @@
 rockstargames.com
 # 08.12: картинки Rockstar на Akamai — только этот узел, не вся зона — сайт грузит с этих имён, а списка на них не было.
 media-rockstargames-com.akamaized.net
+# 08.12: короткий домен Rockstar.
+rsg.sc

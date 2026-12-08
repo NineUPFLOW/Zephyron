@@ -1,0 +1,5 @@
+# Dead by Daylight (Behaviour Interactive).
+#
+# bhvrdbd.com покрывает live., cdn. и региональные узлы игры; античит — отдельно, в Easy Anti-Cheat.
+bhvrdbd.com
+bhvr.com

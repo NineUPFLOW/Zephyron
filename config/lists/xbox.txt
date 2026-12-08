@@ -5,3 +5,6 @@
 xbox.com
 xboxlive.com
 xboxservices.com
+# 08.12: Xbox Game Pass.
+gamepass.com
+xboxgamepass.com

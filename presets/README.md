@@ -5,7 +5,7 @@
 
 Пресеты и их формат — из [Zapret GUI](https://wiki.zapret.moe/), автор —
 loop-uh, лицензия MIT. Часть лежит здесь без изменений, часть изменена,
-Universal V8–V12, V11 Lite и V12 Lite собраны уже в этом проекте из тех же секций. Разбор —
+Universal V8–V13, V11 Lite, V12 Lite и V13 Lite собраны уже в этом проекте из тех же секций. Разбор —
 в [docs/THIRD-PARTY.md](../docs/THIRD-PARTY.md).
 
 Zephyron Adaptive (с 15.11) — наш пресет и умолчание у всех: Universal V12 Lite,
@@ -25,6 +25,11 @@ Universal V12 и V12 Lite (с 19.10) — V11 и V11 Lite с секцией «Het
 над IP fallback: сетям Hetzner — наложение приветствия 4pda.to, рецепт
 Flowseal (у него — для list-general и ipset-all). Секция и список
 `ipset-hetzner.txt` — из пресета Zapret GUI «general 1.10.3».
+
+Universal V13 и V13 Lite (с 08.12) — V12 и V12 Lite, где Twitter/X идёт наложением приветствия
+4pda.to по адресам X и по именам (x.com и t.co переехали на Cloudflare), Discord по HTTP/3
+(картинки, CDN) — своей секцией QUIC по имени выше «Discord UDP», а сетям зарубежных узлов
+видео Google (74.125.0.0/16, 173.194.0.0/16) не подделывается SYN: их фильтр такой SYN не пропускает.
 
 Старше V8 «Universal» здесь нет: 08.10 по слову владельца убраны V5, V5
 (game filter), V5 my, V6, V6 voicefix, V7 и V8 diag. Обновление новые файлы

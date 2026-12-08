@@ -258,6 +258,12 @@ KVN эти имена блокирует, мы пускаем напрямую.
   steam-chat.com, steamstatic.com. Лежат в `config/blobs/`, едут как
   `engines/zapret/bin/zy-*.bin`; сверены хэшами с `bin/` его репозитория 21.10.
   Ими пользуются рецепты каталога «Приветствие … (Flowseal)».
+* **четыре образца пакетов Google** из его 2.0.0 (03.12): `quic_initial_www_google_com_2.bin`,
+  `quic_initial_www_google_com_3.bin`, `tls_clienthello_www_google_com_2.bin`,
+  `tls_clienthello_www_google_com_3.bin`. Лежат в `config/blobs/`, едут как
+  `engines/zapret/bin/zy-*.bin` и предлагаются в «Подделках» на вкладке «Десинк»;
+  скачаны из `bin/` его репозитория 08.12. Там же, в 2.0.0, game filter TCP получил
+  разделение по виду пакета и `seqovl=661` — перенесено в наш `GameFilter`.
 
 **MIT License, Copyright (c) 2016–2026 bol-van, Copyright (c) 2024–2026
 Flowseal** — обе строки стоят в его

@@ -5,3 +5,7 @@
 epicgames.com
 fortnite.com
 unrealengine.com
+# 08.12: вспомогательные зоны Epic Games и короткий домен Fortnite.
+epicgames.net
+epicgames.dev
+fn.gg

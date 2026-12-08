@@ -68,6 +68,12 @@ public static class WinDivertDriver
     /// </remarks>
     public const int ServiceDisabled = 1058;
 
+    /// <summary>
+    /// Код выхода winws2, когда Windows не нашла драйвер: ERROR_FILE_NOT_FOUND. Файл Monkey64.sys
+    /// убрал антивирус, или загрузку драйверов держит античит Riot Vanguard.
+    /// </summary>
+    public const int FileNotFound = 2;
+
     /// <summary>Что значит код выхода winws2 и что делать; <c>null</c> — объяснения нет.</summary>
     /// <remarks>
     /// <para>
@@ -84,6 +90,13 @@ public static class WinDivertDriver
     /// <param name="nearby">Чужие обходы рядом (<see cref="Core.Diagnostics.OtherBypassScan"/>).</param>
     public static string? Explain(int exitCode, IReadOnlyList<Core.Diagnostics.OtherBypass>? nearby = null)
     {
+        if (exitCode == FileNotFound)
+        {
+            return "Windows не нашла драйвер перехвата WinDivert: файл Monkey64.sys удалил антивирус "
+                + "или загрузку драйвера не дал античит Riot Vanguard (Valorant, LoL). Верните файл из архива программы "
+                + "и добавьте её папку в исключения антивируса; с Vanguard — перезагрузите компьютер и запустите обход до игры";
+        }
+
         if (exitCode == ServiceDisabled)
         {
             return "драйвер перехвата WinDivert ещё выгружается после прошлого запуска — "

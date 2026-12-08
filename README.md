@@ -967,7 +967,7 @@ winget install Microsoft.DotNet.SDK.8
 **4. tg-ws-proxy-rs** — для вкладки «TG Proxy». Скачайте сборку
 `tg-ws-proxy-x86_64-pc-windows-gnu.zip` с
 [valnesfjord/tg-ws-proxy-rs](https://github.com/valnesfjord/tg-ws-proxy-rs/releases)
-и распакуйте с файлом `LICENSE` в `tools\tg-ws-proxy-rs-<версия>\`; в выпуске 2.7.2 (запускается с `--no-h2`).
+и распакуйте с файлом `LICENSE` в `tools\tg-ws-proxy-rs-<версия>\`; в выпуске 2.8.2 (запускается с `--no-h2`).
 `build.cmd` соберётся и без него, `pack.cmd` — нет.
 
 Без sing-box работает всё, кроме VPN. Без winws2 — всё, кроме десинка. Без прокси —

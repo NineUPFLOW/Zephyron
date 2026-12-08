@@ -1,0 +1,7 @@
+# Easy Anti-Cheat (Apex Legends, Fortnite, Dead by Daylight и другие).
+#
+# По умолчанию выключено: античиты плохо переносят и десинк, и туннель —
+# трогать стоит только если не грузится сам античит.
+easyanticheat.net
+easy.ac
+eac-cdn.com
