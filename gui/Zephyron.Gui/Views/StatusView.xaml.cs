@@ -1010,7 +1010,7 @@ public partial class StatusView : UserControl
     // ---- Сервер ---------------------------------------------------------------------------------
 
     /// <summary>
-    /// Выбор сервера в окне с поиском: избранные и недавние выходы. Остальные — на странице VPN.
+    /// Выбор сервера в окне с поиском: только избранные. Остальные — на странице VPN.
     /// Смена идёт на ходу (<see cref="EngineControl.SwitchExitAsync"/>), а не получилось — предлагается перезапуск.
     /// </summary>
     private async void OnServerMenu(object sender, RoutedEventArgs e)
@@ -1027,16 +1027,8 @@ public partial class StatusView : UserControl
         var faint = (Brush)FindResource("Faint");
         var items = new List<PickItem>();
 
+        // Только избранные (владелец 08.12): все серверы — на вкладке VPN, недавние сюда больше не подмешиваются.
         var tags = settings.FavoriteServers.ToList();
-
-        try
-        {
-            tags.AddRange(ExitHistory.Recent(ExitHistory.Keep).Select(seen => seen.Tag));
-        }
-        catch (Exception)
-        {
-            // Нет истории выходов — остаются избранные.
-        }
 
         foreach (var tag in tags.Where(tag => !IsGroup(tag)).Distinct(StringComparer.Ordinal))
         {
@@ -1053,14 +1045,19 @@ public partial class StatusView : UserControl
             });
         }
 
-        var window = new ServerPickerWindow(items, ToggleFavorite) { Owner = Window.GetWindow(this) };
+        var window = new ServerPickerWindow(items, ToggleFavorite,
+            "Здесь только избранные серверы, а их пока нет. Откройте вкладку «VPN» и нажмите звёздочку ☆ "
+            + "у сервера в подписке — он появится здесь, и выбирать его можно будет прямо с «Обзора».")
+        {
+            Owner = Window.GetWindow(this),
+        };
 
         // Сервер выбирает человек (автоподбора нет): пустой выбор — не действие.
         if (window.ShowDialogDimmed() == true && window.ChosenTag is { } chosen)
             await ChooseServerAsync(chosen);
     }
 
-    /// <summary>Избранное «Быстрой смены»: не больше восьми; вернёт новое состояние, <c>null</c> — предел или сбой.</summary>
+    /// <summary>Избранное: кладёт сервер или убирает; вернёт новое состояние, <c>null</c> — сбой записи.</summary>
     private bool? ToggleFavorite(string tag)
     {
         try
@@ -1070,15 +1067,7 @@ public partial class StatusView : UserControl
             bool removed = list.Remove(tag);
 
             if (!removed)
-            {
-                if (list.Count >= 8)
-                {
-                    (Window.GetWindow(this) as MainWindow)?.Notify("В быстрой смене до 8 серверов");
-                    return null;
-                }
-
                 list.Add(tag);
-            }
 
             (settings with { FavoriteServers = list }).Save(AppSettings.DefaultPath);
             return !removed;

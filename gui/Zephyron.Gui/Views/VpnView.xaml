@@ -10,7 +10,7 @@
 
     <!--
         Вкладка VPN по прототипу (#p-vpn): одна колонка 760 px. Сверху «Чем выходить» и «Сейчас»;
-        при VPN — «Быстрая смена» (избранные серверы), «Подписки» (раскрываемые блоки,
+        при VPN — «Подписки» (избранные — наверху), (раскрываемые блоки,
         поиск, «Ещё N серверов») и для опытных «Группы серверов»; при WARP — одна карточка WARP.
         Список без виртуализации: в блоке показано по десять серверов, остальные — по «Ещё N».
     -->
@@ -238,40 +238,6 @@
                 </Border>
             </DataTemplate>
 
-            <!-- Плитка быстрой смены: избранный сервер или «Все серверы». -->
-            <DataTemplate DataType="{x:Type views:QuickTile}">
-                <Button Click="OnQuick" ToolTip="{Binding Tip}" Margin="0,0,12,12" Cursor="Hand"
-                        AutomationProperties.Name="{Binding Title}">
-                    <Button.Template>
-                        <ControlTemplate TargetType="Button">
-                            <Grid Height="64">
-                                <Border x:Name="Shape" CornerRadius="10" BorderThickness="{StaticResource Stroke}"
-                                        BorderBrush="{Binding Edge}" Background="{Binding Fill}" />
-                                <Rectangle RadiusX="10" RadiusY="10" Stroke="{DynamicResource LineStrong}" StrokeDashArray="3 3"
-                                           Visibility="{Binding DashedShown}" />
-                                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                        <Border CornerRadius="2" ClipToBounds="True" Margin="0,0,6,0" VerticalAlignment="Center"
-                                                Visibility="{Binding FlagShown}">
-                                            <Image Source="{Binding Flag}" Width="18" Height="12" Stretch="UniformToFill"
-                                                   RenderOptions.BitmapScalingMode="HighQuality" />
-                                        </Border>
-                                        <TextBlock Text="{Binding Title}" FontSize="13" TextTrimming="CharacterEllipsis"
-                                                   MaxWidth="110" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                    <TextBlock Text="{Binding Latency}" FontSize="12" HorizontalAlignment="Center"
-                                               Margin="0,5,0,0" Foreground="{Binding Color}" />
-                                </StackPanel>
-                            </Grid>
-                            <ControlTemplate.Triggers>
-                                <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="Shape" Property="BorderBrush" Value="{DynamicResource LineStrong}" />
-                                </Trigger>
-                            </ControlTemplate.Triggers>
-                        </ControlTemplate>
-                    </Button.Template>
-                </Button>
-            </DataTemplate>
         </ResourceDictionary>
     </UserControl.Resources>
 
@@ -386,21 +352,6 @@
 
                 <!-- Только при VPN: быстрая смена, подписки, группы. -->
                 <StackPanel x:Name="VpnColumns">
-                    <Expander x:Name="QuickCard" Style="{StaticResource CardFold}" IsExpanded="True"
-                              Header="Быстрая смена сервера" Margin="0,0,0,12">
-                        <StackPanel>
-                            <ItemsControl x:Name="QuickServers" Focusable="False">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <UniformGrid Columns="5" />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                            </ItemsControl>
-                            <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" TextWrapping="Wrap"
-                                       Text="Здесь избранные серверы. Добавить — звёздочка ☆ у сервера в подписке." />
-                        </StackPanel>
-                    </Expander>
-
                     <!-- Поиск, сортировка, пинг и замер — над подписками, а не внутри их карточки (владелец 08.12). -->
                     <Border x:Name="ServersBar" Style="{StaticResource Card}" Margin="0,0,0,12">
                         <StackPanel>

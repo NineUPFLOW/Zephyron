@@ -141,31 +141,6 @@ public sealed record ServerRow(
     public Visibility StarShown => PoolId is null ? Visibility.Visible : Visibility.Collapsed;
 }
 
-/// <summary>Плитка быстрой смены сервера (макет владельца 01.10); тег <c>null</c> у «Все серверы».</summary>
-public sealed record QuickTile(
-    string? Tag,
-    string Title,
-    string Latency,
-    Brush Color,
-    BitmapImage? Flag,
-    Visibility FlagShown,
-    string Mark,
-    FontFamily MarkFont,
-    Visibility MarkShown,
-    Brush Edge,
-    Brush Fill,
-    string Tip,
-    bool Chosen = false,
-
-    /// <summary>Плитка «Все серверы»: открывает окно со списком и поиском.</summary>
-    bool All = false)
-{
-    /// <summary>Имя строки для экранного диктора и UI Automation (иначе — служебная запись типа).</summary>
-    public override string ToString() => Title;
-
-    public Visibility DashedShown => All ? Visibility.Visible : Visibility.Collapsed;
-}
-
 /// <summary>Папка одной подписки.</summary>
 public sealed class SubRow : System.ComponentModel.INotifyPropertyChanged
 {
@@ -1492,6 +1467,9 @@ public partial class VpnView : UserControl
                 _ => found,
             };
 
+            // Избранные (звёздочка) — наверху подписки при любой сортировке (владелец 08.12: вместо «Быстрой смены»).
+            found = found.OrderBy(s => s.IsFavorite ? 0 : 1);
+
             List<ServerRow> matched = [.. found];
 
             row.Searching = q.Length > 0 && matched.Count > 0;
@@ -1571,8 +1549,6 @@ public partial class VpnView : UserControl
         ShowPools(settings);
         ShowPage();
 
-        // Лента быстрой смены строится из тех же строк — вместе с ними.
-        ShowQuick(settings);
 
         // Надпись — по тому, что раскрыто, а не по прошлому нажатию: вкладка пересоздаётся при каждом заходе,
         // а раскрытые блоки хранятся в книге.
@@ -1871,8 +1847,6 @@ public partial class VpnView : UserControl
         WarpHost.Visibility = path == TunnelPath.Warp ? Visibility.Visible : Visibility.Collapsed;
         VpnColumns.Visibility = path == TunnelPath.Vpn ? Visibility.Visible : Visibility.Collapsed;
 
-        // Без подписок и ключей выбирать из ленты нечего.
-        QuickCard.Visibility = hasVpn ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void OnPickPath(object sender, RoutedEventArgs e)
@@ -2266,7 +2240,6 @@ public partial class VpnView : UserControl
 
             ShowWarp(next);
             ShowPick(next);
-            ShowQuick(next);
             Reshow();
             Status.Text = $"Туннель идёт через WARP, через ваш файл «{System.IO.Path.GetFileName(dialog.FileName)}». "
                 + "Вступит в силу после перезапуска движков.";
@@ -3324,53 +3297,6 @@ public partial class VpnView : UserControl
     /// <summary>Панель подвела, а запаса нет — причина уже словами.</summary>
     private sealed class SubscriptionUnreadException(string message) : Exception(message);
 
-    /// <summary>
-    /// Лента быстрой смены: избранные серверы и «Все серверы».
-    /// </summary>
-    private void ShowQuick(AppSettings settings)
-    {
-        var text = (FontFamily)FindResource("UiFont");
-        var faint = (Brush)FindResource("Faint");
-        var tiles = new List<QuickTile>();
-
-        // Только избранные (звёздочка у сервера в подписке), не больше восьми: серверов бывают сотни.
-        var known = _rows.SelectMany(r => r.Servers).DistinctBy(s => s.Tag).ToDictionary(s => s.Tag, StringComparer.Ordinal);
-
-        foreach (var tag in settings.FavoriteServers.Take(MaxFavorites))
-        {
-            if (!known.TryGetValue(tag, out var server))
-                continue;
-
-            bool chosen = tag == settings.PreferredServer;
-            var (_, name) = CountryTag.Split(tag);
-
-            tiles.Add(new QuickTile(
-                tag,
-                Short(name.Length > 0 ? name : tag),
-                server.PingText,
-                server.PingBrush,
-                server.Flag,
-                server.FlagShown,
-                string.Empty,
-                text,
-                Visibility.Collapsed,
-                Edge(chosen),
-                Fill(chosen),
-                tag,
-                chosen));
-        }
-
-        tiles.Add(new QuickTile(null, "Все серверы", "с поиском", faint, null, Visibility.Collapsed, string.Empty, text,
-            Visibility.Collapsed, Edge(false), Brushes.Transparent, "Все серверы с поиском", All: true));
-
-        QuickServers.ItemsSource = tiles;
-
-        Brush Edge(bool on) => (Brush)FindResource(on ? "AccentEdge" : "Divider");
-        Brush Fill(bool on) => (Brush)FindResource(on ? "AccentWash" : "Wash");
-    }
-
-    /// <summary>В «Быстрой смене» не больше восьми избранных.</summary>
-    private const int MaxFavorites = 8;
 
     /// <summary>Кладёт сервер в избранное или убирает; вернёт новое состояние, <c>null</c> — предел.</summary>
     private bool? ToggleFavorite(string tag)
@@ -3382,15 +3308,7 @@ public partial class VpnView : UserControl
             bool removed = list.Remove(tag);
 
             if (!removed)
-            {
-                if (list.Count >= MaxFavorites)
-                {
-                    (Window.GetWindow(this) as MainWindow)?.Notify("В быстрой смене до 8 серверов");
-                    return null;
-                }
-
                 list.Add(tag);
-            }
 
             (settings with { FavoriteServers = list }).Save(AppSettings.DefaultPath);
             Reshow();
@@ -3410,37 +3328,6 @@ public partial class VpnView : UserControl
             ToggleFavorite(row.Tag);
     }
 
-    /// <summary>«Все серверы с поиском»: окно со списком, выбор тем же кодом, что «Выбрать» в подписке.</summary>
-    private void OpenPicker()
-    {
-        var items = new List<PickItem>();
-
-        foreach (var server in _rows.SelectMany(r => r.Servers).DistinctBy(s => s.Tag))
-        {
-            items.Add(new PickItem
-            {
-                Tag = server.Tag,
-                Name = server.Name,
-                Haystack = $"{server.Name} {server.Tag} {server.Description}",
-                Flag = server.Flag,
-                Mark = server.Country,
-                Ping = server.PingText,
-                Spec = server.Spec,
-                PingTip = server.PingTip,
-                PingDotShown = server.PingDotShown,
-                PingBrush = server.PingBrush,
-                Favorite = server.IsFavorite,
-            });
-        }
-
-        var window = new ServerPickerWindow(items, ToggleFavorite);
-
-        if (window.ShowDialogDimmed() != true)
-            return;
-
-        if (window.ChosenTag is { } tag && _rows.SelectMany(r => r.Servers).FirstOrDefault(s => s.Tag == tag) is { } row)
-            Choose(row);
-    }
 
     /// <summary>Короткое имя для плитки: «Эстония — TLS XHTTP» → «Эстония».</summary>
     private static string Short(string name)
@@ -3456,22 +3343,6 @@ public partial class VpnView : UserControl
         return name;
     }
 
-    private void OnQuick(object sender, RoutedEventArgs e)
-    {
-        if (sender is not FrameworkElement { DataContext: QuickTile tile })
-            return;
-
-        if (tile.All)
-        {
-            OpenPicker();
-            return;
-        }
-
-        var row = _rows.SelectMany(r => r.Servers).FirstOrDefault(s => s.Tag == tile.Tag);
-
-        if (row is not null)
-            Choose(row);
-    }
 
     /// <summary>«Раскрыть все» — раскрыть блоки подписок; раскрыты — «Свернуть все».</summary>
     private void OnShowAll(object sender, RoutedEventArgs e)

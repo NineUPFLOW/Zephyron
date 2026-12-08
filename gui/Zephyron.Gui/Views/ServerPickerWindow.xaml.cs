@@ -84,7 +84,8 @@ public partial class ServerPickerWindow : Window
 
     /// <param name="items">Серверы списком.</param>
     /// <param name="toggleFavorite">Переключает избранное; вернёт новое состояние, <c>null</c> — нельзя (предел).</param>
-    public ServerPickerWindow(IReadOnlyList<PickItem> items, Func<string, bool?> toggleFavorite)
+    /// <param name="emptyText">Что сказать, когда выбирать не из чего; <c>null</c> — обычное «Ничего не нашлось».</param>
+    public ServerPickerWindow(IReadOnlyList<PickItem> items, Func<string, bool?> toggleFavorite, string? emptyText = null)
     {
         InitializeComponent();
 
@@ -92,6 +93,14 @@ public partial class ServerPickerWindow : Window
         _view = CollectionViewSource.GetDefaultView(items);
         _view.Filter = Match;
         List.ItemsSource = _view;
+
+        if (items.Count == 0 && emptyText is not null)
+        {
+            Empty.Text = emptyText;
+            Empty.TextWrapping = TextWrapping.Wrap;
+            Empty.Visibility = Visibility.Visible;
+            Search.Visibility = Visibility.Collapsed;
+        }
 
         Loaded += (_, _) => Search.Focus();
     }

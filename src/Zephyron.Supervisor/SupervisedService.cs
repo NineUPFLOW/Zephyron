@@ -566,6 +566,12 @@ public sealed class SingBoxService : SupervisedService
 
     private string? _preferredExit;
 
+    /// <summary>Неудачных проверок трафика подряд; тревога — с <see cref="TrafficMissesToAlarm"/>.</summary>
+    private int _trafficMisses;
+
+    /// <summary>Со скольких неудачных проверок подряд туннель считается непроходимым.</summary>
+    internal const int TrafficMissesToAlarm = 2;
+
     /// <summary>Штамп записки окна о смене сервера на ходу (<see cref="ExitPin"/>); прежние — не наши.</summary>
     private DateTime _pinStamp = ExitPin.Stamp(ExitPin.DefaultPath);
 
@@ -1372,9 +1378,17 @@ public sealed class SingBoxService : SupervisedService
         // она идёт через прямой выход и удаётся всегда. Мерить надо сами
         // выходы — иначе нас вернуло бы в мёртвый туннель на следующем же
         // шаге, и так по кругу.
-        _lastTrafficOk = _bypass.Engaged
+        bool passed = _bypass.Engaged
             ? await ExitsAliveAsync(cancellationToken)
-            : await CheckTrafficAsync(_trafficPort.Value, cancellationToken);
+            : await CheckTrafficAsync(_trafficPort.Value, cancellationToken)
+              // Сервер с перебоями: 08.12 у владельца два запроса из восьми не прошли, один шёл 7,5 с,
+              // остальные — за 0,4 с. Один промах — ещё не «мёртв выход»: сразу вторая попытка.
+              || await CheckTrafficAsync(_trafficPort.Value, cancellationToken);
+
+        // Тревога — со второй неудачной проверки подряд: одна давала «трафик не проходит» и
+        // «Работает частично» на каждом заикании сервера, а следующая проверка снова проходила.
+        _trafficMisses = passed ? 0 : _trafficMisses + 1;
+        _lastTrafficOk = passed || (!_bypass.Engaged && _trafficMisses < TrafficMissesToAlarm);
 
         // Без сети молчит всё, и выходы тут ни при чём (23–24.10: Wi-Fi после сна и
         // включения подключался минуты, а «Главная» писала «мёртв выход подписки»).
@@ -1428,7 +1442,9 @@ public sealed class SingBoxService : SupervisedService
         // Супервизор при этом исправно гасил здоровый движок.
         LastError = RealityRefused
             ? $"трафик через прокси не проходит: {RealityRefusal.Explanation}"
-            : "трафик через прокси не проходит — похоже, мёртв выход подписки, а не движок";
+            : _preferredExit is { } chosen
+                ? $"выбранный сервер «{chosen}» не пропускает трафик — выберите другой на вкладке «VPN»"
+                : "серверы подписки не пропускают трафик — выберите другой сервер на вкладке «VPN»";
 
         if (!_upstreamNoted)
         {
