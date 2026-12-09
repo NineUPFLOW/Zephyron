@@ -124,7 +124,7 @@ public static class HostsEditor
         string[] lines;
         try
         {
-            lines = File.ReadAllLines(path ?? HostsFile.DefaultPath);
+            lines = HostsText.ReadLines(path ?? HostsFile.DefaultPath);
         }
         catch (Exception)
         {
@@ -206,7 +206,7 @@ public static class HostsEditor
         using var hostsLock = HostsLock.Take();
 
         var target = path ?? HostsFile.DefaultPath;
-        var content = File.ReadAllLines(target);
+        var content = HostsText.ReadLines(target);
         var backup = Backup(target);
 
         // По номерам, а не по содержимому: две строки могут совпадать
@@ -265,7 +265,7 @@ public static class HostsEditor
         using var hostsLock = HostsLock.Take();
 
         var target = path ?? HostsFile.DefaultPath;
-        var content = File.ReadAllLines(target).ToList();
+        var content = HostsText.ReadLines(target).ToList();
         var backup = Backup(target);
 
         var entries = Parse(target).ToDictionary(e => e.Line);
@@ -538,7 +538,7 @@ public static class HostsEditor
             if (!File.Exists(target))
                 return result;
 
-            var lines = File.ReadAllLines(target);
+            var lines = HostsText.ReadLines(target);
             var (start, end) = FindBlock(lines);
 
             if (start < 0)
@@ -615,7 +615,7 @@ public static class HostsEditor
             if (!File.Exists(target))
                 return result;
 
-            var lines = File.ReadAllLines(target);
+            var lines = HostsText.ReadLines(target);
             var (start, end) = FindBlock(lines);
 
             if (start < 0)
@@ -719,7 +719,7 @@ public static class HostsEditor
         if (!File.Exists(target))
             return new Dictionary<string, IReadOnlyList<string>>();
 
-        var lines = File.ReadAllLines(target).ToList();
+        var lines = HostsText.ReadLines(target).ToList();
         var (start, end) = FindBlock(lines);
 
         if (start >= 0)
@@ -757,7 +757,7 @@ public static class HostsEditor
 
         var target = path ?? HostsFile.DefaultPath;
         var backup = File.Exists(target) ? Backup(target) : null;
-        var lines = File.Exists(target) ? File.ReadAllLines(target).ToList() : [];
+        var lines = File.Exists(target) ? HostsText.ReadLines(target).ToList() : [];
 
         var (start, end) = FindBlock(lines);
         var kept = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
@@ -935,7 +935,7 @@ public static class HostsEditor
         if (!File.Exists(target))
             return new PinResult { Pinned = 0, Shadowed = [] };
 
-        var lines = File.ReadAllLines(target).ToList();
+        var lines = HostsText.ReadLines(target).ToList();
         var (start, end) = FindBlock(lines);
 
         if (start < 0)
@@ -1018,7 +1018,7 @@ public static class HostsEditor
 
         try
         {
-            lines = File.ReadAllLines(target);
+            lines = HostsText.ReadLines(target);
         }
         catch (IOException)
         {
@@ -1078,7 +1078,7 @@ public static class HostsEditor
 
         try
         {
-            return FindBlock(File.ReadAllLines(target)).Start >= 0;
+            return FindBlock(HostsText.ReadLines(target)).Start >= 0;
         }
         catch (IOException)
         {
@@ -1095,7 +1095,7 @@ public static class HostsEditor
         if (!File.Exists(target))
             return result;
 
-        var lines = File.ReadAllLines(target).ToList();
+        var lines = HostsText.ReadLines(target).ToList();
         var (start, end) = FindBlock(lines);
 
         if (start < 0)
@@ -1123,7 +1123,7 @@ public static class HostsEditor
         if (!File.Exists(target))
             return result;
 
-        var lines = File.ReadAllLines(target).ToList();
+        var lines = HostsText.ReadLines(target).ToList();
         var (start, end) = FindBlock(lines);
 
         if (start < 0)
@@ -1170,7 +1170,7 @@ public static class HostsEditor
     public static IReadOnlyList<ForeignHostsLine> FindForeign(string? hostsPath = null, Func<string, string?>? routeOf = null)
     {
         string[] lines;
-        try { lines = File.ReadAllLines(hostsPath ?? HostsFile.DefaultPath); }
+        try { lines = HostsText.ReadLines(hostsPath ?? HostsFile.DefaultPath); }
         catch (Exception) { return []; }
 
         routeOf ??= DefaultRouteOf();
@@ -1234,7 +1234,7 @@ public static class HostsEditor
     public static int RemoveForeign(IEnumerable<ForeignHostsLine> picked, string? hostsPath = null)
     {
         var target = hostsPath ?? HostsFile.DefaultPath;
-        var lines = File.ReadAllLines(target);
+        var lines = HostsText.ReadLines(target);
 
         // Номер строки — из прошлого просмотра: пока человек думал над вопросом, файл
         // мог измениться. Убираем только строку, текст которой всё ещё тот же.
@@ -1468,7 +1468,7 @@ public static class HostsEditor
         using var hostsLock = HostsLock.Take();
 
         var target = path ?? HostsFile.DefaultPath;
-        var content = File.ReadAllLines(target).ToList();
+        var content = HostsText.ReadLines(target).ToList();
         var backup = Backup(target);
 
         var entries = Parse(target).ToDictionary(e => e.Line);

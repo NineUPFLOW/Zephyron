@@ -261,6 +261,9 @@ public static class VideoNodeGuard
                 hostsPath,
                 "узлы видео YouTube не отвечают и под малым окном — отказ, чтобы плеер сразу взял другой",
                 refused.ToDictionary(p => p.Key, _ => Via, StringComparer.OrdinalIgnoreCase));
+
+            // Сразу: упадёт снятие ниже (файл занят) — пины уже записаны и без состояния не дождались бы снятия.
+            Save(state, statePath);
         }
 
         if (restored.Count > 0)

@@ -44,3 +44,26 @@ public sealed class HostsWriteSafetyTests : IDisposable
         Assert.Equal(30, HostsEditor.Pins(_path).Count);
     }
 }
+
+/// <summary>Аудит hosts 09.12: кодировка.</summary>
+public sealed class HostsTextTests : IDisposable
+{
+    private readonly string _path = Path.Combine(Path.GetTempPath(), "zy-hosts-enc-" + Guid.NewGuid().ToString("N"));
+
+    public void Dispose()
+    {
+        foreach (var f in Directory.GetFiles(Path.GetTempPath(), Path.GetFileName(_path) + "*"))
+            File.Delete(f);
+    }
+
+    [Fact]
+    public void Ansi_hosts_keeps_russian_comments_after_a_pin()
+    {
+        System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
+        File.WriteAllText(_path, "# мой сервер дома\r\n192.168.0.5 nas.local\r\n", System.Text.Encoding.GetEncoding(1251));
+
+        HostsEditor.Pin(new Dictionary<string, string> { ["a.example"] = "1.2.3.4" }, _path);
+
+        Assert.Contains("# мой сервер дома", File.ReadAllLines(_path));
+    }
+}

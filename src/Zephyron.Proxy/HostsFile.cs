@@ -78,7 +78,7 @@ public static class HostsFile
         string[] lines;
         try
         {
-            lines = File.ReadAllLines(target);
+            lines = HostsText.ReadLines(target);
         }
         catch (Exception)
         {

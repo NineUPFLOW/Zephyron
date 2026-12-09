@@ -80,7 +80,7 @@ public static class HostsDuplicates
 
         try
         {
-            lines = File.ReadAllLines(path ?? HostsFile.DefaultPath);
+            lines = HostsText.ReadLines(path ?? HostsFile.DefaultPath);
         }
         catch (Exception)
         {
