@@ -598,7 +598,7 @@ public partial class StatusView : UserControl
 
         var preferred = Warp.PreferredExit(settings);
 
-        ServerDrop.Content = settings.WarpEnabled ? "WARP" : preferred is null ? "Выберите сервер" : TunnelStatus.NameOf(preferred);
+        ServerDrop.Content = settings.WarpEnabled ? "WARP" : preferred is null ? "Выберите сервер" : ShortName(preferred, SubscriptionNames());
 
         ShowExit(settings);
     }
@@ -619,7 +619,7 @@ public partial class StatusView : UserControl
 
     private double? _pingMs;
     private DateTimeOffset _pingAt;
-    private (string From, string Type)? _exitInfo;
+    private (string From, string Type, string? Address)? _exitInfo;
     private bool _readingExit;
 
     /// <summary>
@@ -723,7 +723,8 @@ public partial class StatusView : UserControl
 
         VpnFrom.Text = bypass ? "серверы не отвечают" : _exitInfo?.From ?? (settings.WarpEnabled ? "WARP" : "—");
         VpnType.Text = _exitInfo?.Type ?? "—";
-        VpnExit.Text = bypass ? "мимо VPN" : _exit is { } live && !IsGroup(live) ? TunnelStatus.NameOf(live) : "—";
+        // «Выход» — настоящий адрес сервера: имя уже в «Сервере», подписка — в «Откуда» (владелец 09.12).
+        VpnExit.Text = bypass ? "мимо VPN" : _exitInfo?.Address ?? (_exit is { } live && !IsGroup(live) ? TunnelStatus.NameOf(live) : "—");
         VpnExit.SetResourceReference(TextBlock.ForegroundProperty, bypass ? "Warn" : "Text");
         VpnPing.Text = _pingMs is { } ms ? $"{ms:0} мс" : "—";
 
@@ -731,7 +732,61 @@ public partial class StatusView : UserControl
         StatPing.Text = _pingMs is { } p ? $"{p:0} мс" : string.Empty;
     }
 
-    /// <summary>Откуда выход (подписка или WARP) и какого он типа — из запаса подписок, без сети.</summary>
+    /// <summary>Имя сервера без флага и без метки подписки — подписка стоит в «Откуда».</summary>
+    internal static string ShortName(string tag, IEnumerable<string> subscriptions)
+    {
+        var name = TunnelStatus.NameOf(tag);
+
+        foreach (var subscription in subscriptions)
+        {
+            var label = Zephyron.Core.SubscriptionNaming.Label + subscription;
+
+            if (name.EndsWith(label, StringComparison.Ordinal) && name.Length > label.Length)
+                return name[..^label.Length];
+        }
+
+        return name;
+    }
+
+    /// <summary>Имена подписок — для <see cref="ShortName"/>; не прочиталось — без них.</summary>
+    private static IReadOnlyList<string> SubscriptionNames()
+    {
+        try
+        {
+            return [.. SubscriptionBook.Load().Entries.Select(e => e.Name)];
+        }
+        catch (Exception)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>Настоящий адрес сервера: тот, что стоит в конфиге движка, а имя — разрешённое.</summary>
+    private static string? AddressOf(AppSettings settings, string tag)
+    {
+        try
+        {
+            using var config = System.Text.Json.JsonDocument.Parse(File.ReadAllText(settings.ProxyConfigPath));
+
+            foreach (var outbound in config.RootElement.GetProperty("outbounds").EnumerateArray())
+            {
+                if (outbound.TryGetProperty("tag", out var t) && t.GetString() == tag
+                    && outbound.TryGetProperty("server", out var server) && server.GetString() is { Length: > 0 } host)
+                {
+                    return System.Net.IPAddress.TryParse(host, out _)
+                        ? host
+                        : System.Net.Dns.GetHostAddresses(host).FirstOrDefault(a => a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)?.ToString() ?? host;
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // Нет конфига или имя не разрешилось — «—», а не выдуманное.
+        }
+
+        return null;
+    }
+
     /// <summary>Подписка и протокол сервера по тегу движка.</summary>
     /// <remarks>
     /// Тег — тот же, что даёт движку пул (<see cref="Zephyron.Subscriptions.SubscriptionPool.Tag"/>): при одном имени
@@ -753,12 +808,12 @@ public partial class StatusView : UserControl
         return null;
     }
 
-    private static (string From, string Type)? Describe(AppSettings settings, string tag)
+    private static (string From, string Type, string? Address)? Describe(AppSettings settings, string tag)
     {
         try
         {
             if (tag == Warp.MasqueTag)
-                return ("WARP", Warp.Exits().FirstOrDefault()?.ProtocolName ?? "—");
+                return ("WARP", Warp.Exits().FirstOrDefault()?.ProtocolName ?? "—", null);
 
             var parts = SubscriptionBook.Load().Pool
                 .Select(entry => (entry.Name, Kept: SubscriptionPool.Kept(entry.Url)))
@@ -767,7 +822,7 @@ public partial class StatusView : UserControl
                 .ToList();
 
             if (Match(parts, tag) is { } found)
-                return found;
+                return (found.From, found.Type, AddressOf(settings, tag));
         }
         catch (Exception)
         {
@@ -1112,7 +1167,7 @@ public partial class StatusView : UserControl
                 return;
 
             (settings with { PreferredServer = tag }).Save(AppSettings.DefaultPath);
-            ServerDrop.Content = TunnelStatus.NameOf(tag);
+            ServerDrop.Content = ShortName(tag, SubscriptionNames());
 
             // Движки идут — сервер меняется без перезапуска; нет — применится при запуске.
             if (EngineControl.IsRunning && !await EngineControl.SwitchExitAsync(tag))

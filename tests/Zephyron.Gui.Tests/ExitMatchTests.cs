@@ -32,4 +32,17 @@ public sealed class ExitMatchTests
         Assert.Equal(("1", Server("Нидерланды").ProtocolName), StatusView.Match(parts, "Нидерланды"));
         Assert.Null(StatusView.Match(parts, "Германия"));
     }
+
+    /// <summary>
+    /// Карточка не повторяет подписку трижды (владелец 09.12): «Сервер» — имя сервера, «Откуда» — подписка.
+    /// </summary>
+    [Fact]
+    public void Server_name_drops_the_subscription_label()
+    {
+        string[] subscriptions = ["Wisekeys VPN", "Avocado"];
+
+        Assert.Equal("Швеция", StatusView.ShortName("🇸🇪 Швеция · Wisekeys VPN", subscriptions));
+        Assert.Equal("Нидерланды | Торрент", StatusView.ShortName("Нидерланды | Торрент", subscriptions));
+        Assert.Equal("Порт · 443", StatusView.ShortName("Порт · 443", subscriptions));
+    }
 }
