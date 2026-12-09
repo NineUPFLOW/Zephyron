@@ -26,6 +26,12 @@ public sealed class SubscriptionEntry
     /// </remarks>
     public bool? InPool { get; set; }
 
+    /// <summary>Имя дал человек — из подписки его не меняем (владелец 09.12).</summary>
+    public bool OwnName { get; set; }
+
+    /// <summary>Имя взято из подписки: сменит она заголовок — сменится и имя.</summary>
+    public bool NamedFromTitle { get; set; }
+
     [JsonIgnore]
     public bool Working => InPool == true;
 }
@@ -365,6 +371,48 @@ public sealed class SubscriptionBook
             : pool.Count == 0
                 ? $"{Entries.Count}, в работе ни одной"
                 : $"{Entries.Count}, в работе: {string.Join(", ", pool.Select(e => $"«{e.Name}»"))}";
+    }
+
+    /// <summary>
+    /// Имена из самих подписок (заголовок, без него — адрес панели) — тем, кому имя дала программа.
+    /// </summary>
+    /// <param name="title">
+    /// Заголовок подписки по её ссылке: <c>null</c> — подписку ещё не читали, пусто — заголовка у неё нет.
+    /// </param>
+    /// <returns>Что переименовано: прежнее и новое имя — по ним переносятся метки серверов.</returns>
+    /// <remarks>
+    /// Не прочитанную подписку не трогаем, а имя из заголовка не меняем на адрес панели, если заголовок
+    /// пропал в одном ответе: обновление подписки не должно ничего ломать (владелец 09.12).
+    /// </remarks>
+    public IReadOnlyList<(string Old, string New)> NameFromSubscriptions(Func<string, string?> title)
+    {
+        bool Changeable(SubscriptionEntry e) => !e.OwnName && (e.NamedFromTitle || Core.SubscriptionNaming.IsAuto(e.Name));
+
+        string? Proposed(SubscriptionEntry e) => title(e.Url) switch
+        {
+            null => null,
+            { Length: 0 } when e.NamedFromTitle => null,
+            var known => Core.SubscriptionNaming.FromSubscription(known, e.Url),
+        };
+
+        var plan = Core.SubscriptionNaming.Plan([.. Entries.Select(e => (
+            e.Name,
+            Own: !Changeable(e),
+            Proposed: Changeable(e) ? Proposed(e) : null))]);
+
+        var renamed = new List<(string, string)>();
+
+        for (int i = 0; i < Entries.Count; i++)
+        {
+            if (plan[i] == Entries[i].Name)
+                continue;
+
+            renamed.Add((Entries[i].Name, plan[i]));
+            Entries[i].Name = plan[i];
+            Entries[i].NamedFromTitle = true;
+        }
+
+        return renamed;
     }
 
     /// <summary>Имя, которого ещё нет в списке.</summary>

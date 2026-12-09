@@ -82,6 +82,25 @@ internal static class TunnelConfig
             // подписок пуст, а ссылку поставила консоль.
             var book = SubscriptionBook.Load();
 
+            // Имена подписок — из них самих (владелец 09.12): здесь, перед сборкой, чтобы метки
+            // серверов («Швеция · 1») сменились в настройках и в движке разом.
+            var renamed = book.NameFromSubscriptions(url => SubscriptionPool.Kept(url) is { } kept ? kept.Info.Title ?? string.Empty : null);
+
+            if (renamed.Count > 0)
+            {
+                book.Save();
+                var stored = AppSettings.Load(AppSettings.DefaultPath);
+
+                foreach (var (old, now) in renamed)
+                {
+                    stored = stored.RenameLabel(old, now);
+                    settings = settings.RenameLabel(old, now);
+                    Journal.Write("подписка", $"«{old}» теперь «{now}» — имя из самой подписки");
+                }
+
+                stored.Save(AppSettings.DefaultPath);
+            }
+
             var sources = book.Pool
                 .Select(e => new PoolSource(e.Name, e.Url))
                 .ToList();

@@ -1570,6 +1570,27 @@ public sealed record AppSettings
     [JsonIgnore]
     public bool NeedsDnsEngine => !NeedsProxy && NeedsDesync && (UseRouterDns || DnsCryptActive is not null || DnsVia == DnsRoute.Tunnel);
 
+    /// <summary>Метка подписки в именах серверов сменилась: выбранный, избранные, исключённые и группы — на новую.</summary>
+    public AppSettings RenameLabel(string oldName, string newName)
+    {
+        string Move(string tag) => tag.EndsWith(SubscriptionNaming.Label + oldName, StringComparison.Ordinal)
+            ? tag[..^oldName.Length] + newName
+            : tag;
+
+        return this with
+        {
+            PreferredServer = PreferredServer is null ? null : Move(PreferredServer),
+            FavoriteServers = [.. FavoriteServers.Select(Move)],
+            AutoPickExcluded = [.. AutoPickExcluded.Select(Move)],
+            Pools = [.. Pools.Select(p => p with
+            {
+                Servers = [.. p.Servers.Select(Move)],
+                Preferred = p.Preferred is null ? null : Move(p.Preferred),
+                Held = p.Held is null ? null : Move(p.Held),
+            })],
+        };
+    }
+
     public string DescribeServer() => PreferredServer ?? "авто (по задержке)";
 
     public string DescribePreset() => PresetName ?? "не запускать";

@@ -2656,7 +2656,18 @@ public partial class VpnView : UserControl
                 return;
 
             var oldUrl = entry.Url;
-            entry.Name = name;
+            var oldName = entry.Name;
+
+            if (!string.Equals(oldName, name, StringComparison.Ordinal))
+            {
+                entry.Name = name;
+                entry.OwnName = true;
+                entry.NamedFromTitle = false;
+
+                // Метка подписки в именах серверов сменилась: выбранный сервер и избранные — за ней.
+                var settings = AppSettings.Load(AppSettings.DefaultPath);
+                settings.RenameLabel(oldName, name).Save(AppSettings.DefaultPath);
+            }
 
             if (window.ChosenUrl is { } url)
                 entry.Url = url;
@@ -2675,6 +2686,8 @@ public partial class VpnView : UserControl
 
             if (window.ChosenUrl is not null && entry.Working)
                 this.Offer($"У подписки «{name}» новая ссылка");
+            else if (!string.Equals(oldName, name, StringComparison.Ordinal) && entry.Working)
+                this.Offer($"Подписка переименована в «{name}»");
         }
         catch (Exception ex)
         {
