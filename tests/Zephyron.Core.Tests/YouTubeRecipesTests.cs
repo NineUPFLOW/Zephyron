@@ -30,6 +30,27 @@ public sealed class YouTubeRecipesTests : IDisposable
         Sections = sections,
     };
 
+    /// <summary>
+    /// Способ из Default v5 Zapret GUI: страницам — два шага с приветствием max.ru, видео — свой разрез.
+    /// Отчёт 09.12 (Башинформсвязь): на Default v5 YouTube работает, на Adaptive «хромает».
+    /// </summary>
+    [Fact]
+    public void A_recipe_can_give_pages_and_video_their_own_steps()
+    {
+        int v5 = YouTubeRecipes.Recipes.Count - 1;
+        var applied = YouTubeRecipes.Apply(Preset(
+            Section(YouTubeRecipes.SectionName, "--hostlist=lists/youtube.txt", "--lua-desync=multisplit:pos=2"),
+            Section(YouTubeRecipes.VideoSectionName, "--hostlist=lists/googlevideo.txt", "--lua-desync=multisplit:pos=2")), v5);
+
+        Assert.Equal(
+            ["--hostlist=lists/youtube.txt", "--lua-desync=fake:blob=tls_max:badsum:repeats=8",
+             "--lua-desync=multidisorder:pos=1:seqovl=681:seqovl_pattern=tls_max"],
+            applied.Sections[0].RawArguments);
+        Assert.Equal(
+            ["--hostlist=lists/googlevideo.txt", "--lua-desync=multisplit:pos=sniext+1,midsld:seqovl=652"],
+            applied.Sections[1].RawArguments);
+    }
+
     [Fact]
     public void TheChosenRecipeReplacesTheYouTubeSectionSteps()
     {
