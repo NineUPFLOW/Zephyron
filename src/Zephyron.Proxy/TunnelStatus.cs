@@ -426,6 +426,50 @@ public static class TunnelStatus
         }
     }
 
+    /// <summary>Адрес и страна выхода VPN — запросом через сам туннель (вход проверки движка).</summary>
+    public static async Task<ExitReading?> ReadTunnelExitAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (EngineKeys.Current() is not { } keys)
+                return new ExitReading { Tunnelled = true };
+
+            using var handler = new HttpClientHandler { Proxy = keys.Proxy(EnginePorts.CurrentHealthPort()), UseProxy = true };
+            return await TraceAsync(handler, tunnelled: true, cancellationToken);
+        }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            return new ExitReading { Tunnelled = true };
+        }
+    }
+
+    /// <summary>Адрес и страна прямого выхода — свой адрес человека.</summary>
+    public static async Task<ExitReading?> ReadDirectExitAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var handler = new HttpClientHandler { UseProxy = false };
+            return await TraceAsync(handler, tunnelled: false, cancellationToken);
+        }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>cdn-cgi/trace Cloudflare: адрес и страна одним ответом.</summary>
+    private static async Task<ExitReading> TraceAsync(HttpMessageHandler handler, bool tunnelled, CancellationToken cancellationToken)
+    {
+        using var http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(8) };
+        var trace = await http.GetStringAsync("https://www.cloudflare.com/cdn-cgi/trace", cancellationToken);
+
+        string? Field(string key) => trace.Split('\n')
+            .Select(line => line.Trim())
+            .FirstOrDefault(line => line.StartsWith(key + "=", StringComparison.Ordinal))?[(key.Length + 1)..];
+
+        return new ExitReading { Address = Field("ip"), Country = ExitCountry.Parse(trace), Tunnelled = tunnelled };
+    }
+
     /// <summary>Разрешается ли имя в fakeip — то есть уйдёт ли оно в туннель.</summary>
     private static async Task<bool> WentThroughTunnelAsync(string host, CancellationToken cancellationToken)
     {

@@ -1849,6 +1849,28 @@ public partial class CheckView : UserControl
         }
     }
 
+    /// <summary>Строки выхода для «Условий замера»: через VPN и напрямую — каждая про свой путь.</summary>
+    internal static IReadOnlyList<string> ExitLines(bool tunnelAll, bool hybrid, ExitReading? vpn, ExitReading? direct)
+    {
+        static string Where(ExitReading reading, string address) =>
+            address + (reading.Country is { Length: > 0 } c ? ", " + c : string.Empty);
+
+        var lines = new List<string>();
+
+        if (tunnelAll || hybrid)
+        {
+            lines.Add(vpn?.Address is { Length: > 0 } ip
+                ? $"Через VPN: {Where(vpn, ip)} — {(tunnelAll ? "весь трафик" : "сайты из «Маршрутов»")}"
+                : "Через VPN: не удалось узнать адрес");
+        }
+
+        // Свой адрес человека не показываем: он прячется так же, как в отчётах (OwnAddress).
+        if (!tunnelAll && direct?.Address is { Length: > 0 })
+            lines.Add($"Напрямую: {Where(direct, OwnAddress.Hidden)} — {(hybrid ? "остальные сайты" : "без VPN")}");
+
+        return lines;
+    }
+
     /// <summary>
     /// Выясняет, через что шёл замер и куда он вышел.
     /// </summary>
@@ -1892,29 +1914,39 @@ public partial class CheckView : UserControl
                 ? await TunnelStatus.StateAsync(server, cancellationToken)
                 : TunnelState.Off;
 
-            var exit = settings.NeedsProxy
-                ? await TunnelStatus.ReadExitAsync(cancellationToken)
-                : new ExitReading { Tunnelled = false };
+            // Выход через VPN — замером через сам туннель (вход проверки движка), прямой — без него.
+            // Прежде адрес спрашивали у api.ipify.org, которой в «Маршрутах» нет: в «Гибриде» выходило
+            // «RU — мимо туннеля», хотя сайты из «Маршрутов» шли через Швецию (владелец 09.12).
+            bool tunnelAll = settings.NeedsProxy && settings.Engines.TunnelTakesAll;
+            bool hybrid = settings.NeedsProxy && !tunnelAll;
+
+            var vpnExit = settings.NeedsProxy ? await TunnelStatus.ReadTunnelExitAsync(cancellationToken) : null;
+            var direct = tunnelAll ? null : await TunnelStatus.ReadDirectExitAsync(cancellationToken);
+            var exit = vpnExit ?? new ExitReading { Tunnelled = false };
+
+            // Свой адрес человека запоминаем, чтобы прятать его и в отчётах.
+            if (direct is not null)
+                OwnAddress.Learn(direct.Address);
 
             var lines = new List<string>
             {
                 $"Режим: {settings.DescribeMode()}",
                 $"Пресет: {settings.DescribePreset()}",
-                // Флаг-эмодзи окно не рисует («н. Польша» вместо 🇵🇱 Польша): страна видна в имени.
-                $"Сервер: {(server is null ? "не определён" : Zephyron.Subscriptions.CountryTag.Split(server).Name)}",
-                $"Туннель: {TunnelHealth.Describe(_tunnel)}",
             };
 
-            // Мимо туннеля выход — сам человек: адрес запоминаем, чтобы прятать, и не показываем.
-            if (!exit.Tunnelled)
-                OwnAddress.Learn(exit.Address);
-
-            if (exit.Address is { Length: > 0 })
+            if (settings.NeedsProxy)
             {
-                lines.Add($"Выход: {(exit.Tunnelled ? exit.Address : OwnAddress.Hidden)}"
-                    + (exit.Country is { Length: > 0 } c ? $", {c}" : string.Empty)
-                    + (exit.Tunnelled ? " — через туннель" : " — мимо туннеля"));
+                // Флаг-эмодзи окно не рисует; метку подписки — отдельно, в скобках.
+                var name = server is null ? "не определён" : StatusView.ShortName(server, SubscriptionBook.Load().Entries.Select(e => e.Name));
+                var from = server is not null && name != Zephyron.Subscriptions.CountryTag.Split(server).Name
+                    ? Zephyron.Subscriptions.CountryTag.Split(server).Name[(name.Length + Zephyron.Core.SubscriptionNaming.Label.Length)..]
+                    : null;
+
+                lines.Add($"Сервер: {name}" + (from is null ? string.Empty : $" ({from})"));
+                lines.Add($"VPN: {TunnelHealth.Describe(_tunnel)}");
             }
+
+            lines.AddRange(ExitLines(tunnelAll, hybrid, vpnExit, direct));
 
             var key = _tunnel == TunnelState.Dead ? "Danger"
                 : exit.TunnelExitsDomestically ? "Warn"
