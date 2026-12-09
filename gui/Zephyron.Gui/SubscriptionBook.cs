@@ -122,8 +122,14 @@ public sealed class SubscriptionBook
         try
         {
             book = File.Exists(target)
-                ? JsonSerializer.Deserialize<SubscriptionBook>(File.ReadAllText(target), Options) ?? new()
+                ? JsonSerializer.Deserialize<SubscriptionBook>(ReadShared(target), Options) ?? new()
                 : new SubscriptionBook();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Файл есть, но занят (антивирус, второй экземпляр): пустой список здесь затёр бы при
+            // первой же записи все подписки (аудит 09.12). Показываем пустое, записывать не даём.
+            book = new SubscriptionBook { LoadFailed = true };
         }
         catch (Exception ex)
         {
@@ -206,8 +212,33 @@ public sealed class SubscriptionBook
         return book;
     }
 
+    /// <summary>Файл был, но не прочитался: записи нет, чтобы не затереть его пустым списком.</summary>
+    [JsonIgnore]
+    public bool LoadFailed { get; private init; }
+
+    /// <summary>Текст файла; занят — ещё две попытки с паузой.</summary>
+    private static string ReadShared(string path)
+    {
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var reader = new StreamReader(stream, Encoding.UTF8);
+                return reader.ReadToEnd();
+            }
+            catch (IOException) when (attempt < 3)
+            {
+                Thread.Sleep(150);
+            }
+        }
+    }
+
     public void Save(string? path = null)
     {
+        if (LoadFailed)
+            throw new IOException("файл подписок занят другой программой — изменения не записаны, повторите через минуту");
+
         var target = path ?? DefaultPath;
         var directory = Path.GetDirectoryName(target);
 

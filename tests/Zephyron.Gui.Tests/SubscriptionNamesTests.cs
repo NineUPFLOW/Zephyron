@@ -1,3 +1,4 @@
+using System.IO;
 using Zephyron.Gui;
 using Xunit;
 
@@ -39,5 +40,35 @@ public sealed class SubscriptionNamesTests
 
         // Поставщик сменил заголовок — имя за ним.
         Assert.Equal([("Avocado", "Avocado Pro")], book.NameFromSubscriptions(url => url.Contains("b.") ? "Avocado Pro" : null));
+    }
+}
+
+/// <summary>Аудит 09.12: занятый файл подписок читался как пустой список, и первая запись затирала все подписки.</summary>
+public sealed class SubscriptionBookReadTests
+{
+    [Fact]
+    public void Locked_file_is_not_overwritten_with_an_empty_book()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "subs-" + Guid.NewGuid().ToString("N") + ".json");
+        var book = new SubscriptionBook();
+        book.Entries.Add(new SubscriptionEntry { Name = "Avocado", Url = "https://a.example/s", InPool = true });
+        book.Save(path);
+        var before = File.ReadAllText(path);
+
+        try
+        {
+            SubscriptionBook loaded;
+
+            using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                loaded = SubscriptionBook.Load(path);
+
+            Assert.True(loaded.LoadFailed);
+            Assert.Throws<IOException>(() => loaded.Save(path));
+            Assert.Equal(before, File.ReadAllText(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 }

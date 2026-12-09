@@ -84,7 +84,9 @@ internal static class TunnelConfig
 
             // Имена подписок — из них самих (владелец 09.12): здесь, перед сборкой, чтобы метки
             // серверов («Швеция · 1») сменились в настройках и в движке разом.
-            var renamed = book.NameFromSubscriptions(url => SubscriptionPool.Kept(url) is { } kept ? kept.Info.Title ?? string.Empty : null);
+            var renamed = book.LoadFailed
+                ? []
+                : book.NameFromSubscriptions(url => SubscriptionPool.Kept(url) is { } kept ? kept.Info.Title ?? string.Empty : null);
 
             if (renamed.Count > 0)
             {
