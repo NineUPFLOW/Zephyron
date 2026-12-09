@@ -11,3 +11,8 @@
 soundcloud.com
 sndcdn.com
 soundcloudforartists.com
+
+# 09.12: дополнено по проверке поддоменов страниц сервиса.
+soundcloudstatus.com
+soundclouddesign.com
+soundcloudpress.com

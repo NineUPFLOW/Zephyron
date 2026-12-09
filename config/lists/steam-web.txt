@@ -10,3 +10,10 @@
 # и к этому обрыву отношения не имеет.
 steamcommunity.com
 store.steampowered.com
+
+# 09.12: дополнено по проверке поддоменов страниц сервиса.
+steamstatic.com
+steamusercontent.com
+s.team
+steam.tv
+steamdeck.com

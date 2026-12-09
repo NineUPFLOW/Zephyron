@@ -6,3 +6,6 @@
 speedtest.net
 ooklaserver.net
 cdnst.net
+
+# 09.12: дополнено по проверке поддоменов страниц сервиса.
+ookla-speedtest.firebaseio.com

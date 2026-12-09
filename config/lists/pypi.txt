@@ -5,3 +5,6 @@
 pypi.org
 pythonhosted.org
 python.org
+
+# 09.12: дополнено по проверке поддоменов страниц сервиса.
+pypi-camo.freetls.fastly.net

@@ -4,3 +4,9 @@
 # зоны от microsoft.az до microsoft.vn: все ведут на тот же сайт, все дают
 # по строке в отчёте, и ни одна не ломается отдельно от microsoft.com.
 microsoft.com
+
+# 09.12: дополнено по проверке поддоменов страниц сервиса.
+c.s-microsoft.com
+img-prod-cms-rt-microsoft-com.akamaized.net
+assets.onestore.ms
+statics-marketingsites-wcus-ms-com.akamaized.net

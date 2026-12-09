@@ -449,6 +449,15 @@
 
 --new
 
+# 09.12: своей секции у Mistral не было, общие его не открывали; разрез с белым именем — 3 из 3. Выше «Twitter/X»: та берёт 172.66.0.0/22 по адресу, а там и mistral.ai.
+--name=mistral.ai
+--filter-tcp=80,443
+--hostlist=lists/zy-mistral.txt
+--out-range=-d8
+--lua-desync=hostfakesplit:host=ozon.ru:tcp_ts=-1000:tcp_md5:repeats=4
+
+--new
+
 # По адресам — прежний рецепт: секция берёт и чужие сайты на тех же адресах Cloudflare,
 # и рецепт 4pda здесь закрывал их (firstlook.gg — 0 из 3, 15.11).
 --name=Twitter/X
@@ -756,12 +765,13 @@
 
 --new
 
+# 09.12: прежний рецепт (send + syndata) на сети владельца не открыл obsidian.md ни разу из 6,
+# разрез с белыми именами — 3 из 3 при подборе и 5 из 5 после.
 --name=obsidian.md
 --filter-tcp=80,443
 --hostlist=lists/obsidian.txt
 --out-range=-d8
---lua-desync=send:repeats=2
---lua-desync=syndata:blob=stun_pat
+--lua-desync=hostfakesplit_multi:hosts=google.com,vimeo.com:tcp_ts=-1000:tcp_md5:repeats=2
 
 --new
 

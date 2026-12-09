@@ -14,3 +14,6 @@ rgpub.io
 rdatasrv.net
 pvp.net
 LeagueofLegends.com
+
+# 09.12: дополнено по проверке поддоменов страниц сервиса.
+riotclientservices.com

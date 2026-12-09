@@ -21,3 +21,6 @@ telegram.dog
 telegra.ph
 fragment.com
 cdn-telegram.org
+
+# 09.12: дополнено по проверке поддоменов страниц сервиса.
+telegram-cdn.org
