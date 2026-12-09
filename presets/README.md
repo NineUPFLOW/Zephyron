@@ -18,6 +18,11 @@ Flowseal (MIT), с которым Discord работал у человека, г
 браузер уходит на TCP. Секции YouTube и
 Discord читают и наши списки (`zy-youtube.txt`, `zy-discord.txt`).
 
+Zephyron Mix (с 09.12) — Adaptive, где YouTube открывается парой рецептов Default v5 Zapret GUI (MIT):
+страницам — fake с приветствием max.ru и multidisorder, видеосерверам — multisplit. Для провайдеров,
+где на Adaptive YouTube «хромает», а на Default v5 работает (отчёт с Башинформсвязи). Смены рецепта нет:
+у него свои рецепты.
+
 Zephyron Strict (с 16.11) — пресет «Ростелеком» Zapret GUI 2.44 (MIT) без изменений, для строгих провайдеров; на проблемном провайдере пользователя открыл YouTube. Смена рецепта YouTube в нём не работает — рецепты автора. Списки signal.txt,
 matrix.txt и simplex.txt, на которые он ссылается, в Zapret GUI не лежат — они наши.
 
