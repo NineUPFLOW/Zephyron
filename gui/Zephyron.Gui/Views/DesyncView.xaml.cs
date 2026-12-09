@@ -915,4 +915,10 @@ public partial class DesyncView : UserControl
             _ => many,
         };
     }
+
+    private void OnAuthorLink(object sender, System.Windows.Navigation.RequestNavigateEventArgs e)
+    {
+        Links.Open(e.Uri.AbsoluteUri);
+        e.Handled = true;
+    }
 }

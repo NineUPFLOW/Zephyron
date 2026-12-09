@@ -157,8 +157,21 @@
                         </StackPanel>
                     </HeaderedContentControl>
 
-                    <Expander x:Name="UniCard" Style="{StaticResource CardFold}" IsExpanded="False"
-                              Header="Пресеты Universal" Margin="0,0,0,12">
+                    <Expander x:Name="UniCard" Style="{StaticResource CardFold}" IsExpanded="False" Margin="0,0,0,12"
+                              AutomationProperties.Name="Пресеты Universal">
+                        <!-- Автор пресетов Universal — еле заметно, по слову владельца 09.12. -->
+                        <Expander.Header>
+                            <StackPanel Orientation="Horizontal">
+                                <!-- Свой заголовок не видит стиля шаблона CardFold: цвет и размер — как у соседей. -->
+                                <TextBlock Text="Пресеты Universal" FontSize="16" Foreground="{DynamicResource Accent}" />
+                                <TextBlock FontSize="12" Opacity="0.5" Foreground="{DynamicResource Faint}" Margin="10,0,0,0"
+                                           VerticalAlignment="Center">
+                                    <Run Text="автор" />
+                                    <Hyperlink NavigateUri="https://github.com/RixyPow" RequestNavigate="OnAuthorLink"
+                                               Foreground="{DynamicResource Faint}" TextDecorations="{x:Null}">RixyPow</Hyperlink>
+                                </TextBlock>
+                            </StackPanel>
+                        </Expander.Header>
                         <StackPanel>
                             <TextBlock Style="{StaticResource Caption}" Margin="0,0,0,6" TextWrapping="Wrap"
                                        Text="Проверенные наборы для большинства провайдеров. Если Zephyron-пресеты не помогли — попробуйте эти." />
