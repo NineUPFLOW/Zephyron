@@ -142,6 +142,36 @@ public sealed class PinRefreshFlowTests : IDisposable
         Assert.Contains("5.175.161.3 claude.ai # zy:via=geohide-eu", Lines());
     }
 
+    /// <summary>
+    /// Пин сменили, пока шла проверка (человек, подбор): проверка не пишет поверх своим старым решением (аудит 09.12).
+    /// </summary>
+    [Fact]
+    public async Task A_pin_changed_during_the_check_is_left_as_changed()
+    {
+        Hosts("5.175.161.3 claude.ai # zy:via=geohide-eu");
+
+        var net = new FakeNet();
+        net.Verdicts["5.175.161.9"] = PinVerdict.Works;
+        net.Replies["geohide-eu"] = Reply(["5.175.161.9"]);
+        var fake = net.Net;
+
+        var changing = new PinNet
+        {
+            Probe = fake.Probe,
+            Online = fake.Online,
+            Ask = async (server, names, token) =>
+            {
+                HostsEditor.Pin(new Dictionary<string, string> { ["claude.ai"] = "9.9.9.9" }, _hosts);
+                return await fake.Ask(server, names, token);
+            },
+        };
+
+        await PinRefresh.CheckAsync(changing, _hosts, _suspects, byHand: true, CancellationToken.None);
+
+        Assert.Contains(Lines(), l => l.StartsWith("9.9.9.9 claude.ai", StringComparison.Ordinal));
+        Assert.DoesNotContain(Lines(), l => l.StartsWith("5.175.161.9 ", StringComparison.Ordinal));
+    }
+
     /// <summary>Молчат все адреса — имя не снимается: оно не должно уйти напрямую.</summary>
     [Fact]
     public async Task A_name_whose_every_address_is_silent_keeps_its_pin()

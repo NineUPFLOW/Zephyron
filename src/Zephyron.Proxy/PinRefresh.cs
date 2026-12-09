@@ -631,6 +631,33 @@ public static class PinRefresh
             };
         }
 
+        // Проверка идёт минуты: имя, которое за это время прибили иначе (человек, подбор, сторож) или
+        // поставили под десинк, не трогаем — запись по старому снимку затёрла бы чужое решение (аудит 09.12).
+        var nowPins = HostsEditor.PinsAll(path);
+        var nowDesync = HostsEditor.DesyncPins(path);
+
+        foreach (var name in entries.Keys.ToList())
+        {
+            bool same = nowPins.TryGetValue(name, out var current)
+                && current.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(pins[name]);
+
+            if (same && !nowDesync.Contains(name))
+                continue;
+
+            entries.Remove(name);
+            via.Remove(name);
+            replaced.RemoveAll(r => string.Equals(r.Name, name, StringComparison.OrdinalIgnoreCase));
+        }
+
+        if (entries.Count == 0)
+        {
+            return new([], dead, null, offline, alive.Count)
+            {
+                Silent = silent,
+                Suspects = suspects.Count,
+            };
+        }
+
         try
         {
             var result = HostsEditor.Repin(entries, path, via: via,
