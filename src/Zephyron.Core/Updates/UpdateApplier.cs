@@ -177,6 +177,11 @@ public sealed class UpdateApplier
     {
         Log($"подмена: {_files.Count} файлов, заменено раньше — {_done.Count}");
 
+        // Пометка «подмена идёт»: прервётся — следующий запуск сохранит прежние файлы (UpdateInstaller.CleanUp).
+        var pending = Path.Combine(_target, UpdateInstaller.PendingMarker);
+        Directory.CreateDirectory(Path.GetDirectoryName(pending)!);
+        File.WriteAllText(pending, DateTime.Now.ToString("O"));
+
         foreach (var file in _files)
         {
             if (_done.Contains(file))
@@ -241,6 +246,7 @@ public sealed class UpdateApplier
 
         RemoveStale();
 
+        File.Delete(pending);
         Log("подмена закончена");
         return null;
     }

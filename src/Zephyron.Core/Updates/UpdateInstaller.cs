@@ -126,11 +126,35 @@ public static class UpdateInstaller
         }
     }
 
-    public static void CleanUp()
+    /// <summary>Пометка «подмена идёт»: есть при запуске — подмена прервалась (UpdateApplier).</summary>
+    public static string PendingMarker => Path.Combine("runtime", "update-pending");
+
+    public static void CleanUp() => CleanUp(".");
+
+    /// <remarks>
+    /// Подмена прервалась (выключили свет, закрыли окно ошибки, «Запустить как есть») — прежние файлы из
+    /// runtime\update\backup уезжают в backups\update-…, а не стираются вместе с отстойником:
+    /// иначе откатить смесь старых и новых файлов было бы не из чего (аудит 09.12).
+    /// </remarks>
+    internal static void CleanUp(string root)
     {
         try
         {
-            var staging = Path.GetFullPath(StagingDirectory);
+            var staging = Path.GetFullPath(Path.Combine(root, StagingDirectory));
+            var marker = Path.Combine(root, PendingMarker);
+            var backup = Path.Combine(staging, "backup");
+
+            if (File.Exists(marker))
+            {
+                if (Directory.Exists(backup))
+                {
+                    var kept = Path.Combine(root, "backups", "update-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"));
+                    Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(kept))!);
+                    Directory.Move(backup, kept);
+                }
+
+                File.Delete(marker);
+            }
 
             if (Directory.Exists(staging))
                 Directory.Delete(staging, recursive: true);
@@ -565,7 +589,9 @@ public static class UpdateInstaller
         // а не по имени: одноимённый файл в другой папке обновляется. Надёжнее, чем надежда на то, что их не окажется в архиве: архив
         // собирается другим сценарием, и связывать их молчаливым уговором
         // означает однажды его нарушить.
-        var exclude = string.Join(' ', Preserved.Select(p => $"\"%SOURCE%\\{p}\""));
+        // Опись поставки — тоже: этот путь не убирает лишнее, и новая опись на месте прежней
+        // спрятала бы от следующего обновления файлы, которые пора убрать (аудит 09.12).
+        var exclude = string.Join(' ', Preserved.Append(StaleFiles.ManifestName).Select(p =>$"\"%SOURCE%\\{p}\""));
 
         // Журнал robocopy — в файл и на экран (/TEE). До 06.10 вывод уходил
         // в nul, и у пользователя с «Update failed» не осталось ни слова о том,

@@ -109,7 +109,10 @@ public static class StaleFiles
         var name = parts[^1];
 
         // runtime\ и reports\ — состояние и сохранённые человеком отчёты; свои правила — rules.user*.yaml.
+        // Списки config\lists человек дописывает сам: лишний список безвреден, а стёртый уносит его строки.
         return !parts[0].Equals("runtime", StringComparison.OrdinalIgnoreCase)
+            && !(parts.Length > 2 && parts[0].Equals("config", StringComparison.OrdinalIgnoreCase)
+                && parts[1].Equals("lists", StringComparison.OrdinalIgnoreCase))
             && !parts[0].Equals("reports", StringComparison.OrdinalIgnoreCase)
             && !name.Equals(ManifestName, StringComparison.OrdinalIgnoreCase)
             && !ProtectedNames.Contains(name, StringComparer.OrdinalIgnoreCase)
