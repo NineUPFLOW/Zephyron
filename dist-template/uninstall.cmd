@@ -68,10 +68,12 @@ sc stop Monkey >nul 2>&1
 sc delete Monkey >nul 2>&1
 
 rem Our block in hosts (pins), between the begin/end markers. Lines outside it
-rem are not ours (Zapret GUI writes there too) and stay. A copy of the old file
+rem are not ours (Zapret GUI writes there too) and stay; so do foreign blocks
+rem nested inside ours, and a block without its end marker is left whole.
+rem The new file replaces the old in one step (audit 09.12). A copy of the old file
 rem is kept next to it. Audit 05.12: uninstall used to leave dead pins behind.
 echo   Removing the program's entries from hosts...
-powershell -NoProfile -Command "$h=Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'; $t=[IO.File]::ReadAllLines($h); $o=New-Object System.Collections.Generic.List[string]; $in=$false; foreach($l in $t){ if($l.StartsWith('# >>> zephyron begin >>>')){ $in=$true; continue }; if($in -and $l.StartsWith('# <<< zephyron end <<<')){ $in=$false; continue }; if(-not $in){ $o.Add($l) } }; if($o.Count -ne $t.Length){ Copy-Item $h ($h + '.before-zephyron-uninstall') -Force; [IO.File]::WriteAllLines($h, $o) }" >nul 2>&1
+powershell -NoProfile -Command "$h=if($env:ZY_HOSTS){$env:ZY_HOSTS}else{Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'}; try{ $t=[IO.File]::ReadAllLines($h); $o=New-Object System.Collections.Generic.List[string]; $in=$false; $d=0; $done=$true; foreach($l in $t){ if(-not $in){ if($l.StartsWith('# >>> zephyron begin >>>')){ $in=$true; $d=0; continue }; $o.Add($l); continue }; if($d -eq 0 -and $l.StartsWith('# <<< zephyron end <<<')){ $in=$false; continue }; if($l.StartsWith('# >>>')){ $d++ }; if($d -gt 0){ $o.Add($l) }; if($l.StartsWith('# <<<') -and $d -gt 0){ $d-- } }; if($in){ Write-Host '  hosts: our block has no end marker - left as is.'; exit 0 }; if($o.Count -ne $t.Length){ Copy-Item $h ($h + '.before-zephyron-uninstall') -Force; $n=$h + '.zephyron-new'; [IO.File]::WriteAllLines($n, $o); [IO.File]::Replace($n, $h, [NullString]::Value) } } catch { Write-Host ('  hosts was not changed: ' + $_.Exception.Message) }"
 ipconfig /flushdns >nul 2>&1
 
 echo   Removing the Defender exclusion...
