@@ -1320,8 +1320,12 @@ public sealed record AppSettings
         {
             // Флаг мог остаться от прошлого чтения, оборванного ошибкой JSON.
             enumSkipped = false;
-            var read = JsonSerializer.Deserialize<AppSettings>(text, Options)
+            var read = DeserializeRepairing(text, out bool repaired)
                 ?? throw new JsonException("пустой файл настроек");
+
+            // Поле не того типа выброшено, прочее прочитано; исходник — в копию, как у испорченного.
+            if (repaired)
+                KeepBad(target);
 
             result = ReadResult.Read;
 
@@ -1350,30 +1354,77 @@ public sealed record AppSettings
             // Испорченный файл настроек не повод не запуститься: берём значения
             // по умолчанию. Копия нужна, чтобы следующее сохранение не стёрло
             // подписку человека без следа.
-            bool kept = false;
-
-            try
-            {
-                // Один раз на содержимое: каждое чтение испорченного файла плодило копии.
-                var dir = Path.GetDirectoryName(Path.GetFullPath(target))!;
-                var bytes = File.ReadAllBytes(target);
-                var same = Directory.EnumerateFiles(dir, Path.GetFileName(target) + ".bad-*")
-                    .Any(f => new FileInfo(f).Length == bytes.Length && File.ReadAllBytes(f).AsSpan().SequenceEqual(bytes));
-
-                if (!same)
-                    File.WriteAllBytes(target + ".bad-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"), bytes);
-
-                kept = true;
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-            }
+            bool kept = KeepBad(target);
 
             // Копия снята — сохранение лечит файл; не снялась — запись запрещена (LoadFailed),
             // иначе следующее сохранение стёрло бы подписку человека без следа.
             result = ReadResult.Unreadable;
             return kept ? Fresh : Fresh with { LoadFailed = true };
         }
+    }
+
+    /// <summary>Копия файла рядом (.bad-…), один раз на содержимое: каждое чтение испорченного плодило копии.</summary>
+    private static bool KeepBad(string target)
+    {
+        try
+        {
+            var dir = Path.GetDirectoryName(Path.GetFullPath(target))!;
+            var bytes = File.ReadAllBytes(target);
+            var same = Directory.EnumerateFiles(dir, Path.GetFileName(target) + ".bad-*")
+                .Any(f => new FileInfo(f).Length == bytes.Length && File.ReadAllBytes(f).AsSpan().SequenceEqual(bytes));
+
+            if (!same)
+                File.WriteAllBytes(target + ".bad-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"), bytes);
+
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Читает настройки; поле не того типа (правка руками, чужая версия) выбрасывается, остальные остаются.
+    /// </summary>
+    /// <remarks>
+    /// Аудит обновления 09.12: одно такое поле сбрасывало к заводским все — подписку, выбранный сервер, группы.
+    /// Сломанный JSON (не разбирается вовсе) так не чинится и идёт прежним путём.
+    /// </remarks>
+    private static AppSettings? DeserializeRepairing(string text, out bool repaired)
+    {
+        repaired = false;
+        System.Text.Json.Nodes.JsonObject? root = null;
+
+        for (int attempt = 0; ; attempt++)
+        {
+            try
+            {
+                return root is null
+                    ? JsonSerializer.Deserialize<AppSettings>(text, Options)
+                    : root.Deserialize<AppSettings>(Options);
+            }
+            catch (JsonException ex) when (attempt < 10 && TopProperty(ex.Path) is { } bad)
+            {
+                root ??= System.Text.Json.Nodes.JsonNode.Parse(text) as System.Text.Json.Nodes.JsonObject;
+
+                if (root is null || !root.Remove(bad))
+                    throw;
+
+                repaired = true;
+            }
+        }
+    }
+
+    /// <summary>Имя поля верхнего уровня из пути ошибки: «$.Pools[0].Servers» → «Pools».</summary>
+    private static string? TopProperty(string? path)
+    {
+        if (path is null || !path.StartsWith("$.", StringComparison.Ordinal) || path.Length < 3)
+            return null;
+
+        var rest = path[2..];
+        int end = rest.IndexOfAny(['.', '[']);
+        return end < 0 ? rest : rest[..end];
     }
 
     /// <summary>
