@@ -109,7 +109,7 @@
 
                     <HeaderedContentControl Header="Антивирус" Style="{StaticResource Section}">
                         <HeaderedContentControl Style="{StaticResource SetRow}"
-                                                Header="Исключается только папка программы, защита остаётся включённой. Без исключения Защитник может удалить файл обхода winws2.exe.">
+                                                Header="Исключается только папка программы, защита остаётся включённой. Без исключения Защитник может удалить файл обхода.">
                             <Button x:Name="DefenderButton" Style="{StaticResource LinkButton}" Content="Исключить" Click="OnExclude" VerticalAlignment="Top" />
                         </HeaderedContentControl>
                     </HeaderedContentControl>

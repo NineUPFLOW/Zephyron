@@ -330,6 +330,9 @@ public partial class TgProxyView : UserControl
     {
         bool on = Enabled.IsChecked == true;
 
+        // Перезапуск идёт секунды: второй щелчок поставил бы ещё один в очередь, а откат первого затёр бы его.
+        Enabled.IsEnabled = false;
+
         try
         {
             TgWsProxy.Switch(AppSettings.Load(AppSettings.DefaultPath), on).Save(AppSettings.DefaultPath);
@@ -351,7 +354,12 @@ public partial class TgProxyView : UserControl
         }
         catch (Exception ex)
         {
+            Enabled.IsChecked = !on;
             Status.Text = "Не записалось: " + ex.GetBaseException().Message;
+        }
+        finally
+        {
+            Enabled.IsEnabled = true;
         }
 
         ShowState();

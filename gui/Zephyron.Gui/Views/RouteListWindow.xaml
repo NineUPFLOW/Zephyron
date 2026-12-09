@@ -84,6 +84,7 @@
             </StackPanel>
 
             <ToggleButton Grid.Column="1" x:Name="ToSite" Style="{StaticResource Switch}" IsChecked="True"
+                          AutomationProperties.Name="Приводить к сайту"
                           VerticalAlignment="Center" Click="OnChanged" />
         </Grid>
 

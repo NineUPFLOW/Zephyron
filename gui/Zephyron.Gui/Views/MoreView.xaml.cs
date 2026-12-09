@@ -568,12 +568,17 @@ public partial class MoreView : UserControl
         bool on = BetaCheck.IsChecked == true;
 
         Change(s => s with { PreReleases = on },
-            on ? "Будут предлагаться и бета-версии" : "Только стабильные версии. Вернуться со беты — «Вернуть прошлую версию»");
+            on ? "Будут предлагаться и бета-версии" : "Только стабильные версии. Вернуться с беты — «Вернуть прошлую версию»");
     }
 
     /// <summary>Окно версий: там прошлую можно выбрать и вернуть (UpdateWindow).</summary>
     private async void OnRollback(object sender, RoutedEventArgs e)
     {
+        var button = sender as UIElement;
+
+        if (button is not null)
+            button.IsEnabled = false;
+
         try
         {
             var current = (await UpdateCheck.ReleasesAsync(CancellationToken.None))
@@ -589,6 +594,11 @@ public partial class MoreView : UserControl
         catch (Exception ex)
         {
             Say("Список версий получить не удалось: " + ex.GetBaseException().Message);
+        }
+        finally
+        {
+            if (button is not null)
+                button.IsEnabled = true;
         }
     }
 

@@ -938,6 +938,7 @@ public partial class StatusView : UserControl
     {
         var toggle = (ToggleButton)sender;
         bool on = toggle.IsChecked == true;
+        toggle.IsEnabled = false;
 
         try
         {
@@ -955,6 +956,10 @@ public partial class StatusView : UserControl
         {
             toggle.IsChecked = !on;
             ShowProblem("Не записалось: " + ex.GetBaseException().Message);
+        }
+        finally
+        {
+            toggle.IsEnabled = true;
         }
     }
 
