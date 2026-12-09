@@ -235,3 +235,34 @@ public sealed class PanelProfileTests
         Assert.DoesNotContain(VideoWindow.RampStep, arguments);
     }
 }
+
+/// <summary>
+/// Мосты прокси Telegram под десинком и в чужом пресете. Отчёт 09.12 (Default v5, «Десинк»): медиа DC203
+/// идут только через мосты Cloudflare, а пресет их не брал — 252 таймаута из 252, картинки и видео не грузились.
+/// </summary>
+public sealed class TelegramBridgesProfileTests
+{
+    private static ZapretPreset Load(string name) =>
+        new PresetReader().Load(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "presets", name));
+
+    private const string Name = "--name=Zephyron: мосты прокси Telegram";
+
+    [Fact]
+    public void Preset_without_bridges_gets_them_last_with_its_own_tls_recipe()
+    {
+        var arguments = WinwsCommandLine.Build(Load("Default v5 (game filter).txt"), telegramBridges: true).ToList();
+
+        int at = arguments.IndexOf(Name);
+        Assert.True(at >= 0);
+        Assert.Contains("--hostlist=lists/zy-tg-bridges.txt", arguments.Skip(at));
+        Assert.Contains(arguments.Skip(at), a => a.StartsWith("--lua-desync=", StringComparison.Ordinal));
+        Assert.DoesNotContain("--new", arguments.Skip(at + 1));
+    }
+
+    [Fact]
+    public void Preset_with_bridges_or_proxy_off_gets_nothing()
+    {
+        Assert.DoesNotContain(Name, WinwsCommandLine.Build(Load("Zephyron Adaptive.txt"), telegramBridges: true));
+        Assert.DoesNotContain(Name, WinwsCommandLine.Build(Load("Default v5 (game filter).txt")));
+    }
+}

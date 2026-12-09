@@ -698,7 +698,8 @@ internal static class SupervisorHost
                 servers, Path.Combine("runtime", "desync-skip.txt")),
             panelHosts: Zephyron.Subscriptions.SubscriptionHosts.From(
                 [settings.SubscriptionUrl, .. SubscriptionBook.Load().Entries.Select(e => e.Url)]),
-            zapretRoot: paths.Root).ToList();
+            zapretRoot: paths.Root,
+            telegramBridges: settings.TelegramProxy).ToList();
 
         // Подделки секций, выбранные в «Десинке»; образцы разрешаются от рабочей папки winws2 (корень Zapret).
         if (FakeChoice.Apply(arguments, Path.GetFileNameWithoutExtension(presetPath), settings.FakeSwaps) is > 0 and var swapped)
@@ -781,7 +782,8 @@ internal static class SupervisorHost
                     servers, Path.Combine("runtime", "desync-skip.txt")),
                 panelHosts: Zephyron.Subscriptions.SubscriptionHosts.From(
                     [settings.SubscriptionUrl, .. SubscriptionBook.Load().Entries.Select(e => e.Url)]),
-                zapretRoot: paths.Root).ToList();
+                zapretRoot: paths.Root,
+            telegramBridges: settings.TelegramProxy).ToList();
 
             FakeChoice.Apply(simpler, Path.GetFileNameWithoutExtension(presetPath), settings.FakeSwaps);
             WinwsCommandLine.PrepareWritable(simpler, paths.Root);

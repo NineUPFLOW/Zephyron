@@ -116,9 +116,13 @@ public static class WinwsCommandLine
         bool videoWindow = false,
         IReadOnlyList<string>? panelHosts = null,
         string? directList = null,
-        string? zapretRoot = null)
+        string? zapretRoot = null,
+        bool telegramBridges = false)
     {
         var arguments = BuildPreset(preset, excludeList, own, keepList, warpApi, videoWindow, panelHosts, directList);
+
+        if (telegramBridges)
+            arguments.AddRange(TelegramBridgesProfile(preset));
 
         PresetCapture.Apply(arguments, capture);
 
@@ -399,6 +403,39 @@ public static class WinwsCommandLine
             .. Steps(section),
         ];
     }
+
+    /// <summary>
+    /// Мосты прокси Telegram (kwsN.*.co.uk за Cloudflare) — последним профилем, если пресет их не берёт.
+    /// </summary>
+    /// <remarks>
+    /// Медиа Telegram (DC203) идут только через мосты. Свои пресеты берут их секцией (Adaptive, Strict) или
+    /// Cloudflare по адресу (Stable), а чужой — нет: отчёт 09.12, Default v5, — 252 таймаута моста из 252,
+    /// картинки и видео не грузились. Последним — чтобы не перебить секцию пресета, которая мосты уже берёт;
+    /// рецепт — общей секции TLS пресета, как у панелей подписок, иначе — секции мостов из Adaptive.
+    /// </remarks>
+    private static IReadOnlyList<string> TelegramBridgesProfile(ZapretPreset preset)
+    {
+        if (preset.Sections.Any(s => s.RawArguments.Any(a => a.Contains("tg-bridges", StringComparison.OrdinalIgnoreCase))))
+            return [];
+
+        var steps = WarpApiProfile(preset).Where(a => a.StartsWith("--lua-desync=", StringComparison.Ordinal)).ToList();
+
+        if (steps.Count == 0)
+            steps = [TelegramBridgesFake, "--lua-desync=multisplit:pos=1,midsld"];
+
+        return
+        [
+            "--new",
+            "--name=Zephyron: мосты прокси Telegram",
+            "--filter-tcp=443",
+            "--hostlist=lists/zy-tg-bridges.txt",
+            OutRange,
+            .. steps,
+        ];
+    }
+
+    private const string TelegramBridgesFake =
+        "--lua-desync=fake:blob=fake_default_tls:tls_mod=rnd,dupsid,sni=ya.ru:tcp_ts=-600000:repeats=6";
 
     /// <summary>Профиль для панелей подписок: имена инлайном, рецепт — первой общей секции TLS на 443.</summary>
     private static IReadOnlyList<string> PanelProfile(ZapretPreset preset, IReadOnlyList<string> hosts)
