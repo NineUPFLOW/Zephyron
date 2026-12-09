@@ -243,7 +243,10 @@ public partial class UpdatePanel : UserControl
 
             var note = new Progress<string>(_ => via = " через туннель");
 
-            var plan = await UpdateInstaller.StageAsync(_release, progress, shown.Token, TunnelForDownload(), note);
+            // Сверка SHA-256 и распаковка 100+ МБ синхронны: в потоке окна они вешали его на секунды.
+            var tunnel = TunnelForDownload();
+            var release = _release;
+            var plan = await Task.Run(() => UpdateInstaller.StageAsync(release, progress, shown.Token, tunnel, note));
 
             staging = false;
             shown.Report(1);
