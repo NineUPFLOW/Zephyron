@@ -503,13 +503,11 @@ public static class AutoPick
 
         // Пин дешевле VPN: ни трафика подписки, ни задержки. Прибиты только пробованные
         // имена — прочие имена сайта пойдут как шли, и об этом сказано в причине.
-        // Под десинком: провайдер может начать резать имя и на адресе посредника — notion.so
-        // 09.12: пин прошёл подбор 3 из 3, через час TLS с этим именем молчал, с десинком — 301.
         if (Stable(tries.Where(t => t.Way == AutoPickWay.Pin)) is { } pin)
         {
             var names = pins is { Count: > 0 } ? "; прибиты: " + string.Join(", ", pins.Keys) : "";
 
-            return new(AutoPickWay.Pin, RoutingMode.Desync, null, pin[0].Title,
+            return new(AutoPickWay.Pin, RoutingMode.Direct, null, pin[0].Title,
                 $"прибито в hosts к {pin[0].Address} ({pin[0].Title}) — открывается без VPN{names}");
         }
 
@@ -1834,7 +1832,7 @@ public static class AutoPick
                 .SelectMany(e => e.Pins!.Keys.Select(host => (host, e.PinVia!)))
                 .ToDictionary(p => p.host, p => p.Item2, StringComparer.OrdinalIgnoreCase);
 
-            var result = HostsEditor.Pin(toPin, hostsPath, "автоподбор Zephyron", via, desync: true);
+            var result = HostsEditor.Pin(toPin, hostsPath, "автоподбор Zephyron", via);
 
             if (result.Reverted is { } why)
             {
