@@ -203,6 +203,8 @@ public static class HostsEditor
     /// </remarks>
     public static string Remove(IReadOnlyCollection<int> lines, string? path = null)
     {
+        using var hostsLock = HostsLock.Take();
+
         var target = path ?? HostsFile.DefaultPath;
         var content = File.ReadAllLines(target);
         var backup = Backup(target);
@@ -260,6 +262,8 @@ public static class HostsEditor
         IReadOnlyCollection<(int Line, string Name)> targets,
         string? path = null)
     {
+        using var hostsLock = HostsLock.Take();
+
         var target = path ?? HostsFile.DefaultPath;
         var content = File.ReadAllLines(target).ToList();
         var backup = Backup(target);
@@ -749,6 +753,8 @@ public static class HostsEditor
         IReadOnlyDictionary<string, string>? via = null,
         IReadOnlyDictionary<string, IReadOnlyList<string>>? assignedAt = null)
     {
+        using var hostsLock = HostsLock.Take();
+
         var target = path ?? HostsFile.DefaultPath;
         var backup = File.Exists(target) ? Backup(target) : null;
         var lines = File.Exists(target) ? File.ReadAllLines(target).ToList() : [];
@@ -922,6 +928,8 @@ public static class HostsEditor
     /// <summary>Снимает имена из нашего блока; чужих строк не касается.</summary>
     public static PinResult Unpin(IReadOnlyCollection<string> names, string? path = null)
     {
+        using var hostsLock = HostsLock.Take();
+
         var target = path ?? HostsFile.DefaultPath;
 
         if (!File.Exists(target))
@@ -1457,6 +1465,8 @@ public static class HostsEditor
         bool enabled,
         string? path = null)
     {
+        using var hostsLock = HostsLock.Take();
+
         var target = path ?? HostsFile.DefaultPath;
         var content = File.ReadAllLines(target).ToList();
         var backup = Backup(target);
@@ -1579,20 +1589,93 @@ public static class HostsEditor
         // восемнадцать: каждая правка добавляла ещё одну.
         var temp = path + ".zephyron.tmp";
 
+        // Только для чтения — человек так бережёт файл от чужих программ: атрибут снимается на время
+        // замены и возвращается. Занят антивирусом — ещё две попытки (аудит hosts 09.12).
+        var attributes = File.Exists(path) ? File.GetAttributes(path) : (FileAttributes?)null;
+        bool readOnly = attributes?.HasFlag(FileAttributes.ReadOnly) == true;
+
         try
         {
             File.WriteAllText(temp, content.TrimStart('﻿'), new UTF8Encoding(false));
 
-            // Replace переносит права и атрибуты прежнего hosts; Move их бы потерял.
-            if (File.Exists(path))
-                File.Replace(temp, path, null);
-            else
-                File.Move(temp, path);
+            if (readOnly)
+                File.SetAttributes(path, attributes!.Value & ~FileAttributes.ReadOnly);
+
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    // Replace переносит права и атрибуты прежнего hosts; Move их бы потерял.
+                    if (File.Exists(path))
+                        File.Replace(temp, path, null);
+                    else
+                        File.Move(temp, path);
+
+                    break;
+                }
+                catch (IOException) when (attempt < 3)
+                {
+                    Thread.Sleep(200 * attempt);
+                }
+            }
         }
         catch
         {
             try { File.Delete(temp); } catch (IOException) { } catch (UnauthorizedAccessException) { }
             throw;
+        }
+        finally
+        {
+            if (readOnly)
+            {
+                try { File.SetAttributes(path, File.GetAttributes(path) | FileAttributes.ReadOnly); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Одна правка hosts за раз на всю машину: окно, служба и сторож читают файл, меняют и пишут
+    /// целиком, и запись по устаревшему чтению затирала чужую правку (аудит 09.12).
+    /// </summary>
+    private sealed class HostsLock : IDisposable
+    {
+        private readonly Mutex? _mutex;
+        private readonly bool _owned;
+
+        private HostsLock(Mutex? mutex, bool owned) => (_mutex, _owned) = (mutex, owned);
+
+        public static HostsLock Take()
+        {
+            Mutex? mutex = null;
+
+            try
+            {
+                mutex = new Mutex(false, @"Global\Zephyron.Hosts");
+            }
+            catch (UnauthorizedAccessException)
+            {
+                mutex = new Mutex(false, @"Local\Zephyron.Hosts");
+            }
+
+            try
+            {
+                // Не дождались — пишем всё равно: висеть на чужом зависшем замке хуже.
+                return new HostsLock(mutex, mutex.WaitOne(TimeSpan.FromSeconds(10)));
+            }
+            catch (AbandonedMutexException)
+            {
+                return new HostsLock(mutex, owned: true);
+            }
+        }
+
+        public void Dispose()
+        {
+            if (_owned)
+                _mutex?.ReleaseMutex();
+
+            _mutex?.Dispose();
         }
     }
 
