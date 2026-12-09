@@ -68,7 +68,8 @@ public sealed class AutoPickPinTests : IDisposable
         var choice = AutoPick.Choose(row)!;
 
         Assert.Equal(AutoPickWay.Pin, choice.Way);
-        Assert.Equal(RoutingMode.Direct, choice.Mode);
+        // Пин под десинком: провайдер может начать резать имя и на адресе посредника (09.12, notion.so).
+        Assert.Equal(RoutingMode.Desync, choice.Mode);
         Assert.Contains("netflix.com, www.netflix.com", choice.Why);
     }
 
@@ -196,16 +197,17 @@ public sealed class AutoPickPinTests : IDisposable
     }
 
     [Fact]
-    public void Proxy_row_gets_a_direct_rule_and_a_pin()
+    public void Proxy_row_gets_a_desync_rule_and_a_pin()
     {
         var row = Row(RoutingMode.Proxy, Try(AutoPickWay.Vpn, true), PinTry(), PinTry());
         row.Choice = AutoPick.Choose(row);
 
-        var outcome = AutoPick.Apply(Report(row), Rules, Journal, _ => (RoutingMode.Direct, null, null), Hosts);
+        var outcome = AutoPick.Apply(Report(row), Rules, Journal, _ => (RoutingMode.Desync, null, null), Hosts);
 
         Assert.True(outcome.Single().Written);
-        Assert.Contains(UserRulesFile.Load(Rules).Entries, e => e.Mode == RoutingMode.Direct && e.Matches("*.netflix.com"));
+        Assert.Contains(UserRulesFile.Load(Rules).Entries, e => e.Mode == RoutingMode.Desync && e.Matches("*.netflix.com"));
         Assert.Equal("1.2.3.4", HostsEditor.Pins(Hosts)["www.netflix.com"]);
+        Assert.Contains("www.netflix.com", HostsEditor.DesyncPins(Hosts));
 
         var entry = AutoPickJournal.Load(Journal).Single().Entries.Single();
         Assert.NotNull(entry.Wrote);
@@ -251,13 +253,13 @@ public sealed class AutoPickPinTests : IDisposable
         var row = Row(RoutingMode.Proxy, Try(AutoPickWay.Vpn, true), PinTry(), PinTry());
         row.Choice = AutoPick.Choose(row);
 
-        AutoPick.Apply(Report(row), Rules, Journal, _ => (RoutingMode.Direct, null, null), Hosts);
+        AutoPick.Apply(Report(row), Rules, Journal, _ => (RoutingMode.Desync, null, null), Hosts);
         HostsEditor.Pin(new Dictionary<string, string> { ["netflix.com"] = "9.9.9.9" }, Hosts);
 
         var run = AutoPickJournal.Load(Journal).Single();
 
         Assert.Equal(AutoPickJournal.ChangedLater, AutoPickJournal.RestoreAll(run, Rules, Journal, Hosts).Single());
-        Assert.Contains(UserRulesFile.Load(Rules).Entries, e => e.Mode == RoutingMode.Direct && e.Matches("*.netflix.com"));
+        Assert.Contains(UserRulesFile.Load(Rules).Entries, e => e.Mode == RoutingMode.Desync && e.Matches("*.netflix.com"));
         Assert.Equal("9.9.9.9", HostsEditor.Pins(Hosts)["netflix.com"]);
     }
 

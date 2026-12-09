@@ -666,18 +666,20 @@ public static class HostsEditor
     /// Профиль имён (<see cref="ViaMark"/>): имя из <paramref name="entries"/> без
     /// ключа здесь пометку теряет — человек прибил его не к посреднику.
     /// </param>
+    /// <param name="desync">Пометка <see cref="DesyncMark"/>: имя и с пином остаётся под десинком.</param>
     public static PinResult Pin(
         IReadOnlyDictionary<string, string> entries,
         string? path = null,
         string? note = null,
-        IReadOnlyDictionary<string, string>? via = null)
+        IReadOnlyDictionary<string, string>? via = null,
+        bool desync = false)
     {
         var many = entries.ToDictionary(
             p => p.Key,
             p => (IReadOnlyList<string>)[p.Value],
             StringComparer.OrdinalIgnoreCase);
 
-        return PinMany(many, path, note, via: via);
+        return PinMany(many, path, note, desync: desync, via: via);
     }
 
     /// <summary>Прибивает имена сразу к нескольким адресам: Windows пробует их по очереди.</summary>
