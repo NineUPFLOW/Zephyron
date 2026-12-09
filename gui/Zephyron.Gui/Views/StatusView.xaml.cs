@@ -732,6 +732,27 @@ public partial class StatusView : UserControl
     }
 
     /// <summary>Откуда выход (подписка или WARP) и какого он типа — из запаса подписок, без сети.</summary>
+    /// <summary>Подписка и протокол сервера по тегу движка.</summary>
+    /// <remarks>
+    /// Тег — тот же, что даёт движку пул (<see cref="Zephyron.Subscriptions.SubscriptionPool.Tag"/>): при одном имени
+    /// в двух подписках он с меткой подписки («Швеция · 1»), и поиск по имени сервера давал прочерки (09.12).
+    /// </remarks>
+    internal static (string From, string Type)? Match(
+        IReadOnlyList<(string Source, IReadOnlyList<Zephyron.Subscriptions.ProxyServer> Servers)> parts, string tag)
+    {
+        var tags = Zephyron.Subscriptions.SubscriptionPool.Tag(parts);
+
+        for (int i = 0; i < parts.Count; i++)
+        {
+            int at = tags[i].ToList().IndexOf(tag);
+
+            if (at >= 0)
+                return (parts[i].Source, parts[i].Servers[at].ProtocolName);
+        }
+
+        return null;
+    }
+
     private static (string From, string Type)? Describe(AppSettings settings, string tag)
     {
         try
@@ -739,12 +760,14 @@ public partial class StatusView : UserControl
             if (tag == Warp.MasqueTag)
                 return ("WARP", Warp.Exits().FirstOrDefault()?.ProtocolName ?? "—");
 
-            foreach (var entry in SubscriptionBook.Load().Pool)
-            {
-                if (SubscriptionPool.Kept(entry.Url) is { } kept
-                    && kept.Info.Servers.FirstOrDefault(s => s.Tag == tag) is { } server)
-                    return (entry.Name, server.ProtocolName);
-            }
+            var parts = SubscriptionBook.Load().Pool
+                .Select(entry => (entry.Name, Kept: SubscriptionPool.Kept(entry.Url)))
+                .Where(p => p.Kept is not null)
+                .Select(p => (p.Name, (IReadOnlyList<Zephyron.Subscriptions.ProxyServer>)p.Kept!.Value.Info.Servers))
+                .ToList();
+
+            if (Match(parts, tag) is { } found)
+                return found;
         }
         catch (Exception)
         {
