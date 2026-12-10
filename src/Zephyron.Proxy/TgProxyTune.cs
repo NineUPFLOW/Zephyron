@@ -316,10 +316,41 @@ public static class TgProxyTune
             .Distinct(StringComparer.Ordinal)
             .ToList();
 
-    /// <summary>Прямой путь: переход на WebSocket к kws2, затем kws4.web.telegram.org на адрес DC.</summary>
-    private static async Task<int?> ProbeDirectAsync(CancellationToken cancellationToken) =>
-        await UpgradeAsync(DirectAddress, "kws2.web.telegram.org", cancellationToken)
-        ?? await UpgradeAsync(DirectAddress, "kws4.web.telegram.org", cancellationToken);
+    /// <summary>Сколько раз подряд прямой путь должен ответить.</summary>
+    private const int DirectRounds = 3;
+
+    /// <summary>
+    /// Прямой путь: переход на WebSocket к kws2 и kws4.web.telegram.org на адрес DC, трижды.
+    /// </summary>
+    /// <remarks>
+    /// Отчёт 10.12 (AyuGram, «The proxy you are using is not configured correctly»): провайдер
+    /// через раз рвал kws2, прокси уходил на запасной kws2-1 — адрес для медиа, — и основной
+    /// сеанс получал −444 «bad dc_id», после чего Telegram выключал прокси. Оба случая в его логе
+    /// совпали с такими переходами. Хватало одного ответа, и рвущийся путь считался рабочим;
+    /// у мостов запасного -1 нет, так что при неровном прямом пути надёжнее они.
+    /// </remarks>
+    private static async Task<int?> ProbeDirectAsync(CancellationToken cancellationToken)
+    {
+        var answers = new List<int?>();
+
+        for (int round = 0; round < DirectRounds; round++)
+        {
+            var both = await Task.WhenAll(
+                UpgradeAsync(DirectAddress, "kws2.web.telegram.org", cancellationToken),
+                UpgradeAsync(DirectAddress, "kws4.web.telegram.org", cancellationToken));
+
+            answers.AddRange(both);
+
+            if (Steady(both) is null)
+                break;
+        }
+
+        return Steady(answers);
+    }
+
+    /// <summary>Время прямого пути, если ответили все попытки, — худшее из них; иначе <c>null</c>.</summary>
+    internal static int? Steady(IReadOnlyCollection<int?> answers) =>
+        answers.Count > 0 && answers.All(a => a is not null) ? answers.Max() : null;
 
     /// <summary>
     /// Переход на WebSocket к <c>/apiws</c>, как у прокси; время до ответа 101 или <c>null</c>.

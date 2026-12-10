@@ -7,6 +7,16 @@ namespace Zephyron.Core.Tests;
 public sealed class TgProxyTuneTests
 {
     [Fact]
+    public void Direct_path_counts_only_when_every_attempt_answered()
+    {
+        // Отчёт 10.12: рвущийся через раз kws2 уводил основной сеанс на kws2-1 и ловил −444.
+        Assert.Equal(480, TgProxyTune.Steady([410, 480, 455, 430, 470, 420]));
+        Assert.Null(TgProxyTune.Steady([410, null]));
+        Assert.Null(TgProxyTune.Steady([null, 420, 430, 440]));
+        Assert.Null(TgProxyTune.Steady([]));
+    }
+
+    [Fact]
     public void Flowseal_list_decodes_the_way_the_proxy_shows_it()
     {
         // Первые строки списка 03.11 и то, что прокси 2.6.0 напечатал в шапке.
