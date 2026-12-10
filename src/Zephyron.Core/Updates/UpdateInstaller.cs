@@ -641,6 +641,10 @@ public static class UpdateInstaller
         lines.Add("pause");
         lines.Add("exit /b 1");
 
+        // Папку обычно создаёт закачка; без неё (чистая машина CI) запись падала.
+        if (Path.GetDirectoryName(script) is { Length: > 0 } dir)
+            Directory.CreateDirectory(dir);
+
         File.WriteAllLines(script, lines, System.Text.Encoding.ASCII);
         return script;
     }
