@@ -74,7 +74,7 @@
                     <ContentControl Style="{StaticResource PageHead}" gui:PageHead.Title="Десинк" gui:PageHead.Subtitle="">
                         <Button Style="{StaticResource Primary}" Click="OnAutoPick" Content="Подобрать под мою сеть"
                                 VerticalAlignment="Center"
-                                ToolTip="Проверит сервисы на вашей сети и подберёт для каждого рабочий способ. Движки на 2–5 минут остановятся. Записанное можно вернуть." />
+                                ToolTip="Проверит пресеты на вашей сети и покажет лучший. Обход на время проверки выключится и вернётся сам." />
                     </ContentControl>
 
                     <!-- Движка нет — это первое, что надо сказать: пресет выберется и не будет действовать. -->

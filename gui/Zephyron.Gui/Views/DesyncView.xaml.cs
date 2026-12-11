@@ -572,10 +572,13 @@ public partial class DesyncView : UserControl
         menu.IsOpen = true;
     }
 
-    /// <summary>«Подобрать под мою сеть»: окно подбора, после него список читается заново.</summary>
+    /// <summary>
+    /// «Подобрать под мою сеть»: перебор пресетов (владелец 11.12 — здесь подбираются пресеты,
+    /// маршруты подбирает «Автоподбор» на вкладке «Маршруты»); после окна список читается заново.
+    /// </summary>
     private void OnAutoPick(object sender, RoutedEventArgs e)
     {
-        var window = new AutoPickWindow { Owner = Window.GetWindow(this) };
+        var window = new PresetSurveyWindow { Owner = Window.GetWindow(this) };
 
         window.ShowDialogDimmed();
         Reload();

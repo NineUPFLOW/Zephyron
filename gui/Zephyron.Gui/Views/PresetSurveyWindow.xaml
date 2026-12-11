@@ -1,0 +1,224 @@
+<Window x:Class="Zephyron.Gui.Views.PresetSurveyWindow"
+        Style="{StaticResource DialogWindow}"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Подобрать пресет под мою сеть" Width="1120" Height="860" MinWidth="900" MinHeight="620"
+        WindowStartupLocation="CenterOwner">
+
+    <!--
+        Подбор пресета (владелец 11.12, макет docs/design/preset-pick3.png): каждый пресет
+        поднимается целиком, и разом проверяются главные адреса по HTTP, TLS 1.2, TLS 1.3
+        и на обрыв после 16–20 КБ. Имена — у DNS, выбранного в программе.
+    -->
+    <Grid LayoutTransform="{DynamicResource UiScaleTransform}" Margin="22,14,22,18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <TextBlock Grid.Row="0" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,12"
+                   Text="Каждый пресет включается на несколько секунд, и все проверки идут разом: главные адреса — по HTTP, TLS 1.2 и TLS 1.3, плюс скачивание за порогом 16–20 КБ, на котором провайдеры обрывают соединение. Имена адресов ищутся через DNS, выбранный в программе. На время проверки обход и VPN выключаются, потом возвращаются как были." />
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Border Style="{StaticResource SegmentBar}">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton x:Name="SetOurs" Style="{StaticResource Segment}" GroupName="pickset" IsChecked="True"
+                                     Click="OnSet" />
+                        <RadioButton x:Name="SetAll" Style="{StaticResource Segment}" GroupName="pickset" Margin="0"
+                                     Click="OnSet" />
+                    </StackPanel>
+                </Border>
+
+                <CheckBox x:Name="CutCheck" IsChecked="True" Margin="18,0,0,0" VerticalAlignment="Center"
+                          Content="Обрыв 16–20 КБ"
+                          ToolTip="Скачать больше 16–20 КБ: так видно, обрывает ли провайдер видео и загрузки." />
+                <CheckBox x:Name="MineCheck" IsChecked="True" Margin="16,0,0,0" VerticalAlignment="Center"
+                          Content="Сайты из «Маршрутов»"
+                          ToolTip="Ещё до восьми сайтов из ваших «Маршрутов» сверх главных." />
+            </StackPanel>
+
+            <Border Grid.Column="2" Style="{StaticResource Card}" Padding="10,5" VerticalAlignment="Center"
+                    ToolTip="Имена ищутся там же, где в обычной работе. Сменить DNS — на вкладке DNS.">
+                <TextBlock VerticalAlignment="Center">
+                    <Run Text="DNS: " Foreground="{DynamicResource Muted}" /><Run x:Name="DnsName" FontWeight="SemiBold" /><Run Text=" — как в программе" Foreground="{DynamicResource Muted}" />
+                </TextBlock>
+            </Border>
+        </Grid>
+
+        <Grid Grid.Row="2" Margin="0,12,0,10">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <ProgressBar x:Name="Bar" Grid.ColumnSpan="2" Height="4" Minimum="0" Maximum="1" Value="0"
+                         AutomationProperties.Name="Прогресс подбора пресета" />
+            <TextBlock x:Name="Status" Grid.Row="1" Style="{StaticResource Caption}" Margin="0,6,0,0" TextTrimming="CharacterEllipsis" />
+            <TextBlock x:Name="TimeLeft" Grid.Row="1" Grid.Column="1" Style="{StaticResource Caption}" Margin="12,6,0,0" />
+        </Grid>
+
+        <Grid Grid.Row="3">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="320" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <ScrollViewer Style="{StaticResource PageScroll}">
+                <ItemsControl x:Name="Cards">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Click="OnCard" Tag="{Binding Name}" Margin="0,0,0,8" Padding="0" Cursor="Hand"
+                                    HorizontalContentAlignment="Stretch" Background="Transparent" BorderThickness="0"
+                                    Focusable="True" AutomationProperties.Name="{Binding Spoken}">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <ContentPresenter />
+                                    </ControlTemplate>
+                                </Button.Template>
+                                <Border Style="{StaticResource Card}" Padding="13,10" BorderBrush="{Binding Edge}" Opacity="{Binding Fade}">
+                                    <StackPanel>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,0,10,0" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Score}" Foreground="{Binding ScoreBrush}" FontWeight="SemiBold" ToolTip="{Binding ScoreTip}" />
+                                        </Grid>
+                                        <StackPanel Orientation="Horizontal" Margin="0,4,0,0" Visibility="{Binding PillsVisible}">
+                                            <ContentControl Style="{StaticResource PillOk}" Content="лучший" Margin="0,0,6,0"
+                                                            Visibility="{Binding BestVisible}" />
+                                            <ContentControl Style="{StaticResource PillAcc}" Content="сейчас"
+                                                            Visibility="{Binding CurrentVisible}" />
+                                        </StackPanel>
+                                        <Grid Height="5" Margin="0,8,0,6">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="{Binding OkWidth}" />
+                                                <ColumnDefinition Width="{Binding SlowWidth}" />
+                                                <ColumnDefinition Width="{Binding FailWidth}" />
+                                                <ColumnDefinition Width="{Binding RestWidth}" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border Grid.ColumnSpan="4" Background="{DynamicResource Divider}" CornerRadius="2.5" />
+                                            <Border Grid.Column="0" Background="{DynamicResource Success}" CornerRadius="2.5,0,0,2.5" />
+                                            <Border Grid.Column="1" Background="{DynamicResource Warn}" />
+                                            <Border Grid.Column="2" Background="{DynamicResource Danger}" />
+                                        </Grid>
+                                        <TextBlock Text="{Binding Summary}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis"
+                                                   ToolTip="{Binding Summary}" />
+                                    </StackPanel>
+                                </Border>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <Border Grid.Column="2" Style="{StaticResource Card}" Padding="14,12">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <TextBlock x:Name="DetailTitle" FontWeight="SemiBold" Text="Подробности" />
+                    <TextBlock x:Name="DetailHint" Grid.Row="1" Style="{StaticResource Caption}" Margin="0,2,0,8" TextWrapping="Wrap"
+                               Text="Нажмите «Начать проверку». Потом нажмите на пресет слева, чтобы увидеть его проверки." />
+
+                    <ScrollViewer Grid.Row="2" Style="{StaticResource PageScroll}">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,4" x:Name="DetailHead">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="70" />
+                                    <ColumnDefinition Width="70" />
+                                    <ColumnDefinition Width="70" />
+                                    <ColumnDefinition Width="80" />
+                                    <ColumnDefinition Width="70" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Style="{StaticResource Caption}" Text="Адрес" />
+                                <TextBlock Grid.Column="1" Style="{StaticResource Caption}" Text="HTTP" HorizontalAlignment="Center" />
+                                <TextBlock Grid.Column="2" Style="{StaticResource Caption}" Text="TLS 1.2" HorizontalAlignment="Center" />
+                                <TextBlock Grid.Column="3" Style="{StaticResource Caption}" Text="TLS 1.3" HorizontalAlignment="Center" />
+                                <TextBlock Grid.Column="4" Style="{StaticResource Caption}" Text="16–20 КБ" HorizontalAlignment="Center" />
+                                <TextBlock Grid.Column="5" Style="{StaticResource Caption}" Text="Ответ" HorizontalAlignment="Right" />
+                            </Grid>
+
+                            <ItemsControl x:Name="Detail">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Group}" Visibility="{Binding GroupVisible}" Style="{StaticResource Caption}"
+                                                       Margin="0,8,0,2" />
+                                            <Border Visibility="{Binding RowVisible}" BorderBrush="{DynamicResource Divider}" BorderThickness="0,1,0,0" Padding="0,4">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="70" />
+                                                        <ColumnDefinition Width="70" />
+                                                        <ColumnDefinition Width="70" />
+                                                        <ColumnDefinition Width="80" />
+                                                        <ColumnDefinition Width="70" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding Http.Dot}" Foreground="{Binding Http.Brush}" ToolTip="{Binding Http.Tip}"
+                                                               HorizontalAlignment="Center" Visibility="{Binding DotsVisible}" />
+                                                    <TextBlock Grid.Column="2" Text="{Binding Tls12.Dot}" Foreground="{Binding Tls12.Brush}" ToolTip="{Binding Tls12.Tip}"
+                                                               HorizontalAlignment="Center" Visibility="{Binding DotsVisible}" />
+                                                    <TextBlock Grid.Column="3" Text="{Binding Tls13.Dot}" Foreground="{Binding Tls13.Brush}" ToolTip="{Binding Tls13.Tip}"
+                                                               HorizontalAlignment="Center" Visibility="{Binding DotsVisible}" />
+                                                    <TextBlock Grid.Column="4" Text="{Binding Cut.Dot}" Foreground="{Binding Cut.Brush}" ToolTip="{Binding Cut.Tip}"
+                                                               HorizontalAlignment="Center" Visibility="{Binding DotsVisible}" />
+                                                    <TextBlock Grid.Column="1" Grid.ColumnSpan="4" Text="{Binding Wide}" Foreground="{Binding WideBrush}"
+                                                               HorizontalAlignment="Center" Visibility="{Binding WideVisible}" />
+                                                    <TextBlock Grid.Column="5" Text="{Binding Time}" Style="{StaticResource Caption}" HorizontalAlignment="Right" />
+                                                </Grid>
+                                            </Border>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <TextBlock Grid.Row="4" Style="{StaticResource Caption}" Margin="0,10,0,0" TextWrapping="Wrap">
+            <Run Text="● " Foreground="{DynamicResource Success}" /><Run Text="открывается    " />
+            <Run Text="● " Foreground="{DynamicResource Warn}" /><Run Text="медленно (дольше 1,5 с)    " />
+            <Run Text="● " Foreground="{DynamicResource Danger}" /><Run Text="не открывается или обрыв    " />
+            <Run Text="— не относится к адресу    × не открылось ни на одном пресете, в счёт не идёт" />
+        </TextBlock>
+
+        <Grid Grid.Row="5" Margin="0,14,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <TextBlock x:Name="Verdict" Style="{StaticResource Caption}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,16,0" />
+
+            <Button x:Name="RunButton" Grid.Column="1" Style="{StaticResource Primary}" Content="Начать проверку" Margin="0,0,12,0"
+                    Click="OnRun" />
+            <Button x:Name="ApplyButton" Grid.Column="2" Style="{StaticResource Primary}" Visibility="Collapsed" Click="OnApply" />
+        </Grid>
+    </Grid>
+</Window>
