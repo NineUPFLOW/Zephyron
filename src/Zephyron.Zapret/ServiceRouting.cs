@@ -236,7 +236,7 @@ public static class ServiceRouting
     /// иначе показанное разошлось бы с действительным ровно в тех случаях,
     /// ради которых список и смотрят — при перекрытии правил.
     /// </remarks>
-    private static RoutingMode ModeFor(string domain, RuleEngine engine)
+    public static RoutingMode ModeFor(string domain, RuleEngine engine)
     {
         var host = domain.StartsWith("*.", StringComparison.Ordinal) ? domain[2..] : domain;
 

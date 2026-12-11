@@ -79,6 +79,7 @@ public sealed record PresetRow(string Name, string Version, string Fake) : INoti
         "zephyron strict" => "Для провайдеров, которые режут строже обычного.",
         "zephyron youtube" => "Только для YouTube.",
         "zephyron mix" => "Как Adaptive, но YouTube — по-другому. Если на Adaptive YouTube работает плохо.",
+        "zephyron adaptive v2" => "Как Adaptive, но сайты — одним сильным приёмом. Если на Adaptive не открываются Instagram, Facebook или Twitch.",
         var n when n.StartsWith("white sni") => "Для провайдеров, что пропускают только «белые» сайты.",
         var n when n.StartsWith("shadow probes") => "Если провайдер проверяет соединения повторно.",
         var n when n.StartsWith("universal") && n.Contains("lite") => "Облегчённый: меньше нагрузка, подходит слабым компьютерам.",

@@ -33,6 +33,7 @@ internal static class YouTubeWatch
     private static bool _started;
     private static string? _videoNode;
     private static bool _nodeRefreshed;
+    private static string? _closedNoted;
     private static int _streak;
     private static bool _switched;
     private static DateTime _lastSwitch = DateTime.MinValue;
@@ -123,6 +124,34 @@ internal static class YouTubeWatch
             _streak = 0;
             _switched = false;
             _nodeRefreshed = false;
+            return;
+        }
+
+        // Страница, картинки и redirector открываются, а свой узел видео провайдер закрыл по адресу:
+        // способ обхода такое не лечит. Отчёт 11.12: сторож перебрал способы 2 → 4, видео так и не пошло,
+        // а на четвёртом перестала открываться и сама страница. Узлу — отказ в hosts, плеер сразу
+        // берёт другой; способ обхода не трогаем.
+        if (results.Take(Probes.Length).All(Opens) && _videoNode is { } closedNode
+            && results.Skip(Probes.Length).FirstOrDefault() is { Kind: BlockKind.TlsDpi, Cut: CutBy.Address } nodeReport)
+        {
+            _videoNode = null;
+            _nodeRefreshed = false;
+            _streak = 0;
+
+            var address = nodeReport.Answered ?? nodeReport.Addresses.FirstOrDefault();
+
+            if (settings.GuardVideoNodes && System.Net.IPAddress.TryParse(address, out var ip))
+            {
+                if (VideoNodeGuard.RefuseFiltered([(closedNode, ip)]).Count > 0)
+                    Journal.Write("видео YouTube", $"узел {closedNode} провайдер закрыл по адресу — отключён, плеер возьмёт другой; способ обхода не меняю");
+            }
+            else if (_closedNoted != closedNode)
+            {
+                _closedNoted = closedNode;
+                Journal.Write("видео YouTube", $"узел {closedNode} провайдер закрыл по адресу — способ обхода тут не поможет. "
+                    + "Включите «YouTube: обходить узлы видео, которые не отвечают» в параметрах «Маршрутов» или пустите видео YouTube через VPN.");
+            }
+
             return;
         }
 

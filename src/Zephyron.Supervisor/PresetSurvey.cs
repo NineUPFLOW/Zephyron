@@ -131,9 +131,11 @@ public static class PresetSurvey
     /// <summary>Дольше — «медленно».</summary>
     public static readonly TimeSpan SlowAfter = TimeSpan.FromSeconds(1.5);
 
-    private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(4);
+    // Как у проверки Flowseal (curl --connect-timeout 3): рабочий адрес отвечает за доли секунды,
+    // а ждать мёртвый дольше — только растягивать подбор.
+    private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(3);
 
-    private static readonly TimeSpan CheckTimeout = TimeSpan.FromSeconds(6);
+    private static readonly TimeSpan CheckTimeout = TimeSpan.FromSeconds(4);
 
     /// <summary>Порог обрыва и сколько качать, чтобы его перейти.</summary>
     internal const int CutFrom = 16 * 1024, CutEnough = 24 * 1024, CutRead = 64 * 1024;
@@ -157,20 +159,30 @@ public static class PresetSurvey
         new("Google · Cloudflare", "www.gstatic.com", Big: "/firebasejs/10.12.0/firebase-app-compat.js"),
         new("Google · Cloudflare", "www.cloudflare.com"),
         new("Google · Cloudflare", "cdnjs.cloudflare.com", Big: "/ajax/libs/jquery/3.7.1/jquery.min.js"),
-        new("Сервисы", "web.telegram.org", "Telegram (web)", Big: "/k/"),
-        new("Сервисы", "www.instagram.com", "Instagram"),
-        new("Сервисы", "x.com", "X"),
-        new("Сервисы", "chatgpt.com", "ChatGPT"),
     ];
 
     /// <summary>Группа сайтов человека.</summary>
     public const string MineGroup = "Из «Маршрутов»";
 
+    /// <summary>
+    /// Сколько адресов проверять разом. Замер 11.12: при всех 23 разом (около 90 соединений)
+    /// тяжёлые пресеты (74 секции, 117 тысяч имён) не успевали разобрать пакеты, и рукопожатия
+    /// уходили за 1,5 с — пресет выглядел медленным, хотя в браузере он быстрый. По 10 разом —
+    /// счёт честный (Adaptive V2 95 %, general ALT 94 %, Adaptive 88 %), а прогон даже быстрее.
+    /// </summary>
+    public const int Parallel = 10;
+
     /// <summary>Сколько своих сайтов брать: каждый — ещё четыре соединения на пресет.</summary>
-    public const int MineLimit = 8;
+    public const int MineLimit = 4;
 
     /// <summary>Встроенные адреса и сайты человека без повторов (по зоне второго уровня).</summary>
-    public static IReadOnlyList<PickTarget> Targets(IEnumerable<string> mine)
+    /// <param name="mine">Сайты из «Маршрутов», что идут десинком.</param>
+    /// <param name="desync">Идёт ли имя десинком у человека; <c>null</c> — не спрашивать.</param>
+    /// <remarks>
+    /// Владелец 11.12: в подборе — только то, что открывает пресет; идущее через VPN пресет
+    /// не касается и подбор только замедляет и путает.
+    /// </remarks>
+    public static IReadOnlyList<PickTarget> Targets(IEnumerable<string> mine, Func<string, bool>? desync = null)
     {
         var zones = Builtin.Select(t => Zone(t.Host)).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
@@ -185,7 +197,7 @@ public static class PresetSurvey
             .Take(MineLimit)
             .Select(h => new PickTarget(MineGroup, h));
 
-        return [.. Builtin, .. extra];
+        return [.. Builtin.Where(t => desync is null || desync(t.Host)), .. extra];
     }
 
     /// <summary>Зона второго уровня: «cdn.discordapp.com» → «discordapp.com».</summary>
@@ -246,11 +258,22 @@ public static class PresetSurvey
         IProgress<PickRow>? progress,
         CancellationToken cancellationToken)
     {
+        using var gate = new SemaphoreSlim(Parallel);
+
         var rows = await Task.WhenAll(targets.Select(async t =>
         {
-            var row = await CheckAsync(t.Target, t.Address, cut, cancellationToken);
-            progress?.Report(row);
-            return row;
+            await gate.WaitAsync(cancellationToken);
+
+            try
+            {
+                var row = await CheckAsync(t.Target, t.Address, cut, cancellationToken);
+                progress?.Report(row);
+                return row;
+            }
+            finally
+            {
+                gate.Release();
+            }
         }));
 
         return rows;
@@ -336,7 +359,7 @@ public static class PresetSurvey
     private static async Task<PickCheck> CutAsync(string host, string path, IPAddress address, CancellationToken cancellationToken)
     {
         var clock = Stopwatch.StartNew();
-        using var limit = Limit(cancellationToken, CheckTimeout + TimeSpan.FromSeconds(2));
+        using var limit = Limit(cancellationToken, CheckTimeout + TimeSpan.FromSeconds(1));
         int total = 0;
         bool opened = false;
 

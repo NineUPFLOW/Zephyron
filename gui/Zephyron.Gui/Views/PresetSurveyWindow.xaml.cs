@@ -7,6 +7,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Zephyron.Core;
+using Zephyron.Core.Rules;
+using Zephyron.Core.Services;
 using Zephyron.Supervisor;
 using Zephyron.Zapret;
 using NetPing = System.Net.NetworkInformation.Ping;
@@ -102,10 +104,18 @@ public partial class PresetSurveyWindow : Window
         CountSets();
         ShowCards();
         ShowDetail();
-        Status.Text = $"Пресетов к проверке: {Chosen().Count}. Около {Chosen().Count * 8 + 15} с.";
+        Status.Text = Estimate();
     }
 
     // ---------------------------------------------------------------- набор
+
+    /// <summary>Сколько ждать: около 5 с на пресет (рабочий — 2 с, неудачный — до 6 с).</summary>
+    private string Estimate()
+    {
+        var chosen = Chosen();
+        int seconds = chosen.Count * 5 + 20;
+        return $"Пресетов к проверке: {chosen.Count}. Около {(seconds < 90 ? $"{seconds} с" : $"{Math.Ceiling(seconds / 60.0):0} мин")}.";
+    }
 
     private static IReadOnlyList<(string Name, string File)> AllPresets() => ZapretPaths.PresetFiles
         .Select(f => (Name: Path.GetFileNameWithoutExtension(f), File: f))
@@ -138,7 +148,7 @@ public partial class PresetSurveyWindow : Window
         ShowDetail();
         Verdict.Text = string.Empty;
         ApplyButton.Visibility = Visibility.Collapsed;
-        Status.Text = $"Пресетов к проверке: {Chosen().Count}. Около {Chosen().Count * 8 + 15} с.";
+        Status.Text = Estimate();
     }
 
     // ---------------------------------------------------------------- прогон
@@ -189,10 +199,8 @@ public partial class PresetSurveyWindow : Window
 
         try
         {
-            var mine = MineCheck.IsChecked == true
-                ? await Task.Run(() => CheckView.Targets(paths.Root, null, false).Select(t => t.Host).ToList(), token)
-                : [];
-            var targets = PresetSurvey.Targets(mine);
+            bool withMine = MineCheck.IsChecked == true;
+            var targets = await Task.Run(() => DesyncTargets(settings, paths.Root, withMine), token);
             bool cut = CutCheck.IsChecked == true;
 
             // Имена — пока движки ещё работают: dnscrypt-proxy живёт только с ними.
@@ -227,8 +235,15 @@ public partial class PresetSurveyWindow : Window
                 return;
             }
 
+            // Сперва нынешний пресет и наши: провайдер, увидев много сломанных приветствий, минутами
+            // придерживает соединения, и тем, кто идёт последними, достаётся заниженный счёт.
+            _presets = _presets
+                .OrderBy(p => string.Equals(p.Name, _current, StringComparison.OrdinalIgnoreCase) ? 0 : Ours(p.Name) ? 1 : 2)
+                .ToList();
+
             int index = 0;
 
+            // Каждый пресет — целиком, как в проверке Flowseal: без отсева и перепроверок (владелец 11.12).
             foreach (var (name, file) in _presets)
             {
                 token.ThrowIfCancellationRequested();
@@ -242,9 +257,7 @@ public partial class PresetSurveyWindow : Window
                 TimeLeft.Text = Remaining(clock.Elapsed, index - 1, _presets.Count);
                 ShowCards();
 
-                var result = await PresetSurvey.RunAsync(name, file, paths.ExecutablePath, paths.Root, settings, addressed, cut, null, token);
-                _results[name] = result;
-
+                _results[name] = await PresetSurvey.RunAsync(name, file, paths.ExecutablePath, paths.Root, settings, addressed, cut, null, token);
                 _best = PresetSurvey.Rank(Scored().Values).FirstOrDefault(r => r.Error is null && r.Counted > 0)?.Preset;
 
                 if (_shown == name || !_results.ContainsKey(_shown!))
@@ -302,6 +315,31 @@ public partial class PresetSurveyWindow : Window
         {
             _log = null;
         }
+    }
+
+    /// <summary>
+    /// Адреса подбора — только то, что у человека идёт десинком: идущее через VPN или напрямую
+    /// пресет не касается (владелец 11.12).
+    /// </summary>
+    private static IReadOnlyList<PickTarget> DesyncTargets(AppSettings settings, string root, bool withMine)
+    {
+        var engine = RuleSetLoader.LoadFor(settings);
+        bool Desync(string host) => ServiceRouting.ModeFor(host, engine) == RoutingMode.Desync;
+
+        var mine = new List<string>();
+
+        if (withMine)
+        {
+            var userRules = UserRulesFile.Load();
+
+            mine.AddRange(ServiceCatalog.All
+                .SelectMany(service => ServiceRouting.Describe(service, engine, root, userRules))
+                .Where(p => !p.Off && p.Mode == RoutingMode.Desync && !p.Part.ByAddress && !p.Part.Bulk)
+                .Select(p => (p.Part.Probe ?? p.Example ?? string.Empty).TrimStart('*', '.'))
+                .Where(h => h.Contains('.')));
+        }
+
+        return PresetSurvey.Targets(mine, Desync);
     }
 
     private static string Remaining(TimeSpan spent, int done, int total)
@@ -458,7 +496,7 @@ public partial class PresetSurveyWindow : Window
                 Name = name,
                 Best = best,
                 Current = current,
-                Score = result.Error is null ? $"{share * 100:0} %" : "ошибка",
+                Score = result.Error is not null ? "ошибка" : $"{share * 100:0} %",
                 ScoreBrush = Res(result.Error is not null || share < 0.75 ? "Danger" : share < 0.95 ? "Warn" : "Success"),
                 Summary = PresetSurvey.Summary(result),
                 ScoreTip = result.Error is null

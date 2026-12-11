@@ -168,7 +168,18 @@ public static class VideoNodeGuard
 
     /// <summary>Отказ узлам, которые молчат на запросы плеера (<see cref="HangTracker"/>), на <see cref="HangHold"/>.</summary>
     /// <returns>Кому отказ поставлен сейчас: уже отключённые и сверх <see cref="MaxRefused"/> пропускаются.</returns>
-    public static IReadOnlyList<string> RefuseHung(IReadOnlyCollection<(string Host, IPAddress Address)> nodes, string? hostsPath = null, string? statePath = null)
+    public static IReadOnlyList<string> RefuseHung(IReadOnlyCollection<(string Host, IPAddress Address)> nodes, string? hostsPath = null, string? statePath = null) =>
+        Refuse(nodes, hang: true, "узлы видео YouTube молчат на запросы плеера — отказ на время, чтобы плеер сразу взял другой", hostsPath, statePath);
+
+    /// <summary>
+    /// Отказ узлу, который провайдер закрыл по адресу (TLS не проходит ни с каким именем), —
+    /// как у круга сторожа: перепроверка через <see cref="Recheck"/>, не дольше <see cref="MaxAge"/>.
+    /// </summary>
+    public static IReadOnlyList<string> RefuseFiltered(IReadOnlyCollection<(string Host, IPAddress Address)> nodes, string? hostsPath = null, string? statePath = null) =>
+        Refuse(nodes, hang: false, "узлы видео YouTube закрыты провайдером по адресу — отказ, чтобы плеер сразу взял другой", hostsPath, statePath);
+
+    private static IReadOnlyList<string> Refuse(IReadOnlyCollection<(string Host, IPAddress Address)> nodes, bool hang, string why,
+        string? hostsPath, string? statePath)
     {
         var now = DateTimeOffset.Now;
         var state = Load(statePath);
@@ -180,7 +191,7 @@ public static class VideoNodeGuard
                 continue;
 
             refused[host] = address.ToString();
-            state[host] = new Entry(address.ToString(), now, now, Hang: true);
+            state[host] = new Entry(address.ToString(), now, now, Hang: hang);
         }
 
         if (refused.Count == 0)
@@ -189,7 +200,7 @@ public static class VideoNodeGuard
         HostsEditor.Pin(
             refused.ToDictionary(p => p.Key, _ => Refused, StringComparer.OrdinalIgnoreCase),
             hostsPath,
-            "узлы видео YouTube молчат на запросы плеера — отказ на время, чтобы плеер сразу взял другой",
+            why,
             refused.ToDictionary(p => p.Key, _ => Via, StringComparer.OrdinalIgnoreCase));
 
         Save(state, statePath);

@@ -180,4 +180,14 @@ public sealed class PresetSurveyTests
 
         Assert.Equal(PickMark.Fail, PresetSurvey.Common([only])[0].Rows[0].Http.Mark);
     }
+
+    [Fact]
+    public void Sites_through_vpn_are_not_checked()
+    {
+        // Владелец 11.12: Discord у человека через VPN — пресет его не касается.
+        var targets = PresetSurvey.Targets([], desync: host => !host.Contains("discord"));
+
+        Assert.DoesNotContain(targets, t => t.Host.Contains("discord"));
+        Assert.Contains(targets, t => t.Host == "www.youtube.com");
+    }
 }

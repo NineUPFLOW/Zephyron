@@ -23,6 +23,12 @@ Zephyron Mix (с 09.12) — Adaptive, где YouTube открывается па
 где на Adaptive YouTube «хромает», а на Default v5 работает (отчёт с Башинформсвязи). Смены рецепта нет:
 у него свои рецепты.
 
+Zephyron Adaptive V2 (с 11.12) — Adaptive, где TCP-секции сайтов открываются одним приёмом:
+подделка приветствия Google и разрез с подделками (fake tls_google + fakedsplit, repeats=6, tcp_ts=-600000 — как в секциях general ALT).
+Подбор пресета 11.12 у владельца: V2 — 95 %, general ALT — 94 %, Adaptive — 88 %; Instagram, Facebook и Twitch
+открываются без VPN. Исключения, UDP и голос, мосты Telegram, WARP, Microsoft Store — как в Adaptive. Собран
+из Adaptive заменой строк --payload/--lua-desync в 54 TCP-секциях, прочее не тронуто.
+
 Zephyron Strict (с 16.11) — пресет «Ростелеком» Zapret GUI 2.44 (MIT) без изменений, для строгих провайдеров; на проблемном провайдере пользователя открыл YouTube. Смена рецепта YouTube в нём не работает — рецепты автора. Списки signal.txt,
 matrix.txt и simplex.txt, на которые он ссылается, в Zapret GUI не лежат — они наши.
 
