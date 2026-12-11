@@ -117,9 +117,12 @@ public static class WinwsCommandLine
         IReadOnlyList<string>? panelHosts = null,
         string? directList = null,
         string? zapretRoot = null,
-        bool telegramBridges = false)
+        bool telegramBridges = false,
+        string? youTubeWs = null)
     {
-        var arguments = BuildPreset(preset, excludeList, own, keepList, warpApi, videoWindow, panelHosts, directList);
+        // WS даёт окно всем узлам видео сразу — точечное окно (VideoWindow) рядом с ним лишнее.
+        bool ws = YouTubeWs.Find(youTubeWs) is not null;
+        var arguments = BuildPreset(preset, excludeList, own, keepList, warpApi, videoWindow && !ws, panelHosts, directList, ws ? youTubeWs : null);
 
         if (telegramBridges)
             arguments.AddRange(TelegramBridgesProfile(preset));
@@ -154,7 +157,8 @@ public static class WinwsCommandLine
         bool warpApi = false,
         bool videoWindow = false,
         IReadOnlyList<string>? panelHosts = null,
-        string? directList = null)
+        string? directList = null,
+        string? youTubeWs = null)
     {
         var arguments = new List<string>();
 
@@ -165,12 +169,22 @@ public static class WinwsCommandLine
         // Без щита голова остаётся ровно как в файле.
         bool shielded = HasEntries(excludeList);
 
-        if (shielded)
+        // YouTube WS — раньше всех секций пресета, в том числе первой, что лежит в его голове:
+        // первый совпавший профиль забирает пакет себе.
+        var ws = youTubeWs is null ? null : Zapret.YouTubeWs.Profile(youTubeWs);
+
+        if (shielded || ws is not null)
         {
             var (globals, firstProfile) = SplitGlobals(preset.GlobalArguments);
 
             arguments.AddRange(globals);
-            arguments.AddRange(Shield(excludeList!, HasEntries(keepList) ? keepList : null));
+
+            if (shielded)
+                arguments.AddRange(Shield(excludeList!, HasEntries(keepList) ? keepList : null));
+
+            // Профиль WS начинается с --new; без щита он первый, и разделитель ему не нужен.
+            if (ws is not null)
+                arguments.AddRange(shielded ? ws : ws.Skip(1));
 
             if (firstProfile.Count > 0)
             {
@@ -198,6 +212,9 @@ public static class WinwsCommandLine
             arguments.Insert(0, $"--lua-init=@lua/{VideoWindow.Module}");
             arguments.AddRange(VideoWindow.SynProfile());
         }
+
+        if (youTubeWs is not null)
+            arguments.InsertRange(0, Zapret.YouTubeWs.Globals(youTubeWs, arguments));
 
         foreach (var profile in own ?? [])
         {

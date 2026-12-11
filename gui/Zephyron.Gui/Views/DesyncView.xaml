@@ -135,6 +135,22 @@
                             <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" TextWrapping="Wrap"
                                        Text="Помогает играм, которые не подключаются или тормозят." />
 
+                            <TextBlock Text="YouTube WS" FontSize="15" Foreground="{DynamicResource Text}" Margin="0,16,0,0" />
+                            <Border Style="{StaticResource SegmentBar}" Margin="0,8,0,0" HorizontalAlignment="Left">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton x:Name="WsOff" Style="{StaticResource Segment}" GroupName="ytws"
+                                                 Content="Выкл" Tag="" Click="OnYouTubeWs" />
+                                    <RadioButton x:Name="WsDisorder" Style="{StaticResource Segment}" GroupName="ytws"
+                                                 Content="Обычный" Tag="ws-disorder" Click="OnYouTubeWs" />
+                                    <RadioButton x:Name="WsDisorder2" Style="{StaticResource Segment}" GroupName="ytws"
+                                                 Content="Сильнее" Tag="ws-disorder2" Click="OnYouTubeWs" />
+                                    <RadioButton x:Name="WsFake" Style="{StaticResource Segment}" GroupName="ytws"
+                                                 Content="С подделкой" Tag="ws-fake" Click="OnYouTubeWs" Margin="0" />
+                                </StackPanel>
+                            </Border>
+                            <TextBlock Style="{StaticResource Caption}" Margin="0,6,0,0" TextWrapping="Wrap"
+                                       Text="Если видео YouTube крутится и не запускается: сервер видео отвечает мелкими кусками, и провайдер его не узнаёт. Видео может идти медленнее — чем дальше сервер, тем заметнее." />
+
                             <Border Visibility="{DynamicResource AdvVisible}">
                                 <StackPanel Margin="0,16,0,0">
                                     <TextBlock Text="Что пропускать через десинк" FontSize="15" Foreground="{DynamicResource Text}" />

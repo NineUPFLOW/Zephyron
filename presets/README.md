@@ -56,6 +56,12 @@ lua Zapret GUI от 07.10 и новее (`shadow_probe`, `white_seqovl`, дет�
 `white_*` в `custom_funcs.lua`): со старой установкой Zapret GUI winws2
 с ними не поднимется.
 
+«general … (2.0)» (с 11.12) — стратегии zapret-discord-youtube 2.0.0 Flowseal (MIT) как есть: шаблоны
+(`--template`/`--import`) развёрнуты в каждую секцию, пути — наши (lists/, bin/, lua/), секции game filter убраны
+(у нас свой GameFilter), к голове добавлены lua-init и подделки нашего «general ALT» (на них держатся свои рецепты)
+и его `--wf-raw-part`. Подделки, которых нет в vendor, — из config/blobs (zy-…), quic-upgrade.lua — config/lua.
+Замер 11.12 у владельца: «general ALT (2.0)» — 100 % за 2,2 с (старый «general ALT» — 99 % за 5,1 с).
+
 С 2.0.0 добавлены пресеты Zapret GUI 2.47–2.51 (MIT) без изменений: «general ALT…»,
 «general FAKE TLS AUTO…», «general SIMPLE FAKE…», «Default…», «Gaming», «Dead by Daylight»,
 «Ultimate Main Riot + Valorant», «ALL TCP & UDP v2/v3…», «tls records», «slow split»,

@@ -368,6 +368,13 @@ public sealed record AppSettings
     public bool GuardVideoNodes { get; init; } = true;
 
     /// <summary>
+    /// «YouTube WS»: малое окно всем соединениям к серверам видео (<c>ws-disorder</c>,
+    /// <c>ws-disorder2</c>, <c>ws-fake</c>); <c>null</c> — выключено. Чинит видео, которое
+    /// не грузится, ценой скорости (Zapret.YouTubeWs).
+    /// </summary>
+    public string? YouTubeWs { get; init; }
+
+    /// <summary>
     /// Дописывать адреса игровых серверов Roblox из его журнала в список части
     /// «Игровые серверы (адреса)» (<see cref="Services.RobloxServerLearn"/>).
     /// </summary>

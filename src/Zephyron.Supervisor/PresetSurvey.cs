@@ -212,7 +212,7 @@ public static class PresetSurvey
     {
         var preset = new PresetReader().Load(presetFile);
         var line = WinwsCommandLine.Build(preset, gameFilter: settings.GameFilter, capture: settings.Capture,
-            telegramBridges: settings.TelegramProxy).ToList();
+            telegramBridges: settings.TelegramProxy, youTubeWs: settings.YouTubeWs).ToList();
 
         FakeChoice.Apply(line, Path.GetFileNameWithoutExtension(presetFile), settings.FakeSwaps);
         return line;

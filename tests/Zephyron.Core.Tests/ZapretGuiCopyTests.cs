@@ -187,7 +187,7 @@ public sealed class ZapretGuiCopyTests : IDisposable
                     var name = Path.GetFileName(path);
 
                     var found = name.StartsWith("zy-", StringComparison.Ordinal)
-                        ? File.Exists(Path.Combine(root, "config", path.StartsWith("bin/") ? "blobs" : "lists", name["zy-".Length..]))
+                        ? File.Exists(Path.Combine(root, "config", path.StartsWith("bin/") ? "blobs" : path.StartsWith("lua/") ? "lua" : "lists", name["zy-".Length..]))
                         : File.Exists(Path.Combine(copy, path.Replace('/', Path.DirectorySeparatorChar)));
 
                     if (!found)

@@ -264,6 +264,11 @@ KVN эти имена блокирует, мы пускаем напрямую.
   `engines/zapret/bin/zy-*.bin` и предлагаются в «Подделках» на вкладке «Десинк»;
   скачаны из `bin/` его репозитория 08.12. Там же, в 2.0.0, game filter TCP получил
   разделение по виду пакета и `seqovl=661` — перенесено в наш `GameFilter`.
+* **стратегии 2.0.0** (11.12): все `general*.bat` — пресетами «general … (2.0)»
+  (шаблоны развёрнуты, пути наши, см. `presets/README.md`), и **YouTube WS** — профиль
+  малого окна для googlevideo с модулями `lua/quic-upgrade.lua`, `lua/wssize-compensate.lua`,
+  `lua/wssize-retry.lua` (лежат в `config/lua/`, едут как `engines/zapret/lua/zy-*.lua`);
+  выключатель — на вкладке «Десинк» (`Zapret.YouTubeWs`).
 
 **MIT License, Copyright (c) 2016–2026 bol-van, Copyright (c) 2024–2026
 Flowseal** — обе строки стоят в его

@@ -84,6 +84,8 @@ public sealed record PresetRow(string Name, string Version, string Fake) : INoti
         var n when n.StartsWith("shadow probes") => "Если провайдер проверяет соединения повторно.",
         var n when n.StartsWith("universal") && n.Contains("lite") => "Облегчённый: меньше нагрузка, подходит слабым компьютерам.",
         var n when n.StartsWith("universal") => "Полный набор: YouTube, Discord, игры и сайты на Cloudflare.",
+        // 11.12: стратегии Flowseal 2.0.0 как есть (шаблоны развёрнуты) — их отличает приставка «(2.0)».
+        var n when n.StartsWith("general") && n.EndsWith("(2.0)") => "Свежая версия 2.0 — та же, что одноимённый .bat у Flowseal.",
         // Аудит 05.12: «ALT11» у Flowseal и здесь — разные наборы с одним именем; человек ждал одного, получал другое.
         var n when n.StartsWith("general") => "Вариант Zapret GUI. Не то же самое, что одноимённый .bat у Flowseal.",
         _ => "Набор из сообщества.",
@@ -419,10 +421,49 @@ public partial class DesyncView : UserControl
         // Подсказка перехвата говорит о выбранном пресете — сменился он,
         // сменилось и то, какие его секции останутся без трафика.
         ShowCapture(settings);
+        ShowYouTubeWs(settings);
     }
 
     /// <summary>Уровни перехвата в порядке списка: от узкого к широкому.</summary>
     private static readonly CaptureWidth[] CaptureOrder = [CaptureWidth.Sites, CaptureWidth.Preset, CaptureWidth.All];
+
+    /// <summary>Переключатель YouTube WS по настройке.</summary>
+    private void ShowYouTubeWs(AppSettings settings)
+    {
+        var key = YouTubeWs.Find(settings.YouTubeWs)?.Key;
+
+        WsOff.IsChecked = key is null;
+        WsDisorder.IsChecked = key == "ws-disorder";
+        WsDisorder2.IsChecked = key == "ws-disorder2";
+        WsFake.IsChecked = key == "ws-fake";
+    }
+
+    private void OnYouTubeWs(object sender, RoutedEventArgs e)
+    {
+        if (sender is not RadioButton { Tag: string tag })
+            return;
+
+        try
+        {
+            var settings = AppSettings.Load(AppSettings.DefaultPath);
+            string? key = tag.Length == 0 ? null : tag;
+
+            if (string.Equals(settings.YouTubeWs, key, StringComparison.OrdinalIgnoreCase))
+                return;
+
+            var next = settings with { YouTubeWs = key };
+            next.Save(AppSettings.DefaultPath);
+            ShowYouTubeWs(next);
+
+            var word = YouTubeWs.Find(key)?.Title.ToLowerInvariant() ?? "выключен";
+            Status.Text = $"YouTube WS: {word}. Вступит в силу со следующего запуска движков.";
+            this.Offer($"YouTube WS: {word}");
+        }
+        catch (Exception ex)
+        {
+            Status.Text = "Выбор не записался: " + ex.GetBaseException().Message;
+        }
+    }
 
     private void OnCapture(object sender, RoutedEventArgs e)
     {

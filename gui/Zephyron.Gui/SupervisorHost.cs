@@ -692,7 +692,7 @@ internal static class SupervisorHost
         var lans = Zephyron.Core.Rules.LocalNetworks.VirtualLans;
 
         var arguments = WinwsCommandLine.Build(preset, exclude, own, gameFilter, servers, fakeRange, udpOff, tun, settings.Capture, keep, lans,
-            warpApi: settings.WarpEnabled && !options.NoProxy, videoWindow: settings.GuardVideoNodes,
+            warpApi: settings.WarpEnabled && !options.NoProxy, videoWindow: settings.GuardVideoNodes, youTubeWs: settings.YouTubeWs,
             directList: DirectAddresses.WithServers(
                 File.Exists(DirectAddresses.DefaultPath) ? Path.GetFullPath(DirectAddresses.DefaultPath) : null,
                 servers, Path.Combine("runtime", "desync-skip.txt")),
@@ -776,7 +776,7 @@ internal static class SupervisorHost
             IReadOnlyList<System.Net.IPAddress> tunAddresses, IReadOnlyList<string> lanList, bool game)
         {
             var simpler = WinwsCommandLine.Build(preset, exclude, own, game, s, fake, udp, tunAddresses, settings.Capture, keep, lanList,
-                warpApi: settings.WarpEnabled && !options.NoProxy, videoWindow: settings.GuardVideoNodes,
+                warpApi: settings.WarpEnabled && !options.NoProxy, videoWindow: settings.GuardVideoNodes, youTubeWs: settings.YouTubeWs,
                 directList: DirectAddresses.WithServers(
                     File.Exists(DirectAddresses.DefaultPath) ? Path.GetFullPath(DirectAddresses.DefaultPath) : null,
                     servers, Path.Combine("runtime", "desync-skip.txt")),

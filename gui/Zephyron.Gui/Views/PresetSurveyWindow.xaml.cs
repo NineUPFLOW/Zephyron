@@ -339,7 +339,11 @@ public partial class PresetSurveyWindow : Window
                 .Where(h => h.Contains('.')));
         }
 
-        return PresetSurvey.Targets(mine, Desync);
+        // С YouTube WS сервер видео отвечает пробе не так, как плееру: его статус в подборе врёт
+        // (так и сказано в заметках к WS) — видео с WS проверяется только в плеере.
+        bool ws = Zephyron.Zapret.YouTubeWs.Find(settings.YouTubeWs) is not null;
+
+        return PresetSurvey.Targets(mine, Desync).Where(t => !ws || t.Host != "redirector.googlevideo.com").ToList();
     }
 
     private static string Remaining(TimeSpan spent, int done, int total)
