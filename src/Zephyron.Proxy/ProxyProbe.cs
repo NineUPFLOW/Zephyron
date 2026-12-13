@@ -521,11 +521,17 @@ public sealed class ProxyProbe
         }
     }
 
-    private static string MakeFileSafe(string value)
+    /// <summary>
+    /// Имя файлов пробы: читаемая часть и хэш полного имени. Без хэша два сервера с общими
+    /// первыми 48 знаками («🇩🇪 Germany | Frankfurt | Premium …01» и «…02») делили файл
+    /// конфига и журнала, и параллельная проба проверяла не тот сервер.
+    /// </summary>
+    internal static string MakeFileSafe(string value)
     {
         var chars = value.Select(c => Path.GetInvalidFileNameChars().Contains(c) || c == ' ' ? '_' : c).ToArray();
         var name = new string(chars).Trim('_');
+        var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(value)), 0, 4);
 
-        return name.Length == 0 ? "server" : name[..Math.Min(name.Length, 48)];
+        return (name.Length == 0 ? "server" : name[..Math.Min(name.Length, 48)]) + "-" + hash;
     }
 }

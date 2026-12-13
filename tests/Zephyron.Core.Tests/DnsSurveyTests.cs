@@ -88,6 +88,26 @@ public sealed class DnsSurveyTests
     }
 
     [Theory]
+    [InlineData(14)]
+    [InlineData(20)]
+    public void An_answer_cut_inside_a_name_does_not_throw(int keep)
+    {
+        // Ответ, обрезанный посреди имени вопроса: индекс уходит за край пакета.
+        var query = DnsWire.Query("example.com", DnsWire.TypeA);
+        var full = AnswerA(query, IPAddress.Parse("1.2.3.4"));
+
+        Assert.Empty(DnsWire.Parse(full.AsSpan(0, keep))!.Addresses);
+    }
+
+    [Fact]
+    public void A_label_length_past_the_end_does_not_throw()
+    {
+        byte[] reply = [0x12, 0x34, 0x81, 0x80, 0, 1, 0, 1, 0, 0, 0, 0, 60, (byte)'a'];
+
+        Assert.Empty(DnsWire.Parse(reply)!.Addresses);
+    }
+
+    [Theory]
     [InlineData("15169 | 8.8.8.0/24 | US | arin | 2000-03-30", "15169")]
     [InlineData("3267 196948 | 193.232.0.0/16 | RU | ripencc |", "3267")]
     [InlineData("garbage", null)]

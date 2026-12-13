@@ -1461,7 +1461,7 @@ public sealed record AppSettings
 
         try
         {
-            File.WriteAllText(temp, JsonSerializer.Serialize(this, Options), new UTF8Encoding(false));
+            AtomicFile.WriteDurable(temp, new UTF8Encoding(false).GetBytes(JsonSerializer.Serialize(this, Options)));
 
             for (int attempt = 0; ; attempt++)
             {

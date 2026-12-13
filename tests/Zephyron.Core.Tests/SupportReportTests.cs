@@ -465,4 +465,13 @@ public sealed class SupportReportTests : IDisposable
         Assert.DoesNotContain("winws2.log: ошибок нет", text);
         Assert.Contains("WinDivert не принял фильтр", text);
     }
+
+    [Theory]
+    [InlineData("185.22.33.44:443", "<адрес>:443")]
+    [InlineData("vpn.my-host.ru", "<адрес>")]
+    [InlineData("[2a01:4f8::1]:8443", "<адрес>:8443")]
+    [InlineData("🇩🇪 Germany | Frankfurt 01", "🇩🇪 Germany | Frankfurt 01")]
+    [InlineData("Сервер №3", "Сервер №3")]
+    public void Server_names_lose_their_addresses_in_the_report(string tag, string shown) =>
+        Assert.Equal(shown, SupportReport.HideAddresses(tag));
 }

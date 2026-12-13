@@ -94,7 +94,7 @@ public static class ExitHistory
                 Directory.CreateDirectory(directory);
 
             // Через временный файл: окно и zy могут писать почти разом.
-            var temporary = target + ".tmp";
+            var temporary = target + "." + Guid.NewGuid().ToString("N")[..8] + ".tmp";
             File.WriteAllText(temporary, JsonSerializer.Serialize(seen), new UTF8Encoding(false));
             File.Move(temporary, target, overwrite: true);
         }

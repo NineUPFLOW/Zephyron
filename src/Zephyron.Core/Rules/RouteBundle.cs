@@ -72,7 +72,7 @@ public static class RouteBundle
             {
                 CheckSize(zip);
                 var entry = zip.GetEntry(RulesEntry) ?? throw new InvalidDataException("В наборе нет rules.user.yaml.");
-                File.WriteAllText(tmp, Text(entry), new System.Text.UTF8Encoding(false));
+                AtomicFile.WriteDurable(tmp, new System.Text.UTF8Encoding(false).GetBytes(Text(entry)));
             }
 
             return RulesShare.Read(tmp);

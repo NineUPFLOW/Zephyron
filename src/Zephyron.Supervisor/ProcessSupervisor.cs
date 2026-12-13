@@ -360,6 +360,10 @@ public sealed class ProcessSupervisor
 
         await service.StopAsync(cancellationToken);
 
+        // Пауза перед перезапуском — до двух минут: окно видит остановленную службу сейчас,
+        // а не прежнее состояние до конца паузы.
+        SaveState();
+
         try
         {
             await Task.Delay(delay, cancellationToken);

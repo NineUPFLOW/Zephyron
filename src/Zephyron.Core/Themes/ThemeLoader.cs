@@ -79,7 +79,7 @@ public static class ThemeLoader
             return [];
 
         return Directory.GetDirectories(folder)
-            .Where(d => File.Exists(Path.Combine(d, FileName)))
+            .Where(d => File.Exists(Path.Combine(d, FileName)) && !Path.GetFileName(d).StartsWith('.'))
             .Select(d => SafeLoad(d, folder))
             .OrderBy(t => Shipped.Contains(t.Id) ? Shipped.ToList().IndexOf(t.Id) : int.MaxValue)
             .ThenBy(t => t.Theme?.Name ?? t.Id, StringComparer.CurrentCultureIgnoreCase)

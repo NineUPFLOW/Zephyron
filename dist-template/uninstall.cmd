@@ -53,19 +53,22 @@ rem it. Killing the processes by name would leave the state file behind and
 rem the next start would refuse, believing an instance is still running.
 if exist "%ROOT%Zephyron.exe" "%ROOT%Zephyron.exe" --stop >nul 2>&1
 
-taskkill /f /im winws2.exe >nul 2>&1
-taskkill /f /im sing-box.exe >nul 2>&1
+rem Fallback for a failed --stop: only engines started from THIS folder. Killing
+rem by name took down other programs too (Hiddify, NekoBox and Zapret GUI run the
+rem same sing-box.exe and winws2.exe - audit 13.12). The path goes through an
+rem environment variable so quotes in it cannot break the command.
+set "ZY_ROOT=%ROOT%"
+powershell -NoProfile -Command "$names='winws2.exe','sing-box.exe','tg-ws-proxy.exe','dnscrypt-proxy.exe'; Get-CimInstance Win32_Process | Where-Object { $names -contains $_.Name -and $_.ExecutablePath -and $_.ExecutablePath.StartsWith($env:ZY_ROOT, [StringComparison]::OrdinalIgnoreCase) } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }" >nul 2>&1
 
 echo   Removing the autostart task...
 schtasks /delete /tn "Zephyron" /f >nul 2>&1
 
 rem Service names: WinDivert for a stock build, Monkey for the one Zapret
 rem ships (Monkey64.sys). Measured 23.09: Monkey, not Monkey64 - the old line missed it.
+rem Only a service whose driver file lies in this folder: Zapret GUI and other
+rem bypass programs register the same names, and deleting theirs broke them (audit 13.12).
 echo   Removing the driver service...
-sc stop WinDivert >nul 2>&1
-sc delete WinDivert >nul 2>&1
-sc stop Monkey >nul 2>&1
-sc delete Monkey >nul 2>&1
+powershell -NoProfile -Command "foreach($n in 'WinDivert','Monkey'){ $p=(Get-ItemProperty ('HKLM:\SYSTEM\CurrentControlSet\Services\' + $n) -ErrorAction SilentlyContinue).ImagePath; if($p -and $p.IndexOf($env:ZY_ROOT, [StringComparison]::OrdinalIgnoreCase) -ge 0){ sc.exe stop $n | Out-Null; sc.exe delete $n | Out-Null } else { if($p){ Write-Host ('  driver service ' + $n + ' belongs to another program - left as is.') } } }"
 
 rem Our block in hosts (pins), between the begin/end markers. Lines outside it
 rem are not ours (Zapret GUI writes there too) and stay; so do foreign blocks
@@ -77,7 +80,7 @@ powershell -NoProfile -Command "$h=if($env:ZY_HOSTS){$env:ZY_HOSTS}else{Join-Pat
 ipconfig /flushdns >nul 2>&1
 
 echo   Removing the Defender exclusion...
-powershell -NoProfile -Command "Remove-MpPreference -ExclusionPath '%ROOT:~0,-1%' -ErrorAction SilentlyContinue" >nul 2>&1
+powershell -NoProfile -Command "Remove-MpPreference -ExclusionPath $env:ZY_ROOT.TrimEnd('\') -ErrorAction SilentlyContinue" >nul 2>&1
 
 rem The TUN adapter disappears with sing-box; its routes go with it. Nothing
 rem to remove here, and trying would touch adapters we did not create.

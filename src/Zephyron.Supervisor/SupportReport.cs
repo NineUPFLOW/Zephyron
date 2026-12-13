@@ -307,6 +307,16 @@ public static class SupportReport
         return text.ToString();
     }
 
+    /// <summary>
+    /// Имя сервера без адреса: у своего VPS имя часто «1.2.3.4:443» или «vpn.мой-домен.ru», и с ним
+    /// отчёт, выложенный в обсуждение, раздавал бы адрес сервера (аудит 13.12). «🇩🇪 Germany» остаётся как есть.
+    /// </summary>
+    internal static string HideAddresses(string tag) => TagAddress.Replace(tag, "<адрес>");
+
+    private static readonly System.Text.RegularExpressions.Regex TagAddress = new(
+        @"\[[0-9a-f:]+\]|\b\d{1,3}(?:\.\d{1,3}){3}\b|\b(?:[\p{L}0-9-]+\.)+\p{L}{2,}\b",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+
     private static string YesNo(bool value) => value ? "да" : "нет";
 
     /// <summary>
@@ -465,7 +475,7 @@ public static class SupportReport
 
         foreach (var h in health)
         {
-            text.Append($"  {h.Tag}: {(h.Success ? $"ответил{(h.LatencyMs is { } ms ? $" за {ms:0} мс" : string.Empty)}" : "не ответил")}, "
+            text.Append($"  {HideAddresses(h.Tag)}: {(h.Success ? $"ответил{(h.LatencyMs is { } ms ? $" за {ms:0} мс" : string.Empty)}" : "не ответил")}, "
                 + $"{h.CheckedAt.ToLocalTime():dd.MM HH:mm:ss}; {string.Concat(h.Recent.Select(ok => ok ? '+' : '−'))}");
 
             if (h.Failures > 0)
@@ -486,7 +496,7 @@ public static class SupportReport
         text.AppendLine("Недавние выходы туннеля, свежие первыми");
 
         foreach (var exit in exits)
-            text.AppendLine($"  {exit.At.ToLocalTime():dd.MM HH:mm:ss}  {exit.Tag}");
+            text.AppendLine($"  {exit.At.ToLocalTime():dd.MM HH:mm:ss}  {HideAddresses(exit.Tag)}");
 
         if (exits.Count == 0)
             text.AppendLine("  не записывались");

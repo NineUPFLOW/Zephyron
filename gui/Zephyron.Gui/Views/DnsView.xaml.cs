@@ -641,7 +641,8 @@ public partial class DnsView : UserControl
     /// <summary>Enter в поле адреса: у включённого DNS роутера — смена адреса с той же проверкой.</summary>
     private async void OnRouterDnsIpKey(object sender, System.Windows.Input.KeyEventArgs e)
     {
-        if (e.Key != System.Windows.Input.Key.Enter || !AppSettings.Load(AppSettings.DefaultPath).UseRouterDns)
+        // Кнопки выключены — проверка уже идёт: второй Enter запускал бы вторую параллельно.
+        if (e.Key != System.Windows.Input.Key.Enter || !RouterDnsTest.IsEnabled || !AppSettings.Load(AppSettings.DefaultPath).UseRouterDns)
             return;
 
         e.Handled = true;

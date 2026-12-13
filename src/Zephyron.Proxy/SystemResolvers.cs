@@ -67,7 +67,20 @@ public static class SystemResolvers
             if (IsOwnTunnel(adapter))
                 continue;
 
-            foreach (var address in adapter.GetIPProperties().DnsAddresses)
+            IPAddressCollection servers;
+
+            // Адаптер, пропавший посреди перебора (Wi-Fi, VPN-клиент), бросает NetworkInformationException:
+            // без перехвата падала сборка конфига движка целиком.
+            try
+            {
+                servers = adapter.GetIPProperties().DnsAddresses;
+            }
+            catch (NetworkInformationException)
+            {
+                continue;
+            }
+
+            foreach (var address in servers)
             {
                 // Петлевые резолверы заводить в туннель бессмысленно и опасно:
                 // получилась бы петля через собственный процесс.

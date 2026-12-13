@@ -177,4 +177,27 @@ public class HostsEditorTests : IDisposable
             Directory.GetFiles(Path.GetDirectoryName(_path)!, Path.GetFileName(_path) + ".zephyron-*.bak")
                 .Count(file => !file.EndsWith(".bakup", StringComparison.OrdinalIgnoreCase)));
     }
+
+    [Fact]
+    public void Two_writes_in_one_second_keep_the_state_before_the_first()
+    {
+        // Аудит 13.12: вторая правка в ту же секунду затирала копию, и hosts до первой правки терялся.
+        Write("1.2.3.4 example.com", "5.6.7.8 other.example", "9.9.9.9 third.example");
+        var original = File.ReadAllText(_path);
+
+        string first, second;
+
+        do
+        {
+            foreach (var old in Directory.GetFiles(Path.GetDirectoryName(_path)!, Path.GetFileName(_path) + ".zephyron-*.bak"))
+                File.Delete(old);
+
+            File.WriteAllText(_path, original);
+            first = HostsEditor.Remove([0], _path);
+            second = HostsEditor.Remove([0], _path);
+        }
+        while (first != second);
+
+        Assert.Equal(original, File.ReadAllText(first));
+    }
 }

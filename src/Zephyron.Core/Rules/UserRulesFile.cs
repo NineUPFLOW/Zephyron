@@ -357,7 +357,7 @@ public sealed class UserRulesFile
 
         try
         {
-            File.WriteAllBytes(temp, content);
+            AtomicFile.WriteDurable(temp, content);
             File.Move(temp, path, overwrite: true);
         }
         catch

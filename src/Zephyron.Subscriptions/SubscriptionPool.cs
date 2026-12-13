@@ -563,7 +563,7 @@ public static class SubscriptionPool
             // Тело — последним: по его времени судят о свежести.
             var temp = path + ".tmp";
 
-            File.WriteAllText(temp, body, new UTF8Encoding(false));
+            Zephyron.Core.AtomicFile.WriteDurable(temp, new UTF8Encoding(false).GetBytes(body));
             File.Move(temp, path, overwrite: true);
         }
         catch (Exception)

@@ -514,11 +514,24 @@ public partial class App : Application
     {
         Exiting = true;
         SingleInstance.Release();
-        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!)
+
+        try
         {
-            UseShellExecute = false,
-            WorkingDirectory = Environment.CurrentDirectory,
-        });
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!)
+            {
+                UseShellExecute = false,
+                WorkingDirectory = Environment.CurrentDirectory,
+            });
+        }
+        catch
+        {
+            // Новое окно не поднялось — остаёмся: крестик снова прячет окно, место единственного
+            // экземпляра занято снова (иначе следующий запуск открыл бы второе окно).
+            Exiting = false;
+            SingleInstance.Claim();
+            throw;
+        }
+
         Current.Shutdown(0);
     }
 
@@ -662,7 +675,7 @@ public partial class App : Application
         // мешало бы работать — только запись в журнал, один раз.
         if (UiaBridgeFailure(e.Exception))
         {
-            if (Told.Add("uia-bridge"))
+            if (Told.TryAdd("uia-bridge", 0))
                 Log(e.Exception);
 
             return;
@@ -700,14 +713,14 @@ public partial class App : Application
     /// первый же отказ шрифта дал два окна подряд, и закрыть их получалось
     /// не сразу. Один и тот же сбой стоит показать один раз.
     /// </remarks>
-    private static readonly HashSet<string> Told = [];
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> Told = new();
 
     private static void Show(Exception? error, bool fatal)
     {
         if (error is null)
             return;
 
-        if (!Told.Add(error.GetType().Name + ": " + error.Message))
+        if (!Told.TryAdd(error.GetType().Name + ": " + error.Message, 0))
             return;
 
         var text = fatal

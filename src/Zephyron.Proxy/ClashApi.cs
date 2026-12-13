@@ -107,6 +107,12 @@ public sealed class ClashApi : IDisposable
                 ? TimeSpan.FromMilliseconds(ms)
                 : null;
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Остановка надзора — не провал выхода: иначе при каждой остановке посреди перебора
+            // весь остаток подписки записывался в server-health.json мёртвым.
+            throw;
+        }
         catch (Exception)
         {
             return null;

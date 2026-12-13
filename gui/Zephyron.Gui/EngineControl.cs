@@ -406,7 +406,10 @@ internal static class EngineControl
             using var turn = await Gate.StopAsync(cancellationToken);
 
             var result = await SupervisorHost.StopAsync(cancellationToken, _spawned);
-            _spawned = null;
+
+            // Пережил остановку — помнить его: иначе окно сочло бы движки выключенными.
+            if (!SupervisorHost.IsRunning(_spawned))
+                _spawned = null;
 
             // Остановленный надзор мог держать прокси — теперь его место свободно.
             SyncTelegramProxy();
@@ -428,12 +431,16 @@ internal static class EngineControl
     /// </remarks>
     public static async Task<EngineOutcome> ToggleAsync(string who, CancellationToken cancellationToken)
     {
-        if (!IsRunning)
+        // Запуск ещё идёт (супервизор не поднят, IsRunning ложно) — нажатие значит «выключить»,
+        // а не второй запуск: прежде кнопка писала «Выключаю…», а движки всё равно поднимались.
+        if (!IsRunning && !Coming)
             return await StartAsync(who, cancellationToken);
 
         var result = await StopAsync(who, cancellationToken);
 
-        return new EngineOutcome(!result.Contains("не выгружен", StringComparison.Ordinal), result);
+        return new EngineOutcome(
+            !result.Contains("не выгружен", StringComparison.Ordinal) && !result.StartsWith(SupervisorHost.NotStopped, StringComparison.Ordinal),
+            result);
     }
 
     /// <summary>

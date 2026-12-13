@@ -455,9 +455,16 @@ public static class UpdateInstaller
             _ = Task.Delay(SlowJudgeAfter, slow.Token).ContinueWith(
                 waited =>
                 {
-                    if (!waited.IsCanceled
-                        && Interlocked.Read(ref done.Bytes) < SlowBytesPerSecond * (long)SlowJudgeAfter.TotalSeconds)
-                        slow.Cancel();
+                    try
+                    {
+                        if (!waited.IsCanceled
+                            && Interlocked.Read(ref done.Bytes) < SlowBytesPerSecond * (long)SlowJudgeAfter.TotalSeconds)
+                            slow.Cancel();
+                    }
+                    catch (ObjectDisposedException)
+                    {
+                        // Скачивание кончилось раньше срока, источник отмены уже освобождён.
+                    }
                 },
                 TaskScheduler.Default);
         }

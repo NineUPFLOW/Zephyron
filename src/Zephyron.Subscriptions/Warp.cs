@@ -160,7 +160,7 @@ public static class Warp
 
         try
         {
-            File.WriteAllText(temp, text);
+            Zephyron.Core.AtomicFile.WriteDurable(temp, new System.Text.UTF8Encoding(false).GetBytes(text));
             File.Move(temp, path, overwrite: true);
         }
         catch

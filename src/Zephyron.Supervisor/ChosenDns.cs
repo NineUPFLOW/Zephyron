@@ -155,12 +155,12 @@ public static class ChosenDns
                 using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 limit.CancelAfter(Timeout / 2);
 
-                var query = DnsWire.Query(host, (ushort)Random.Shared.Next(1, ushort.MaxValue));
+                var query = DnsWire.Query(host, DnsWire.TypeA);
                 await udp.SendAsync(query, server, limit.Token);
 
                 var answer = await udp.ReceiveAsync(limit.Token);
 
-                return DnsWire.Addresses(answer.Buffer);
+                return Addresses(answer.Buffer);
             }
             catch (Exception) when (!cancellationToken.IsCancellationRequested)
             {
@@ -200,7 +200,7 @@ public static class ChosenDns
 
     private static async Task<IReadOnlyList<IPAddress>> DohAsync(HttpClient http, string url, string host, CancellationToken cancellationToken)
     {
-        var query = Convert.ToBase64String(DnsWire.Query(host, 0)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        var query = Convert.ToBase64String(DnsWire.Query(host, DnsWire.TypeA)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
         using var request = new HttpRequestMessage(HttpMethod.Get, $"{url}?dns={query}");
         request.Headers.Accept.Add(new("application/dns-message"));
@@ -208,88 +208,11 @@ public static class ChosenDns
         using var response = await http.SendAsync(request, cancellationToken);
 
         return response.IsSuccessStatusCode
-            ? DnsWire.Addresses(await response.Content.ReadAsByteArrayAsync(cancellationToken))
+            ? Addresses(await response.Content.ReadAsByteArrayAsync(cancellationToken))
             : [];
     }
-}
 
-/// <summary>Сообщение DNS в проводном виде: запрос A и адреса из ответа.</summary>
-public static class DnsWire
-{
-    public static byte[] Query(string host, ushort id)
-    {
-        var message = new List<byte> { (byte)(id >> 8), (byte)id, 0x01, 0x00, 0x00, 0x01, 0, 0, 0, 0, 0, 0 };
-
-        foreach (var label in host.TrimEnd('.').Split('.'))
-        {
-            var bytes = System.Text.Encoding.ASCII.GetBytes(label);
-
-            if (bytes.Length is 0 or > 63)
-                throw new ArgumentException($"Неверное имя: {host}", nameof(host));
-
-            message.Add((byte)bytes.Length);
-            message.AddRange(bytes);
-        }
-
-        message.AddRange([0x00, 0x00, 0x01, 0x00, 0x01]);
-        return message.ToArray();
-    }
-
-    /// <summary>Записи A из ответа; разбитый ответ — пусто, а не исключение.</summary>
-    public static IReadOnlyList<IPAddress> Addresses(byte[] message)
-    {
-        var found = new List<IPAddress>();
-
-        try
-        {
-            if (message.Length < 12 || (message[3] & 0x0F) != 0)
-                return found;
-
-            int questions = (message[4] << 8) | message[5];
-            int answers = (message[6] << 8) | message[7];
-            int at = 12;
-
-            for (int i = 0; i < questions; i++)
-                at = SkipName(message, at) + 4;
-
-            for (int i = 0; i < answers; i++)
-            {
-                at = SkipName(message, at);
-                int type = (message[at] << 8) | message[at + 1];
-                int length = (message[at + 8] << 8) | message[at + 9];
-                at += 10;
-
-                if (type == 1 && length == 4)
-                    found.Add(new IPAddress(message.AsSpan(at, 4)));
-
-                at += length;
-            }
-        }
-        catch (IndexOutOfRangeException)
-        {
-            // Обрезанный ответ: что успели прочесть — то и есть.
-        }
-        catch (ArgumentOutOfRangeException)
-        {
-        }
-
-        return found;
-    }
-
-    private static int SkipName(byte[] message, int at)
-    {
-        while (true)
-        {
-            int length = message[at];
-
-            if (length == 0)
-                return at + 1;
-
-            // Сжатие: указатель в два байта заканчивает имя.
-            if ((length & 0xC0) == 0xC0)
-                return at + 2;
-
-            at += length + 1;
-        }
-    }
+    /// <summary>Записи A из ответа без ошибки; разбитый ответ — пусто.</summary>
+    internal static IReadOnlyList<IPAddress> Addresses(byte[] message) =>
+        DnsWire.Parse(message) is { Code: 0 } answer ? answer.Addresses : [];
 }

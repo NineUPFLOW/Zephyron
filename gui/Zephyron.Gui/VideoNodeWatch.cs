@@ -196,6 +196,10 @@ internal static class VideoNodeWatch
                     continue;
                 }
 
+                // Выход уже снял отказы (OnExit → Release) — новых в hosts не писать: окна, что их вернёт, не будет.
+                if (App.Exiting)
+                    return;
+
                 _released = false;
 
                 var hung = new List<(string, System.Net.IPAddress)>();

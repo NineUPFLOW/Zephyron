@@ -71,4 +71,19 @@ public sealed class UninstallHostsTests : IDisposable
 
         Assert.Equal(lines, Run(lines));
     }
+
+    [Fact]
+    public void Uninstall_touches_only_engines_and_drivers_of_its_own_folder()
+    {
+        // Аудит 13.12: taskkill по имени гасил sing-box у Hiddify и NekoBox, а sc delete — драйвер Zapret GUI.
+        var script = File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "dist-template", "uninstall.cmd"))
+            .Where(l => !l.StartsWith("rem", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        Assert.DoesNotContain(script, l => l.Contains("taskkill", StringComparison.OrdinalIgnoreCase) && l.Contains("/im", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(script, l => l.TrimStart().StartsWith("sc ", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(script, l => l.Contains("Win32_Process") && l.Contains("StartsWith($env:ZY_ROOT"));
+        Assert.Contains(script, l => l.Contains("ImagePath") && l.Contains("IndexOf($env:ZY_ROOT"));
+        Assert.DoesNotContain(script, l => l.Contains("%ROOT:~0,-1%"));
+    }
 }

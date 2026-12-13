@@ -95,7 +95,8 @@ public static class SubscriptionUsage
 
                 // Через временный файл: окно и надзор пишут каждый своё,
                 // и полузаписанный файл не должен достаться читающему.
-                var temporary = target + ".tmp";
+                // Имя временного — своё у каждой записи: общее «.tmp» у двух процессов сталкивалось.
+                var temporary = target + "." + Guid.NewGuid().ToString("N")[..8] + ".tmp";
                 File.WriteAllText(temporary, JsonSerializer.Serialize(all, Options), new UTF8Encoding(false));
                 File.Move(temporary, target, overwrite: true);
             }

@@ -89,9 +89,10 @@ public static class DnsWire
                 at += 10 + length;
             }
         }
-        catch (ArgumentOutOfRangeException)
+        catch (Exception ex) when (ex is ArgumentOutOfRangeException or IndexOutOfRangeException)
         {
-            // Обрезанный ответ: что успели прочитать — то и есть.
+            // Обрезанный ответ: что успели прочитать — то и есть. Имя за краем пакета
+            // бросает IndexOutOfRange (индекс по span), а не ArgumentOutOfRange.
         }
 
         return new Answer(code, addresses, texts);

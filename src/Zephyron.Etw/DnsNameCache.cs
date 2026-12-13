@@ -62,6 +62,9 @@ public sealed class DnsNameCache : IHostnameSource
 
     public string? Resolve(IPAddress address)
     {
+        if (address.IsIPv4MappedToIPv6)
+            address = address.MapToIPv4();
+
         if (!_map.TryGetValue(address, out var entry))
             return null;
 
@@ -81,6 +84,14 @@ public sealed class DnsNameCache : IHostnameSource
         foreach (var (address, entry) in _map)
         {
             if (now - entry.RecordedAtUtc > _lifetime)
+                _map.TryRemove(address, out _);
+        }
+
+        // Живых больше ёмкости (много соединений за 10 минут) — убрать старейшую четверть. Иначе
+        // каждая запись обходила всю карту, ничего не убирая: память росла, а CPU — квадратично.
+        if (_map.Count > _capacity)
+        {
+            foreach (var (address, _) in _map.OrderBy(p => p.Value.RecordedAtUtc).Take(_map.Count - _capacity * 3 / 4).ToList())
                 _map.TryRemove(address, out _);
         }
     }

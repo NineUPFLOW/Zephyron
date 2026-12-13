@@ -91,7 +91,7 @@ public sealed class PresetSurveyTests
     [Fact]
     public void Dns_answer_is_read_with_compressed_names()
     {
-        var query = DnsWire.Query("discord.com", 0x1234);
+        var query = Zephyron.Proxy.DnsWire.Query("discord.com", Zephyron.Proxy.DnsWire.TypeA);
 
         // Ответ: заголовок с одним вопросом и двумя ответами A, имена — указателем на вопрос.
         var answer = new List<byte>(query);
@@ -102,7 +102,7 @@ public sealed class PresetSurveyTests
         foreach (var ip in new byte[][] { [162, 159, 128, 233], [162, 159, 137, 232] })
             answer.AddRange([0xC0, 0x0C, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4, .. ip]);
 
-        var found = DnsWire.Addresses(answer.ToArray());
+        var found = ChosenDns.Addresses(answer.ToArray());
 
         Assert.Equal([IPAddress.Parse("162.159.128.233"), IPAddress.Parse("162.159.137.232")], found);
     }
@@ -110,11 +110,11 @@ public sealed class PresetSurveyTests
     [Fact]
     public void Dns_error_or_broken_answer_gives_nothing()
     {
-        var refused = DnsWire.Query("x.com", 1);
+        var refused = Zephyron.Proxy.DnsWire.Query("x.com", Zephyron.Proxy.DnsWire.TypeA);
         refused[3] = 0x83;
 
-        Assert.Empty(DnsWire.Addresses(refused));
-        Assert.Empty(DnsWire.Addresses([1, 2, 3]));
+        Assert.Empty(ChosenDns.Addresses(refused));
+        Assert.Empty(ChosenDns.Addresses([1, 2, 3]));
     }
 
     [Fact]

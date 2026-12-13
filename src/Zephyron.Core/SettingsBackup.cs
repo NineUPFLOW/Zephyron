@@ -134,6 +134,14 @@ public static class SettingsBackup
         root = Path.GetFullPath(root ?? Directory.GetCurrentDirectory());
         var files = opened.Files;
 
+        // Проверка путей — до первого изменения: прежде плохое имя находилось посреди записи,
+        // когда часть файлов уже была удалена.
+        foreach (var name in files.Keys)
+        {
+            if (!Locate(root, name).StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                throw new BadBackupException("Копия повреждена или не от Zephyron.");
+        }
+
         var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
         var backupDir = Path.Combine(root, "runtime", "backups", "before-restore-" + stamp);
 
@@ -158,28 +166,56 @@ public static class SettingsBackup
                 ? Directory.EnumerateFiles(own, "*.txt").Where(f => IsSafeListName(Path.GetFileName(f)))
                 : []);
 
-        foreach (var current in stale)
+        // Тронутые файлы: сбой посреди (файл занят) возвращает их из backupDir, а не оставляет
+        // половину настроек удалённой (аудит 13.12).
+        var touched = new List<string>();
+
+        try
         {
-            var name = Path.GetRelativePath(root, current).Replace(Path.DirectorySeparatorChar, '/');
+            foreach (var current in stale)
+            {
+                var name = Path.GetRelativePath(root, current).Replace(Path.DirectorySeparatorChar, '/');
 
-            if (files.ContainsKey(name) || !File.Exists(current))
-                continue;
+                if (files.ContainsKey(name) || !File.Exists(current))
+                    continue;
 
-            var saved = Locate(backupDir, name);
-            Directory.CreateDirectory(Path.GetDirectoryName(saved)!);
-            File.Copy(current, saved, overwrite: true);
-            File.Delete(current);
+                var saved = Locate(backupDir, name);
+                Directory.CreateDirectory(Path.GetDirectoryName(saved)!);
+                File.Copy(current, saved, overwrite: true);
+                touched.Add(name);
+                File.Delete(current);
+            }
+
+            foreach (var (name, bytes) in files)
+            {
+                var target = Locate(root, name);
+
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                touched.Add(name);
+                AtomicFile.WriteAllBytes(target, bytes);
+            }
         }
-
-        foreach (var (name, bytes) in files)
+        catch
         {
-            var target = Locate(root, name);
+            foreach (var name in touched)
+            {
+                try
+                {
+                    var saved = Locate(backupDir, name);
+                    var target = Locate(root, name);
 
-            if (!target.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-                throw new BadBackupException("Копия повреждена или не от Zephyron.");
+                    if (File.Exists(saved))
+                        File.Copy(saved, target, overwrite: true);
+                    else
+                        File.Delete(target);
+                }
+                catch (Exception)
+                {
+                    // Не вернулся — прежний лежит в backupDir, путь к нему в сообщении ниже.
+                }
+            }
 
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            AtomicFile.WriteAllBytes(target, bytes);
+            throw;
         }
 
         return new Restored(files.Keys.ToList(), backupDir);

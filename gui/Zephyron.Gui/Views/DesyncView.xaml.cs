@@ -646,7 +646,8 @@ public partial class DesyncView : UserControl
             if (window.ShowDialogDimmed() != true || window.Result is not { } swaps)
                 return;
 
-            (settings with { FakeSwaps = swaps }).Save(AppSettings.DefaultPath);
+            // Перечитать: пока окно было открыто, трей или движки могли сменить режим, пресет или сервер.
+            (AppSettings.Load(AppSettings.DefaultPath) with { FakeSwaps = swaps }).Save(AppSettings.DefaultPath);
             Status.Text = "Подделки секций сохранены. Подействуют со следующего запуска движков.";
             this.Offer("Подделки секций изменены");
         }

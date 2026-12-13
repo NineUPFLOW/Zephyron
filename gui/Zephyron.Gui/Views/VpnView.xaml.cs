@@ -2928,11 +2928,16 @@ public partial class VpnView : UserControl
                 .DistinctBy(s => s.Tag)
                 .ToList();
 
-            MeasureButton.Content = "Замеряю…";
+            // Кнопка на время замера — «Остановить», как у замера через движок: прежде второй щелчок
+            // уводил её в «Останавливаю…», выключенной, а замер TCP отмены не слушал, и кнопка оставалась серой.
+            _work?.Cancel();
+            _work = new CancellationTokenSource();
+            _stoppedByHand = false;
+            MeasureButton.Content = "Остановить";
 
             try
             {
-                var found = await TcpPing.MeasureManyAsync(targets, TimeSpan.FromSeconds(3), CancellationToken.None);
+                var found = await TcpPing.MeasureManyAsync(targets, TimeSpan.FromSeconds(3), _work.Token);
 
                 foreach (var (tag, ms) in found)
                     _tcp[tag] = ms;
@@ -2943,8 +2948,14 @@ public partial class VpnView : UserControl
 
                 Status.Text = $"Пинг TCP: ответили {found.Count(p => p.Value is not null)} из {targets.Count}.";
             }
+            catch (OperationCanceledException)
+            {
+                Status.Text = _stoppedByHand ? "Пинг TCP остановлен: у серверов прежние замеры." : "Пинг TCP прерван уходом с вкладки.";
+            }
             finally
             {
+                _stoppedByHand = false;
+                MeasureButton.IsEnabled = true;
                 MeasureButton.Content = "Замерить все";
                 Reshow();
             }
@@ -3255,7 +3266,10 @@ public partial class VpnView : UserControl
     private async void Choose(ServerRow row)
     {
         if (_switching)
+        {
+            Status.Text = "Идёт смена сервера — дождитесь её конца.";
             return;
+        }
 
         if (row.PoolId is { } pool)
         {

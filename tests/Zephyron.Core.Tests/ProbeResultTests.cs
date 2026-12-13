@@ -15,6 +15,18 @@ namespace Zephyron.Core.Tests;
 public sealed class ProbeResultTests
 {
     [Fact]
+    public void Servers_with_a_long_common_prefix_get_separate_probe_files()
+    {
+        var a = ProxyProbe.MakeFileSafe("🇩🇪 Germany | Frankfurt | Premium Provider Node 01/02");
+        var b = ProxyProbe.MakeFileSafe("🇩🇪 Germany | Frankfurt | Premium Provider Node 02/02");
+
+        Assert.NotEqual(a, b);
+        Assert.NotEqual(ProxyProbe.MakeFileSafe("a b"), ProxyProbe.MakeFileSafe("a_b"));
+        Assert.Equal(a, ProxyProbe.MakeFileSafe("🇩🇪 Germany | Frankfurt | Premium Provider Node 01/02"));
+        Assert.DoesNotContain(a, c => Path.GetInvalidFileNameChars().Contains(c));
+    }
+
+    [Fact]
     public async Task OneBrokenServerDoesNotLoseTheOthers()
     {
         // Регрессия: отмена по бюджету времени уходила наружу и роняла

@@ -174,6 +174,23 @@ public sealed class MihomoConfigParserTests
         Assert.Single(servers);
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(5)]
+    public void Base64_body_wrapped_in_lines_is_read(int servers)
+    {
+        // Тело, свёрнутое по 76 знаков (base64 -w76, часть панелей): переносы сбивали подсчёт выравнивания.
+        var links = string.Join("\n", Enumerable.Range(1, servers).Select(i => $"trojan://pass{i}@s{i}.example.com:443#Server-{i}-{new string('x', 60)}"));
+        var b64 = Convert.ToBase64String(Encoding.UTF8.GetBytes(links), Base64FormattingOptions.InsertLineBreaks);
+
+        Assert.Contains('\n', b64);
+        Assert.Equal(links, Zephyron.Subscriptions.Base64.DecodeToString(b64));
+        Assert.Equal(servers, SubscriptionParser.ParseBody(b64).Servers.Count);
+        Assert.Equal(links, Zephyron.Subscriptions.Base64.DecodeToString(b64.TrimEnd('=').Replace("\r\n", "\n")));
+    }
+
     [Fact]
     public void Mihomo_install_link_is_unwrapped()
     {

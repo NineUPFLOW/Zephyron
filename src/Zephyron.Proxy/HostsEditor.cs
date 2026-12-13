@@ -1508,7 +1508,10 @@ public static class HostsEditor
     private static string Backup(string path)
     {
         var backup = $"{path}.zephyron-{DateTime.Now:yyyyMMdd-HHmmss}.bak";
-        File.Copy(path, backup, overwrite: true);
+        // Вторая запись в ту же секунду копию не трогает: в ней — состояние до первой. Прежде её
+        // затирала промежуточная, и самая первая копия (hosts до Zephyron) терялась.
+        if (!File.Exists(backup))
+            File.Copy(path, backup);
         PruneBackups(path);
         return backup;
     }
@@ -1594,7 +1597,7 @@ public static class HostsEditor
 
         try
         {
-            File.WriteAllText(temp, content.TrimStart('﻿'), new UTF8Encoding(false));
+            Zephyron.Core.AtomicFile.WriteDurable(temp, new UTF8Encoding(false).GetBytes(content.TrimStart('﻿')));
 
             if (readOnly)
                 File.SetAttributes(path, attributes!.Value & ~FileAttributes.ReadOnly);

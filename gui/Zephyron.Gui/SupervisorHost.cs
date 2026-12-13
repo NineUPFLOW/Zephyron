@@ -420,6 +420,11 @@ internal static class SupervisorHost
         foreach (var target in targets)
             await KillAsync(target, cancellationToken);
 
+        // Пережил и просьбу, и Kill (защищённый процесс, отказ в доступе) — так и сказать, а не
+        // «Остановлено» с очищенным файлом состояния: окно показало бы «выключено» при живых движках.
+        if (Supervisors(spawned) is { Count: > 0 } left)
+            return $"{NotStopped} (процесс №{string.Join(", №", left)}). Закройте Zephyron и откройте снова или перезагрузите компьютер.";
+
         SupervisorState.Clear(statePath);
 
         // На перезапуске драйвер не выгружается: через секунды его снова откроет новый winws2,
@@ -435,6 +440,9 @@ internal static class SupervisorHost
 
         return (targets.Count == 0 ? "Супервизор не запущен. " : "Остановлено. ") + driver;
     }
+
+    /// <summary>Начало ответа <see cref="StopAsync"/>, когда супервизор пережил остановку.</summary>
+    public const string NotStopped = "Движки не остановились";
 
     /// <summary>Живые супервизоры: из файла состояния, из замка, запущенный окном.</summary>
     private static List<int> Supervisors(int? spawned)

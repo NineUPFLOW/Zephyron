@@ -146,4 +146,22 @@ public sealed class SettingsBackupTests : IDisposable
         Assert.Equal("old", File.ReadAllText(Path.Combine(restored.BackupDir, "config", "warp.conf")));
         Assert.Equal("secret", File.ReadAllText(Path.Combine(target, "config", "warp.conf")));
     }
+
+    [Fact]
+    public void A_restore_that_fails_midway_puts_removed_files_back()
+    {
+        // Аудит 13.12: лишние файлы удалялись до записи, и занятый файл настроек оставлял человека без warp.conf.
+        var src = Path.Combine(_dir, "src3");
+        Put(src, "config/zephyron.json", "{\"new\":1}");
+        var file = Pack(src);
+        var target = Path.Combine(_dir, "dst3");
+        var warp = Put(target, "config/warp.conf", "old");
+        var settings = Put(target, "config/zephyron.json", "{\"old\":1}");
+
+        using (new FileStream(settings, FileMode.Open, FileAccess.Read, FileShare.Read))
+            Assert.ThrowsAny<Exception>(() => SettingsBackup.Import(file, Password, target));
+
+        Assert.Equal("old", File.ReadAllText(warp));
+        Assert.Equal("{\"old\":1}", File.ReadAllText(settings));
+    }
 }

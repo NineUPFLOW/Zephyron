@@ -817,6 +817,11 @@ public partial class MainWindow : Window
 
         _dotMode = ModeOf(key);
 
+        // Состояния ещё нет, а запуск идёт (трей, автозапуск, Ctrl+Enter с другой страницы): кнопка
+        // говорит «Запускается…», а не «Включить обход» — иначе щелчок по ней гасил поднимающиеся движки.
+        if (_dotMode == FieldMode.Off && EngineControl.Coming)
+            _dotMode = FieldMode.Starting;
+
         // Настройки вернули к тем, с которыми подняты движки, — ждать нечего. Прежде здесь
         // сверялся только режим, и после смены маршрута или DNS метка гасла сама (EngineInputs).
         if (_restartPending && !EngineInputs.Differs())

@@ -68,4 +68,26 @@ public class DnsNameCacheTests
 
         Assert.Null(cache.Resolve(IPAddress.Parse("1.2.3.4")));
     }
+
+    [Fact]
+    public void Live_entries_over_capacity_are_trimmed_oldest_first()
+    {
+        // Аудит 13.12: живые записи сверх ёмкости не убирались вовсе, карта росла без предела.
+        var cache = new DnsNameCache(TimeSpan.FromHours(1), capacity: 100);
+
+        for (int i = 0; i < 1000; i++)
+            cache.Record(new System.Net.IPAddress(0x0A000000 + i), $"host{i}.example");
+
+        Assert.InRange(cache.Count, 1, 100);
+        Assert.Equal("host999.example", cache.Resolve(new System.Net.IPAddress(0x0A000000 + 999)));
+    }
+
+    [Fact]
+    public void Mapped_address_is_resolved_like_plain_ipv4()
+    {
+        var cache = new DnsNameCache();
+        cache.Record(System.Net.IPAddress.Parse("1.2.3.4"), "example.com");
+
+        Assert.Equal("example.com", cache.Resolve(System.Net.IPAddress.Parse("::ffff:1.2.3.4")));
+    }
 }

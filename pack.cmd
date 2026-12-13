@@ -76,7 +76,7 @@ if %errorlevel% neq 0 (
 rem System.Net.Quic looks for msquic.dll next to the exe, not where the single
 rem file extracts its libraries: without it the QUIC probe never runs.
 set "MSQUIC="
-for /f "delims=" %%F in ('dir /s /b /o:n "%USERPROFILE%\.nuget\packages\microsoft.netcore.app.runtime.win-x64\msquic.dll" 2^>nul') do set "MSQUIC=%%F"
+for /f "delims=" %%F in ('dir /s /b /o:d "%USERPROFILE%\.nuget\packages\microsoft.netcore.app.runtime.win-x64\msquic.dll" 2^>nul') do set "MSQUIC=%%F"
 if defined MSQUIC copy /y "%MSQUIC%" "%STAGE%\" >nul
 
 rem Debug symbols are of no use to anyone downloading this, and they clutter
@@ -321,14 +321,14 @@ rem And WinDivert: exe\WinDivert.dll and its driver Monkey64.sys, LGPLv3 or
 rem GPLv2 at our choice, and both want the licence text with the copy. Until
 rem 22.10 the archive only pointed at reqrypt.org; the text is upstream's
 rem LICENSE file (basil00/WinDivert), which carries LGPLv3, GPLv3 and GPLv2.
-copy /y "%ROOT%docs\THIRD-PARTY.md" "%STAGE%\" >nul 2>&1
-copy /y "%ROOT%docs\licenses\zapret-MIT.txt" "%ENGINES%\zapret\LICENSE.txt" >nul 2>&1
-copy /y "%ROOT%docs\licenses\zapretgui-MIT.txt" "%ENGINES%\zapret\LICENSE-ZapretGUI.txt" >nul 2>&1
-copy /y "%ROOT%docs\licenses\flowseal-MIT.txt" "%ENGINES%\zapret\LICENSE-Flowseal.txt" >nul 2>&1
-copy /y "%ROOT%docs\licenses\windivert-LICENSE.txt" "%ENGINES%\zapret\LICENSE-WinDivert.txt" >nul 2>&1
+copy /y "%ROOT%docs\THIRD-PARTY.md" "%STAGE%\" >nul || (echo   Licence file missing: the archive must carry it. & exit /b 1)
+copy /y "%ROOT%docs\licenses\zapret-MIT.txt" "%ENGINES%\zapret\LICENSE.txt" >nul || (echo   Licence file missing: the archive must carry it. & exit /b 1)
+copy /y "%ROOT%docs\licenses\zapretgui-MIT.txt" "%ENGINES%\zapret\LICENSE-ZapretGUI.txt" >nul || (echo   Licence file missing: the archive must carry it. & exit /b 1)
+copy /y "%ROOT%docs\licenses\flowseal-MIT.txt" "%ENGINES%\zapret\LICENSE-Flowseal.txt" >nul || (echo   Licence file missing: the archive must carry it. & exit /b 1)
+copy /y "%ROOT%docs\licenses\windivert-LICENSE.txt" "%ENGINES%\zapret\LICENSE-WinDivert.txt" >nul || (echo   Licence file missing: the archive must carry it. & exit /b 1)
 rem ZXing.Net reads QR codes with keys (01.10). Apache-2.0: the licence text
 rem must travel with the copy; the library sits beside Zephyron.exe.
-copy /y "%ROOT%docs\licenses\zxing-net-Apache-2.0.txt" "%STAGE%\LICENSE-ZXing.Net.txt" >nul 2>&1
+copy /y "%ROOT%docs\licenses\zxing-net-Apache-2.0.txt" "%STAGE%\LICENSE-ZXing.Net.txt" >nul || (echo   Licence file missing: the archive must carry it. & exit /b 1)
 
 rem Last line of defence before the archive exists. dist\ is wiped at the start,
 rem so these files should never be here - but testing happens in the unpacked

@@ -248,7 +248,14 @@ internal static class YouTubeWatch
     /// </summary>
     private static async Task ToStrongAsync(AppSettings settings, TargetReport[] results)
     {
-        (settings with { PresetName = YouTubeRecipes.FallbackPreset }).Save(AppSettings.DefaultPath);
+        // Перечитать: проверка шла до полутора минут, и за это время человек мог сменить пресет,
+        // маршрут или тему — запись старого снимка стёрла бы его правку.
+        var fresh = AppSettings.Load(AppSettings.DefaultPath);
+
+        if (fresh.LoadFailed || fresh.PresetName != settings.PresetName)
+            return;
+
+        (fresh with { PresetName = YouTubeRecipes.FallbackPreset }).Save(AppSettings.DefaultPath);
         _streak = 0;
 
         Journal.Write("YouTube", $"Ни один способ обхода в Zephyron Adaptive не открыл YouTube ({string.Join("; ", results.Select(r => r.Describe()))}) — "

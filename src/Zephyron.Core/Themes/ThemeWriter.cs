@@ -123,11 +123,15 @@ public static class ThemeWriter
             // её саму в себя незачем, а File.Copy на тот же путь упал бы.
             if (!string.Equals(Path.GetFullPath(source), Path.GetFullPath(copy), StringComparison.OrdinalIgnoreCase))
             {
-                // Прежняя картинка другого формата осталась бы лежать мёртвым грузом.
-                foreach (var old in Directory.GetFiles(folder, "background.*"))
+                // Сначала копия во временный файл: не скопировалась (источник занят или пропал) —
+                // прежняя картинка цела. Потом прежняя другого формата — она осталась бы мёртвым грузом.
+                var incoming = copy + ".new";
+                File.Copy(source, incoming, overwrite: true);
+
+                foreach (var old in Directory.GetFiles(folder, "background.*").Where(f => !f.Equals(incoming, StringComparison.OrdinalIgnoreCase)))
                     File.Delete(old);
 
-                File.Copy(source, copy, overwrite: true);
+                File.Move(incoming, copy, overwrite: true);
             }
 
             var background = new JsonObject
@@ -188,7 +192,10 @@ public static class ThemeWriter
     public static string Import(string zipPath, string? root = null)
     {
         var themes = root ?? ThemeLoader.DefaultRoot;
-        var temp = Path.Combine(Path.GetTempPath(), $"zephyron-theme-{Guid.NewGuid():N}");
+        // Распаковка — рядом с темами, а не в %TEMP%: Directory.Move не переносит папку на другой диск,
+        // и у программы на D:\ импорт падал (аудит 13.12). Точка в начале — список тем её не видит.
+        Directory.CreateDirectory(themes);
+        var temp = Path.Combine(themes, $".import-{Guid.NewGuid():N}");
 
         try
         {

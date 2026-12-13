@@ -186,7 +186,8 @@ public partial class OnboardingView : UserControl
 
     private void OnCheckKey(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Enter)
+        // Проверка уже идёт (кнопка выключена) — второй Enter запускал бы вторую параллельно.
+        if (e.Key == Key.Enter && CheckButton.IsEnabled)
             OnCheckAddress(sender, e);
     }
 

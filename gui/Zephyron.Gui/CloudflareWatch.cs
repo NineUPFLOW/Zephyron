@@ -86,8 +86,7 @@ internal static class CloudflareWatch
 
         var file = UserRulesFile.Load();
         var watched = file.Entries
-            .Select((entry, index) => (entry, index))
-            .Where(x => x.entry is { Enabled: true, Off: false, Mode: RoutingMode.Desync, Match: MatchKind.Domain })
+            .Where(entry => entry is { Enabled: true, Off: false, Mode: RoutingMode.Desync, Match: MatchKind.Domain })
             .ToList();
 
         if (watched.Count == 0)
@@ -99,12 +98,13 @@ internal static class CloudflareWatch
             return;
 
         var changed = new List<string>();
+        var swaps = new List<(UserRuleEntry Entry, string Next)>();
         var pinned = new List<string>();
         using var doh = new HttpClient { Timeout = TimeSpan.FromSeconds(6) };
         var pins = HostsEditor.Pins();
         var desyncPins = HostsEditor.DesyncPins();
 
-        foreach (var (entry, index) in watched)
+        foreach (var entry in watched)
         {
             var host = entry.Value.TrimStart('*', '.');
             bool opens = true, cloudflare = false;
@@ -156,7 +156,7 @@ internal static class CloudflareWatch
                 continue;
 
             var next = Next(entry.Recipe);
-            file.ReplaceAt(index, entry with { Recipe = next });
+            swaps.Add((entry, next));
             Streaks.Remove(host);
             changed.Add($"{host} → «{next}»");
         }
@@ -170,7 +170,21 @@ internal static class CloudflareWatch
         if (changed.Count == 0)
             return;
 
-        file.Save();
+        // Перечитать перед записью: опрос шёл до полутора минут, и правка человека в «Маршрутах»
+        // за это время стёрлась бы старым снимком, а сдвинутый номер увёл бы способ на чужую запись.
+        var fresh = UserRulesFile.Load();
+
+        foreach (var (old, next) in swaps)
+        {
+            int at = fresh.Entries.ToList().FindIndex(e =>
+                e.Match == old.Match && e.Mode == old.Mode && e.Recipe == old.Recipe && e.Enabled && !e.Off
+                && string.Equals(e.Value, old.Value, StringComparison.OrdinalIgnoreCase));
+
+            if (at >= 0)
+                fresh.ReplaceAt(at, fresh.Entries[at] with { Recipe = next });
+        }
+
+        fresh.Save();
         _lastSwitch = DateTime.UtcNow;
         Switches.Enqueue(_lastSwitch);
 
