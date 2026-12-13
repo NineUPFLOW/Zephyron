@@ -71,6 +71,9 @@ public sealed class ProcessSupervisor
 
     /// <summary>С какого момента держится нынешнее состояние службы.</summary>
     private readonly Dictionary<string, DateTimeOffset> _since = new();
+
+    /// <summary>Когда поднять остановленную службу: долгая пауза перед перезапуском не держит проверки остальных.</summary>
+    private readonly Dictionary<string, DateTimeOffset> _restartDue = new();
     // Общий писатель: в тот же файл пишут окно (Journal) и прокси Telegram.
     // Свой RollingLog держал позицию в файле и затирал их строки («�ии» в отчётах).
     private readonly SharedLogWriter? _log;
@@ -266,6 +269,17 @@ public sealed class ProcessSupervisor
     {
         foreach (var service in _services)
         {
+            // Служба ждёт перезапуска после паузы — до срока её не проверяем, после — поднимаем.
+            if (_restartDue.TryGetValue(service.Name, out var due))
+            {
+                if (DateTimeOffset.Now < due)
+                    continue;
+
+                _restartDue.Remove(service.Name);
+                await StartServiceAsync(service, cancellationToken);
+                continue;
+            }
+
             if (_health[service.Name] == ServiceHealth.Faulted)
             {
                 // Причина могла уйти (закрыли чужой обход, державший WinDivert):
@@ -362,7 +376,16 @@ public sealed class ProcessSupervisor
 
         // Пауза перед перезапуском — до двух минут: окно видит остановленную службу сейчас,
         // а не прежнее состояние до конца паузы.
+        SetHealth(service, ServiceHealth.Dead);
         SaveState();
+
+        // Длинная пауза — не сном внутри общего цикла: прежде шестой перезапуск winws2 на две
+        // минуты останавливал проверки и перезапуски sing-box и прокси Telegram (аудит 13.12).
+        if (delay > _options.CheckInterval)
+        {
+            _restartDue[service.Name] = DateTimeOffset.Now + delay;
+            return;
+        }
 
         try
         {

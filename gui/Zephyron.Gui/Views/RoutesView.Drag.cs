@@ -314,7 +314,8 @@ public partial class RoutesView
                     return;
             }
 
-            (settings with { RouteFolders = folders, RouteOrder = order.ToList() }).Save(AppSettings.DefaultPath);
+            // Перечитать перед записью: окно имени папки модальное, за это время настройки могли смениться.
+            (AppSettings.Load(AppSettings.DefaultPath) with { RouteFolders = folders, RouteOrder = order.ToList() }).Save(AppSettings.DefaultPath);
             Reload();
 
             Status.Text = done + " Маршрут не менялся.";

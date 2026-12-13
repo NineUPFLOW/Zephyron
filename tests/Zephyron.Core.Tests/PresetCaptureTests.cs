@@ -111,6 +111,15 @@ public sealed class PresetCaptureTests
     }
 
     [Fact]
+    public void Game_filter_is_not_bolted_onto_a_full_filter()
+    {
+        // Аудит 13.12: секции игр добавлялись, а полный фильтр их портов не пропускал — включено только на словах.
+        var preset = Preset("--wf-raw=@windivert.filter/windivert.all.txt", "--filter-tcp=443", "--lua-desync=pass");
+
+        Assert.Equal(WinwsCommandLine.Build(preset), WinwsCommandLine.Build(preset, gameFilter: true));
+    }
+
+    [Fact]
     public void A_missing_port_key_is_added()
     {
         var preset = Preset("--wf-tcp-out=80,443-65535", "--filter-tcp=443", "--lua-desync=pass");

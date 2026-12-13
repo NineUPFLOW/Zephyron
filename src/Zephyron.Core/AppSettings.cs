@@ -1289,6 +1289,9 @@ public sealed record AppSettings
     [JsonIgnore]
     public bool HasSubscriptionExit => !string.IsNullOrWhiteSpace(SubscriptionUrl) || KeysEnabled;
 
+    /// <summary>Окончание копии прежней исправной записи настроек.</summary>
+    public const string LastGood = ".last";
+
     public static AppSettings TryLoad(string? path, out ReadResult result)
     {
         var target = path ?? DefaultPath;
@@ -1362,6 +1365,16 @@ public sealed record AppSettings
             // по умолчанию. Копия нужна, чтобы следующее сохранение не стёрло
             // подписку человека без следа.
             bool kept = KeepBad(target);
+
+            // Есть прежняя исправная запись — берём её: сохранение тут же вернёт основной файл.
+            if (!target.EndsWith(LastGood, StringComparison.Ordinal)
+                && File.Exists(target + LastGood)
+                && TryLoad(target + LastGood, out var previous) is var restored
+                && previous == ReadResult.Read)
+            {
+                result = ReadResult.Read;
+                return restored;
+            }
 
             // Копия снята — сохранение лечит файл; не снялась — запись запрещена (LoadFailed),
             // иначе следующее сохранение стёрло бы подписку человека без следа.
@@ -1462,6 +1475,17 @@ public sealed record AppSettings
         try
         {
             AtomicFile.WriteDurable(temp, new UTF8Encoding(false).GetBytes(JsonSerializer.Serialize(this, Options)));
+
+            // Прежняя исправная запись — рядом (.last): файл, испорченный сбоем диска или питания,
+            // читается из неё, а не сбрасывается к умолчаниям вместе с подпиской (аудит 13.12).
+            try
+            {
+                if (new FileInfo(target) is { Exists: true, Length: > 2 })
+                    File.Copy(target, target + LastGood, overwrite: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+            }
 
             for (int attempt = 0; ; attempt++)
             {

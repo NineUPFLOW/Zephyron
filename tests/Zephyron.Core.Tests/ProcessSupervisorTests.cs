@@ -57,7 +57,9 @@ public sealed class ProcessSupervisorTests : IDisposable
 
         public Process? Current => Process;
 
-        public override string Name => "проба";
+        public string Label { get; init; } = "проба";
+
+        public override string Name => Label;
 
         public override IReadOnlyList<string> EngineProcessNames => [];
 
@@ -396,6 +398,54 @@ public sealed class ProcessSupervisorTests : IDisposable
 
         await Stop(cts, run);
     }
+
+    /// <summary>Долгая пауза перед перезапуском одной службы не держит остальные.</summary>
+    /// <remarks>Аудит 13.12: шестой перезапуск winws2 спал до двух минут внутри общего цикла.</remarks>
+    [Fact]
+    public async Task ALongBackoffOfOneServiceDoesNotHoldTheOthers()
+    {
+        var slow = new FakeService { Label = "медленная" };
+        var quick = new FakeService { Label = "быстрая" };
+        var options = new SupervisorOptions
+        {
+            CheckInterval = TimeSpan.FromMilliseconds(80),
+            ReadinessTimeout = TimeSpan.FromSeconds(2),
+            RestartBackoff = TimeSpan.FromSeconds(30),
+            MaxRestartBackoff = TimeSpan.FromSeconds(30),
+            StatePath = Path.Combine(_dir, "supervisor.state.json"),
+            LogPath = Path.Combine(_dir, "supervisor.log"),
+        };
+        using var cts = new CancellationTokenSource();
+
+        var run = new ProcessSupervisor([slow, quick], options).RunAsync(cts.Token);
+        await WaitForService(options, "быстрая", s => s.Health == ServiceHealth.Healthy, "службы поднялись");
+
+        slow.Current!.Kill();
+        await WaitForService(options, "медленная", s => s.Health == ServiceHealth.Dead, "медленная ждёт паузу");
+
+        // Пауза у этой — 30 с, проверки идут дальше: пропажу второй замечают сразу.
+        quick.Current!.Kill();
+        var state = await WaitForService(options, "быстрая", s => s.Health == ServiceHealth.Dead, "вторая замечена в паузе первой", TimeSpan.FromSeconds(5));
+
+        Assert.Equal(1, state.RestartCount);
+
+        await Stop(cts, run);
+    }
+
+    private static async Task<ServiceState> WaitForService(SupervisorOptions options, string name, Func<ServiceState, bool> condition, string what, TimeSpan? limit = null)
+    {
+        var deadline = DateTime.UtcNow + (limit ?? TimeSpan.FromSeconds(15));
+
+        while (DateTime.UtcNow < deadline)
+        {
+            if (SupervisorState.Load(options.StatePath)?.Services.FirstOrDefault(s => s.Name == name) is { } state && condition(state))
+                return state;
+
+            await Task.Delay(40);
+        }
+
+        throw new TimeoutException($"не дождались: {what}");
+    }
 }
 
 /// <summary>Состояние службы словами — одно для окна, трея и zy status.</summary>
@@ -444,4 +494,5 @@ public sealed class EngineStatusTests
     [Fact]
     public void AStoppedEngineHasNoTime() =>
         Assert.Equal("остановлен", EngineHealth.Status(State(ServiceHealth.Stopped)));
+
 }

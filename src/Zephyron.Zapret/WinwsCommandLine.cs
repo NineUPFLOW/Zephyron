@@ -129,18 +129,39 @@ public static class WinwsCommandLine
 
         PresetCapture.Apply(arguments, capture);
 
-        if (gameFilter)
+        // Полный фильтр пресета (--wf-raw) расширить портами игр нельзя: секции игр не увидели бы
+        // ни одного пакета, а окно показывало бы Game Filter включённым. Честно пишем и не добавляем.
+        if (gameFilter && !PresetCapture.Applies(arguments))
+            Console.WriteLine("Game Filter не применён: у пресета свой полный фильтр перехвата (--wf-raw), порты игр в него не добавить.");
+        else if (gameFilter)
             GameFilter.Apply(arguments);
 
         TunnelCapture.Apply(arguments, tunnelServers, tunnelFakeRange, udpOff, tunAddresses, lans);
 
         // Малое окно с заниженным множителем: пересчёт окна — в каждой секции TCP (VideoWindow.Ramp).
+        var beforeRamp = arguments.ToList();
         VideoWindow.Ramp(arguments, zapretRoot is null ? null : ListHasGoogle(zapretRoot));
 
         // Строка запуска Windows — не длиннее 32 767 символов (14.11: переполнение молча
         // не давало winws2 подняться). Необязательное — исключения «напрямую» — уходит первым.
         if (Length(arguments) > SafeLength && arguments.RemoveAll(a => directList is not null && a == DirectAddresses.Exclude(directList)) > 0)
             Console.WriteLine("Строка winws2 близка к пределу Windows: сети «напрямую» из секций по адресам не исключены.");
+
+        // Всё ещё длиннее: следующее необязательное — пересчёт малого окна по секциям. Без этого
+        // winws2 молча не поднимался бы вовсе (аудит 13.12).
+        if (Length(arguments) > SafeLength && arguments.Count != beforeRamp.Count)
+        {
+            var shorter = beforeRamp.Where(a => directList is null || a != DirectAddresses.Exclude(directList)).ToList();
+
+            if (Length(shorter) < Length(arguments))
+            {
+                arguments = shorter;
+                Console.WriteLine("Строка winws2 близка к пределу Windows: пересчёт малого окна по секциям не добавлен.");
+            }
+        }
+
+        if (Length(arguments) > SafeLength)
+            Console.WriteLine($"Строка winws2 — {Length(arguments)} знаков, предел Windows 32 767: winws2 может не запуститься. Выберите пресет короче или отключите лишние свои рецепты.");
 
         // Окну нужно подтверждение рукопожатия, а оно без данных (VideoWindow).
         if (arguments.Contains(VideoWindow.SynStep) && !VideoWindow.CaptureEmptyAcks(arguments))
@@ -162,6 +183,16 @@ public static class WinwsCommandLine
     {
         var arguments = new List<string>();
 
+        // Первый профиль пресета лежит в его голове, до первого --new. Дальше он — обычная секция:
+        // после своих профилей, окна видео, WARP и панелей, с той же обработкой, что у остальных.
+        // Прежде без щита и WS голова шла как есть первой, и первый профиль пресета забирал
+        // пакеты раньше своих рецептов и профиля SYN — у людей без пинов они не срабатывали
+        // на именах этого профиля (аудит 13.12).
+        var (globals, firstProfile) = SplitGlobals(preset.GlobalArguments);
+
+        if (firstProfile.Count > 0)
+            preset = preset with { GlobalArguments = globals, Sections = [PresetReader.BuildSection(firstProfile), .. preset.Sections] };
+
         // Щит «не трогать» — самым первым профилем, раньше и пресета, и своих
         // рецептов (Shield). До первого --new у пресета лежат вперемешку
         // глобальные ключи и его первый профиль; глобальные от места не зависят,
@@ -173,29 +204,18 @@ public static class WinwsCommandLine
         // первый совпавший профиль забирает пакет себе.
         var ws = youTubeWs is null ? null : Zapret.YouTubeWs.Profile(youTubeWs);
 
-        if (shielded || ws is not null)
-        {
-            var (globals, firstProfile) = SplitGlobals(preset.GlobalArguments);
+        arguments.AddRange(globals);
 
-            arguments.AddRange(globals);
+        if (shielded)
+            arguments.AddRange(Shield(excludeList!, HasEntries(keepList) ? keepList : null));
 
-            if (shielded)
-                arguments.AddRange(Shield(excludeList!, HasEntries(keepList) ? keepList : null));
+        // Профиль WS начинается с --new; без щита он первый, и разделитель ему не нужен.
+        if (ws is not null)
+            arguments.AddRange(shielded ? ws : ws.Skip(1));
 
-            // Профиль WS начинается с --new; без щита он первый, и разделитель ему не нужен.
-            if (ws is not null)
-                arguments.AddRange(shielded ? ws : ws.Skip(1));
-
-            if (firstProfile.Count > 0)
-            {
-                arguments.Add("--new");
-                arguments.AddRange(firstProfile);
-            }
-        }
-        else
-        {
-            arguments.AddRange(preset.GlobalArguments);
-        }
+        // Без щита и WS первым профилем станет следующий за глобальными ключами — его --new лишний:
+        // с ним первым профилем winws2 был бы пустой, без фильтров и рецептов.
+        bool leadingNew = !shielded && ws is null;
 
         // Свои профили идут перед пресетовскими, и это единственное место,
         // где порядок решает всё: winws2 отдаёт пакет первому профилю,
@@ -336,6 +356,10 @@ public static class WinwsCommandLine
                 && !a.StartsWith("--hostlist", StringComparison.Ordinal)).ToList();
             arguments.AddRange(videoWindow ? VideoWindow.Watched(tail) : tail);
         }
+
+        // Глобальные ключи --new не содержат: первый --new — граница перед первым профилем.
+        if (leadingNew)
+            arguments.Remove("--new");
 
         return arguments;
     }

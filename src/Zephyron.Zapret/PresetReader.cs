@@ -178,11 +178,12 @@ public sealed class PresetReader
     /// (айпи)») так не режутся — в них нет « --».
     /// </remarks>
     internal static IEnumerable<string> Arguments(string line) =>
-        System.Text.RegularExpressions.Regex.Split(line, @"\s+(?=--[A-Za-z])")
+        // Внутри кавычек не делится: «--name="Мой -- --x"» или путь с « --» — одно значение (аудит 13.12).
+        System.Text.RegularExpressions.Regex.Split(line, @"\s+(?=--[A-Za-z])(?=(?:[^""]*""[^""]*"")*[^""]*$)")
             .Select(part => part.Trim())
             .Where(part => part.Length > 0);
 
-    private static ZapretSection BuildSection(IReadOnlyList<string> arguments)
+    internal static ZapretSection BuildSection(IReadOnlyList<string> arguments)
     {
         string name = string.Empty;
         var hostLists = new List<string>();

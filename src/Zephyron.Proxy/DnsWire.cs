@@ -25,9 +25,22 @@ public static class DnsWire
 
         body.AddRange([(byte)(id >> 8), (byte)id, 0x01, 0x00, 0, 1, 0, 0, 0, 0, 0, 0]);
 
-        foreach (var label in name.TrimEnd('.').Split('.'))
+        // Кириллическое имя (сайт.рф) — в punycode: ASCII превращал бы его в «????.??», а запрос
+        // уходил бы о несуществующем имени. Пустые метки («a..b», точка в конце) пропускаются.
+        string ascii;
+
+        try
         {
-            var bytes = Encoding.ASCII.GetBytes(label);
+            ascii = new System.Globalization.IdnMapping().GetAscii(name.Trim().TrimEnd('.'));
+        }
+        catch (Exception ex) when (ex is ArgumentException or PlatformNotSupportedException)
+        {
+            ascii = name.Trim().TrimEnd('.');
+        }
+
+        foreach (var label in ascii.Split('.', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var bytes = Encoding.ASCII.GetBytes(label.Length > 63 ? label[..63] : label);
             body.Add((byte)bytes.Length);
             body.AddRange(bytes);
         }

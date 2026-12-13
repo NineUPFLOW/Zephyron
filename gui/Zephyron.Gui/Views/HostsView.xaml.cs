@@ -592,13 +592,11 @@ public partial class HostsView : UserControl
         Edit(
             () =>
             {
-                // Файл перечитывается перед удалением: номера строк взяты при
-                // показе, а между показом и нажатием его мог переписать
-                // кто угодно. Удалять по устаревшим номерам значило бы снять не то.
-                var fresh = HostsDuplicates.Find();
-                var backup = HostsEditor.Remove(fresh.Removable);
+                // Файл перечитывается перед удалением и под замком hosts: номера строк взяты при
+                // показе, а между показом и нажатием его мог переписать кто угодно.
+                var (backup, removed) = HostsEditor.RemoveDuplicates();
 
-                return $"Убрано повторов: {fresh.Removable.Count}. Копия прежнего файла: {backup}";
+                return $"Убрано повторов: {removed}. Копия прежнего файла: {backup}";
             },
             "Не удалось убрать");
     }

@@ -176,9 +176,11 @@ public sealed class DirectShieldTests : IDisposable
                 "--out-range=-d8",
                 "--lua-desync=hostfakesplit:host=ozon.ru",
             ],
-            profiles[1]);
+            profiles[2]);
 
-        Assert.Equal("--name=Zephyron: Свой", profiles[2][0]);
+        // Свои рецепты — раньше всех секций пресета, и той, что лежит в его голове (аудит 13.12):
+        // иначе первый профиль пресета забирал их имена себе.
+        Assert.Equal("--name=Zephyron: Свой", profiles[1][0]);
         Assert.Contains("--name=discord.com (IP fallback)", profiles[^1]);
     }
 
@@ -258,8 +260,9 @@ public sealed class DirectShieldTests : IDisposable
 
             Assert.DoesNotContain(ShieldName, arguments);
 
-            // Голова ровно как в файле — ничего не переставлено.
-            Assert.Equal(preset.GlobalArguments, arguments.Take(preset.GlobalArguments.Count));
+            // Глобальные ключи — первыми, следом без пустого профиля — первая секция из головы.
+            Assert.Equal(preset.GlobalArguments.Take(3), arguments.Take(3));
+            Assert.True(arguments.ToList().IndexOf("--name=git.zapret.moe") < arguments.ToList().IndexOf("--new"));
         }
     }
 

@@ -92,6 +92,27 @@ public sealed class HostsNestedBlockTests : IDisposable
     }
 
     [Fact]
+    public void A_foreign_block_right_under_our_begin_is_not_taken_for_our_note()
+    {
+        // Аудит 13.12: начало чужого блока сразу под нашим считалось подписью и повторялось «# # >>> …».
+        Write($"""
+            # >>> zephyron begin >>>
+            {GuiBegin}
+            83.217.211.149 claude.ai
+            {GuiEnd}
+            1.1.1.1 old.example
+            # <<< zephyron end <<<
+            """);
+
+        HostsEditor.Pin(new Dictionary<string, string> { ["new.example"] = "1.2.3.4" }, _file);
+        HostsEditor.Pin(new Dictionary<string, string> { ["more.example"] = "1.2.3.5" }, _file);
+
+        var lines = Lines();
+        Assert.DoesNotContain(lines, l => l.StartsWith("# # ", StringComparison.Ordinal));
+        Assert.Single(lines, l => l == GuiBegin);
+    }
+
+    [Fact]
     public void Our_block_stays_where_it_was()
     {
         Write();

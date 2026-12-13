@@ -154,7 +154,10 @@ public sealed class WinwsCommandLineTests : IDisposable
         var arguments = WinwsCommandLine.Build(Load()).ToList();
 
         Assert.Equal("--wf-tcp-out=80,443", arguments[0]);
-        Assert.Equal(2, arguments.Count(a => a == "--new"));
+        // Головы-профиля у пресета нет: первая секция идёт сразу за глобальными ключами, без --new —
+        // с ним первым профилем winws2 был бы пустой.
+        Assert.Equal(1, arguments.Count(a => a == "--new"));
+        Assert.Equal("--name=YouTube", arguments[2]);
         Assert.True(
             arguments.IndexOf("--wf-tcp-out=80,443") < arguments.IndexOf("--new"),
             "глобальные ключи обязаны идти до первой секции");

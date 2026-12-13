@@ -31,6 +31,7 @@ public static class ExitHistory
 
     private static readonly object Gate = new();
     private static string? _last;
+    private static DateTime _lastStamp;
 
     /// <summary>Отмечает выход; тот же, что в прошлый раз, — ничего не пишет.</summary>
     public static void Note(string tag, DateTimeOffset at, string? path = null)
@@ -42,7 +43,9 @@ public static class ExitHistory
 
         lock (Gate)
         {
-            if (path is null && tag == _last)
+            // Тот же выход и файл с тех пор не менялся — читать незачем. Файл пишут и окно, и zy:
+            // по одной памяти процесса чужая смена между нашими записями терялась (аудит 13.12).
+            if (path is null && tag == _last && File.GetLastWriteTimeUtc(target) == _lastStamp)
                 return;
 
             var seen = Read(target).ToList();
@@ -58,7 +61,10 @@ public static class ExitHistory
             }
 
             if (path is null)
+            {
                 _last = tag;
+                _lastStamp = File.GetLastWriteTimeUtc(target);
+            }
         }
     }
 

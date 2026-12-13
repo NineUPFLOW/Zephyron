@@ -283,11 +283,35 @@ public abstract class SupervisedService
             // На старте годится и мёртвый выход: движок поднялся, а чинить
             // чужие серверы не его забота. Отказать здесь значило бы вовсе
             // не дать туннелю встать, пока подписка не оживёт.
-            if (await CheckFunctionalAsync(cancellationToken) is not ServiceCheck.Broken)
+            // Сбой самой проверки (не отмена) — как «не прошла»: прежде исключение уходило из
+            // запуска наверх и роняло весь супервизор вместе с остальными движками (аудит 13.12).
+            ServiceCheck check;
+
+            try
+            {
+                check = await CheckFunctionalAsync(cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                LastError = "проверка упала: " + ex.GetBaseException().Message;
+                check = ServiceCheck.Broken;
+            }
+
+            if (check is not ServiceCheck.Broken)
             {
                 LastError = null;
                 _repairs = 0;
-                await OnReadyAsync(cancellationToken);
+
+                try
+                {
+                    await OnReadyAsync(cancellationToken);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    // Движок поднят и отвечает; не удалась только донастройка — она повторится на проверках.
+                    LastError = "донастройка после запуска не удалась: " + ex.GetBaseException().Message;
+                }
+
                 return true;
             }
 

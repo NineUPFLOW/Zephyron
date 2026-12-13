@@ -260,6 +260,23 @@ public sealed class PresetReaderTests : IDisposable
     /// (пресеты Zapret GUI «white sni» и «shadow probes», 08.10).
     /// </summary>
     [Fact]
+    public void A_quoted_value_with_dashes_stays_one_argument()
+    {
+        var path = WritePreset("quoted", """
+            --wf-tcp-out=443
+            --new
+            --name="Мои -- --сайты"
+            --filter-tcp=443 --hostlist="C:/Мои списки --новые/a.txt" --lua-desync=pass
+            """);
+
+        var section = Assert.Single(new PresetReader().Load(path).Sections);
+
+        Assert.Contains("--hostlist=\"C:/Мои списки --новые/a.txt\"", section.RawArguments);
+        Assert.Contains("--lua-desync=pass", section.RawArguments);
+        Assert.Contains(section.RawArguments, a => a.StartsWith("--name=", StringComparison.Ordinal) && a.Contains("--сайты"));
+    }
+
+    [Fact]
     public void TwoKeysOnOneLineAreTwoArguments()
     {
         var path = WritePreset("circular", """

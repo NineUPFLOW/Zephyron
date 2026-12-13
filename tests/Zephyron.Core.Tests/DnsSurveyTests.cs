@@ -258,4 +258,17 @@ public sealed class SystemResolversTests
     [InlineData("192.168.1.1", "192.168.1.1/32")]
     public void APrefixCarriesNoZone(string address, string expected) =>
         Assert.Equal(expected, SystemResolvers.ToPrefix(System.Net.IPAddress.Parse(address)));
+
+    [Theory]
+    [InlineData("пример.рф", "xn--e1afmkfd")]
+    [InlineData("a..example.com.", "example")]
+    public void Query_names_are_sent_as_valid_ascii_labels(string name, string expected)
+    {
+        var query = DnsWire.Query(name, DnsWire.TypeA);
+        var text = System.Text.Encoding.ASCII.GetString(query);
+
+        Assert.Contains(expected, text);
+        Assert.DoesNotContain("?", text[12..]);
+        Assert.DoesNotContain("\0\0", text[12..^5]);
+    }
 }

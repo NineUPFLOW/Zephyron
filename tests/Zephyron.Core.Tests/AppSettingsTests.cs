@@ -13,8 +13,24 @@ public sealed class AppSettingsTests : IDisposable
 
     public void Dispose()
     {
-        if (File.Exists(_path))
-            File.Delete(_path);
+        foreach (var file in Directory.GetFiles(Path.GetDirectoryName(_path)!, Path.GetFileName(_path) + "*"))
+            File.Delete(file);
+    }
+
+    [Fact]
+    public void A_file_emptied_by_a_crash_is_read_from_the_last_good_copy()
+    {
+        // Аудит 13.12: обрыв питания оставлял пустой файл, и человек терял подписку и настройки.
+        new AppSettings { SubscriptionUrl = "https://s.example/first", OnboardingDone = true }.Save(_path);
+        new AppSettings { SubscriptionUrl = "https://s.example/second", OnboardingDone = true }.Save(_path);
+        File.WriteAllText(_path, string.Empty);
+
+        var loaded = AppSettings.TryLoad(_path, out var result);
+
+        Assert.Equal(AppSettings.ReadResult.Read, result);
+        Assert.Equal("https://s.example/first", loaded.SubscriptionUrl);
+        Assert.True(loaded.OnboardingDone);
+        Assert.False(loaded.LoadFailed);
     }
 
     [Fact]

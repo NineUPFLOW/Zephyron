@@ -139,4 +139,17 @@ public sealed class HostsDuplicatesTests : IDisposable
 
         Assert.Equal([1], report.Removable);
     }
+
+    /// <summary>Поиск и удаление повторов — одним шагом под замком hosts.</summary>
+    [Fact]
+    public void Duplicates_are_found_and_removed_in_one_step()
+    {
+        File.WriteAllText(_path, "1.2.3.4 a.example\n1.2.3.4 a.example\n5.6.7.8 b.example\n");
+
+        var (backup, removed) = HostsEditor.RemoveDuplicates(_path);
+
+        Assert.Equal(1, removed);
+        Assert.Equal(["1.2.3.4 a.example", "5.6.7.8 b.example"], File.ReadAllLines(_path));
+        File.Delete(backup);
+    }
 }

@@ -201,6 +201,18 @@ public static class HostsEditor
     /// «как мы понимаем формат» значит стереть то, чего мы не поняли.
     /// </para>
     /// </remarks>
+    /// <summary>
+    /// Убирает строки-повторы: поиск и удаление — под одним замком hosts. Прежде поиск шёл до замка,
+    /// и правка другой программы между ними сдвигала номера — удалялись не те строки (аудит 13.12).
+    /// </summary>
+    public static (string Backup, int Removed) RemoveDuplicates(string? path = null)
+    {
+        using var hostsLock = HostsLock.Take();
+
+        var fresh = HostsDuplicates.Find(path);
+        return (Remove(fresh.Removable, path), fresh.Removable.Count);
+    }
+
     public static string Remove(IReadOnlyCollection<int> lines, string? path = null)
     {
         using var hostsLock = HostsLock.Take();
@@ -774,8 +786,11 @@ public static class HostsEditor
         // нового о происхождении блока не знает.
         if (note is null && start >= 0 && start + 1 < end
             && lines[start + 1].StartsWith("# ", StringComparison.Ordinal)
-            && !lines[start + 1].StartsWith("# Записи ведёт", StringComparison.Ordinal))
+            && !lines[start + 1].StartsWith("# Записи ведёт", StringComparison.Ordinal)
+            && !OpensForeign(lines[start + 1]) && !lines[start + 1].StartsWith("# <<<", StringComparison.Ordinal))
         {
+            // Чужой блок сразу под началом нашего — не подпись: иначе его начало повторялось
+            // лишней строкой «# # >>> …» при каждом закреплении (аудит 13.12).
             note = lines[start + 1][2..];
         }
 
