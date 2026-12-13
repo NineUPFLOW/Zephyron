@@ -157,7 +157,7 @@ public sealed class WinwsCommandLineTests : IDisposable
         // Головы-профиля у пресета нет: первая секция идёт сразу за глобальными ключами, без --new —
         // с ним первым профилем winws2 был бы пустой.
         Assert.Equal(1, arguments.Count(a => a == "--new"));
-        Assert.Equal("--name=YouTube", arguments[2]);
+        Assert.Equal("--name=YouTube", arguments[3]);
         Assert.True(
             arguments.IndexOf("--wf-tcp-out=80,443") < arguments.IndexOf("--new"),
             "глобальные ключи обязаны идти до первой секции");

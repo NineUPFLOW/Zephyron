@@ -53,6 +53,17 @@ public partial class SubscriptionAddWindow : Window
 
         _taken = taken;
 
+        // Сотни ключей или подписка целиком не влезают в поле пароля — разбираются мимо него.
+        PasswordPaste.Guard(UrlBox, text => Fill(text, name: null, where: "Вставлено"));
+        PasswordPaste.Guard(KeysBox, text => Fill(text, name: null, where: "Вставлено"));
+
+        // Человек правит поле сам — длинный набор ключей, что жил мимо поля, больше не его.
+        KeysBox.PasswordChanged += (_, _) =>
+        {
+            if (KeysBox.Password.Length > 0)
+                _largeKeys = null;
+        };
+
         Loaded += (_, _) =>
         {
             if (preloadFile is not null)
@@ -67,6 +78,17 @@ public partial class SubscriptionAddWindow : Window
     }
 
     private bool KeysChosen => KindKeys.IsChecked == true;
+
+    /// <summary>Ключи, что не влезли в поле (больше <see cref="PasswordPaste.Limit"/> знаков).</summary>
+    private string? _largeKeys;
+
+    /// <summary>Ключи — в поле, а не влезающие — рядом с ним: длиннее предела поле падает.</summary>
+    private void SetKeys(string joined)
+    {
+        bool large = PasswordPaste.TooLong(0, joined.Length);
+        KeysBox.Password = large ? string.Empty : joined;
+        _largeKeys = large ? joined : null;
+    }
 
     private void OnKind(object sender, RoutedEventArgs e)
     {
@@ -192,7 +214,7 @@ public partial class SubscriptionAddWindow : Window
         if (found.Keys.Count > 0)
         {
             KindKeys.IsChecked = true;
-            KeysBox.Password = string.Join(" ", found.Keys);
+            SetKeys(string.Join(" ", found.Keys));
             Show($"{where}: {Count(found.Keys.Count, "ключ", "ключа", "ключей")}. Нажмите «Добавить»."
                 + (found.Note is { } note ? " " + char.ToUpper(note[0]) + note[1..] + "." : string.Empty));
             return;
@@ -318,7 +340,7 @@ public partial class SubscriptionAddWindow : Window
 
         // Ключи, вставленные в поле ссылки, — тоже ключи: прежде одно поле
         // принимало и то и другое, и люди так и будут вставлять.
-        var input = KeysChosen ? KeysBox.Password : UrlBox.Password;
+        var input = KeysChosen ? _largeKeys ?? KeysBox.Password : UrlBox.Password;
         var found = KeyImport.FromText(input);
 
         if (found.Keys.Count > 0)

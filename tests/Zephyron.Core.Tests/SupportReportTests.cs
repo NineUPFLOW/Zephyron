@@ -474,4 +474,16 @@ public sealed class SupportReportTests : IDisposable
     [InlineData("Сервер №3", "Сервер №3")]
     public void Server_names_lose_their_addresses_in_the_report(string tag, string shown) =>
         Assert.Equal(shown, SupportReport.HideAddresses(tag));
+
+    [Fact]
+    public void A_profile_path_escaped_in_json_is_hidden()
+    {
+        var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var json = "\"HostListPath\": \"" + profile.Replace("\\", "\\\\") + "\\Desktop\\list.txt\"";
+
+        var redacted = SupportReport.Redact(json, []);
+
+        Assert.DoesNotContain(Path.GetFileName(profile), redacted);
+        Assert.Contains("%USERPROFILE%", redacted);
+    }
 }

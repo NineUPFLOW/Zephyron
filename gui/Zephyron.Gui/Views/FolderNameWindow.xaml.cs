@@ -16,6 +16,8 @@ public partial class FolderNameWindow : Window
 
     private readonly bool _pool;
 
+    private readonly IReadOnlyList<(string Name, string Shown)> _existing;
+
     /// <param name="head">Заголовок окна.</param>
     /// <param name="reserved">
     /// Занятые имена. Программы — всегда: их папки только «Домены» и «Адреса»,
@@ -24,16 +26,43 @@ public partial class FolderNameWindow : Window
     /// <param name="initial">Что стоит в поле сразу — у переименования прежнее имя.</param>
     /// <param name="action">Подпись кнопки.</param>
     /// <param name="pool">Имя пула серверов, а не папки маршрутов: у пула свои пояснения.</param>
+    /// <param name="existing">Папки, куда можно положить сразу: имя и подпись. Пусто — только новая.</param>
     public FolderNameWindow(string head, IReadOnlyCollection<string> reserved, string? initial = null, string action = "Сделать",
-        bool pool = false)
+        bool pool = false, IReadOnlyList<(string Name, string Shown)>? existing = null)
     {
         InitializeComponent();
         _reserved = reserved;
         _pool = pool;
+        _existing = existing ?? [];
 
         Head.Text = head;
         NameBox.Text = initial ?? string.Empty;
         Confirm.Content = action;
+
+        if (existing is { Count: > 0 })
+        {
+            ExistingBlock.Visibility = Visibility.Visible;
+            NameLabel.Text = "Или новая папка";
+
+            foreach (var (name, shown) in existing)
+            {
+                var button = new System.Windows.Controls.Button
+                {
+                    Content = shown,
+                    Style = (Style)FindResource("SmallButton"),
+                    Margin = new Thickness(0, 0, 8, 8),
+                };
+
+                System.Windows.Automation.AutomationProperties.SetName(button, "В папку " + shown);
+                button.Click += (_, _) =>
+                {
+                    Chosen = name;
+                    DialogResult = true;
+                };
+
+                Existing.Children.Add(button);
+            }
+        }
 
         if (pool)
         {
@@ -60,6 +89,15 @@ public partial class FolderNameWindow : Window
         {
             Problem.Text = $"Название — от одного до {MaxLength} знаков.";
             Problem.Visibility = Visibility.Visible;
+            return;
+        }
+
+        // Набрал имя уже существующей папки — значит, в неё.
+        if (_existing.FirstOrDefault(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(f.Shown, name, StringComparison.OrdinalIgnoreCase)) is { Name: not null } same)
+        {
+            Chosen = same.Name;
+            DialogResult = true;
             return;
         }
 

@@ -39,6 +39,13 @@ internal sealed class TrayIcon : IDisposable
 
     private static readonly int TaskbarCreated = RegisterWindowMessage("TaskbarCreated");
 
+    /// <summary>Пропустить сообщение сквозь защиту уровней целостности (UIPI).</summary>
+    private const int MessageAllow = 1;
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool ChangeWindowMessageFilterEx(nint window, int message, int action, nint info);
+
     /// <summary>
     /// Окно, слушающее рассылку о создании панели задач.
     /// </summary>
@@ -54,6 +61,12 @@ internal sealed class TrayIcon : IDisposable
         {
             _restored = restored;
             CreateHandle(new CreateParams());
+
+            // Программа работает от администратора, а проводник — нет: без разрешения Windows молча
+            // отбрасывает TaskbarCreated как сообщение снизу вверх, и значок не возвращался после
+            // перезапуска проводника или позднего старта панели задач (после обновления Windows).
+            if (TaskbarCreated != 0 && Handle != nint.Zero)
+                ChangeWindowMessageFilterEx(Handle, TaskbarCreated, MessageAllow, nint.Zero);
         }
 
         protected override void WndProc(ref Message m)

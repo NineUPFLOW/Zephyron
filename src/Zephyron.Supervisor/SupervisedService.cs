@@ -2484,7 +2484,42 @@ public sealed class WinwsService : SupervisedService
     /// «error opening filter» winws2 пишет при любом отказе WinDivert; упрощать перехват стоит только
     /// при непринятом фильтре (код 87), а не при занятом или выгружающемся драйвере.
     /// </summary>
-    protected override void OnExitedOnStart(int exitCode) => _filterRejected &= LowersStep(exitCode);
+    protected override void OnExitedOnStart(int exitCode)
+    {
+        _filterRejected &= LowersStep(exitCode);
+
+        // Фильтры Windows (WFP) заняты или остались от прошлого запуска: драйвер держит их, пока
+        // загружен, и пять перезапусков подряд падали тем же кодом. Один раз за сеанс надзора
+        // драйвер выгружается перед следующей попыткой (только наш — чужой обход не трогается).
+        if (FiltersStuck(exitCode) && !_driverReset)
+            _resetDriverBeforeStart = true;
+    }
+
+    private bool _resetDriverBeforeStart;
+    private bool _driverReset;
+
+    /// <summary>Лечится ли код выхода выгрузкой драйвера: фильтры WFP заняты или уже есть.</summary>
+    public static bool FiltersStuck(int exitCode) =>
+        exitCode is Zephyron.Zapret.WinDivertDriver.FilterInUse or Zephyron.Zapret.WinDivertDriver.FilterExists;
+
+    protected override async Task BeforeStartAsync(CancellationToken cancellationToken)
+    {
+        if (!_resetDriverBeforeStart)
+            return;
+
+        _resetDriverBeforeStart = false;
+        _driverReset = true;
+
+        var result = await Zephyron.Zapret.WinDivertDriver.TryUnloadAsync(cancellationToken);
+        Console.WriteLine($"{DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss} {Name}: фильтры Windows заняты — сбрасываю драйвер перехвата перед новой попыткой. {result}");
+    }
+
+    /// <summary>
+    /// Ctrl+C и до двух секунд на выход: winws2 сам закрывает WinDivert и снимает свои фильтры WFP.
+    /// После Kill они оставались за драйвером, и следующий запуск падал с FWP_E_IN_USE.
+    /// </summary>
+    protected override Task<bool> StopGentlyAsync(Process process, CancellationToken cancellationToken) =>
+        ConsoleInterrupt.StopAsync(process, TimeSpan.FromSeconds(2), cancellationToken);
 
     /// <summary>Ведёт ли этот код выхода на ступень перехвата попроще.</summary>
     public static bool LowersStep(int exitCode) => exitCode == Zephyron.Zapret.WinDivertDriver.FilterRejected;

@@ -48,6 +48,10 @@ public partial class OnboardingView : UserControl
     {
         InitializeComponent();
 
+        // Длиннее предела поле пароля падает; сюда нужна одна ссылка.
+        PasswordPaste.Guard(SubLink, _ =>
+            VpnStatus.Text = "Вставленный текст слишком длинный для ссылки подписки — сюда нужна одна ссылка https://….");
+
         _panels = [Step0, Step1, Step2, Step3, Step4, Step5, Step6];
         Unloaded += (_, _) => StopWork();
         Loaded += (_, _) => Show(_step);

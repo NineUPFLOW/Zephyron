@@ -24,6 +24,8 @@ public partial class SubscriptionEditWindow : Window
     {
         InitializeComponent();
 
+        PasswordPaste.Guard(UrlBox, _ => Say("Вставленный текст слишком длинный — сюда нужна одна ссылка подписки https://…."));
+
         _taken = taken;
         NameBox.Text = name;
 

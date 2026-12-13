@@ -1081,6 +1081,8 @@ public static class SupportReport
 
         if (!string.IsNullOrEmpty(profile))
         {
+            // В JSON (desync-own.json и другие) обратные слэши удвоены — «C:\\Users\\имя»; заменяется раньше одинарных.
+            result = result.Replace(profile.Replace("\\", "\\\\"), "%USERPROFILE%", StringComparison.OrdinalIgnoreCase);
             result = result.Replace(profile, "%USERPROFILE%", StringComparison.OrdinalIgnoreCase);
 
             // Движок под Cygwin пишет тот же путь по-своему:

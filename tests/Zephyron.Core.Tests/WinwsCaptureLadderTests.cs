@@ -56,6 +56,29 @@ public sealed class WinwsCaptureLadderTests
     }
 
     [Fact]
+    public void Stuck_windows_filters_ask_for_a_driver_reset_once()
+    {
+        Assert.True(WinwsService.FiltersStuck(unchecked((int)0x8032000A)));
+        Assert.True(WinwsService.FiltersStuck(unchecked((int)0x80320009)));
+        Assert.False(WinwsService.FiltersStuck(87));
+        Assert.False(WinwsService.FiltersStuck(1));
+
+        var service = Service();
+        var exited = typeof(WinwsService).GetMethod("OnExitedOnStart", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var pending = typeof(WinwsService).GetField("_resetDriverBeforeStart", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var done = typeof(WinwsService).GetField("_driverReset", BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+        exited.Invoke(service, [unchecked((int)0x8032000A)]);
+        Assert.True((bool)pending.GetValue(service)!);
+
+        // Сброс уже был — второй раз драйвер не трогается.
+        pending.SetValue(service, false);
+        done.SetValue(service, true);
+        exited.Invoke(service, [unchecked((int)0x8032000A)]);
+        Assert.False((bool)pending.GetValue(service)!);
+    }
+
+    [Fact]
     public void Other_failures_keep_the_full_capture()
     {
         var service = Service();

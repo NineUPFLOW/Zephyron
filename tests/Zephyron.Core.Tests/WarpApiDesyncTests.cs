@@ -61,7 +61,8 @@ public sealed class WarpApiDesyncTests : IDisposable
         int name = line.IndexOf("--name=Zephyron: WARP API");
         Assert.True(name > 0);
         // Первый профиль после глобальных ключей — без --new перед ним.
-        Assert.Equal("--wf-tcp=80,443", line[name - 1]);
+        Assert.StartsWith("--", line[name - 1]);
+        Assert.DoesNotContain("--new", line.Take(name));
         Assert.Equal(
             ["--filter-tcp=443", "--hostlist-domains=api.cloudflareclient.com", "--out-range=-d8",
              "--lua-desync=multidisorder:pos=1,midsld", "--new"],

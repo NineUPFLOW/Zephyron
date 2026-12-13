@@ -138,6 +138,19 @@ public static class WinwsCommandLine
 
         TunnelCapture.Apply(arguments, tunnelServers, tunnelFakeRange, udpOff, tunAddresses, lans);
 
+        // Таблица соединений winws2 держит установленное TCP 300 с, а запись заводится только по SYN:
+        // соединение, помолчавшее 5 минут (Discord, вкладки, WebSocket), из неё выпадает, и каждый
+        // его пакет снова ищет профиль — с проверкой времени изменения каждого файла списков (у нас
+        // их под сотню). 12 часов для установленного TCP и 5 минут для UDP; заданное пресетом — его.
+        if (!arguments.Any(a => a.StartsWith(CtrackTimeoutsKey, StringComparison.OrdinalIgnoreCase)
+                || a.Equals("--ctrack-disable", StringComparison.OrdinalIgnoreCase)
+                || a.Equals("--ctrack-disable=1", StringComparison.OrdinalIgnoreCase)))
+        {
+            // Глобальный ключ от места не зависит; ставится за глобальными ключами головы, до первого профиля.
+            int first = arguments.FindIndex(a => !GlobalKeys.Any(key => a.StartsWith(key, StringComparison.OrdinalIgnoreCase)));
+            arguments.Insert(first < 0 ? arguments.Count : first, CtrackTimeouts);
+        }
+
         // Малое окно с заниженным множителем: пересчёт окна — в каждой секции TCP (VideoWindow.Ramp).
         var beforeRamp = arguments.ToList();
         VideoWindow.Ramp(arguments, zapretRoot is null ? null : ListHasGoogle(zapretRoot));
@@ -606,6 +619,11 @@ public static class WinwsCommandLine
     }
 
     /// <summary>Ключи winws2, общие для всех профилей, — от места в строке не зависят.</summary>
+    private const string CtrackTimeoutsKey = "--ctrack-timeouts=";
+
+    /// <summary>Сроки таблицы соединений: SYN, установленное, FIN, UDP — в секундах.</summary>
+    public const string CtrackTimeouts = CtrackTimeoutsKey + "60:43200:60:300";
+
     private static readonly string[] GlobalKeys =
         ["--blob", "--lua-init", "--wf-", "--ipcache-", "--ctrack-", "--debug"];
 

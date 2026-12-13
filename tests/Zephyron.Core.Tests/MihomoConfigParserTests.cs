@@ -210,4 +210,16 @@ public sealed class MihomoConfigParserTests
         Assert.Contains(errors, e => e.Contains("глубоко"));
         Assert.False(MihomoConfigParser.TooDeep("proxies:\n  - name: a\n    type: ss\n    plugin-opts: {mode: websocket, headers: {Host: x}}\n"));
     }
+
+    [Fact]
+    public void A_web_page_instead_of_a_subscription_is_named_and_not_quoted()
+    {
+        const string page = "<!DOCTYPE html><html><head><meta charset=\"utf-8\"></head><body><input id=\"redir\" value=\"https://secret-redirect.example/sub/abc\"></body></html>";
+
+        var (servers, errors) = SubscriptionParser.ParseBody(page);
+
+        Assert.Empty(servers);
+        Assert.Equal(SubscriptionParser.HtmlBodyError, Assert.Single(errors));
+        Assert.False(SubscriptionParser.LooksLikeHtml("vless://id@host:443#<b>name</b>"));
+    }
 }

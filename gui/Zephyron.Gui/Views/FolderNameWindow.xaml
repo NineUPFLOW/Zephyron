@@ -3,7 +3,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:gui="clr-namespace:Zephyron.Gui"
-        Title="Каталог" Width="480" SizeToContent="Height"
+        Title="Папка" Width="480" SizeToContent="Height"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize">
 
@@ -16,6 +16,14 @@
 
         <TextBlock x:Name="Note" Style="{StaticResource Caption}" Margin="0,8,0,0" TextWrapping="Wrap"
                    Text="Папка собирает маршруты вместе и не меняет, куда они ведут. Пустая папка исчезнет сама." />
+
+        <!-- Существующие папки — одним нажатием (просьба 13.12: перетаскивать долго). -->
+        <StackPanel x:Name="ExistingBlock" Visibility="Collapsed">
+            <TextBlock Text="В существующую" FontWeight="SemiBold" Margin="0,18,0,6" />
+            <ScrollViewer MaxHeight="180" VerticalScrollBarVisibility="Auto">
+                <WrapPanel x:Name="Existing" />
+            </ScrollViewer>
+        </StackPanel>
 
         <TextBlock x:Name="NameLabel" Text="Имя папки" FontWeight="SemiBold" Margin="0,18,0,6" />
 

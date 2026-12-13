@@ -53,6 +53,9 @@ public static class WinDivertDriver
     /// </summary>
     public const int FilterInUse = unchecked((int)0x8032000A);
 
+    /// <summary>FWP_E_ALREADY_EXISTS (0x80320009): фильтр прошлого запуска ещё зарегистрирован.</summary>
+    public const int FilterExists = unchecked((int)0x80320009);
+
     /// <summary>
     /// Код выхода winws2, когда WinDivert не принял сам фильтр: ERROR_INVALID_PARAMETER,
     /// «The parameter is incorrect». Только он лечится перехватом попроще.

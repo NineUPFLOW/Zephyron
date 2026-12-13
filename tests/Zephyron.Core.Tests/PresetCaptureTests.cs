@@ -111,6 +111,20 @@ public sealed class PresetCaptureTests
     }
 
     [Fact]
+    public void Long_lived_connections_stay_in_the_connection_table()
+    {
+        var plain = WinwsCommandLine.Build(Preset("--wf-tcp-out=80,443", "--filter-tcp=443", "--lua-desync=pass"));
+        Assert.Single(plain, a => a == WinwsCommandLine.CtrackTimeouts);
+
+        // Свои сроки пресета или выключенная таблица — не трогаем.
+        var own = WinwsCommandLine.Build(Preset("--wf-tcp-out=80,443", "--ctrack-timeouts=60:600:60:60", "--filter-tcp=443", "--lua-desync=pass"));
+        Assert.DoesNotContain(WinwsCommandLine.CtrackTimeouts, own);
+
+        var off = WinwsCommandLine.Build(Preset("--wf-tcp-out=80,443", "--ctrack-disable=1", "--filter-tcp=443", "--lua-desync=pass"));
+        Assert.DoesNotContain(WinwsCommandLine.CtrackTimeouts, off);
+    }
+
+    [Fact]
     public void Game_filter_is_not_bolted_onto_a_full_filter()
     {
         // Аудит 13.12: секции игр добавлялись, а полный фильтр их портов не пропускал — включено только на словах.

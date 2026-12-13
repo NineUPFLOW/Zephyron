@@ -8,6 +8,27 @@ namespace Zephyron.Subscriptions;
 /// </summary>
 public static class SubscriptionParser
 {
+    /// <summary>Ошибка, когда по ссылке пришла веб-страница, а не подписка.</summary>
+    public const string HtmlBodyError =
+        "по ссылке пришла веб-страница, а не подписка — нужна прямая ссылка подписки из бота или личного кабинета, а не адрес сайта";
+
+    /// <summary>Похоже ли тело на HTML-разметку.</summary>
+    public static bool LooksLikeHtml(string text)
+    {
+        var head = text.TrimStart().AsSpan(0, Math.Min(text.TrimStart().Length, 512));
+
+        if (head.Length < 5 || head[0] != '<')
+            return false;
+
+        foreach (var tag in (string[])["<!doctype", "<html", "<head", "<body", "<meta", "<script", "<title", "<div", "<!--"])
+        {
+            if (head.Contains(tag, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+
+        return false;
+    }
+
     /// <summary>
     /// Разбирает тело: либо список ссылок по строке на каждую, либо base64
     /// от такого списка. Формат определяется автоматически.
@@ -46,6 +67,15 @@ public static class SubscriptionParser
         // потому что в proxy-groups / rule-providers бывают URL.
         if (MihomoConfigParser.LooksLikeConfig(text))
             return MihomoConfigParser.Parse(text);
+
+        // Веб-страница вместо подписки (сайт, редирект, личный кабинет): в атрибутах тегов есть
+        // «https://», и построчный разбор выдавал сырую разметку в текст ошибки — с адресами
+        // редиректа. Отсекается до разбора, тело не цитируется.
+        if (LooksLikeHtml(text))
+        {
+            errors.Add(HtmlBodyError);
+            return (servers, errors);
+        }
 
         if (!text.Contains("://", StringComparison.Ordinal))
         {

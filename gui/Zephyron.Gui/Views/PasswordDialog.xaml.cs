@@ -11,6 +11,9 @@ public partial class PasswordDialog : Window
     private PasswordDialog(string title, string hint, bool confirm, int min)
     {
         InitializeComponent();
+
+        PasswordPaste.Guard(First, _ => Say("Пароль слишком длинный."));
+        PasswordPaste.Guard(Second, _ => Say("Пароль слишком длинный."));
         _confirm = confirm;
         _min = min;
         Head.Text = title;

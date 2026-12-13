@@ -2476,14 +2476,19 @@ public partial class RoutesView : UserControl
             return;
         }
 
-        // В существующую папку — перетаскиванием: подменю со списком папок
-        // наше меню не раскрывает (13.10, «переложить в папку ничего не
-        // делает»), а список из двадцати папок в меню и не нужен.
+        // Подменю со списком папок наше меню не раскрывает (13.10, «переложить в папку ничего не
+        // делает»), поэтому существующие папки — в окне выбора, рядом с новой (просьба 13.12:
+        // «перетаскивать занимает время»).
         var menu = new ContextMenu { PlacementTarget = anchor, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
 
-        menu.Items.Add(MenuEntry("", "Переложить в новую папку…", () =>
+        var existing = _all
+            .Where(s => s.IsFolder && !string.Equals(s.Name, part.Folder, StringComparison.OrdinalIgnoreCase))
+            .Select(s => (s.Name, s.Shown))
+            .ToList();
+
+        menu.Items.Add(MenuEntry("", existing.Count > 0 ? "Переложить в папку…" : "Переложить в новую папку…", () =>
         {
-            var window = new FolderNameWindow($"Новая папка для «{part.Title}»", ProgramNames()) { Owner = Window.GetWindow(this) };
+            var window = new FolderNameWindow($"Папка для «{part.Title}»", Taken(), existing: existing) { Owner = Window.GetWindow(this) };
 
             if (window.ShowDialogDimmed() == true && window.Chosen is { } chosen)
                 MoveRoute(part, chosen);
