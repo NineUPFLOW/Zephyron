@@ -1,7 +1,7 @@
 # Preset: Zephyron Adaptive
 # BuiltinVersion: 1.0
 # IconColor: #7aa2ff
-# Description: Наш пресет по умолчанию. Открывает всё то же, что Universal V12 Lite, а если провайдер начинает резать YouTube, сам переключается на другой способ обхода.
+# Description: Прежний пресет по умолчанию. Открывает всё то же, что Universal V12 Lite, а если провайдер начинает резать YouTube, сам переключается на другой способ обхода.
 
 --lua-init=@lua/zapret-lib.lua
 --lua-init=@lua/zapret-antidpi.lua

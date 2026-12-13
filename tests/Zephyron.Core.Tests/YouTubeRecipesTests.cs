@@ -99,6 +99,42 @@ public sealed class YouTubeRecipesTests : IDisposable
         Assert.Equal(0, YouTubeRecipes.Next(YouTubeRecipes.Recipes.Count - 1));
     }
 
+    /// <summary>
+    /// Adaptive V2 (13.12): способ 1 — его собственный приём, дальше рецепты Adaptive; номер — в своём файле.
+    /// </summary>
+    [Fact]
+    public void Adaptive_v2_starts_with_its_own_recipe()
+    {
+        var own = Preset(Section(YouTubeRecipes.SectionName, "--hostlist=lists/youtube.txt", "--lua-desync=strong:x=1")) with
+        {
+            Name = YouTubeRecipes.OwnFirstPreset,
+        };
+
+        Assert.True(YouTubeRecipes.Applies(YouTubeRecipes.OwnFirstPreset));
+        Assert.Equal(YouTubeRecipes.Recipes.Count + 1, YouTubeRecipes.Count(YouTubeRecipes.OwnFirstPreset));
+        Assert.NotEqual(YouTubeRecipes.StatePath, YouTubeRecipes.StatePathFor(YouTubeRecipes.OwnFirstPreset));
+
+        Assert.Same(own, YouTubeRecipes.Apply(own, 0));
+        Assert.Equal("--lua-desync=" + YouTubeRecipes.Recipes[0], YouTubeRecipes.Apply(own, 1).Sections[0].RawArguments[1]);
+        Assert.Same(own, YouTubeRecipes.Apply(own, 99));
+
+        Assert.Equal(0, YouTubeRecipes.Next(YouTubeRecipes.Recipes.Count, YouTubeRecipes.OwnFirstPreset));
+    }
+
+    /// <summary>Отчёт 13.12: рабочий способ 5 через 12 часов сбрасывался на первый — теперь срок от последней удачи.</summary>
+    [Fact]
+    public void A_confirmed_recipe_is_kept_past_the_memory()
+    {
+        var path = Path.Combine(_dir, "runtime", "youtube-recipe.txt");
+        YouTubeRecipes.Write(4, path);
+        File.SetLastWriteTimeUtc(path, DateTime.UtcNow - YouTubeRecipes.Memory - TimeSpan.FromHours(1));
+
+        Assert.Equal(0, YouTubeRecipes.Read(path));
+
+        YouTubeRecipes.Confirm(path);
+        Assert.Equal(4, YouTubeRecipes.Read(path));
+    }
+
     [Theory]
     [InlineData("Zephyron Adaptive", true)]
     [InlineData("Universal V12 Lite", false)]

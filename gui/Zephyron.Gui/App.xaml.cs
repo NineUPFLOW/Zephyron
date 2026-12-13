@@ -232,6 +232,7 @@ public partial class App : Application
         DiscordVoiceWatch.Start(Dispatcher);
         VideoNodeWatch.Start(Dispatcher);
         YouTubeWatch.Start();
+        WarpWatch.Start();
         CloudflareWatch.Start();
         RobloxServerWatch.Start();
 

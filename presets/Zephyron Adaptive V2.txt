@@ -1,7 +1,7 @@
 # Preset: Zephyron Adaptive V2
 # BuiltinVersion: 1.0
 # IconColor: #5ad1b3
-# Description: Как Adaptive, но сайты открываются одним сильным приёмом: подделка приветствия Google и разрез с подделками. Если на Adaptive не открываются Instagram, Facebook, Twitch или YouTube грузится через раз.
+# Description: Наш пресет по умолчанию. Сайты открываются одним сильным приёмом: подделка приветствия Google и разрез с подделками.
 
 --lua-init=@lua/zapret-lib.lua
 --lua-init=@lua/zapret-antidpi.lua

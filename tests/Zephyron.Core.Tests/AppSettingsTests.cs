@@ -252,8 +252,8 @@ public sealed class AppSettingsTests : IDisposable
     /// а выбранное после перевода не трогается.
     /// </summary>
     [Theory]
-    [InlineData("""{ "PresetV11Lite": true, "PresetV12Lite": true, "PresetName": "Universal V12 Lite" }""", "Zephyron Adaptive")]
-    [InlineData("""{ "PresetV11Lite": true, "PresetV12Lite": true, "PresetName": "white sni (circular)" }""", "Zephyron Adaptive")]
+    [InlineData("""{ "PresetV11Lite": true, "PresetV12Lite": true, "PresetName": "Universal V12 Lite" }""", "Zephyron Adaptive V2")]
+    [InlineData("""{ "PresetV11Lite": true, "PresetV12Lite": true, "PresetName": "white sni (circular)" }""", "Zephyron Adaptive V2")]
     [InlineData("""{ "PresetV11Lite": true, "PresetV12Lite": true, "PresetName": null }""", null)]
     [InlineData("""{ "PresetAdaptive": true, "PresetV11Lite": true, "PresetV12Lite": true, "PresetName": "Universal V12 Lite" }""", "Universal V12 Lite")]
     public void EveryoneIsMovedToAdaptiveOnce(string json, string? expected)
@@ -264,7 +264,27 @@ public sealed class AppSettingsTests : IDisposable
 
         Assert.Equal(expected, read.PresetName);
         Assert.True(read.PresetAdaptive);
-        Assert.Equal("Zephyron Adaptive", AppSettings.DefaultPresetName);
+        Assert.Equal("Zephyron Adaptive V2", AppSettings.DefaultPresetName);
+    }
+
+    /// <summary>
+    /// С прежнего умолчания Adaptive переводят на Adaptive V2 один раз (13.12); прочие пресеты,
+    /// выключенный десинк и Adaptive, выбранный после перевода, не трогаются.
+    /// </summary>
+    [Theory]
+    [InlineData("""{ "PresetAdaptive": true, "PresetV11Lite": true, "PresetV12Lite": true, "PresetName": "Zephyron Adaptive" }""", "Zephyron Adaptive V2")]
+    [InlineData("""{ "PresetAdaptive": true, "PresetV11Lite": true, "PresetV12Lite": true, "PresetName": "Zephyron Strict" }""", "Zephyron Strict")]
+    [InlineData("""{ "PresetAdaptive": true, "PresetV11Lite": true, "PresetV12Lite": true, "PresetName": null }""", null)]
+    [InlineData("""{ "PresetAdaptiveV2": true, "PresetAdaptive": true, "PresetV11Lite": true, "PresetV12Lite": true, "PresetName": "Zephyron Adaptive" }""", "Zephyron Adaptive")]
+    public void AdaptiveIsMovedToV2Once(string json, string? expected)
+    {
+        File.WriteAllText(_path, json);
+
+        var read = AppSettings.Load(_path);
+
+        Assert.Equal(expected, read.PresetName);
+        Assert.True(read.PresetAdaptiveV2);
+        Assert.True(AppSettings.Fresh.PresetAdaptiveV2);
     }
 
     /// <summary>Вернувшийся на V11 Lite после перевода на нём и остаётся.</summary>

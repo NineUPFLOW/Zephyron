@@ -273,22 +273,82 @@ public static class Warp
     public static string? PreferredExit(AppSettings settings) =>
         settings.WarpEnabled ? MasqueTag : settings.PreferredServer;
 
+    /// <summary>Выход MASQUE способом подключения, выбранным сторожем WARP (<see cref="ReadWay"/>).</summary>
+    public static ProxyServer MasqueServer() => MasqueServer(ReadWay());
+
     /// <summary>
-    /// Выход MASQUE: тот же WARP, поверх HTTP/2 на 443 порту (с 23.09; по QUIC не доходил).
+    /// Выход MASQUE способом <paramref name="way"/> из <see cref="Ways"/>. Имя выхода у всех одно:
+    /// учётная запись в кэше движка привязана к нему.
     /// </summary>
     /// <remarks>
-    /// Адрес и порт здесь условны: движок выбирает узел сам и полей для них
-    /// не принимает вовсе. Держим их ради общей модели — показу нужно что-то
-    /// написать в подписи строки.
+    /// Адрес — подмена узла, только если это IP (поля движка <c>address</c> и <c>port</c>); имя —
+    /// узел из учётной записи, как выбирает сам движок.
     /// </remarks>
-    public static ProxyServer MasqueServer() => new()
+    public static ProxyServer MasqueServer(int way)
     {
-        Protocol = ProxyProtocol.Masque,
-        Tag = MasqueTag,
-        Host = "cloudflareclient.com",
-        Port = 443,
-        Credential = string.Empty,
-        Transport = "h2",
-        Security = "tls",
+        var (transport, host, port) = Ways[Math.Clamp(way, 0, Ways.Count - 1)];
+
+        return new()
+        {
+            Protocol = ProxyProtocol.Masque,
+            Tag = MasqueTag,
+            Host = host,
+            Port = port,
+            Credential = string.Empty,
+            Transport = transport,
+            Security = "tls",
+        };
+    }
+
+    /// <summary>
+    /// Способы подключения встроенного WARP — по очереди, какой провайдер пропускает.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Отчёт 13.12: «dial tcp 162.159.198.2:443: i/o timeout» минутами (и 11.12, и утром 13.12),
+    /// а официальный клиент WARP у того же человека работал. С 23.09 был один способ — HTTP/2
+    /// на узел по умолчанию, и когда провайдер его резал, ложилось всё, что шло через WARP.
+    /// </para>
+    /// <para>
+    /// Узел HTTP/2 162.159.198.2 принимает TLS на 443 и 8443 (замер 13.12; 2053–2096, 4443, 500,
+    /// 1701, 4500, 8095 закрыты). QUIC — узел из учётной записи, как у официального клиента:
+    /// у владельца он не доходил (23.09), у других провайдеров бывает наоборот.
+    /// </para>
+    /// </remarks>
+    public static readonly IReadOnlyList<(string Transport, string Host, ushort Port)> Ways =
+    [
+        ("h2", "cloudflareclient.com", 443),
+        ("h2", "162.159.198.2", 8443),
+        ("quic", "cloudflareclient.com", 443),
+    ];
+
+    /// <summary>Способ словами для журнала.</summary>
+    public static string DescribeWay(int way) => Ways[Math.Clamp(way, 0, Ways.Count - 1)] switch
+    {
+        ("quic", _, _) => "QUIC",
+        (_, var host, var port) when System.Net.IPAddress.TryParse(host, out _) => $"HTTP/2, порт {port}",
+        _ => "HTTP/2",
     };
+
+    public static string WayPath => Path.Combine("runtime", "warp-way.txt");
+
+    /// <summary>Номер способа; нет файла или мусор — первый.</summary>
+    public static int ReadWay(string? path = null)
+    {
+        try
+        {
+            return int.TryParse(File.ReadAllText(path ?? WayPath).Trim(), out var way) && way >= 0 && way < Ways.Count ? way : 0;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return 0;
+        }
+    }
+
+    public static void WriteWay(int way, string? path = null)
+    {
+        path ??= WayPath;
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        AtomicFile.WriteAllText(path, way.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    }
 }

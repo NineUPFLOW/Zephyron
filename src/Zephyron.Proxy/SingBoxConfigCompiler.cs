@@ -1946,14 +1946,24 @@ public sealed class SingBoxConfigCompiler
         // Узел движок по-прежнему выбирает сам. Имя выхода не менять:
         // учётная запись в кэше привязана к нему, и с другим именем движок
         // пошёл бы регистрироваться заново. История — docs/warp.md.
+        // С 13.12 способов несколько (Warp.Ways): QUIC — use_http2 выключен; IP вместо имени — свой
+        // узел и порт (поля address и port движка 1.14.3-extended-2.7.3).
         if (server.Protocol == ProxyProtocol.Masque)
         {
-            return new JsonObject
+            var masque = new JsonObject
             {
                 ["type"] = "masque",
                 ["tag"] = tag,
-                ["use_http2"] = true,
+                ["use_http2"] = server.Transport != "quic",
             };
+
+            if (System.Net.IPAddress.TryParse(server.Host, out _))
+            {
+                masque["address"] = server.Host;
+                masque["port"] = (int)server.Port;
+            }
+
+            return masque;
         }
 
         var outbound = new JsonObject

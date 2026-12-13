@@ -777,14 +777,15 @@ public sealed class SingBoxService : SupervisedService
             _ => SingBoxOptions.DnsRuleMode,
         };
 
-        // Ещё не ставили и менять не надо — переключатель и так «напрямую»,
-        // режим — по умолчанию.
-        if (_dnsViaTunnel is null && !viaTunnel)
+        // Переключателя пути нет без «авто» — и в туннель тогда не уходим.
+        if (_dnsViaTunnel is null && !_dnsViaAuto)
             _dnsViaTunnel = false;
 
-        if (_dnsMode is null && mode == SingBoxOptions.DnsRuleMode)
-            _dnsMode = mode;
-
+        // Первая установка после запуска — всегда, а не «и так стоит по умолчанию»: кэш движка
+        // хранит выбор в группах и режим Clash и возвращает их после перезапуска (см. SelectMainAsync).
+        // Отчёт 13.12: имена не разрешались вовсе, хотя прямой DoH отвечал надзору, — путь DNS,
+        // похоже, остался в туннеле от прошлого запуска, а туннель (WARP) лежал.
+        bool first = _dnsViaTunnel is null || _dnsMode is null;
         bool pathChanges = _dnsViaTunnel != viaTunnel;
         bool modeChanges = _dnsMode != mode;
 
@@ -792,13 +793,16 @@ public sealed class SingBoxService : SupervisedService
         {
             using var api = new ClashApi($"127.0.0.1:{_healthPort}", Talk, EngineKeys.Current(_configPath));
 
-            // Переключателя пути нет без «авто» — но тогда и в туннель не уходим.
             if (pathChanges)
             {
-                if (!await api.SelectAsync(SingBoxOptions.DnsPathTag, viaTunnel ? SelectorGroup : "direct", cancellationToken))
+                bool selected = await api.SelectAsync(SingBoxOptions.DnsPathTag, viaTunnel ? SelectorGroup : "direct", cancellationToken);
+
+                // Первая установка «напрямую» не прошла — переключателя в этом конфиге нет (резолвер без
+                // туннеля), путь и так прямой. Не прошла смена — попробуем на следующем опросе.
+                if (!selected && (_dnsViaTunnel is not null || viaTunnel))
                     return;
 
-                _dnsViaTunnel = viaTunnel;
+                _dnsViaTunnel = selected && viaTunnel;
             }
 
             if (modeChanges)
@@ -809,7 +813,8 @@ public sealed class SingBoxService : SupervisedService
                 _dnsMode = mode;
             }
 
-            if (step != DnsLadder.Step.None)
+            // Установка при запуске на прямой путь — не событие для журнала.
+            if (step != DnsLadder.Step.None && !(first && step == DnsLadder.Step.Direct))
                 Note(DnsNote(step));
         }
 

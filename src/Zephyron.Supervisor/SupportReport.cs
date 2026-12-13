@@ -422,6 +422,9 @@ public static class SupportReport
 
         text.AppendLine($"WARP у провайдера, похоже, недоступен: {YesNo(WarpReach.LooksBlocked(At(root, ServerHealthCache.DefaultPath)))}");
 
+        int warpWay = Zephyron.Subscriptions.Warp.ReadWay(At(root, Zephyron.Subscriptions.Warp.WayPath));
+        text.AppendLine($"WARP: способ подключения {warpWay + 1} из {Zephyron.Subscriptions.Warp.Ways.Count} ({Zephyron.Subscriptions.Warp.DescribeWay(warpWay)})");
+
         var winws = Zephyron.Zapret.ZapretPaths.Discover()?.ExecutablePath;
         var singBox = Path.Combine(Zephyron.Core.InstallRoot.AppFolder, "engines", "sing-box", "sing-box.exe");
 

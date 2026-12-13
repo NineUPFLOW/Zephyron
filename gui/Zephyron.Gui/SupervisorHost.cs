@@ -648,9 +648,9 @@ internal static class SupervisorHost
         // Наш пресет: способ для YouTube — тот, что сторож YouTube нашёл рабочим.
         if (YouTubeRecipes.Applies(preset.Name))
         {
-            int recipe = YouTubeRecipes.Read();
+            int recipe = YouTubeRecipes.ReadFor(preset.Name);
             preset = YouTubeRecipes.Apply(preset, recipe);
-            Console.WriteLine($"YouTube: способ обхода {recipe + 1} из {YouTubeRecipes.Recipes.Count}.");
+            Console.WriteLine($"YouTube: способ обхода {recipe + 1} из {YouTubeRecipes.Count(preset.Name)}.");
         }
 
         // Список исключений пишется при сборке конфига; если его нет —

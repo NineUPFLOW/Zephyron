@@ -55,6 +55,63 @@ public partial class WarpTests
     }
 
     /// <summary>
+    /// Способы подключения WARP (отчёт 13.12): HTTP/2 на узел по умолчанию, HTTP/2 на 8443 —
+    /// полями address/port движка, QUIC — без use_http2. Без server/server_port у всех.
+    /// </summary>
+    [Fact]
+    public void Each_way_builds_its_own_masque_outbound()
+    {
+        JsonElement Outbound(int way) => Compile(Warp.MasqueServer(way))
+            .GetProperty("outbounds").EnumerateArray()
+            .First(o => o.GetProperty("tag").GetString() == Warp.MasqueTag);
+
+        var standard = Outbound(0);
+        Assert.True(standard.GetProperty("use_http2").GetBoolean());
+        Assert.False(standard.TryGetProperty("address", out _));
+
+        var alternate = Outbound(1);
+        Assert.True(alternate.GetProperty("use_http2").GetBoolean());
+        Assert.Equal("162.159.198.2", alternate.GetProperty("address").GetString());
+        Assert.Equal(8443, alternate.GetProperty("port").GetInt32());
+
+        var quic = Outbound(2);
+        Assert.False(quic.GetProperty("use_http2").GetBoolean());
+        Assert.False(quic.TryGetProperty("address", out _));
+
+        foreach (var outbound in new[] { standard, alternate, quic })
+        {
+            Assert.False(outbound.TryGetProperty("server", out _));
+            Assert.False(outbound.TryGetProperty("server_port", out _));
+        }
+    }
+
+    [Fact]
+    public void The_way_is_remembered_and_garbage_means_the_first()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"zy-warp-way-{Guid.NewGuid():N}.txt");
+
+        try
+        {
+            Assert.Equal(0, Warp.ReadWay(path));
+
+            Warp.WriteWay(2, path);
+            Assert.Equal(2, Warp.ReadWay(path));
+            Assert.Equal("QUIC", Warp.DescribeWay(2));
+            Assert.Equal("HTTP/2, порт 8443", Warp.DescribeWay(1));
+
+            File.WriteAllText(path, "9");
+            Assert.Equal(0, Warp.ReadWay(path));
+
+            File.WriteAllText(path, "мусор");
+            Assert.Equal(0, Warp.ReadWay(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    /// <summary>
     /// Даже когда адрес выяснен заранее, в MASQUE его подставлять нельзя:
     /// поля для него нет, и конфиг пробника перестал бы читаться.
     /// </summary>

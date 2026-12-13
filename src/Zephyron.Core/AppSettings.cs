@@ -189,7 +189,10 @@ public sealed record AppSettings
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? PresetName { get; init; } = DefaultPresetName;
 
-    public const string DefaultPresetName = "Zephyron Adaptive";
+    public const string DefaultPresetName = "Zephyron Adaptive V2";
+
+    /// <summary>Прежнее умолчание (15.11–13.12): в нём одном сторож YouTube меняет рецепт.</summary>
+    public const string AdaptivePresetName = "Zephyron Adaptive";
 
     /// <summary>Тег сервера либо <c>null</c> для автоподбора по задержке.</summary>
     public string? PreferredServer { get; init; }
@@ -1182,6 +1185,27 @@ public sealed record AppSettings
                 PresetAdaptive = true,
             };
 
+    /// <summary>
+    /// Переведён ли Zephyron Adaptive на Adaptive V2 разовым переводом (13.12); <c>null</c> — настройки старше.
+    /// </summary>
+    public bool? PresetAdaptiveV2 { get; init; }
+
+    /// <summary>
+    /// Разовый перевод с Zephyron Adaptive на Adaptive V2 (владелец, 13.12: «по умолчанию теперь
+    /// новый пресет»). Подбор пресета: V2 открыл 95 % проверок, Adaptive — 88 %. Переводится только
+    /// стоявший на прежнем умолчании; вернувшийся после перевода на Adaptive на нём и остаётся.
+    /// </summary>
+    private static AppSettings AdaptiveV2Once(AppSettings read) =>
+        read.PresetAdaptiveV2 == true
+            ? read
+            : read with
+            {
+                PresetName = string.Equals(read.PresetName, AdaptivePresetName, StringComparison.OrdinalIgnoreCase)
+                    ? DefaultPresetName
+                    : read.PresetName,
+                PresetAdaptiveV2 = true,
+            };
+
     private static AppSettings LiteToV12Once(AppSettings read) =>
         read.PresetV12Lite == true
             ? read
@@ -1283,6 +1307,7 @@ public sealed record AppSettings
         PresetV11Lite = true,
         PresetV12Lite = true,
         PresetAdaptive = true,
+        PresetAdaptiveV2 = true,
     };
 
     /// <summary>Есть ли выход кроме WARP: подписка или отдельные ключи.</summary>
@@ -1353,11 +1378,11 @@ public sealed record AppSettings
             // Mullvad тоже: его убрали из списка 10.10, и выбравший его
             // остался бы с DoH на адрес без имени для сертификата — туннель
             // без имён.
-            return WithoutServerDescriptions(TelegramProxyAutoOnce(VerifyTrafficOnce(SelectiveRoutingOnce(AdaptiveOnce(LiteToV12Once(PresetOnce(GameFilterOnce(WarpAsPath(read with
+            return WithoutServerDescriptions(TelegramProxyAutoOnce(VerifyTrafficOnce(SelectiveRoutingOnce(AdaptiveV2Once(AdaptiveOnce(LiteToV12Once(PresetOnce(GameFilterOnce(WarpAsPath(read with
             {
                 Mode = read.Engines.Mode,
                 DnsServer = read.DnsServer is "8.8.8.8" or MullvadDns ? GoogleDns : read.DnsServer,
-            })))))))));
+            }))))))))));
         }
         catch (Exception)
         {

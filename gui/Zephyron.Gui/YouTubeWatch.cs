@@ -34,6 +34,7 @@ internal static class YouTubeWatch
     private static string? _videoNode;
     private static bool _nodeRefreshed;
     private static string? _closedNoted;
+    private static string? _blameNoted;
     private static int _streak;
     private static bool _switched;
     private static DateTime _lastSwitch = DateTime.MinValue;
@@ -118,10 +119,15 @@ internal static class YouTubeWatch
 
                 Journal.Write("YouTube", !desyncUp
                     ? "YouTube открывается, но десинк сейчас не работает — видео идёт другим путём (через VPN или напрямую)."
-                    : adaptive ? $"YouTube снова открывается — способ обхода {YouTubeRecipes.Read() + 1}." : "YouTube снова открывается.");
+                    : adaptive ? $"YouTube снова открывается — способ обхода {YouTubeRecipes.ReadFor(settings.PresetName) + 1}." : "YouTube снова открывается.");
             }
 
+            // Рабочий способ помнится от последней удачи, а не от смены (отчёт 13.12).
+            if (adaptive)
+                YouTubeRecipes.Confirm(YouTubeRecipes.StatePathFor(settings.PresetName));
+
             _streak = 0;
+            _blameNoted = null;
             _switched = false;
             _nodeRefreshed = false;
             return;
@@ -165,11 +171,56 @@ internal static class YouTubeWatch
         }
 
         _nodeRefreshed = false;
+
+        // Что на деле видит человек: страница с картинками и видео — свой узел, а без него redirector.
+        // Отчёт 13.12: способ меняли из-за одного redirector («режут длинное приветствие»), когда и страница,
+        // и свой узел видео открывались, — и рабочий способ уступал нерабочему.
+        var page = results.Take(2).ToList();
+        var video = results.Length > Probes.Length ? results[Probes.Length] : results[2];
+        bool pageOk = page.All(Opens);
+
+        if (pageOk && Opens(video))
+        {
+            _streak = 0;
+            return;
+        }
+
+        // Способ обхода лечит только то, что режет DPI. Имя не разрешилось, туннель не дотянулся, порт закрыт —
+        // смена способа тут лишь рвёт соединения (отчёт 13.12: «резолвер даёт нерабочий адрес» сменил способ 5 на 6).
+        List<TargetReport> blamed = pageOk ? [video] : page.Where(r => !Opens(r)).ToList();
+
+        if (!blamed.Any(Fixable))
+        {
+            _streak = 0;
+            var why = string.Join("; ", blamed.Select(r => r.Describe()));
+
+            if (_blameNoted != why)
+            {
+                _blameNoted = why;
+                Journal.Write("YouTube", $"YouTube не открывается ({why}) — способ обхода тут ни при чём, не меняю.");
+            }
+
+            return;
+        }
+
         _streak++;
 
-        if (!Due(_streak, DateTime.UtcNow, _lastSwitch, Switches))
+        int round = YouTubeRecipes.Count(settings.PresetName);
+
+        // Страница открывается, а видео нет — для этого и есть YouTube WS (малое окно всем узлам видео):
+        // сначала его ступени, и только потом рецепт пресета.
+        if (pageOk && NextWs(settings.YouTubeWs) is { } ws)
         {
-            if (adaptive && Exhausted(_streak, DateTime.UtcNow, _lastSwitch, Switches) && ZapretPaths.FindPreset(YouTubeRecipes.FallbackPreset) is not null)
+            if (!Due(_streak, DateTime.UtcNow, _lastSwitch, Switches, round + YouTubeWs.Modes.Count))
+                return;
+
+            await ToWsAsync(settings, ws, video).ConfigureAwait(false);
+            return;
+        }
+
+        if (!Due(_streak, DateTime.UtcNow, _lastSwitch, Switches, round))
+        {
+            if (adaptive && Exhausted(_streak, DateTime.UtcNow, _lastSwitch, Switches, round) && ZapretPaths.FindPreset(YouTubeRecipes.FallbackPreset) is not null)
                 await ToStrongAsync(settings, results).ConfigureAwait(false);
 
             return;
@@ -189,9 +240,9 @@ internal static class YouTubeWatch
             return;
         }
 
-        int now = YouTubeRecipes.Read();
-        int next = YouTubeRecipes.Next(now);
-        YouTubeRecipes.Write(next);
+        int now = YouTubeRecipes.ReadFor(settings.PresetName);
+        int next = YouTubeRecipes.Next(now, settings.PresetName);
+        YouTubeRecipes.Write(next, YouTubeRecipes.StatePathFor(settings.PresetName));
 
         _lastSwitch = DateTime.UtcNow;
         Switches.Enqueue(_lastSwitch);
@@ -199,9 +250,49 @@ internal static class YouTubeWatch
         _switched = true;
 
         Journal.Write("YouTube", $"YouTube перестал открываться ({string.Join("; ", results.Select(r => r.Describe()))}) — "
-            + $"пробую другой способ обхода: {next + 1} из {YouTubeRecipes.Recipes.Count}.");
+            + $"пробую другой способ обхода: {next + 1} из {round}.");
 
         await RestartAsync("YouTube: смена способа обхода").ConfigureAwait(false);
+    }
+
+    /// <summary>Отказ, который лечится способом обхода: DPI рвёт рукопожатие, поток или длинное приветствие.</summary>
+    internal static bool Fixable(TargetReport report) =>
+        report.Kind is BlockKind.TlsDpi or BlockKind.Stall or BlockKind.LongHello;
+
+    /// <summary>Следующая ступень YouTube WS; <c>null</c> — уже последняя.</summary>
+    internal static string? NextWs(string? current)
+    {
+        int at = -1;
+
+        for (int i = 0; i < YouTubeWs.Modes.Count; i++)
+        {
+            if (string.Equals(YouTubeWs.Modes[i].Key, current, StringComparison.OrdinalIgnoreCase))
+                at = i;
+        }
+
+        return at + 1 < YouTubeWs.Modes.Count ? YouTubeWs.Modes[at + 1].Key : null;
+    }
+
+    /// <summary>Включает следующую ступень YouTube WS — видно и выключается на «Десинке».</summary>
+    private static async Task ToWsAsync(AppSettings settings, string ws, TargetReport video)
+    {
+        // Перечитать: проверка шла до полутора минут, и человек мог сменить настройки.
+        var fresh = AppSettings.Load(AppSettings.DefaultPath);
+
+        if (fresh.LoadFailed || fresh.YouTubeWs != settings.YouTubeWs)
+            return;
+
+        (fresh with { YouTubeWs = ws }).Save(AppSettings.DefaultPath);
+
+        _lastSwitch = DateTime.UtcNow;
+        Switches.Enqueue(_lastSwitch);
+        _streak = 0;
+        _switched = true;
+
+        Journal.Write("YouTube", $"Страница YouTube открывается, а видео нет ({video.Describe()}) — включаю YouTube WS "
+            + $"«{YouTubeWs.Find(ws)?.Title}». Выключить можно на вкладке «Десинк».");
+
+        await RestartAsync("YouTube: YouTube WS").ConfigureAwait(false);
     }
 
     /// <summary>Пока шёл долгий опрос, пользователь мог нажать «Стоп» — против его воли не поднимаем.</summary>
@@ -228,19 +319,20 @@ internal static class YouTubeWatch
     internal static bool Opens(TargetReport report) => report.Kind is BlockKind.None or BlockKind.Handshake;
 
     /// <summary>Пора ли менять способ: два отказа подряд, пауза после прошлой смены и не больше круга за полчаса.</summary>
-    internal static bool Due(int streak, DateTime now, DateTime lastSwitch, Queue<DateTime> switches)
+    /// <param name="round">Способов в круге; по умолчанию — рецептов Adaptive.</param>
+    internal static bool Due(int streak, DateTime now, DateTime lastSwitch, Queue<DateTime> switches, int? round = null)
     {
         while (switches.Count > 0 && now - switches.Peek() > Window)
             switches.Dequeue();
 
-        return streak >= 2 && now - lastSwitch >= Gap && switches.Count < YouTubeRecipes.Recipes.Count;
+        return streak >= 2 && now - lastSwitch >= Gap && switches.Count < (round ?? YouTubeRecipes.Recipes.Count);
     }
 
     /// <summary>
     /// Круг рецептов пройден, ни один не помог: провайдер строже, чем рассчитан Adaptive.
     /// </summary>
-    internal static bool Exhausted(int streak, DateTime now, DateTime lastSwitch, Queue<DateTime> switches) =>
-        streak >= 2 && now - lastSwitch >= Gap && switches.Count >= YouTubeRecipes.Recipes.Count;
+    internal static bool Exhausted(int streak, DateTime now, DateTime lastSwitch, Queue<DateTime> switches, int? round = null) =>
+        streak >= 2 && now - lastSwitch >= Gap && switches.Count >= (round ?? YouTubeRecipes.Recipes.Count);
 
     /// <summary>
     /// Один раз за сторожа — на Zephyron Strict. Дальше сторож молчит (Applies у Strict ложно),
@@ -258,7 +350,7 @@ internal static class YouTubeWatch
         (fresh with { PresetName = YouTubeRecipes.FallbackPreset }).Save(AppSettings.DefaultPath);
         _streak = 0;
 
-        Journal.Write("YouTube", $"Ни один способ обхода в Zephyron Adaptive не открыл YouTube ({string.Join("; ", results.Select(r => r.Describe()))}) — "
+        Journal.Write("YouTube", $"Ни один способ обхода в {settings.PresetName} не открыл YouTube ({string.Join("; ", results.Select(r => r.Describe()))}) — "
             + $"включаю пресет {YouTubeRecipes.FallbackPreset} для строгих провайдеров. Вернуть прежний можно на вкладке «Десинк».");
 
         await RestartAsync("YouTube: пресет для строгих провайдеров").ConfigureAwait(false);

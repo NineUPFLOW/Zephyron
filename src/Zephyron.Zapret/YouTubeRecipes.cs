@@ -61,20 +61,48 @@ public static class YouTubeRecipes
     private static List<string> Steps(string recipe) =>
         [.. recipe.Split(" + ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
 
-    /// <summary>Смена рецепта — только в Zephyron Adaptive: в Strict и Universal рецепты авторов, их не трогаем.</summary>
-    public static bool Applies(string? presetName) =>
-        string.Equals(presetName, AppSettings.DefaultPresetName, StringComparison.OrdinalIgnoreCase);
+    /// <summary>Пресет, где первым идёт его собственный рецепт YouTube, а за ним — <see cref="Recipes"/>.</summary>
+    public const string OwnFirstPreset = "Zephyron Adaptive V2";
 
     /// <summary>
-    /// Сколько помнить сменённый рецепт. Потом — снова первый: если он не откроет YouTube,
-    /// сторож за пару проверок сменит его опять. Отчёт 23.11: Adaptive шёл со способом 2,
-    /// выбранным ещё в прошлой версии (сторож тогда менял способы из-за ошибки), хотя
-    /// у человека работает первый — на Strict и Stable YouTube открывался.
+    /// Смена рецепта — только в Zephyron Adaptive и Adaptive V2: в Strict и Universal рецепты авторов, их не трогаем.
     /// </summary>
+    public static bool Applies(string? presetName) =>
+        string.Equals(presetName, AppSettings.AdaptivePresetName, StringComparison.OrdinalIgnoreCase) || KeepsOwn(presetName);
+
+    /// <summary>
+    /// В Adaptive V2 способ 1 — его собственный «сильный приём» (13.12, владелец: «а на Adaptive V2?»):
+    /// сторож меняет его на рецепты Adaptive, только когда тот перестал открывать YouTube.
+    /// </summary>
+    private static bool KeepsOwn(string? presetName) =>
+        string.Equals(presetName, OwnFirstPreset, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Сколько способов у пресета.</summary>
+    public static int Count(string? presetName) => KeepsOwn(presetName) ? Recipes.Count + 1 : Recipes.Count;
+
+    /// <summary>Свой файл у каждого пресета: номер способа V2 значит не то же, что у Adaptive.</summary>
+    public static string StatePathFor(string? presetName) =>
+        KeepsOwn(presetName) ? Path.Combine("runtime", "youtube-recipe-v2.txt") : StatePath;
+
+    /// <summary>Номер способа для пресета <paramref name="presetName"/>.</summary>
+    public static int ReadFor(string? presetName, DateTime? now = null) =>
+        Read(StatePathFor(presetName), now, Count(presetName));
+
+    /// <summary>
+    /// Сколько помнить сменённый рецепт с последнего подтверждения (<see cref="Confirm"/>). Потом — снова
+    /// первый. Отчёт 23.11: Adaptive шёл со способом 2, выбранным ещё в прошлой версии (сторож тогда
+    /// менял способы из-за ошибки), хотя у человека работает первый.
+    /// </summary>
+    /// <remarks>
+    /// До 13.12 срок шёл от смены, а не от последней удачной проверки: отчёт 13.12 — рабочий способ 5
+    /// через 12 часов сбрасывался на первый, и сторож каждый день заново перебирал 1 → 5.
+    /// </remarks>
     public static readonly TimeSpan Memory = TimeSpan.FromHours(12);
 
     /// <summary>Номер выбранного рецепта; нет файла, мусор или выбран давно — первый.</summary>
-    public static int Read(string? path = null, DateTime? now = null)
+    public static int Read(string? path = null, DateTime? now = null) => Read(path, now, Recipes.Count);
+
+    private static int Read(string? path, DateTime? now, int count)
     {
         try
         {
@@ -84,11 +112,27 @@ public static class YouTubeRecipes
                 return 0;
 
             var text = File.ReadAllText(file).Trim();
-            return int.TryParse(text, out int index) && index >= 0 && index < Recipes.Count ? index : 0;
+            return int.TryParse(text, out int index) && index >= 0 && index < count ? index : 0;
         }
         catch (Exception)
         {
             return 0;
+        }
+    }
+
+    /// <summary>Способ открыл YouTube — срок памяти (<see cref="Memory"/>) отсчитывается заново.</summary>
+    public static void Confirm(string? path = null)
+    {
+        try
+        {
+            var file = path ?? StatePath;
+
+            if (File.Exists(file))
+                File.SetLastWriteTimeUtc(file, DateTime.UtcNow);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Не вышло — способ забудется на сутки раньше, только и всего.
         }
     }
 
@@ -101,12 +145,23 @@ public static class YouTubeRecipes
 
     public static int Next(int index) => (index + 1) % Recipes.Count;
 
+    public static int Next(int index, string? presetName) => (index + 1) % Count(presetName);
+
     /// <summary>
     /// Пресет с рецептом <paramref name="index"/> в секции YouTube: прежние шаги
     /// <c>--lua-desync</c> секции заменяются шагами рецепта, на месте первого.
+    /// В Adaptive V2 способ 0 — пресет как есть, способ k — рецепт k − 1.
     /// </summary>
     public static ZapretPreset Apply(ZapretPreset preset, int index)
     {
+        if (KeepsOwn(preset.Name))
+        {
+            if (index <= 0 || index > Recipes.Count)
+                return preset;
+
+            index--;
+        }
+
         if (index < 0 || index >= Recipes.Count)
             index = 0;
 

@@ -62,4 +62,42 @@ public sealed class YouTubeWatchTests
         Assert.True(YouTubeWatch.Due(2, Now, Now.AddMinutes(-41), old));
         Assert.Empty(old);
     }
+
+    /// <summary>Отчёт 13.12: «резолвер даёт нерабочий адрес» сменил способ, хотя способ тут ни при чём.</summary>
+    [Theory]
+    [InlineData(Zephyron.Proxy.BlockKind.TlsDpi, true)]
+    [InlineData(Zephyron.Proxy.BlockKind.Stall, true)]
+    [InlineData(Zephyron.Proxy.BlockKind.LongHello, true)]
+    [InlineData(Zephyron.Proxy.BlockKind.Dns, false)]
+    [InlineData(Zephyron.Proxy.BlockKind.TunnelFailed, false)]
+    [InlineData(Zephyron.Proxy.BlockKind.HttpsPort, false)]
+    [InlineData(Zephyron.Proxy.BlockKind.Full, false)]
+    public void Only_dpi_failures_change_the_recipe(Zephyron.Proxy.BlockKind kind, bool fixable) =>
+        Assert.Equal(fixable, YouTubeWatch.Fixable(new Zephyron.Proxy.TargetReport
+        {
+            Host = "www.youtube.com",
+            Tcp = new Zephyron.Proxy.ProbeOutcome { Ok = true },
+            Tls = new Zephyron.Proxy.ProbeOutcome { Ok = false },
+            Http = new Zephyron.Proxy.ProbeOutcome { Ok = false },
+            Data = new Zephyron.Proxy.ProbeOutcome { Ok = false },
+            Kind = kind,
+        }));
+
+    /// <summary>Видео не идёт при открытой странице — ступени YouTube WS по очереди, после последней — рецепт.</summary>
+    [Fact]
+    public void Youtube_ws_steps_up_one_mode_at_a_time()
+    {
+        Assert.Equal(YouTubeWs.Modes[0].Key, YouTubeWatch.NextWs(null));
+        Assert.Equal(YouTubeWs.Modes[1].Key, YouTubeWatch.NextWs(YouTubeWs.Modes[0].Key));
+        Assert.Null(YouTubeWatch.NextWs(YouTubeWs.Modes[^1].Key));
+    }
+
+    [Fact]
+    public void A_longer_round_allows_more_switches()
+    {
+        var recent = new Queue<DateTime>(Enumerable.Range(1, YouTubeRecipes.Recipes.Count).Select(i => Now.AddMinutes(-i * 3 - 1)));
+
+        Assert.False(YouTubeWatch.Due(2, Now, Now.AddMinutes(-4), new Queue<DateTime>(recent)));
+        Assert.True(YouTubeWatch.Due(2, Now, Now.AddMinutes(-4), new Queue<DateTime>(recent), YouTubeRecipes.Recipes.Count + 1));
+    }
 }
