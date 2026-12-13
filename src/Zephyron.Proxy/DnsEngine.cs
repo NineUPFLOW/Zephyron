@@ -57,6 +57,7 @@ public static class DnsEngine
 
         return new SingBoxConfigCompiler().Compile(NoRoutes, [], new SingBoxOptions
         {
+            TunAddress = TunSubnet.Pick(),
             Scope = TunnelScope.ProxyOnly,
             Ipv6 = !Zephyron.Core.Diagnostics.WindowsIpv6.Disabled(),
             DnsServerAddresses = systemResolvers,

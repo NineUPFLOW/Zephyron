@@ -243,6 +243,8 @@ internal static class TunnelConfig
 
             var result = new SingBoxConfigCompiler().Compile(ruleSet, servers, new SingBoxOptions
             {
+                // Подсеть, не занятая чужими адаптерами (Hyper-V берёт случайную из 172.16/12, отчёт 13.12).
+                TunAddress = TunSubnet.Pick(),
                 LiveServerAddresses = live,
                 Scope = narrow ? TunnelScope.ProxyOnly : TunnelScope.Everything,
                 Ipv6 = !Zephyron.Core.Diagnostics.WindowsIpv6.Disabled(),

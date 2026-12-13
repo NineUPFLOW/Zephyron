@@ -160,8 +160,6 @@ public static class SupportReport
             AddLog(parts, Path.GetFileNameWithoutExtension(log) + ".1.log", At(root, Path.Combine("runtime", log + ".1")));
         }
 
-        // Сбои самого окна (необработанные исключения App) — их нет ни в одном журнале движков.
-        AddLog(parts, "gui.log", At(root, Path.Combine("logs", "gui.log")));
         // Наблюдение (владелец 10.10: «и отдельно по программам, и отдельно
         // полностью журнал»). Сводка — всегда, и без журнала: «не включали»
         // тоже ответ, а пустое место читалось бы как «не попало в отчёт».

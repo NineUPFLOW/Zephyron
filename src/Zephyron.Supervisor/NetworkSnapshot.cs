@@ -95,6 +95,16 @@ public static class NetworkSnapshot
 
                 if (servers.Count > 0)
                     dns = " · DNS " + string.Join(", ", servers);
+
+                // Подсети адаптеров — чтобы видеть, кто занял адрес нашего TUN (отчёт 13.12: Hyper-V).
+                // Только частные: внешний адрес человека в отчёт не идёт.
+                var own = nic.GetIPProperties().UnicastAddresses
+                    .Where(u => u.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && Zephyron.Proxy.DnsSpoof.IsPrivate(u.Address))
+                    .Select(u => $"{u.Address}/{u.PrefixLength}")
+                    .ToList();
+
+                if (own.Count > 0)
+                    dns = " · " + string.Join(", ", own) + dns;
             }
             catch (NetworkInformationException)
             {

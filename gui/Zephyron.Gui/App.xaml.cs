@@ -653,8 +653,44 @@ public partial class App : Application
     /// </remarks>
     private void ShowAndKeepRunning(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
-        Show(e.Exception, fatal: false);
         e.Handled = true;
+
+        // Отчёт 13.12: при открытии подсказки или меню WPF зовёт мост специальных возможностей
+        // Windows (ForceMsaaToUiaBridge), если в системе кто-то следит за фокусом окон (диктор,
+        // оверлеи, менеджеры клавиатуры), и тот отвечает «файл не найден» — ошибка Windows, а не
+        // наша: окно цело, не открылась лишь сама всплывашка. Окно с сообщением на каждом наведении
+        // мешало бы работать — только запись в журнал, один раз.
+        if (UiaBridgeFailure(e.Exception))
+        {
+            if (Told.Add("uia-bridge"))
+                Log(e.Exception);
+
+            return;
+        }
+
+        Show(e.Exception, fatal: false);
+    }
+
+    /// <summary>Сбой моста UIA при открытии всплывающего окна WPF — не наш и безвредный.</summary>
+    internal static bool UiaBridgeFailure(Exception error) =>
+        error is FileNotFoundException && error.StackTrace?.Contains("ForceMsaaToUiaBridge", StringComparison.Ordinal) == true;
+
+    /// <summary>Сбой — в logs\gui.log; путь файла или <c>null</c>, если не записалось.</summary>
+    private static string? Log(Exception error)
+    {
+        try
+        {
+            var log = Path.Combine("logs", "gui.log");
+            Directory.CreateDirectory("logs");
+
+            File.AppendAllText(log, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}  {Supervisor.LogSecrets.Scrub(error.ToString())}\n\n");
+            return Path.GetFullPath(log);
+        }
+        catch (Exception)
+        {
+            // Не записалось — не беда.
+            return null;
+        }
     }
 
     /// <summary>О чём уже сказали.</summary>
@@ -685,18 +721,8 @@ public partial class App : Application
         if (error.StackTrace is { } stack)
             text += "\n\n" + string.Join('\n', stack.Split('\n').Take(4)).TrimEnd();
 
-        try
-        {
-            var log = Path.Combine("logs", "gui.log");
-            Directory.CreateDirectory("logs");
-
-            File.AppendAllText(log, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}  {Supervisor.LogSecrets.Scrub(error.ToString())}\n\n");
-            text += $"\n\nЗаписано в {Path.GetFullPath(log)}";
-        }
-        catch (Exception)
-        {
-            // Не записалось — не беда, показать всё равно показали.
-        }
+        if (Log(error) is { } written)
+            text += $"\n\nЗаписано в {written}";
 
         // В роли супервизора окна нет, и показывать сообщение некому: оно
         // повисло бы невидимым модальным окном у процесса, который держит
