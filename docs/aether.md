@@ -188,7 +188,7 @@ public static readonly IReadOnlyList<AetherProfile> Ways =
 ```
 
 2. `DescribeWay(int)` — слова для журнала: «MASQUE, HTTP/2», «MASQUE, HTTP/3 (QUIC)»,
-   «WireGuard». Формат сообщений WarpWatch («способ подключения {n} из {N}")
+   «WireGuard». Формат сообщений WarpWatch («способ подключения {n} из {N}»)
    не менять.
 3. `MasqueServer(int way)` — оставить (тег, протокол `ProxyProtocol.Masque`), но смысл
    сужается: из неё компилятор теперь берёт только тег и признак «выход есть»
