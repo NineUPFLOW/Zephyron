@@ -16,7 +16,7 @@ internal sealed record BuildOutcome(bool Ok, string Message, string? Warning = n
 /// </summary>
 /// <remarks>
 /// <para>
-/// Без этого окно было несамостоятельным не в смысле удобства, а буквально:
+/// Без этого окно было несамостоятельным не в смысле удобности, а буквально:
 /// оно запускало движки с тем <c>runtime\singbox.json</c>, который лежал на
 /// диске, и смена сервера, правки маршрутов и переключение режима доходили
 /// до туннеля только после того, как конфиг соберёт консоль. Настройка при
@@ -235,13 +235,20 @@ internal static class TunnelConfig
             int clashPort = EnginePorts.Pick(TunnelStatus.DefaultClashPort, settings.ProxyConfigPath, busy);
             int healthPort = EnginePorts.Pick(SingBoxOptions.DefaultHealthPort, settings.ProxyConfigPath, [.. busy, clashPort]);
 
+            // Порты движка aether — тем же порядком, что служебные порты sing-box:
+            // занятый или зарезервированный Hyper-V/WinNAT сместится, и оба
+            // значения уйдут сразу в два места — в конфиг и в проводку движка
+            // (AetherWiring), так что разойтись они не могут.
+            int aetherSocksPort = EnginePorts.Pick(SingBoxOptions.DefaultAetherSocksPort, settings.ProxyConfigPath, [.. busy, clashPort, healthPort]);
+            int aetherDetourPort = EnginePorts.Pick(SingBoxOptions.DefaultAetherDetourPort, settings.ProxyConfigPath, [.. busy, clashPort, healthPort, aetherSocksPort]);
+
             // Имена серверов с молчащими адресами — сразу на отвечающий (ServerReach, 09.12).
             var live = await ServerReach.LiveAsync(servers, TimeSpan.FromSeconds(1.5), cancellationToken);
 
             if (live.Count > 0)
                 Journal.Write("движки", $"у серверов есть молчащие адреса, взяты отвечающие: {string.Join(", ", live.Keys)}");
 
-            var result = new SingBoxConfigCompiler().Compile(ruleSet, servers, new SingBoxOptions
+            var engineOptions = new SingBoxOptions
             {
                 // Подсеть, не занятая чужими адаптерами (Hyper-V берёт случайную из 172.16/12, отчёт 13.12).
                 TunAddress = TunSubnet.Pick(),
@@ -274,9 +281,9 @@ internal static class TunnelConfig
                     [settings.SubscriptionUrl, .. SubscriptionBook.Load().Entries.Select(e => e.Url)]),
                 PreferredServerTag = Warp.PreferredExit(settings),
                 WarpDetour = warpDetour,
-                // Запасной WARP регистрируется напрямую: через сервер подписки он не поднялся бы как раз тогда, когда нужен.
-                WarpRegistrationEdges = (settings.WarpEnabled || Warp.UsesFallback(settings)) && warpDetour is null ? WarpRegistration.Edges : [],
                 WarpExitThroughDetour = Warp.ExitsThrough(settings, warpDetour),
+                AetherSocksPort = aetherSocksPort,
+                AetherDetourPort = aetherDetourPort,
 
                 // Без «Selective Routing» и при WARP пулов нет — их маршруты
                 // идут в пул по умолчанию.
@@ -335,10 +342,20 @@ internal static class TunnelConfig
                 StoreFakeIp = settings.FakeIpMemory,
                 AutoPickPerEntry = Math.Max(0, settings.AutoPickPerEntry),
                 KnownLatency = ServerHealthCache.Load().Latencies(),
-            });
+            };
+
+            var result = new SingBoxConfigCompiler().Compile(ruleSet, servers, engineOptions);
 
             SingBoxConfigCompiler.WriteToFile(settings.ProxyConfigPath, result.Json);
             RouterDnsBuildState.Save(settings.ProxyConfigPath, requestedDns, routerDns.Warning);
+
+            // Проводка движка aether — рядом с конфигом, той же сборкой: порт его
+            // SOCKS, порт посредника (null — посредника в конфиге нет) и весь ли
+            // выход идёт через него. Надзор читает файл на каждом старте движка.
+            AetherWiring.Save(AetherWiring.DefaultPath, new AetherWiring(
+                engineOptions.AetherSocksPort,
+                SingBoxConfigCompiler.WarpDetourWired(engineOptions, servers) ? engineOptions.AetherDetourPort : null,
+                engineOptions.WarpExitThroughDetour));
 
             var note = settings.WarpEnabled
                 ? "Конфиг создан: туннель через WARP, подписки приостановлены"
@@ -519,7 +536,7 @@ internal static class TunnelConfig
         {
             // И одиночные имена, и списки: у сервиса рецепт нужен чаще, чем
             // у своего домена, — там десятки имён, и когда пресет их не
-            // открывает, разбираться руками не в чем.
+            // открывает, разбирать руками не в чем.
             var chosen = ruleSet.Rules
                 .Where(r => r.Mode == RoutingMode.Desync
                     && r.Match is MatchKind.Domain or MatchKind.HostList
