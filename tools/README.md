@@ -12,6 +12,7 @@
 | Куда | Откуда | Размер |
 | --- | --- | --- |
 | `engines\sing-box\` | каталог с `sing-box.exe` из `tools\` | ~53 МБ |
+| `engines\aether\` | каталог с `aether.exe` из `tools\` — движок бесплатного WARP; `build.cmd` без него соберёт, `pack.cmd` — нет | ~26 МБ |
 | `engines\zapret\` | `exe`, `lists`, `lua`, `bin`, `windivert.filter`, `system` из `vendor\zapret-gui` | ~13 МБ |
 | `engines\zapret\exe\winws2.exe` | `winws2.exe` из `tools\` (любая подпапка); нет его — нет и десинка, а `pack.cmd` не соберёт | ~1 МБ |
 | `engines\tg-ws-proxy\` | каталог с `tg-ws-proxy.exe` из `tools\` — прокси вкладки «TG Proxy»; `build.cmd` без него соберёт, `pack.cmd` — нет | ~4 МБ |
@@ -127,6 +128,18 @@ LGPL/GPL — снят тем, что лицензии теперь лежат р
 конфиг, — поэтому тесты гоняют собранный конфиг через сам `sing-box check`.
 
 Нашёлся ли, показывает окно: «Диагностика» → «Движки».
+
+## aether — обязателен для бесплатного WARP
+
+Скачать с [CluvexStudio/Aether](https://github.com/CluvexStudio/Aether/releases)
+архив `aether-windows-x86_64.zip` и распаковать сюда каталогом: `build.cmd`
+находит `aether.exe` в любом подкаталоге `tools\`. У выпуска есть парный
+`.sha256` — сверяйте перед распаковкой, как с остальными движками.
+
+С версии 2.1 Zephyron встроенный WARP работает на этом движке: MASQUE (HTTP/2
+и HTTP/3), WireGuard, автопоиск рабочих краёв Cloudflare. Проверялось на 2.5.0.
+AGPL-3: движок едет в архиве со своим текстом лицензии, меняется только
+заменой файла из выпуска — пересборки он не требует.
 
 ## xray — пока не используется
 

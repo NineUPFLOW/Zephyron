@@ -1,9 +1,15 @@
 # WARP на движке Aether — план перевода
 
 План замены встроенного WARP на полноценный движок [Aether](https://github.com/CluvexStudio/Aether).
-Написан для кодинг-агента: каждый этап — отдельный коммит с тестами, файлы и точки правок
-названы точно. Дата плана: 19.12.2026. Опорный выпуск движка: **v2.5.0** (12.12.2026,
+Дата плана: 19.12.2026. Опорный выпуск движка: **v2.5.0** (12.12.2026,
 `aether-windows-x86_64.zip`, есть парный `.sha256` и общий `SHA256SUMS.txt`).
+
+> **Статус.** Ядро перевода — этапы 0–5 и 9 (первая фаза) — реализованы в этой
+> же ветке, механика ниже описана как построено. Второй фазой остаются:
+> этап 6 (свой `warp.conf` через aether), этап 7 (настройки движка в файле —
+> сейчас скан turbo, разрез и кэш краёв включены константами, подпись движка
+> на карточке) и мелочи этапа 7 в «Диагностике» и отчёте поддержки.
+> Этап 10 (самообновление ядра) — отдельный PR.
 
 Референс-интеграция, откуда снят весь интерфейс движка: [KNG7-P/Se7en-Pro](https://github.com/KNG7-P/Se7en-Pro),
 каталоги `Se7enPro/Services/Aether/`, `Se7enPro/Services/Identity/`, `Se7enPro/Services/CoreUpdateService.cs`.
@@ -218,10 +224,12 @@ public static readonly IReadOnlyList<AetherProfile> Ways =
    aether несёт WARP-трафик целиком, включая дейтаграммы (у Se7en UDP у socks-пира aether
    включён — `MihomoConfigBuilder.SupportsSocksUdp`).
 
-2. **Порядок старта.** `supervisor` поднимает aether **до** sing-box (этап 4): слушающий
-   SOCKS-порт aether открывает раньше туннеля, sing-box выходит на готовый адрес. Если
-   aether ещё вяжет туннель, проверки честно пишут «выход не отвечает» — как сегодня
-   с WARP («здоров становится примерно через полминуты», `TunnelReadiness`).
+2. **Порядок старта.** `supervisor` поднимает aether **после** sing-box (этап 4):
+   SOCKS-выход туннеля набирается при первом соединении, и мёртвый порт ничему
+   не мешает, а вот регистрация записи через вход `warp-detour` требует уже
+   слушающий туннель. Пока aether вяжет туннель (скан края), проверки честно
+   пишут «выход не отвечает» — как сегодня с WARP («здоров становится примерно
+   через полминуты», `TunnelReadiness`).
 
 3. **Скрытый выход `warp-via`** — блок `options.WarpDetour is { ... }` (строки ~1613–1626)
    оставить как есть: он строит исходящий-посредник. Но вместо оборачивания MASQUE
@@ -237,15 +245,19 @@ public static readonly IReadOnlyList<AetherProfile> Ways =
 
    Инбаунд появляется в конфиге только при живом `WarpDetour` (как и `warp-via`).
    Порт — `SingBoxOptions.AetherDetourPort` (21842), с пробной привязкой по образцу
-   `health-in`: занят/запрещён (winnat, Hyper-V) — взять свободный от ОС и записать
-   фактический в конфиг; служба надзора читает его из файла так же, как `EnginePorts`.
+   `health-in`: занят/запрещён (winnat, Hyper-V) — берётся свободный от ОС. Оба
+   фактических порта окно кладёт рядом с конфигом в проводку — `runtime/aether.json`
+   (`AetherWiring`): порт SOCKS движка, порт детура и «весь выход через посредника».
+   Служба надзора читает её на каждом старте, и разойтись числа не могут: источник
+   один.
 
 4. **Поля-флаги.** `WarpExitThroughDetour` остаётся и теперь означает «aether с
-   `--upstream`» (его читает SupervisorHost при создании AetherService — этап 4).
-   `WarpRegistrationEdges` и ветку `WarpRegistrationTag` (строки ~1124–1132, ~1627–1639)
-   удалить вместе с резолвером-таблицей: адреса API больше не выбираем. Поле
-   `WarpDetour` и логика выбора посредника (`Warp.Detour`, `Warp.ExitsThrough`) —
-   без изменений.
+   `--upstream`» (окно кладёт его в ту же проводку). Вход `warp-detour` — с паролем
+   служебных входов (`EngineKeys`), как `health-in`: он ведёт к чужому серверу, и
+   открытым отдавал бы его адрес перебору портов петли. `WarpRegistrationEdges` и
+   ветку `WarpRegistrationTag` удалить вместе с резолвером-таблицей: адреса API
+   больше не выбираем. Поле `WarpDetour` и логика выбора посредника
+   (`Warp.Detour`, `Warp.ExitsThrough`) — без изменений.
 
 5. **`LocalProxyInbound.Reserved`** — добавить 21841, 21842, чтобы локальный прокси
    Telegram на них не сел. Проверку `PortAllowed` это подхватит само.
@@ -260,22 +272,21 @@ public static readonly IReadOnlyList<AetherProfile> Ways =
 1. Найти движок: `Path.Combine(InstallRoot.AppFolder, "engines", "aether", "aether.exe")`
    (образец — `Engines.FindSingBox` / `StartupSweep`). Нет файла и путь WARP включён —
    запись в журнал и отказ запуска с внятной строкой (как «sing-box.exe не найден»).
-2. При `settings.WarpEnabled && Warp.FileServer() is null` — **до** создания
+2. При `settings.WarpEnabled && Warp.FileServer() is null` — **после** создания
    SingBoxService добавить:
 
 ```csharp
-var aether = new AetherService(
-    aetherExe, aetherSocksPort, Path.Combine("runtime", "aether"),
-    Warp.ReadWay(),
-    exitThroughDetour: Warp.ExitsThrough(settings, detour),
-    detourPort: aetherDetourPort, settings)
+services.Add(new AetherService(aetherExe, Path.Combine("runtime", "aether"))
 {
     OutputLogPath = Path.Combine("runtime", "aether.log"),
-};
-services.Add(aether);
+});
 ```
 
-   Порядок в списке = порядок старта: aether первым, sing-box следом.
+   Порядок в списке = порядок старта: sing-box первым (вход `warp-detour` для
+   регистрации должен слушать), aether следом. Способ подключения (`warp-way.txt`)
+   и проводку служба читает сама при каждом старте — в конструкторе их не носить.
+   Нет `aether.exe` при включённом WARP — отказ запуска с внятной строкой, как
+   с «sing-box.exe не найден».
 3. `preferredExit`/`fallbackExit` у SingBoxService не меняются — теги те же.
 4. Остановка: базовый надзор гасит службы сам; процессы в `ProcessJob` уходят вместе
    с супервизором. В `StartupSweep` добавить подчистку осиротевшего `aether.exe`
@@ -288,12 +299,12 @@ services.Add(aether);
 
 - сегодня: `Warp.WriteWay(next)` + `EngineControl.RestartAsync(...)` — перезапуск
   **всех** движков;
-- потом: `Warp.WriteWay(next)` + перезапуск **только AetherService**. Нужен новый
-  переключатель: файл-заметка `runtime\aether-restart.txt` по образцу `ExitPin`
-  (штамп, чтобы повторный запуск не съел чужую заметку), который читает супервизор
-  в цикле проверок и перезапускает aether. Реализовать методом службы
-  `AetherService.RestartRequested()` + в `SupervisorState` поле `AetherPid`.
-  Соединения sing-box и десинка не рвутся — это главная победа этапа.
+- потом: `Warp.WriteWay(next)` + записка `runtime\aether-restart.txt`
+  (`AetherRestartNote`, по образцу `ExitPin` — штамп, чтобы повторный опрос не
+  взял одну записку дважды). Надзор спрашивает движок на каждой проверке
+  (`AetherService.TakeRestartNote()`), и тот перезапускается сам — способ и
+  проводку он перечитывает при старте. Соединения sing-box и десинка не
+  рвутся — это главная победа этапа.
 
 `WarpReach` (провайдер режет WARP по истории замеров) и измерения выхода через
 `ServerHealthCache` остаются: они меряют выход через туннель, а туннель теперь
@@ -333,7 +344,9 @@ Reserved / ClientID     → client_id     (3 байта; в warp-файлах wa
 ### Этап 7. Окно и настройки
 
 1. `src/Zephyron.Core/AppSettings.cs` — новые поля (все с безопасным умолчанием,
-   миграция по образцу `WarpAsPath` — разовая, с версией схемы):
+   миграция по образцу `WarpAsPath` — разовая, с версией схемы). Вторая фаза:
+   сейчас режим скана, разрез и кэш краёв — константы в `AetherService.Arguments`
+   (turbo, включён, включён), поля `AetherExitLoc` нет вовсе:
 
 ```csharp
 public string AetherScanMode { get; init; } = "turbo";   // turbo|balanced|thorough|verified|ironclad
@@ -347,9 +360,9 @@ public string? AetherExitLoc { get; init; }              // край Cloudflare 
    --fragment-size 16-32 --fragment-delay 2-10` для H2-профиля).
 
 2. Карточка WARP (`gui/Zephyron.Gui/Views/VpnView.xaml`, блок `ShowWarp` ~1801):
-   строка «Способ подключения» уже есть (значение из `Warp.DescribeWay(Warp.ReadWay())`),
-   добавить подпись движка: «движок Aether v2.5.0» рядом с источником. Выбор способа
-   человеком — не делать (как и сейчас, способ выбирает сторож).
+   подпись движка у источника («встроенный (aether)») и живой способ на плашке
+   транспорта — отложено во вторую фазу, тексты карточки пока не тронуты.
+   Выбор способа человеком — не делать (как и сейчас, способ выбирает сторож).
 3. `Doctor.cs` (`Engines()`) — проверка `engines\aether\aether.exe` по образцу
    sing-box: файл есть, версия в журнале. `SupportReport.cs` — отпечаток файла
    (`Fingerprint`), строка рядом с sing-box.
@@ -440,7 +453,7 @@ zip-ассет `aether-windows-x86_64.zip`, сверка SHA-256, стейджи
 device_id = "…"
 access_token = "…"
 cert_pem = "-----BEGIN CERTIFICATE-----…"
-key_pem = "-----BEGIN PRIVATE KEY-----…"
+key_pem = "<PEM закрытого ключа записи>"
 cert_issued_at = 1765000000
 ipv4 = "172.16.0.2"
 ipv6 = "2606:4700:110:…"
