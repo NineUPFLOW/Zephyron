@@ -15,7 +15,9 @@ public static class LocalProxyInbound
     public const int DefaultPort = 2080;
 
     // Порты служебных входов движка — на них прокси сесть не должен.
-    private static readonly int[] Reserved = [9090, SingBoxOptions.DefaultHealthPort, 21080];
+    // 21841/21842 — SOCKS движка aether и его вход-посредник (SingBoxOptions).
+    private static readonly int[] Reserved = [9090, SingBoxOptions.DefaultHealthPort, 21080,
+        SingBoxOptions.DefaultAetherSocksPort, SingBoxOptions.DefaultAetherDetourPort];
 
     public static string Address(int port) => $"127.0.0.1:{port}";
 

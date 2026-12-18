@@ -269,6 +269,14 @@ public sealed class ProcessSupervisor
     {
         foreach (var service in _services)
         {
+            // Смена способа подключения WARP: сторож оставил записку, и движок
+            // aether перезапускается один — туннель и десинк живут своей жизнью.
+            if (service is AetherService aether && aether.TakeRestartNote())
+            {
+                await RestartAsync(service, cancellationToken);
+                continue;
+            }
+
             // Служба ждёт перезапуска после паузы — до срока её не проверяем, после — поднимаем.
             if (_restartDue.TryGetValue(service.Name, out var due))
             {

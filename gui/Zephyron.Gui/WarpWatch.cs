@@ -6,7 +6,7 @@ namespace Zephyron.Gui;
 
 /// <summary>
 /// Сторож WARP: встроенный WARP перестал отвечать — следующий способ подключения (<see cref="Warp.Ways"/>)
-/// и перезапуск движков.
+/// и перезапуск одного движка aether.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -16,8 +16,10 @@ namespace Zephyron.Gui;
 /// </para>
 /// <para>
 /// Смена — после трёх промахов подряд, случившихся уже на нынешнем способе, не чаще раза в три минуты
-/// и не больше круга способов за полчаса: если не помог ни один, крутить дальше бессмысленно,
-/// а каждый перезапуск рвёт соединения. Только встроенный WARP: свой файл WireGuard способов не имеет.
+/// и не больше круга способов за полчаса: если не помог ни один, крутить дальше бессмысленно.
+/// Исполняется запиской (<see cref="AetherRestartNote"/>) — перезапускается один движок aether,
+/// со сменой способа перестраивается только он. Только встроенный WARP: свой файл WireGuard
+/// способов не имеет.
 /// </para>
 /// </remarks>
 internal static class WarpWatch
@@ -51,7 +53,7 @@ internal static class WarpWatch
 
             try
             {
-                await RoundAsync().ConfigureAwait(false);
+                Round();
             }
             catch (Exception ex)
             {
@@ -60,7 +62,7 @@ internal static class WarpWatch
         }
     }
 
-    private static async Task RoundAsync()
+    private static void Round()
     {
         var settings = AppSettings.Load(AppSettings.DefaultPath);
 
@@ -94,13 +96,13 @@ internal static class WarpWatch
         Journal.Write("WARP", $"WARP не отвечает ({health.Failures} проверок подряд) — пробую другой способ подключения: "
             + $"{next + 1} из {Warp.Ways.Count} ({Warp.DescribeWay(next)}).");
 
+        // Перезапускается один движок aether — запиской надзору: туннель sing-box
+        // и десинк живут своей жизнью, и их соединения рвать незачем. Прежде
+        // перезапускались все движки разом — отчёт 13.12 и был про цену этого.
         if (App.Exiting || !EngineControl.IsRunning)
             return;
 
-        var outcome = await EngineControl.RestartAsync("WARP: смена способа подключения", CancellationToken.None).ConfigureAwait(false);
-
-        if (!outcome.Ok)
-            TrayIcon.Current?.Notify("Zephyron", outcome.Message, link: null);
+        AetherRestartNote.Write($"WARP не отвечал ({health.Failures} проверок подряд) — способ {Warp.DescribeWay(next)}");
     }
 
     /// <summary>

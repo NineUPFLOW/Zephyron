@@ -273,31 +273,39 @@ public static class Warp
     public static string? PreferredExit(AppSettings settings) =>
         settings.WarpEnabled ? MasqueTag : settings.PreferredServer;
 
-    /// <summary>Выход MASQUE способом подключения, выбранным сторожем WARP (<see cref="ReadWay"/>).</summary>
-    public static ProxyServer MasqueServer() => MasqueServer(ReadWay());
-
     /// <summary>
-    /// Выход MASQUE способом <paramref name="way"/> из <see cref="Ways"/>. Имя выхода у всех одно:
-    /// учётная запись в кэше движка привязана к нему.
+    /// Выход MASQUE способом подключения, выбранным сторожем WARP (<see cref="ReadWay"/>).
     /// </summary>
     /// <remarks>
-    /// Адрес — подмена узла, только если это IP (поля движка <c>address</c> и <c>port</c>); имя —
-    /// узел из учётной записи, как выбирает сам движок.
+    /// Адрес и порт больше не зависят от способа: выход WARP в конфиге один и
+    /// тот же SOCKS-выход на движок aether, а способ — это профиль запуска
+    /// самого движка (<see cref="Warp.Ways"/>), который читает
+    /// <c>AetherService.BuildStartInfo</c>.
     /// </remarks>
-    public static ProxyServer MasqueServer(int way)
+    public static ProxyServer MasqueServer()
     {
-        var (transport, host, port) = Ways[Math.Clamp(way, 0, Ways.Count - 1)];
-
         return new()
         {
             Protocol = ProxyProtocol.Masque,
             Tag = MasqueTag,
-            Host = host,
-            Port = port,
+            Host = "127.0.0.1",
+            Port = 21841,
             Credential = string.Empty,
-            Transport = transport,
             Security = "tls",
         };
+    }
+
+    /// <summary>Профиль запуска движка aether: протокол и транспорт.</summary>
+    public enum AetherProfile
+    {
+        /// <summary>MASQUE поверх HTTP/2 — обычный TLS на TCP, как у большинства провайдеров.</summary>
+        MasqueH2,
+
+        /// <summary>MASQUE поверх HTTP/3 (QUIC): у кого-то его, наоборот, не режут.</summary>
+        MasqueH3,
+
+        /// <summary>WireGuard: движок кладёт клиентский идентификатор в каждый пакет сам.</summary>
+        WireGuard,
     }
 
     /// <summary>
@@ -305,29 +313,28 @@ public static class Warp
     /// </summary>
     /// <remarks>
     /// <para>
-    /// Отчёт 13.12: «dial tcp 162.159.198.2:443: i/o timeout» минутами (и 11.12, и утром 13.12),
-    /// а официальный клиент WARP у того же человека работал. С 23.09 был один способ — HTTP/2
-    /// на узел по умолчанию, и когда провайдер его резал, ложилось всё, что шло через WARP.
+    /// До 13.12 был один способ — HTTP/2 на узел по умолчанию, и когда провайдер
+    /// его резал, ложилось всё, что шло через WARP. Способами стали перебор
+    /// адресов и QUIC, а с переводом WARP на движок aether (2.1) способом стал
+    /// профиль движка: транспорт MASQUE и WireGuard. Порядок прежний: после
+    /// трёх промахов сторож берёт следующий, не больше круга за полчаса.
     /// </para>
     /// <para>
-    /// Узел HTTP/2 162.159.198.2 принимает TLS на 443 и 8443 (замер 13.12; 2053–2096, 4443, 500,
-    /// 1701, 4500, 8095 закрыты). QUIC — узел из учётной записи, как у официального клиента:
-    /// у владельца он не доходил (23.09), у других провайдеров бывает наоборот.
+    /// HTTP/2 остался первым: по замеру 23.09 у владельца QUIC до узла не
+    /// доходил вовсе, а HTTP/2 давал warp=on за 173–204 мс; WireGuard у
+    /// sing-box не работал в принципе — поле <c>reserved</c> движок 1.14 убрал,
+    /// и у aether он вернулся своим <c>client_id</c>.
     /// </para>
     /// </remarks>
-    public static readonly IReadOnlyList<(string Transport, string Host, ushort Port)> Ways =
-    [
-        ("h2", "cloudflareclient.com", 443),
-        ("h2", "162.159.198.2", 8443),
-        ("quic", "cloudflareclient.com", 443),
-    ];
+    public static readonly IReadOnlyList<AetherProfile> Ways =
+        [AetherProfile.MasqueH2, AetherProfile.MasqueH3, AetherProfile.WireGuard];
 
-    /// <summary>Способ словами для журнала.</summary>
+    /// <summary>Профиль способа словами для журнала.</summary>
     public static string DescribeWay(int way) => Ways[Math.Clamp(way, 0, Ways.Count - 1)] switch
     {
-        ("quic", _, _) => "QUIC",
-        (_, var host, var port) when System.Net.IPAddress.TryParse(host, out _) => $"HTTP/2, порт {port}",
-        _ => "HTTP/2",
+        AetherProfile.MasqueH3 => "MASQUE, HTTP/3 (QUIC)",
+        AetherProfile.WireGuard => "WireGuard",
+        _ => "MASQUE, HTTP/2",
     };
 
     public static string WayPath => Path.Combine("runtime", "warp-way.txt");
