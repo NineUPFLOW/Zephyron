@@ -518,7 +518,7 @@ internal static class SupervisorHost
         // Под хостом dotnet.exe разрешение «своей программе» открыло бы выход всем программам .NET.
         var own = Environment.ProcessPath is { } path
             && !Path.GetFileNameWithoutExtension(path).Equals("dotnet", StringComparison.OrdinalIgnoreCase) ? path : null;
-        var allowed = new[] { Engines.FindSingBox(), own }.OfType<string>().ToList();
+        var allowed = new[] { Engines.FindSingBox(), Engines.FindAether(), own }.OfType<string>().ToList();
         var opened = KillSwitch.Open(allowed, out var problem);
 
         Console.WriteLine(opened is null
@@ -534,7 +534,7 @@ internal static class SupervisorHost
 
         if (singBox is null)
         {
-            Console.Error.WriteLine("sing-box.exe не найден в engines/.");
+            Console.Error.WriteLine("sing-box.exe не найден в engines/.";
             return false;
         }
 
@@ -566,7 +566,8 @@ internal static class SupervisorHost
             return true;
         }
 
-        // Порт берётся оттуда же, откуда его берёт компилятор конфига:
+
+        // Порт берётся оттуда же, откуда его берет компилятор конфига:
         // разъехавшись, эти два значения дают вечно проваливающуюся проверку,
         // а выглядит она как неисправный движок.
         int? trafficPort = options.VerifyTraffic ? ports.HealthPort : null;
@@ -613,6 +614,26 @@ internal static class SupervisorHost
             }
         };
         services.Add(service);
+
+        // Движок WARP — после туннеля: его служба регистрирует запись
+        // Cloudflare через вход warp-detour, и туннель должен уже слушать.
+        // Свой файл WARP работает через sing-box — движок не нужен.
+        if (AppSettings.Load(AppSettings.DefaultPath).WarpEnabled && Zephyron.Subscriptions.Warp.FileServer() is null)
+        {
+            var aether = Engines.FindAether();
+
+            if (aether is null)
+            {
+                Console.Error.WriteLine("aether.exe не найден в engines/ — бесплатный WARP недоступен.");
+
+                return false;
+            }
+
+            services.Add(new AetherService(aether, Path.Combine("runtime", "aether"))
+            {
+                OutputLogPath = Path.Combine("runtime", "aether.log"),
+            });
+        }
 
         return true;
     }
