@@ -1,0 +1,71 @@
+using System.Text;
+using System.Text.Json;
+using Zephyron.Core;
+
+namespace Zephyron.Proxy;
+
+/// <summary>
+/// Проводка движка aether: порт его SOCKS-входа, порт детура и весь ли выход идёт через посредника.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Числа собирает окно при сборке конфига туннеля — там выбираются свободные
+/// порты и сервер-посредник WARP, — и они же уходят в конфиг sing-box: у
+/// WARP-выхода адрес <see cref="SocksPort"/>, у входа <c>warp-detour</c> —
+/// <see cref="DetourPort"/>. Служба надзора (<c>AetherService</c>) читает их
+/// отсюда, а не пересчитывает выбор посредника сама: источник один, и
+/// разъехаться они не могут.
+/// </para>
+/// <para>
+/// Тот же канал-файл, что у остальных (<c>runtime/*.json</c>): записка
+/// перезапуска (<c>AetherRestartNote</c>) — рядом. Читается заново на каждый
+/// старт службы, так что смена способа подхватывается перезапуском без
+/// пересборки конфига.
+/// </para>
+/// </remarks>
+public sealed record AetherWiring(int SocksPort, int? DetourPort, bool ExitThroughDetour)
+{
+    public static string DefaultPath => Path.Combine("runtime", "aether.json");
+
+    /// <summary>Проводка из файла; файла нет — умолчание: движок на своём порту, без посредника.</summary>
+    public static AetherWiring Load(string? path = null)
+    {
+        var file = Path.GetFullPath(path ?? DefaultPath);
+
+        try
+        {
+            if (!File.Exists(file))
+                return Default;
+
+            using var document = JsonDocument.Parse(File.ReadAllText(file));
+            var root = document.RootElement;
+
+            int socks = root.TryGetProperty("SocksPort", out var socksPort)
+                && socksPort.TryGetInt32(out var parsed) && parsed is > 0 and <= 65535
+                ? parsed
+                : SingBoxOptions.DefaultAetherSocksPort;
+
+            int? detour = root.TryGetProperty("DetourPort", out var detourPort) && detourPort.TryGetInt32(out var via) && via is > 0 and <= 65535
+                ? via
+                : null;
+
+            bool exit = root.TryGetProperty("ExitThroughDetour", out var exitThrough) && exitThrough.ValueKind == JsonValueKind.True;
+
+            return new AetherWiring(socks, detour, exit);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return Default;
+        }
+    }
+
+    /// <summary>Умолчание: свой порт, без посредника — так жил бы WARP без подписки.</summary>
+    public static AetherWiring Default => new(SingBoxOptions.DefaultAetherSocksPort, null, false);
+
+    /// <summary>Записать файл атомарно: служба читает его при каждом старте.</summary>
+    public static void Save(string path, AetherWiring wiring) =>
+        AtomicFile.WriteAllText(
+            Path.GetFullPath(path),
+            JsonSerializer.Serialize(wiring, new JsonSerializerOptions { WriteIndented = true }),
+            new UTF8Encoding(false));
+}
