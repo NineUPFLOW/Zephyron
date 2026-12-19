@@ -80,6 +80,76 @@ public sealed class AetherServiceTests : IDisposable
     }
 
     /// <summary>
+    /// Свой файл WARP — WireGuard со своим узлом: <c>--wg-peer</c> из файла,
+    /// без скана и без MASQUE. Выход туннеля при этом тот же SOCKS на движок.
+    /// </summary>
+    [Fact]
+    public void OwnWarpFileDialsItsOwnPeer()
+    {
+        var args = AetherService.Arguments(Warp.AetherProfile.WireGuard, new AppSettings(), Wiring(),
+            ipv6: false, wgPeer: "162.159.192.1:2408");
+
+        Assert.Equal("162.159.192.1:2408", args.SkipWhile(a => a != "--wg-peer").Skip(1).First());
+        Assert.DoesNotContain("--scan", args);
+        Assert.DoesNotContain("--masque", args);
+
+        // Без узла — движок выбирает края сам: способ из warp-way.txt.
+        var bare = AetherService.Arguments(Warp.AetherProfile.WireGuard, new AppSettings(), Wiring(), ipv6: false);
+
+        Assert.DoesNotContain("--wg-peer", bare);
+    }
+
+    /// <summary>
+    /// Режим скана — из настроек (AetherScanMode): незнакомое слово — турбо.
+    /// </summary>
+    [Fact]
+    public void ScanModeFollowsTheSettings()
+    {
+        var thorough = AetherService.Arguments(Warp.AetherProfile.MasqueH2,
+            new AppSettings { AetherScanMode = "thorough" }, Wiring(), ipv6: true);
+
+        Assert.Equal(new[] { "--scan", "thorough" }, thorough.SkipWhile(a => a != "--scan").Take(2).ToArray());
+
+        var unknown = AetherService.Arguments(Warp.AetherProfile.MasqueH2,
+            new AppSettings { AetherScanMode = "не режим" }, Wiring(), ipv6: true);
+
+        Assert.Equal(new[] { "--scan", "turbo" }, unknown.SkipWhile(a => a != "--scan").Take(2).ToArray());
+    }
+
+    /// <summary>Разрез приветствия и кэш краёв — выключателями в настройках.</summary>
+    [Fact]
+    public void FragmentAndEdgeCacheFollowTheSettings()
+    {
+        var off = AetherService.Arguments(Warp.AetherProfile.MasqueH2,
+            new AppSettings { AetherFragment = false, AetherCacheEdges = false }, Wiring(), ipv6: true);
+
+        Assert.DoesNotContain("--fragment", off);
+        Assert.Contains("--no-quick-reconnect", off);
+        Assert.DoesNotContain("--quick-reconnect", off);
+
+        // QUIC-профилю разрез не нужен, даже включённый: приветствия там не видно.
+        var quic = AetherService.Arguments(Warp.AetherProfile.MasqueH3,
+            new AppSettings { AetherFragment = true }, Wiring(), ipv6: true);
+
+        Assert.DoesNotContain("--fragment", quic);
+    }
+
+    /// <summary>Край в стране — кодом из настроек; мусор — «ближайший».</summary>
+    [Fact]
+    public void ExitLocFollowsTheSettings()
+    {
+        var de = AetherService.Arguments(Warp.AetherProfile.MasqueH2,
+            new AppSettings { AetherExitLoc = "de" }, Wiring(), ipv6: true);
+
+        Assert.Equal(new[] { "--exit-loc", "DE" }, de.SkipWhile(a => a != "--exit-loc").Take(2).ToArray());
+
+        var junk = AetherService.Arguments(Warp.AetherProfile.MasqueH2,
+            new AppSettings { AetherExitLoc = "Россия" }, Wiring(), ipv6: true);
+
+        Assert.DoesNotContain("--exit-loc", junk);
+    }
+
+    /// <summary>
     /// Весь выход через посредника — <c>--upstream</c> с паролем служебного
     /// входа: его же берёт sing-box у health-in, и в конфиге они совпадают.
     /// </summary>
@@ -117,7 +187,7 @@ public sealed class AetherServiceTests : IDisposable
             args.SkipWhile(a => a != "--dns").Take(2).ToArray());
     }
 
-    /// <summary>Маркеры подтверждённых данных — по ним журнал говорит о рабочем туннеле.</summary>
+    /// <summary>Маркеры подтверждённых данных — по ним журнал говорит о рабочем туннель.</summary>
     [Theory]
     [InlineData("tunnel established", true)]
     [InlineData("... handshake_confirmed ...", true)]
@@ -179,12 +249,35 @@ public sealed class AetherServiceTests : IDisposable
         Assert.False(AetherIdentity.HasValidWarp(_root));
 
         File.WriteAllText(AetherIdentity.WarpPath(_root), """
+            wg_private_key = "x"
+            wg_peer_public_key = "y"
+            client_id = "z"
+            """);
+
+        Assert.True(AetherIdentity.HasValidWarp(_root));
+
+        // Чужая запись без токенов — живая: валидатор смотрит на ключи
+        // и client_id, не на токен (Warp.SaveFile → AetherIdentity).
+        File.WriteAllText(AetherIdentity.WarpPath(_root), """
+            device_id = ""
+            access_token = ""
+            wg_private_key = "x"
+            wg_peer_public_key = "y"
+            client_id = "z"
+            """);
+
+        Assert.True(AetherIdentity.HasValidWarp(_root));
+
+        // Без клиентского идентификатора записи нет: WireGuard без него
+        // проходит рукопожатие и не пропускает данные — то самое поле
+        // reserved, из-за которого выход не работал в sing-box.
+        File.WriteAllText(AetherIdentity.WarpPath(_root), """
             device_id = "x"
             access_token = "y"
             wg_private_key = "z"
             """);
 
-        Assert.True(AetherIdentity.HasValidWarp(_root));
+        Assert.False(AetherIdentity.HasValidWarp(_root));
 
         // Маркеры сертификата собираются из частей: строки-флаги в тексте
         // провокационны для редакторов и передач, а проверке нужен именно маркер.
