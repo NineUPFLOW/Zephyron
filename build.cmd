@@ -251,6 +251,26 @@ if defined SINGBOX_DIR (
     echo sing-box not found in tools\ - VPN will be unavailable in this build.
 )
 
+rem Aether (CluvexStudio/Aether, pinned v2.5.0) - the free WARP engine: MASQUE,
+rem WireGuard and their stacks, as a separate process behind the tunnel's WARP
+rem exit. Found by the same recursive search: its release unpacks into
+rem aether-windows-x86_64\, and pinning that name would break on the next
+rem upgrade. Optional - without it free WARP is unavailable, the rest works;
+rem pack.cmd treats it as mandatory, build.cmd only warns (tools\README.md).
+set "AETHER_DIR="
+for /f "delims=" %%F in ('dir /s /b "%ROOT%tools\aether.exe" 2^>nul') do set "AETHER_DIR=%%~dpF"
+
+if defined AETHER_DIR (
+    echo Bundling aether
+    robocopy "%AETHER_DIR%." "%ENGINES%\aether" /E /R:2 /W:1 /NJH /NJS /NP /NDL /NFL >nul
+    if errorlevel 8 (
+        echo Failed to bundle aether
+        exit /b 1
+    )
+) else (
+    echo aether not found in tools\ - free WARP will be unavailable in this build.
+)
+
 rem The Telegram proxy (tg-ws-proxy-rs, the "TG Proxy" tab): one executable and
 rem its licence, from wherever its release was unpacked under tools\. Optional -
 rem without it the tab says the proxy is missing and nothing else changes.
@@ -421,23 +441,3 @@ if exist "%ENGINES%\zapret\presets" rd /s /q "%ENGINES%\zapret\presets"
 
 :done
 echo.
-echo Done. Nothing is running now - start Zephyron.exe from build\.
-exit /b 0
-
-:held
-echo.
-echo ============================================================
-echo  BUILD NOT DONE: files in %TARGET% are in use.
-echo ============================================================
-echo.
-echo  The engines were stopped above, so something else holds them.
-echo  Most often it is the window itself, hidden in the tray: the
-echo  close button hides it rather than exits.
-echo.
-echo  Who holds them:
-echo    tasklist ^| findstr /i "zephyron sing-box winws2"
-echo.
-echo  An instance started as administrator can only be stopped
-echo  from a console with the same rights.
-echo.
-exit /b 1

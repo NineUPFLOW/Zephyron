@@ -53,6 +53,13 @@ public static class About
             "GPL v3",
             "https://github.com/shtorm-7/sing-box-extended"),
 
+        // С 2.1 бесплатный WARP — отдельный движок за SOCKS-выходом туннеля:
+        // MASQUE, WireGuard и скан краёв Cloudflare (docs/aether.md).
+        new("Aether",
+            "WARP: MASQUE, WireGuard, скан краёв Cloudflare",
+            "AGPL v3",
+            "https://github.com/CluvexStudio/Aether"),
+
         new("Zapret 2",
             "Десинк: winws2 и его библиотека lua",
             "MIT",
