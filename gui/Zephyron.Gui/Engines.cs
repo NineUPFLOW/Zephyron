@@ -28,6 +28,10 @@ internal static class Engines
 
     public static string? FindAether() => Find("aether.exe");
 
+    public static string? FindPsiphon() => Find("psiphon-tunnel-core.exe");
+
+    public static string? FindLyrebird() => Find("lyrebird.exe");
+
     private static string? Find(string fileName)
     {
         if (FindIn(Path.Combine(Zephyron.Core.InstallRoot.AppFolder, "engines"), fileName) is { } bundled)

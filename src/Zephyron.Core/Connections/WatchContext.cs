@@ -43,7 +43,10 @@ public enum WatchRoute
 public sealed class WatchContext
 {
     /// <summary>Программы движка: их соединения правилами не судятся.</summary>
-    private static readonly HashSet<string> EngineProcesses = new(StringComparer.OrdinalIgnoreCase) { "sing-box.exe", "aether.exe" };
+    private static readonly HashSet<string> EngineProcesses = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "sing-box.exe", "aether.exe", "psiphon-tunnel-core.exe", "lyrebird.exe", "tor.exe",
+    };
 
     private readonly IReadOnlyList<IpCidrRange> _fake;
     private readonly HashSet<IPAddress> _servers;

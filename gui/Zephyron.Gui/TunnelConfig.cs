@@ -241,6 +241,8 @@ internal static class TunnelConfig
             // (AetherWiring), так что разойтись они не могут.
             int aetherSocksPort = EnginePorts.Pick(SingBoxOptions.DefaultAetherSocksPort, settings.ProxyConfigPath, [.. busy, clashPort, healthPort]);
             int aetherDetourPort = EnginePorts.Pick(SingBoxOptions.DefaultAetherDetourPort, settings.ProxyConfigPath, [.. busy, clashPort, healthPort, aetherSocksPort]);
+            int aetherCarrierPort = EnginePorts.Pick(AetherService.PreferredCarrierPort(settings), settings.ProxyConfigPath,
+                [.. busy, clashPort, healthPort, aetherSocksPort, aetherDetourPort]);
 
             // Имена серверов с молчащими адресами — сразу на отвечающий (ServerReach, 09.12).
             var live = await ServerReach.LiveAsync(servers, TimeSpan.FromSeconds(1.5), cancellationToken);
@@ -284,6 +286,7 @@ internal static class TunnelConfig
                 WarpExitThroughDetour = Warp.ExitsThrough(settings, warpDetour),
                 AetherSocksPort = aetherSocksPort,
                 AetherDetourPort = aetherDetourPort,
+                AetherCarrierPort = aetherCarrierPort,
 
                 // Без «Selective Routing» и при WARP пулов нет — их маршруты
                 // идут в пул по умолчанию.
@@ -355,7 +358,8 @@ internal static class TunnelConfig
             AetherWiring.Save(AetherWiring.DefaultPath, new AetherWiring(
                 engineOptions.AetherSocksPort,
                 SingBoxConfigCompiler.WarpDetourWired(engineOptions, servers) ? engineOptions.AetherDetourPort : null,
-                engineOptions.WarpExitThroughDetour));
+                engineOptions.WarpExitThroughDetour,
+                engineOptions.AetherCarrierPort));
 
             var note = settings.WarpEnabled
                 ? "Конфиг создан: туннель через WARP, подписки приостановлены"

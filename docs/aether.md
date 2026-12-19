@@ -32,6 +32,18 @@
 > handshake-via, NAT64, свои узлы и посредник, ECH, TLS, ECH-GREASE,
 > validate/startup/reconnect, журнал, профиль ресурсов, статистика)
 > читаются из `AppSettings` и правятся в карточке WARP. Подробности — §5.6.
+>
+> **19.12: страны выхода и носители Tor/Psiphon.** Кнопка страны выхода
+> зависит от транспорта: gool — `--nat64` (NL/GB/FI/US, `auto`/`off`), H3 —
+> `--handshake-via` регионом через Psiphon-помощник; у остальных — политика
+> `--exit-loc` или посредник подписки. В `tools\aether\pt\` из официального
+> архива v2.5.0 положены `lyrebird.exe` и `psiphon-tunnel-core.exe` (лицензии —
+> в `tools\aether\LICENSES\`). Добавлены режимы `--tor`/`--psiphon` (цепочка:
+> WARP на `--bind`, второй выход на `--tor-bind`/`--psiphon-bind`) и
+> `--tor-reverse`/`--psiphon-reverse` (WARP через носитель по HTTP/2, регистрация
+> через носитель при любом протоколе); порт носителя — `AetherCarrierPort`
+> (21843) в `AetherWiring`; помощники исключены из TUN-обхода, kill switch и
+> очистки деинсталлятора. Живая проверка Tor/Psiphon на сети владельца — вручную.
 
 Референс-интеграция, откуда снят весь интерфейс движка: [KNG7-P/Se7en-Pro](https://github.com/KNG7-P/Se7en-Pro),
 каталоги `Se7enPro/Services/Aether/`, `Se7enPro/Services/Identity/`, `Se7enPro/Services/CoreUpdateService.cs`.
@@ -450,20 +462,26 @@ zip-ассет `aether-windows-x86_64.zip`, сверка SHA-256, стейджи
 | `--validate-secs 12` | проверка дата-плоскости края |
 | `--dns <список через запятую>` | резолверы движка |
 | `-4` / `-6` / `--dual` | версия IP |
-| `--exit-loc <CC>` | край Cloudflare в стране |
+| `--exit-loc <spec>` | политика стран выхода: `DE,SE` — только эти, `!IR,AZ,RU` — все, кроме перечисленных |
 | `--keepalive 5` | keepalive WG (профиль `--warp`) |
 | `--register wg\|masque\|gool\|gool-classic\|mim\|all` | зарегистрировать identity и выйти |
-| `--gool` / `--gool-classic` / `--mim` | gool (WireGuard в MASQUE, H2/H3), классический WARP-in-WARP, MASQUE-in-MASQUE |
+| `--gool`, `--gool-classic`, `--mim` | gool (WireGuard в MASQUE, H2/H3), классический WARP-in-WARP, MASQUE-in-MASQUE |
+| `--nat64 auto\|off\|CC[,CC]\|/96-префикс` | как gool достигает WireGuard-хопа: `auto` ищет публичный NAT64 в NL/GB/FI/US, который принимает `--exit-loc`, и при отсутствии ответа или с `--handshake-via` идёт напрямую; край/список/префикс задают свой; `off` — всегда напрямую |
+| `--tor`, `--psiphon` | цепочка внутри WARP: WARP остаётся на `--bind`, второй SOCKS-выход носителя — на `--tor-bind`/`--psiphon-bind`; работает на любом транспорте |
+| `--tor-reverse`, `--psiphon-reverse` | обратный режим: WARP поднимается через Tor/Psiphon по HTTP/2; `--wg` и `--gool-classic` отвергаются; `--register` идёт через носитель при любом протоколе |
+| `--tor-bind <addr>`, `--psiphon-bind <addr>` | адреса второго SOCKS-входа (умолчания `127.0.0.1:1820` и `127.0.0.1:1821`; фактический порт — из проводки) |
+| `--psiphon-mode auto\|cdn\|direct`, `--psiphon-region <CC>`, `--psiphon-bin <path>` | форма Psiphon, страна выхода Psiphon, свой `psiphon-tunnel-core.exe` |
+| `--tor-pt [name=]<path>` | плагин транспорта для мостов Tor (по умолчанию `lyrebird.exe` из `pt/` рядом с `aether.exe`) |
 | `--noize off\|light\|firewall\|balanced\|gfw\|aggressive` | шумовой профиль; пусто/auto — умолчание движка |
 | `-4` / `-6` / `--dual` / `--ip v4\|v6\|both` | версия IP (настройка `AetherIpVersion`, auto — по IPv6 машины) |
-| `--gool-peer`, `--nat64 auto\|off\|CC,CC\|/96` | внутренний узел gool и способ выхода через NAT64 |
+| `--gool-peer`, `--nat64 auto\|off\|CC[,CC]\|/96` | внутренний узел gool и способ выхода через NAT64 |
 | `--wiw-outer`, `--wiw-inner` | хопы классического WARP-in-WARP (отменяют скан) |
 | `--mim-outer`, `--mim-inner` | хопы MASQUE-in-MASQUE (отменяют скан) |
 | `--fragment-size <a-b>`, `--fragment-delay <a-b>` | размер и задержка фрагментов TLS-приветствия (H2 и WireGuard) |
 | `--startup-secs`, `--reconnect-secs`, `--exit-loc-secs` | дедлайн запуска, пауза переподключения, перепроверка края |
 | `--ech auto`, `--ech-dns`, `--ech-domain` | ECH (только TLS-профили; `--disable-grease`, `--disable-ocsp-stapling`, `--disable-sct`, `--disable-session-ticket`, `--disable-extension-permutation`, `--enable-ech-grease`) |
 | `--tls-verify`, `--tls-ciphers`, `--tls13-ciphers`, `--tls-groups`, `--tls-key-shares`, `--tls-sigalgs`, `--tls-alps new\|old` | проверка сертификатов и порядок TLS (TLS 1.2-списки — только H2) |
-| `--handshake-via <CC\|url>` | помощник HTTP/3-рукопожатия (только H3, не с `-6`; при `--upstream` профиль идёт H2) |
+| `--handshake-via <CC\|url>` | помощник HTTP/3-рукопожатия: только MASQUE/gool/mim H3, принуждает IPv4 (не с `-6`, `--h2` и reverse); прокси-URL не сочетается с `--upstream`; при регионе и без NAT64 `--exit-loc` по умолчанию равен региону |
 | `--perf low\|medium\|high`, `--stats`, `--stats-secs`, `--log-level` | профиль ресурсов, статистика в журнал, уровень журнала |
 
 Все перечисленные флаги сверены с `aether --help` выпуска v2.5.0 (полный
@@ -479,8 +497,15 @@ zip-ассет `aether-windows-x86_64.zip`, сверка SHA-256, стейджи
 `AETHER_WG_MTU` (дополнительно для WireGuard-профилей — по образцу Se7en-Pro),
 `AETHER_MASQUE_VALIDATE_SECS`, `AETHER_WG_VALIDATE_SECS`, `AETHER_PERF_PROFILE`
 (low/medium/high), `AETHER_STATS=1`, `AETHER_STATS_SECS` (статистика в журнал).
-Переменные выставляет `AetherService.Environment(profile, settings)` в
-`BuildStartInfo()`; `AETHER_MASQUE_SNI` и fragment-переменные дублируются
+Для режимов и выбора выхода `AetherService.Environment` дополнительно выставляет
+`AETHER_SOCKS` (`127.0.0.1:<SocksPort>`), `AETHER_UPSTREAM` (посредник подписки,
+свой прокси или, в reverse-режиме, вход носителя), `AETHER_EXIT_LOC` /
+`AETHER_EXIT_LOC_SECS` (политика и период перепроверки; при `--handshake-via`
+регионом и без NAT64 — регион помощника), `AETHER_TOR=1` / `AETHER_TOR_BIND` /
+`AETHER_TOR_PT` и `AETHER_PSIPHON=1` / `AETHER_PSIPHON_BIND` /
+`AETHER_PSIPHON_MODE` / `AETHER_PSIPHON_REGION` / `AETHER_PSIPHON_BIN`.
+Переменные выставляет `AetherService.Environment(profile, settings, wiring, keys)`
+в `BuildStartInfo()`; `AETHER_MASQUE_SNI` и fragment-переменные дублируются
 флагами `--masque-sni`, `--fragment`, `--fragment-size`, `--fragment-delay`,
 поэтому отдельно не задаются. MTU, validate, perf и stats вынесены в
 настройки; умолчания — 1280, 12 с, auto, выкл.
@@ -593,9 +618,10 @@ assigned_endpoint = "162.159.192.1:2408"
   не передаётся), `AetherIpVersion` (auto/4/6/dual), `AetherMtu` (576–1380,
   умолчание 1280), `AetherCacheEdges`, `AetherFragment` (H2 и gool H2),
   `AetherFragmentWireguard` (WireGuard и классический gool), `AetherFragmentSize`
-  (умолчание `16-32`), `AetherFragmentDelay` (`2-10`), `AetherExitLoc` (две
-  буквы страны), `AetherExitLocSecs`, `AetherValidateSecs` (1–300, 12),
-  `AetherStartupSecs`, `AetherReconnectSecs`, `AetherLogLevel`
+  (умолчание `16-32`), `AetherFragmentDelay` (`2-10`), `AetherExitLoc` (политика
+  стран выхода `--exit-loc`: `DE,SE` — только эти, `!IR,AZ,RU` — все, кроме
+  перечисленных; пусто — без проверки), `AetherExitLocSecs`, `AetherValidateSecs`
+  (1–300, 12), `AetherStartupSecs`, `AetherReconnectSecs`, `AetherLogLevel`
   (error/warn/info/debug/trace), `AetherPerfProfile` (auto/low/medium/high),
   `AetherStats`, `AetherStatsSecs`.
 - TLS и MASQUE: `AetherMasqueSni`, `AetherHandshakeVia`, `AetherEch`,
@@ -604,8 +630,11 @@ assigned_endpoint = "162.159.192.1:2408"
   `AetherTlsKeyShares`, `AetherTlsAlps` (new/old), `AetherDisableGrease`,
   `AetherDisableOcspStapling`, `AetherDisableSct`, `AetherDisableSessionTicket`,
   `AetherDisableExtensionPermutation`, `AetherEnableEchGrease`.
-  `--handshake-via` передаётся только H3-профилю и не при `-6`; TLS 1.2-списки
-  (`--tls-ciphers`, `--tls-groups`) — только на HTTP/2.
+  `--handshake-via` передаётся только MASQUE/gool/mim H3, принуждает `-4`,
+  не работает с `-6`, `--h2`, reverse и с прокси-URL поверх `--upstream`;
+  его регион по умолчанию становится `--exit-loc`, пока не задан свой NAT64
+  (край/список/префикс), а `--nat64 auto`/пусто с помощником идут в `off`
+  (напрямую). TLS 1.2-списки (`--tls-ciphers`, `--tls-groups`) — только на HTTP/2.
 - Свои узлы и посредник: `AetherManualPeer` (`--peer`, а для WireGuard
   `--wg-peer`), `AetherGoolPeer` (`--gool-peer`), `AetherGoolNat64` (`--nat64`;
   auto/off сохраняют регистр, список стран — верхний), `AetherWiwOuterPeer` /
@@ -613,17 +642,69 @@ assigned_endpoint = "162.159.192.1:2408"
   `AetherMimInnerPeer` (`--mim-outer`/`--mim-inner`), `AetherUpstreamProxy`
   (`--upstream`, только `socks5://`, `socks5h://`, `http://`, `https://`).
   Заданный узел заменяет `--scan`; у своего файла WARP узел важнее ручного.
+- Режимы-носители Tor/Psiphon: `AetherCarrierMode` (`direct`/`tor`/`psiphon`/
+  `tor-reverse`/`psiphon-reverse`), `AetherTorBind` (`127.0.0.1:1820`),
+  `AetherPsiphonBind` (`127.0.0.1:1821`), `AetherPsiphonMode` (`auto`/`cdn`/
+  `direct`), `AetherPsiphonRegion` (две буквы), `AetherPsiphonBin`, `AetherTorPt`.
+
+**Режимы Tor/Psiphon и выбор страны (19.12).**
+
+- **Цепочка** (`--tor`/`--psiphon`) работает на любом транспорте: основной
+  `--bind` остаётся WARP-выходом (`AetherSocksPort`), а второй SOCKS-выход
+  носителя слушает на `--tor-bind`/`--psiphon-bind`. Компилятор sing-box больше
+  не перенаправляет WARP-выход на порт носителя: `AetherCarrierPort` нужен
+  только для выдачи свободного порта и проводки.
+- **Обратный режим** (`--tor-reverse`/`--psiphon-reverse`) поднимает WARP через
+  носитель: TLS-профили принудительно идут по HTTP/2 (`--h2`), `WireGuard` и
+  классический `--gool-classic` отвергаются (обёртка не передаёт им флаги
+  носителя, окно предупреждает; свой файл WARP всегда WireGuard, поэтому
+  reverse к нему не применяется). Регистрация (`--register`) в reverse-режиме
+  идёт через носитель при любом протоколе, включая `wg` и `gool-classic`, и не
+  требует посредника подписки. Свой `--upstream` и посредник подписки в reverse
+  не используются; `AETHER_UPSTREAM` указывает на вход носителя
+  (`socks5://<host>:<CarrierPort>`), `--handshake-via` отключён.
+- **Адреса и бинарники.** Настройки хранят хост и желаемый порт
+  `--tor-bind`/`--psiphon-bind`, фактический порт при запуске берётся из
+  `AetherWiring.CarrierPort`, который `TunnelConfig` выбирает через
+  `EnginePorts.Pick(AetherService.PreferredCarrierPort(settings), …)`
+  (занятый сдвигается; в `runtime\aether.json` поле читается со старых файлов
+  умолчанием `21843`). Бинд проверяется как IP или `localhost` плюс порт
+  1–65535. `AetherPsiphonBin` (`--psiphon-bin`) и `AetherTorPt` (`--tor-pt`)
+  перекрывают поиск в `pt\` рядом с `aether.exe`, затем рядом с ним и в `PATH`.
+  В официальном архиве v2.5.0 уже лежат `pt\lyrebird.exe` и
+  `pt\psiphon-tunnel-core.exe`; `build.cmd`/`pack.cmd` копируют `tools\aether\`
+  целиком вместе с `pt\` и `LICENSES\`.
+- **Процессы и TUN.** Помощники `psiphon-tunnel-core.exe`, `lyrebird.exe` и
+  `tor.exe` добавлены в `AetherService.EngineProcessNames`, `WatchContext`,
+  `SupervisorHost` (исключение kill switch), правило TUN-обхода sing-box и
+  список остановки деинсталлятора — их трафик не должен заворачиваться в TUN
+  или резаться фильтром.
+- **Выбор страны в карточке.** «Страна выхода» зависит от транспорта: у gool —
+  `--nat64` (`auto`, `off` или страны NL/GB/FI/US), у H3 —
+  `--handshake-via` регионом (только если найден `psiphon-tunnel-core.exe`, нет
+  reverse, вышестоящего прокси/посредника и `-6`; иначе кнопка недоступна с
+  причиной в предупреждении). Посредник подписки вынесен в отдельную кнопку
+  «Посредник WARP»; в reverse он отключён. Поле «Страны выхода (--exit-loc)»
+  принимает полную политику (`DE,SE`, `!IR,AZ,RU`), проверяется
+  `AetherService.NormalizeExitLoc` и восстанавливается при ошибке. Кнопка
+  «Режим Tor/Psiphon» выбирает `AetherCarrierMode`, при reverse несовместимый
+  транспорт автоматически переводится на следующий совместимый
+  (`Warp.WaysFor`/`Warp.NextWay`), а несовместимости, отсутствие бинарников и
+  игнорируемые handshake/upstream показываются предупреждением под кнопкой.
 
 **Карточка WARP (`VpnView.xaml`).** Вместо строки «Движок» — кнопка
-«Транспорт» с меню всех профилей (кроме своего файла). Ниже — «Скан краёв»,
+«Транспорт» с меню совместимых с режимом профилей (кроме своего файла; в
+reverse WireGuard и классический gool скрыты). Ниже — «Скан краёв»,
 «Шум (noize)», «IP-версия», «Резать TLS-приветствие», «Фрагменты: размер и
-задержка», «Резать приветствие WireGuard», «Помнить рабочие края», «Край
-Cloudflare» (код и период перепроверки), «MTU», «MASQUE SNI», «Handshake via»;
-в свёрнутых разделах «Свои узлы и посредник» и «TLS, ECH и производительность» —
-остальные поля. Правка сохраняет `AppSettings` и оставляет записку
+задержка», «Резать приветствие WireGuard», «Помнить рабочие края», «Страны
+выхода (--exit-loc)» (политика и период перепроверки), «MTU», «MASQUE SNI»,
+«Handshake via»; в свёрнутых разделах «Свои узлы и посредник» (включая
+«Посредник WARP»), «Tor и Psiphon (эксперимент)» (режим, привязки, форма и
+регион Psiphon, свои `--tor-pt`/`--psiphon-bin`) и «TLS, ECH и
+производительность». Правка сохраняет `AppSettings` и оставляет записку
 перезапуска aether. Поля проверяются на месте: диапазоны (MTU, секунды,
-размеры фрагментов), формат прокси; при ошибке значение восстанавливается,
-а причина пишется в строку состояния.
+размеры фрагментов), формат прокси, политика стран и адреса привязки; при
+ошибке значение восстанавливается, а причина пишется в строку состояния.
 
 ## 6. Риски и развязки
 
@@ -634,9 +715,12 @@ Cloudflare» (код и период перепроверки), «MTU», «MASQU
    видно как живой движок и мёртвый выход — то же поведение, что сегодня при WARP
    (TunnelReadiness: здоров «примерно через полминуты»). Проверка прохода трафика
    (VerifyTraffic) уже учитывает такой случай.
-3. **Порты.** 21841/21842 выбраны вне служебных (9090, 21090, 2080/21080) — но winnat
-   резервирует случайные диапазоны, поэтому пробная привязка обязательна (как у
-   `health-in`), фактический порт пишется в конфиг и читается службой.
+3. **Порты.** 21841/21842/21843 выбраны вне служебных (9090, 21090, 2080/21080) —
+   это SOCKS WARP, вход-посредник и второй выход носителя; занятый порт сдвигается
+   при сборке, фактический пишется в конфиг и `runtime\aether.json`, откуда его
+   читает служба. Адреса носителей (`--tor-bind`/`--psiphon-bind`) хранят хост в
+   настройках, а порт берут из той же проводки; winnat-машина (Hyper-V) резервирует
+   случайные диапазоны, поэтому пробная привязка обязательна для всех трёх.
 4. **UDP.** SOCKS-выход sing-box с `udp: true`; aether поддерживает дейтаграммы
    (замер Se7en: WireGuard через aether UDP несёт). Если у оператора UDP душится —
    профиль MASQUE/H2 это и закрывает.

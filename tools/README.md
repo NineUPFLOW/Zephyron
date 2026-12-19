@@ -12,7 +12,7 @@
 | Куда | Откуда | Размер |
 | --- | --- | --- |
 | `engines\sing-box\` | каталог с `sing-box.exe` из `tools\` | ~53 МБ |
-| `engines\aether\` | каталог с `aether.exe` из `tools\` — движок бесплатного WARP; `build.cmd` без него соберёт, `pack.cmd` — нет | ~26 МБ |
+| `engines\aether\` | каталог с `aether.exe` из `tools\` — движок бесплатного WARP, вместе с `pt\` (помощники Tor/Psiphon) и `LICENSES\`; `build.cmd` без него соберёт, `pack.cmd` — нет | ~67 МБ |
 | `engines\zapret\` | `exe`, `lists`, `lua`, `bin`, `windivert.filter`, `system` из `vendor\zapret-gui` | ~13 МБ |
 | `engines\zapret\exe\winws2.exe` | `winws2.exe` из `tools\` (любая подпапка); нет его — нет и десинка, а `pack.cmd` не соберёт | ~1 МБ |
 | `engines\tg-ws-proxy\` | каталог с `tg-ws-proxy.exe` из `tools\` — прокси вкладки «TG Proxy»; `build.cmd` без него соберёт, `pack.cmd` — нет | ~4 МБ |
@@ -137,9 +137,31 @@ LGPL/GPL — снят тем, что лицензии теперь лежат р
 `.sha256` — сверяйте перед распаковкой, как с остальными движками.
 
 С версии 2.1 Zephyron встроенный WARP работает на этом движке: MASQUE (HTTP/2
-и HTTP/3), WireGuard, автопоиск рабочих краёв Cloudflare. Проверялось на 2.5.0.
-AGPL-3: движок едет в архиве со своим текстом лицензии, меняется только
-заменой файла из выпуска — пересборки он не требует.
+и HTTP/3), WireGuard, gool, MIM, автопоиск рабочих краёв Cloudflare, а с 19.12 —
+выбор страны выхода (`--exit-loc`, `--nat64`, `--handshake-via`) и
+экспериментальные режимы Tor/Psiphon (`--tor`/`--psiphon`,
+`--tor-reverse`/`--psiphon-reverse`). Проверялось на 2.5.0.
+
+Распаковывать архив выпуска нужно **целиком** в `tools\aether\`: кроме
+`aether.exe` (SHA-256 `c6d9c4d0…31cd8cd0`, 25 285 120 байт) там лежат
+`LICENSES\` и `pt\`:
+
+| Файл | Что | Размер | SHA-256 |
+| --- | --- | --- | --- |
+| `pt\lyrebird.exe` | плагин мостов Tor (GPL v3 / BSD-3-Clause) | 18 293 760 | `2fccd02a…6bf88eb` |
+| `pt\psiphon-tunnel-core.exe` | ядро Psiphon (GPL v3) | 22 662 656 | `5088a993…67a24af` |
+
+`build.cmd`/`pack.cmd` копируют `tools\aether\` целиком (robocopy /E), поэтому
+`engines\aether\pt\*.exe` и тексты лицензий попадают в архив автоматически;
+`AetherService` ищет бинарники в `pt\` рядом с `aether.exe`. Без `pt\` WARP
+работает, но режимы Tor/Psiphon в окне покажут причину недоступности. У
+выпуска есть парный `.sha256` — сверяйте архив перед распаковкой, как с
+остальными движками.
+
+AGPL-3: движок едет в архиве со своим текстом лицензии (`aether-LICENSE.txt`
+в `LICENSES\`), меняется только заменой файлов из выпуска — пересборки он не
+требует. Лицензии `pt\`-помощников и уведомления сторонних Go-модулей — там
+же, в `LICENSES\`; помощники берутся байт-в-байт и не правятся.
 
 ## xray — пока не используется
 

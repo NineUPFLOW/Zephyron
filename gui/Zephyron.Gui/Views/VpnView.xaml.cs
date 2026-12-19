@@ -910,6 +910,7 @@ public partial class VpnView : UserControl
             // под ними, и чистка по исходным тегам выбросила бы их.
             ApplyPool(settings);
             FillWarpCountry(settings);
+            FillWarpDetour(settings);
 
         // Не блокирует выбор: только предупреждает, что последние проверки WARP молчали.
         WarpBlockedNote.Visibility = Zephyron.Proxy.WarpReach.LooksBlocked() ? Visibility.Visible : Visibility.Collapsed;
@@ -1825,7 +1826,7 @@ public partial class VpnView : UserControl
         AetherFragmentToggle.IsChecked = settings.AetherFragment;
         AetherFragmentWgToggle.IsChecked = settings.AetherFragmentWireguard;
         AetherCacheToggle.IsChecked = settings.AetherCacheEdges;
-        AetherExitLocBox.Text = (settings.AetherExitLoc ?? string.Empty).ToUpperInvariant();
+        AetherExitLocBox.Text = AetherService.NormalizeExitLoc(settings.AetherExitLoc) ?? string.Empty;
         AetherFragSizeBox.Text = string.IsNullOrWhiteSpace(settings.AetherFragmentSize) ? "16-32" : settings.AetherFragmentSize.Trim();
         AetherFragDelayBox.Text = string.IsNullOrWhiteSpace(settings.AetherFragmentDelay) ? "2-10" : settings.AetherFragmentDelay.Trim();
         AetherExitLocSecsBox.Text = settings.AetherExitLocSecs > 0
@@ -1842,6 +1843,13 @@ public partial class VpnView : UserControl
         AetherMimOuterBox.Text = settings.AetherMimOuterPeer ?? string.Empty;
         AetherMimInnerBox.Text = settings.AetherMimInnerPeer ?? string.Empty;
         AetherUpstreamProxyBox.Text = settings.AetherUpstreamProxy ?? string.Empty;
+        AetherCarrierButton.Content = CarrierModeLabel(settings.AetherCarrierMode);
+        AetherTorBindBox.Text = string.IsNullOrWhiteSpace(settings.AetherTorBind) ? "127.0.0.1:1820" : settings.AetherTorBind.Trim();
+        AetherPsiphonBindBox.Text = string.IsNullOrWhiteSpace(settings.AetherPsiphonBind) ? "127.0.0.1:1821" : settings.AetherPsiphonBind.Trim();
+        AetherPsiphonModeButton.Content = PsiphonModeLabel(settings.AetherPsiphonMode);
+        AetherPsiphonRegionBox.Text = (settings.AetherPsiphonRegion ?? string.Empty).Trim().ToUpperInvariant();
+        AetherTorPtBox.Text = settings.AetherTorPt ?? string.Empty;
+        AetherPsiphonBinBox.Text = settings.AetherPsiphonBin ?? string.Empty;
         AetherEchToggle.IsChecked = settings.AetherEch;
         AetherEchDnsBox.Text = settings.AetherEchDns ?? string.Empty;
         AetherEchDomainBox.Text = settings.AetherEchDomain ?? string.Empty;
@@ -1871,6 +1879,8 @@ public partial class VpnView : UserControl
             .ToString(CultureInfo.InvariantCulture);
 
         FillWarpCountry(settings);
+        FillWarpDetour(settings);
+        UpdateCarrierWarn(settings);
 
         // Замер — руками движка, а он знает WARP, только когда тот в конфиге.
         // Кнопка на месте всегда: пропадая, она не говорила, почему её нет.
@@ -1982,19 +1992,93 @@ public partial class VpnView : UserControl
         Reshow();
     }
 
-    /// <summary>Строка выбора «Страны выхода» WARP.</summary>
-    public sealed record WarpCountryChoice(string? Tag, string Label, BitmapImage? Flag, Visibility FlagShown);
+    /// <summary>Строка выбора страны или посредника WARP: вид, значение, подпись и флаг.</summary>
+    public sealed record WarpCountryChoice(string Kind, string? Value, string Label, BitmapImage? Flag, Visibility FlagShown);
 
     private CancellationTokenSource? _warpWatch;
 
+    private List<WarpCountryChoice> _warpChoices = [];
+    private List<WarpCountryChoice> _warpDetourChoices = [];
+    private string _warpCountryNote = "";
+    private string _warpDetourNote = "";
+
     /// <summary>
-    /// Список «Страны выхода»: «ближайшая» и серверы подписок в работе — те же, что в ленте быстрой смены.
+    /// «Страна выхода» по нынешнему транспорту: Gool — страны NAT64, HTTP/3 —
+    /// регионы помощника рукопожатия. Остальным бесплатный выбор страны не дан:
+    /// у них страна меняется посредником подписки.
     /// </summary>
     /// <remarks>
-    /// Выбранный сервер, которого в подписке уже нет, остаётся в списке с пометкой:
-    /// молча сбрасывать выбор нельзя, человек решит сам. У своего файла страну не выбрать.
+    /// Подсказки честные: регион помощника требует HTTP/3, IPv4, установленного
+    /// psiphon-tunnel-core.exe и отсутствия вышестоящего прокси; в reverse-режиме
+    /// он не работает вовсе (движок сам ведёт WARP через Tor/Psiphon).
     /// </remarks>
     private void FillWarpCountry(AppSettings settings)
+    {
+        var way = Warp.ActiveWay();
+        var profile = Warp.Ways[way];
+        var carrier = Warp.NormalizeCarrier(settings.AetherCarrierMode);
+        bool reverse = Warp.IsReverseCarrier(carrier);
+        bool gool = profile is Warp.AetherProfile.GoolH2 or Warp.AetherProfile.GoolH3;
+        bool helperCapable = profile is Warp.AetherProfile.MasqueH3 or Warp.AetherProfile.GoolH3 or Warp.AetherProfile.MimH3;
+        bool helperAllowed = helperCapable && !reverse && !HasUpstream(settings)
+            && !IsIpv6Only(settings.AetherIpVersion) && HasPsiphonHelper(settings);
+
+        var choices = new List<WarpCountryChoice>();
+
+        if (gool)
+        {
+            choices.Add(new("nat64", "auto", "NAT64: авто (NL/GB/FI/US)", null, Visibility.Collapsed));
+            choices.Add(new("nat64", "off", "NAT64: напрямую (off)", null, Visibility.Collapsed));
+
+            foreach (var (code, name) in Warp.GoolCountries)
+                choices.Add(CountryChoice("nat64", code, $"NAT64: {name} ({code})", code));
+        }
+
+        if (helperAllowed)
+        {
+            choices.Add(new("handshake", "", "Помощник: без помощника", null, Visibility.Collapsed));
+
+            foreach (var (code, name) in Warp.HandshakeRegion)
+                choices.Add(CountryChoice("handshake", code, $"Помощник: {name} ({code})", code));
+        }
+
+        _warpChoices = choices;
+        _warpCountryNote = CountryNote(settings, helperCapable, helperAllowed, reverse);
+
+        if (choices.Count == 0)
+        {
+            WarpCountryButton.IsEnabled = false;
+            WarpCountryButton.Content = "недоступно для этого транспорта";
+            WarpCountryButton.ToolTip = "Бесплатный выбор страны есть у Gool (NAT64) и у HTTP/3 (помощник --handshake-via). "
+                + "У остальных транспортов страна меняется посредником подписки.";
+        }
+        else
+        {
+            WarpCountryButton.IsEnabled = true;
+            WarpCountryButton.Content = CountryButtonLabel(settings, gool, helperAllowed);
+            WarpCountryButton.ToolTip = gool && helperAllowed
+                ? "Страна выхода: NAT64 (--nat64) для gool и регион помощника HTTP/3 (--handshake-via)"
+                : gool
+                    ? "Страна выхода gool через NAT64 (--nat64): NL, GB, FI, US или напрямую"
+                    : "Регион помощника HTTP/3 (--handshake-via): выход остаётся в стране помощника";
+        }
+
+        RefreshWarpCountryWarn();
+
+        static WarpCountryChoice CountryChoice(string kind, string value, string label, string? flagCode)
+        {
+            var flag = flagCode is { Length: 2 } ? FlagImages.For(flagCode) : null;
+
+            return new(kind, value, label, flag, flag is null ? Visibility.Collapsed : Visibility.Visible);
+        }
+    }
+
+    /// <summary>
+    /// «Посредник WARP»: сервер подписки, через который движок выходит к
+    /// Cloudflare. Отдельно от страны: у Gool и HTTP/3 страна выбирается сама,
+    /// а посредник лишь меняет путь до Cloudflare.
+    /// </summary>
+    private void FillWarpDetour(AppSettings settings)
     {
         var servers = _rows
             .Where(r => r.Active)
@@ -2004,43 +2088,150 @@ public partial class VpnView : UserControl
             .ToList();
 
         var saved = settings.WarpCountryTag;
-        bool ownFile = Warp.FileServer() is not null;
+        bool reverse = Warp.IsReverseCarrier(settings.AetherCarrierMode);
 
-        // Выбранный сервер страны исчез или мёртв — сказать, а не подменять молча.
-        WarpCountryWarn.Text = ownFile || string.IsNullOrWhiteSpace(saved) ? string.Empty
-            : !servers.Any(s => s.Tag.Equals(saved, StringComparison.OrdinalIgnoreCase))
-                ? "Выбранного сервера нет в подписках: WARP пойдёт через другой выход. Выберите страну заново или «ближайшая»."
-                : Seen(saved) is { Success: false }
-                    ? "Выбранный сервер не отвечает: WARP может выйти в другой стране. Выберите другой или «ближайшая»."
-                    : string.Empty;
-        WarpCountryWarn.Visibility = WarpCountryWarn.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-
-        var choices = new List<WarpCountryChoice> { new(null, "ближайшая", null, Visibility.Collapsed) };
+        var choices = new List<WarpCountryChoice> { new("detour", null, "ближайшая (напрямую)", null, Visibility.Collapsed) };
 
         foreach (var server in servers)
-            choices.Add(ChoiceOf(server.Tag, null));
+            choices.Add(DetourChoice(server.Tag, null));
 
         if (!string.IsNullOrWhiteSpace(saved) && !servers.Any(s => s.Tag.Equals(saved, StringComparison.OrdinalIgnoreCase)))
-            choices.Add(ChoiceOf(saved, " — сервера нет в подписке"));
+            choices.Add(DetourChoice(saved, " — сервера нет в подписке"));
 
-        _warpChoices = choices;
+        _warpDetourChoices = choices;
 
-        var current = choices.FirstOrDefault(c => c.Tag is not null && c.Tag.Equals(saved, StringComparison.OrdinalIgnoreCase))
+        var current = choices.FirstOrDefault(c => c.Value is not null && c.Value.Equals(saved, StringComparison.OrdinalIgnoreCase))
             ?? choices[0];
 
-        WarpCountryButton.IsEnabled = !ownFile;
-        WarpCountryButton.Content = ownFile ? "недоступно для своего файла" : current.Label;
+        WarpDetourButton.IsEnabled = !reverse;
+        WarpDetourButton.Content = reverse ? "не используется в reverse-режиме" : current.Label;
+        WarpDetourButton.ToolTip = reverse
+            ? "В обратном режиме WARP идёт через Tor/Psiphon: вышестоящий прокси и посредник подписки не используются"
+            : "Сервер подписки, через который движок выходит к Cloudflare; «ближайшая» — напрямую";
 
-        static WarpCountryChoice ChoiceOf(string tag, string? note)
+        _warpDetourNote = reverse || string.IsNullOrWhiteSpace(saved) ? string.Empty
+            : !servers.Any(s => s.Tag.Equals(saved, StringComparison.OrdinalIgnoreCase))
+                ? "Выбранного сервера-посредника нет в подписках: WARP пойдёт через другой выход. Выберите заново или «ближайшая»."
+                : Seen(saved) is { Success: false }
+                    ? "Выбранный сервер-посредник не отвечает: WARP может выйти в другой стране. Выберите другой или «ближайшая»."
+                    : string.Empty;
+
+        RefreshWarpCountryWarn();
+
+        static WarpCountryChoice DetourChoice(string tag, string? note)
         {
             var (country, name) = CountryTag.Split(tag);
             var flag = country.Length == 2 ? FlagImages.For(country) : null;
 
-            return new(tag, (name.Length > 0 ? name : tag) + note, flag, flag is null ? Visibility.Collapsed : Visibility.Visible);
+            return new("detour", tag, (name.Length > 0 ? name : tag) + note, flag,
+                flag is null ? Visibility.Collapsed : Visibility.Visible);
         }
     }
 
-    private List<WarpCountryChoice> _warpChoices = [];
+    private void RefreshWarpCountryWarn()
+    {
+        var text = string.Join(" ", new[] { _warpCountryNote, _warpDetourNote }.Where(s => s.Length > 0));
+
+        WarpCountryWarn.Text = text;
+        WarpCountryWarn.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>Почему регион помощника недоступен — одной строкой, без догадок.</summary>
+    private static string CountryNote(AppSettings settings, bool helperCapable, bool helperAllowed, bool reverse)
+    {
+        if (!helperCapable || helperAllowed)
+            return string.Empty;
+
+        if (reverse)
+            return "Регион помощника HTTP/3 недоступен в reverse-режиме.";
+
+        if (HasUpstream(settings))
+            return "Регион помощника HTTP/3 недоступен, пока задан вышестоящий прокси или посредник подписки.";
+
+        if (IsIpv6Only(settings.AetherIpVersion))
+            return "Регион помощника HTTP/3 недоступен при IPv6-only (-6).";
+
+        if (!HasPsiphonHelper(settings))
+            return "Регион помощника HTTP/3 недоступен: не найден psiphon-tunnel-core.exe (pt/ рядом с aether или путь в настройках).";
+
+        return string.Empty;
+    }
+
+    private static string CountryButtonLabel(AppSettings settings, bool gool, bool helperAllowed)
+    {
+        var nat64 = Nat64Label(settings.AetherGoolNat64);
+        var via = HandshakeLabel(settings.AetherHandshakeVia);
+
+        if (gool && helperAllowed)
+            return $"{nat64} · {via}";
+
+        return gool ? nat64 : helperAllowed ? via : "недоступно";
+    }
+
+    private static string Nat64Label(string? value)
+    {
+        var text = (value ?? string.Empty).Trim();
+
+        if (text.Length == 0 || text.Equals("auto", StringComparison.OrdinalIgnoreCase))
+            return "NAT64: авто";
+
+        if (text.Equals("off", StringComparison.OrdinalIgnoreCase))
+            return "NAT64: напрямую";
+
+        var upper = text.ToUpperInvariant();
+
+        return upper.Length == 2 ? $"NAT64: {CountryName(upper)}" : $"NAT64: {upper}";
+    }
+
+    private static string HandshakeLabel(string? value)
+    {
+        var text = (value ?? string.Empty).Trim();
+
+        if (text.Length == 0)
+            return "помощник: без помощника";
+
+        return text.Length == 2 && text.All(c => c is >= 'A' and <= 'Z' or >= 'a' and <= 'z')
+            ? $"помощник: {CountryName(text.ToUpperInvariant())}"
+            : $"помощник: {text}";
+    }
+
+    private static bool IsIpv6Only(string? version) =>
+        (version ?? string.Empty).Trim().ToLowerInvariant() is "6" or "v6" or "ipv6";
+
+    private static bool HasUpstream(AppSettings settings) =>
+        !string.IsNullOrWhiteSpace(settings.WarpCountryTag)
+        || (!string.IsNullOrWhiteSpace(settings.AetherUpstreamProxy)
+            && IsUpstreamProxy(settings.AetherUpstreamProxy.Trim()));
+
+    private static bool HasPsiphonHelper(AppSettings settings) =>
+        HelperAvailable(settings.AetherPsiphonBin, Engines.FindPsiphon);
+
+    private static bool HasTorTransport(AppSettings settings) =>
+        HelperAvailable(TransportPath(settings.AetherTorPt), Engines.FindLyrebird);
+
+    private static string? TransportPath(string? value)
+    {
+        var text = value?.Trim();
+
+        if (string.IsNullOrEmpty(text))
+            return null;
+
+        int equals = text.IndexOf('=');
+
+        return equals >= 0 ? text[(equals + 1)..].Trim() : text;
+    }
+
+    private static bool HelperAvailable(string? configured, Func<string?> find)
+    {
+        var path = TransportPath(configured);
+
+        if (string.IsNullOrEmpty(path))
+            return find() is not null;
+
+        // Относительный путь движок решает от своего рабочего каталога: не
+        // придираемся к нему здесь, а вот явно несуществующий абсолютный виден.
+        return !Path.IsPathRooted(path) || File.Exists(path);
+    }
 
     private void OnWarpCountryMenu(object sender, RoutedEventArgs e)
     {
@@ -2053,6 +2244,159 @@ public partial class VpnView : UserControl
         }
 
         menu.IsOpen = true;
+    }
+
+    private void OnWarpDetourMenu(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu { PlacementTarget = WarpDetourButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+
+        foreach (var choice in _warpDetourChoices)
+        {
+            var picked = choice;
+            menu.Items.Add(Item(string.Empty, choice.Label, () => SetWarpCountry(picked)));
+        }
+
+        menu.IsOpen = true;
+    }
+
+    /// <summary>Режимы-носители aether: обычный WARP, цепочка и обратный режим.</summary>
+    private static readonly (string Code, string Label)[] CarrierModes =
+    [
+        ("direct", "обычный WARP"),
+        ("tor", "Tor внутри WARP (второй выход)"),
+        ("psiphon", "Psiphon внутри WARP (второй выход)"),
+        ("tor-reverse", "WARP через Tor (обратный)"),
+        ("psiphon-reverse", "WARP через Psiphon (обратный)"),
+    ];
+
+    private static string CarrierModeLabel(string? mode)
+    {
+        var code = Warp.NormalizeCarrier(mode);
+
+        return CarrierModes.FirstOrDefault(s => s.Code == code).Label ?? CarrierModes[0].Label;
+    }
+
+    private void OnAetherCarrierMenu(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu { PlacementTarget = AetherCarrierButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        var current = Warp.NormalizeCarrier(AppSettings.Load(AppSettings.DefaultPath).AetherCarrierMode);
+
+        foreach (var (code, label) in CarrierModes)
+        {
+            var chosen = code;
+            menu.Items.Add(Item(string.Empty, label + (code == current ? "  · выбран" : string.Empty), () => SetAetherCarrier(chosen)));
+        }
+
+        menu.IsOpen = true;
+    }
+
+    private void SetAetherCarrier(string mode)
+    {
+        try
+        {
+            var normalized = Warp.NormalizeCarrier(mode);
+            var current = AppSettings.Load(AppSettings.DefaultPath);
+
+            if (normalized == Warp.NormalizeCarrier(current.AetherCarrierMode))
+                return;
+
+            // Обратный режим несовместим с WireGuard и классическим WARP-in-WARP:
+            // выбрать его и оставить несовместимый транспорт значило бы молча
+            // получить обычный WARP. Переводим способ на следующий совместимый.
+            string extra = string.Empty;
+
+            if (Warp.IsReverseCarrier(normalized) && Warp.FileServer() is null)
+            {
+                int way = Warp.ActiveWay();
+
+                if (!Warp.CarrierCompatible(Warp.Ways[way], normalized))
+                {
+                    int next = Warp.NextWay(way, normalized);
+                    Warp.WriteWay(next);
+                    extra = $" Транспорт переключён на «{Warp.DescribeWay(next)}».";
+                }
+            }
+
+            SaveAether(s => s with { AetherCarrierMode = normalized },
+                $"Режим Tor/Psiphon: {CarrierModeLabel(normalized)}.{extra}");
+        }
+        catch (Exception ex)
+        {
+            Status.Text = "Режим Tor/Psiphon не записался: " + ex.GetBaseException().Message;
+        }
+    }
+
+    private static readonly (string Code, string Label)[] PsiphonModes =
+    [
+        ("auto", "auto — выбирает Psiphon"),
+        ("cdn", "cdn — только через CDN"),
+        ("direct", "direct — без фронтинга"),
+    ];
+
+    private static string PsiphonModeLabel(string? mode)
+    {
+        var code = (mode ?? string.Empty).Trim().ToLowerInvariant();
+
+        return PsiphonModes.FirstOrDefault(s => s.Code == code).Label ?? PsiphonModes[0].Label;
+    }
+
+    private void OnAetherPsiphonModeMenu(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu { PlacementTarget = AetherPsiphonModeButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        var current = (AppSettings.Load(AppSettings.DefaultPath).AetherPsiphonMode ?? string.Empty).Trim().ToLowerInvariant();
+
+        foreach (var (code, label) in PsiphonModes)
+        {
+            var chosen = code;
+            menu.Items.Add(Item(string.Empty, label + (code == current ? "  · выбран" : string.Empty),
+                () => SaveAether(s => s with { AetherPsiphonMode = chosen }, $"Форма Psiphon: {label}.")));
+        }
+
+        menu.IsOpen = true;
+    }
+
+    /// <summary>Предупреждения режима-носителя: несовместимость, помощник, двоичные файлы.</summary>
+    private void UpdateCarrierWarn(AppSettings settings)
+    {
+        var carrier = Warp.NormalizeCarrier(settings.AetherCarrierMode);
+
+        if (carrier == Warp.CarrierDirect)
+        {
+            AetherCarrierWarn.Text = string.Empty;
+            AetherCarrierWarn.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var way = Warp.ActiveWay();
+        var profile = Warp.Ways[way];
+        var notes = new List<string>();
+
+        if (Warp.IsReverseCarrier(carrier))
+        {
+            if (!Warp.CarrierCompatible(profile, carrier))
+            {
+                notes.Add(Warp.FileServer() is not null
+                    ? "Свой файл WARP работает только WireGuard, а reverse-режим WireGuard не поддерживает: "
+                      + "WARP пойдёт обычным путём. Уберите свой файл, чтобы включить обратный режим."
+                    : $"Обратный режим требует HTTP/2-транспорт (не WireGuard и не классический gool). "
+                      + $"Сейчас выбран «{Warp.DescribeWay(way)}», поэтому WARP пойдёт обычным путём — выберите другой транспорт.");
+            }
+
+            if (!string.IsNullOrWhiteSpace(settings.AetherHandshakeVia))
+                notes.Add("Handshake via в обратном режиме не действует: помощник работает только с HTTP/3.");
+
+            if (HasUpstream(settings))
+                notes.Add("В обратном режиме вышестоящий прокси и посредник подписки не используются: WARP идёт через носитель.");
+        }
+
+        if (Warp.CarrierKind(carrier) == "psiphon" && !HasPsiphonHelper(settings))
+            notes.Add("psiphon-tunnel-core.exe не найден (pt/ рядом с aether или путь в настройках): Psiphon не запустится.");
+
+        if (Warp.CarrierKind(carrier) == "tor" && !HasTorTransport(settings))
+            notes.Add("lyrebird.exe не найден (pt/ рядом с aether или --tor-pt в настройках): мосты Tor могут не подняться.");
+
+        AetherCarrierWarn.Text = string.Join(" ", notes);
+        AetherCarrierWarn.Visibility = AetherCarrierWarn.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
     /// <summary>Режимы скана краёв aether: код движка и подпись для человека.</summary>
@@ -2117,26 +2461,26 @@ public partial class VpnView : UserControl
 
     private void CommitAetherExitLoc()
     {
-        var code = AetherExitLocBox.Text.Trim().ToUpperInvariant();
-        string? loc = code.Length == 0 ? null : code;
+        var input = AetherExitLocBox.Text.Trim();
+        var loc = AetherService.NormalizeExitLoc(input);
 
-        if (loc is not null && (loc.Length != 2 || !loc.All(c => c is >= 'A' and <= 'Z')))
+        if (input.Length > 0 && loc is null)
         {
-            Status.Text = "Край Cloudflare — две латинские буквы страны (например, NL) или пусто.";
-            AetherExitLocBox.Text = (AppSettings.Load(AppSettings.DefaultPath).AetherExitLoc ?? string.Empty).ToUpperInvariant();
+            Status.Text = "Страны выхода (--exit-loc): DE,SE — только эти; !IR,AZ,RU — все, кроме перечисленных; пусто — без проверки.";
+            AetherExitLocBox.Text = (AetherService.NormalizeExitLoc(AppSettings.Load(AppSettings.DefaultPath).AetherExitLoc) ?? string.Empty);
             return;
         }
 
         var current = AppSettings.Load(AppSettings.DefaultPath);
 
-        if (string.Equals((current.AetherExitLoc ?? string.Empty).Trim().ToUpperInvariant(), loc ?? string.Empty, StringComparison.Ordinal))
+        if (string.Equals(AetherService.NormalizeExitLoc(current.AetherExitLoc) ?? string.Empty, loc ?? string.Empty, StringComparison.Ordinal))
         {
             AetherExitLocBox.Text = loc ?? string.Empty;
             return;
         }
 
         SaveAether(s => s with { AetherExitLoc = loc },
-            loc is null ? "Край Cloudflare: движок выбирает край сам." : $"Край Cloudflare: {loc}.");
+            loc is null ? "Страны выхода: без проверки." : $"Страны выхода (--exit-loc): {loc}.");
     }
 
     private void SaveAether(Func<AppSettings, AppSettings> change, string message)
@@ -2190,12 +2534,15 @@ public partial class VpnView : UserControl
         };
 
         var current = Warp.ReadWay();
+        var carrier = Warp.NormalizeCarrier(AppSettings.Load(AppSettings.DefaultPath).AetherCarrierMode);
 
-        for (int i = 0; i < Warp.Ways.Count; i++)
+        // В reverse-режиме WireGuard и классический WARP-in-WARP не работают:
+        // предлагаем только совместимые транспорты, а не прячем отказ в журнале.
+        foreach (int way in Warp.WaysFor(carrier))
         {
-            int way = i;
+            int picked = way;
             var label = Warp.DescribeWay(way) + (way == current ? "  · выбран" : string.Empty);
-            menu.Items.Add(Item(string.Empty, label, () => SetWarpWay(way)));
+            menu.Items.Add(Item(string.Empty, label, () => SetWarpWay(picked)));
         }
 
         menu.IsOpen = true;
@@ -2518,8 +2865,77 @@ public partial class VpnView : UserControl
                 message = text.Length == 0 ? "MASQUE SNI: авто движка." : $"MASQUE SNI: {text}.";
                 break;
             case "AetherHandshakeVia":
-                next = current with { AetherHandshakeVia = text };
-                message = text.Length == 0 ? "Handshake via: выкл." : $"Handshake via: {text}.";
+            {
+                var value = text.Length == 2 ? text.ToUpperInvariant() : text;
+
+                if (value.Length > 0 && !(value.Length == 2 && value.All(c => c is >= 'A' and <= 'Z'))
+                    && !IsUpstreamProxy(value))
+                {
+                    RejectAetherField("Handshake via — код страны из двух букв (DE) или socks5:// / http(s):// прокси; пусто — без помощника.");
+                    return;
+                }
+
+                next = current with { AetherHandshakeVia = value };
+                message = value.Length == 0 ? "Handshake via: выкл." : $"Handshake via: {value}.";
+                break;
+            }
+            case "AetherTorBind":
+            {
+                var value = text.Length == 0 ? "127.0.0.1:1820" : text;
+
+                if (!AetherService.IsBind(value))
+                {
+                    RejectAetherField("Привязка Tor — хост:порт (например, 127.0.0.1:1820).");
+                    return;
+                }
+
+                next = current with { AetherTorBind = value };
+                message = $"Привязка Tor: {value}; порт уточнит проводка.";
+                break;
+            }
+            case "AetherPsiphonBind":
+            {
+                var value = text.Length == 0 ? "127.0.0.1:1821" : text;
+
+                if (!AetherService.IsBind(value))
+                {
+                    RejectAetherField("Привязка Psiphon — хост:порт (например, 127.0.0.1:1821).");
+                    return;
+                }
+
+                next = current with { AetherPsiphonBind = value };
+                message = $"Привязка Psiphon: {value}; порт уточнит проводка.";
+                break;
+            }
+            case "AetherPsiphonRegion":
+            {
+                var value = text.ToUpperInvariant();
+
+                if (value.Length > 0 && (value.Length != 2 || !value.All(c => c is >= 'A' and <= 'Z')))
+                {
+                    RejectAetherField("Страна выхода Psiphon — две латинские буквы (например, DE) или пусто.");
+                    return;
+                }
+
+                next = current with { AetherPsiphonRegion = value };
+                message = value.Length == 0 ? "Страна выхода Psiphon: выбирает сам." : $"Страна выхода Psiphon: {value}.";
+                break;
+            }
+            case "AetherTorPt":
+            {
+                if (text.Length > 0 && TransportPath(text) is not { Length: > 0 })
+                {
+                    RejectAetherField("Транспорт Tor — путь к двоичному файлу или имя=путь (например, lyrebird.exe).");
+                    return;
+                }
+
+                next = current with { AetherTorPt = text };
+                message = text.Length == 0 ? "Транспорт Tor: из pt/ рядом с aether." : $"Транспорт Tor: {text}.";
+                break;
+            }
+            case "AetherPsiphonBin":
+                next = current with { AetherPsiphonBin = text };
+                message = text.Length == 0 ? "Psiphon: из pt/ рядом с aether." : $"Psiphon: {text}.";
                 break;
             case "AetherManualPeer":
                 next = current with { AetherManualPeer = text };
@@ -2679,24 +3095,56 @@ public partial class VpnView : UserControl
         {
             var settings = AppSettings.Load(AppSettings.DefaultPath);
 
-            if (string.Equals(settings.WarpCountryTag ?? string.Empty, choice.Tag ?? string.Empty, StringComparison.OrdinalIgnoreCase))
+            switch (choice.Kind)
+            {
+                case "nat64":
+                {
+                    var value = (choice.Value ?? string.Empty).Trim();
+
+                    if (value.Equals("auto", StringComparison.OrdinalIgnoreCase))
+                        value = "auto";
+                    else if (value.Equals("off", StringComparison.OrdinalIgnoreCase))
+                        value = "off";
+                    else
+                        value = value.ToUpperInvariant();
+
+                    if (string.Equals((settings.AetherGoolNat64 ?? string.Empty).Trim(), value, StringComparison.OrdinalIgnoreCase))
+                        return;
+
+                    SaveAether(s => s with { AetherGoolNat64 = value }, $"Страна выхода gool (NAT64): {choice.Label}.");
+                    return;
+                }
+                case "handshake":
+                {
+                    var value = (choice.Value ?? string.Empty).Trim().ToUpperInvariant();
+
+                    if (string.Equals((settings.AetherHandshakeVia ?? string.Empty).Trim(), value, StringComparison.OrdinalIgnoreCase))
+                        return;
+
+                    SaveAether(s => s with { AetherHandshakeVia = value },
+                        value.Length == 0 ? "Помощник HTTP/3: без помощника." : $"Регион помощника HTTP/3: {choice.Label}.");
+                    return;
+                }
+            }
+
+            if (string.Equals(settings.WarpCountryTag ?? string.Empty, choice.Value ?? string.Empty, StringComparison.OrdinalIgnoreCase))
                 return;
 
-            settings = settings with { WarpCountryTag = choice.Tag };
+            settings = settings with { WarpCountryTag = choice.Value };
             settings.Save(AppSettings.DefaultPath);
             ShowWarp(settings);
 
-            Status.Text = choice.Tag is null
-                ? "Страна выхода WARP: ближайшая. Вступит в силу после следующего запуска движков."
+            Status.Text = choice.Value is null
+                ? "Посредник WARP: ближайшая, напрямую. Вступит в силу после следующего запуска движков."
                 : $"Выход WARP через «{choice.Label}». Вступит в силу после следующего запуска движков; "
                   + "страну проверю сам, когда туннель поднимется.";
 
-            this.Offer("Страна выхода WARP изменена");
+            this.Offer("Посредник WARP изменён");
             _ = VerifyWarpAsync(settings, TimeSpan.FromSeconds(90));
         }
         catch (Exception ex)
         {
-            Status.Text = "Страна выхода не записалась: " + ex.GetBaseException().Message;
+            Status.Text = "Посредник WARP не записался: " + ex.GetBaseException().Message;
         }
     }
 

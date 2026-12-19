@@ -86,7 +86,7 @@ internal static class WarpWatch
         if (!Due(health, DateTimeOffset.Now, _lastSwitch, Switches) || !PhysicalNetwork.Up())
             return;
 
-        int next = (Warp.ReadWay() + 1) % Warp.Ways.Count;
+        int next = Warp.NextWay(Warp.ReadWay(), settings.AetherCarrierMode);
         Warp.WriteWay(next);
 
         _lastSwitch = DateTimeOffset.Now;

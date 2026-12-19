@@ -427,8 +427,7 @@ public static class Warp
         _ => "MASQUE, HTTP/2",
     };
 
-    /// <summary>
-    /// Что передать движку в <c>--register</c> для профиля: одну запись или
+    /// <summary>Что передать движку в <c>--register</c> для профиля: одну запись или
     /// пару, которую движок заводит одной командой.
     /// </summary>
     public static string RegisterTarget(AetherProfile profile) => profile switch
@@ -439,6 +438,80 @@ public static class Warp
         AetherProfile.MimH2 or AetherProfile.MimH3 => "mim",
         _ => "masque",
     };
+
+    /// <summary>Обычный WARP: без добавочного носителя.</summary>
+    public const string CarrierDirect = "direct";
+
+    /// <summary>Экспериментальные режимы-носители.</summary>
+    public const string CarrierTor = "tor";
+    public const string CarrierPsiphon = "psiphon";
+    public const string CarrierTorReverse = "tor-reverse";
+    public const string CarrierPsiphonReverse = "psiphon-reverse";
+
+    /// <summary>Режим-носитель из настроек; незнакомое слово — обычный WARP.</summary>
+    public static string NormalizeCarrier(string? mode) => (mode ?? "").Trim().ToLowerInvariant() switch
+    {
+        CarrierTor => CarrierTor,
+        CarrierPsiphon => CarrierPsiphon,
+        CarrierTorReverse => CarrierTorReverse,
+        CarrierPsiphonReverse => CarrierPsiphonReverse,
+        _ => CarrierDirect,
+    };
+
+    /// <summary>WARP поднимается через носитель (Tor/Psiphon снаружи).</summary>
+    public static bool IsReverseCarrier(string? mode) =>
+        NormalizeCarrier(mode) is CarrierTorReverse or CarrierPsiphonReverse;
+
+    /// <summary>Носитель поднимается через WARP (второй SOCKS-выход на той же петле).</summary>
+    public static bool IsChainCarrier(string? mode) =>
+        NormalizeCarrier(mode) is CarrierTor or CarrierPsiphon;
+
+    /// <summary>Какой носитель у режима; <c>null</c> — обычный WARP.</summary>
+    public static string? CarrierKind(string? mode) => NormalizeCarrier(mode) switch
+    {
+        CarrierTor or CarrierTorReverse => "tor",
+        CarrierPsiphon or CarrierPsiphonReverse => "psiphon",
+        _ => null,
+    };
+
+    /// <summary>Совместим ли транспорт с reverse-режимом: Tor/Psiphon несут только TCP,
+    /// поэтому WARP идёт по HTTP/2; WireGuard и классический WARP-in-WARP отказываются.
+    /// </summary>
+    public static bool CarrierCompatible(AetherProfile profile, string? mode) =>
+        !IsReverseCarrier(mode) || profile is not (AetherProfile.WireGuard or AetherProfile.GoolClassic);
+
+    /// <summary>Индексы способов, совместимых с нынешним режимом-носителем.</summary>
+    public static IReadOnlyList<int> WaysFor(string? mode) =>
+        Enumerable.Range(0, Ways.Count).Where(i => CarrierCompatible(Ways[i], mode)).ToList();
+
+    /// <summary>Следующий совместимый способ по кругу: для сторожа WARP.</summary>
+    public static int NextWay(int way, string? mode)
+    {
+        var allowed = WaysFor(mode);
+
+        foreach (var index in allowed)
+        {
+            if (index > way)
+                return index;
+        }
+
+        return allowed[0];
+    }
+
+    /// <summary>Страны, где gool ищет NAT64 (--nat64): код и подпись.</summary>
+    public static IReadOnlyList<(string Code, string Name)> GoolCountries { get; } =
+    [
+        ("NL", "Нидерланды"), ("GB", "Великобритания"), ("FI", "Финляндия"), ("US", "США"),
+    ];
+
+    /// <summary>Регионы помощника HTTP/3 (--handshake-via): код и подпись.</summary>
+    public static IReadOnlyList<(string Code, string Name)> HandshakeRegion { get; } =
+    [
+        ("DE", "Германия"), ("NL", "Нидерланды"), ("GB", "Великобритания"), ("FR", "Франция"),
+        ("SE", "Швеция"), ("FI", "Финляндия"), ("US", "США"), ("CH", "Швейцария"),
+        ("AT", "Австрия"), ("PL", "Польша"), ("EE", "Эстония"), ("LV", "Латвия"),
+        ("LT", "Литва"), ("TR", "Турция"),
+    ];
 
     /// <summary>Активный способ: свой файл WARP всегда ходит профилем WireGuard.</summary>
     public static int ActiveWay() => FileServer() is null ? ReadWay() : WireGuardWay;

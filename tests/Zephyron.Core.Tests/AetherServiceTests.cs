@@ -19,8 +19,9 @@ public sealed class AetherServiceTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), $"zephyron-aether-{Guid.NewGuid():N}");
 
-    private static AetherWiring Wiring(int socks = 21841, int? detour = null, bool exitThrough = false) =>
-        new(socks, detour, exitThrough);
+    private static AetherWiring Wiring(int socks = 21841, int? detour = null, bool exitThrough = false,
+        int carrier = SingBoxOptions.DefaultAetherCarrierPort) =>
+        new(socks, detour, exitThrough, carrier);
 
     [Fact]
     public void EveryProfileBindsItsSocksPort()
@@ -419,6 +420,13 @@ public sealed class AetherServiceTests : IDisposable
             Assert.Equal("auto", old.AetherPerfProfile);
             Assert.False(old.AetherEch);
             Assert.False(old.AetherFragmentWireguard);
+            Assert.Equal("direct", old.AetherCarrierMode);
+            Assert.Equal("auto", old.AetherPsiphonMode);
+            Assert.Equal("", old.AetherPsiphonRegion);
+            Assert.Equal("127.0.0.1:1820", old.AetherTorBind);
+            Assert.Equal("127.0.0.1:1821", old.AetherPsiphonBind);
+            Assert.Equal("", old.AetherPsiphonBin);
+            Assert.Equal("", old.AetherTorPt);
 
             var custom = new AppSettings
             {
@@ -463,6 +471,13 @@ public sealed class AetherServiceTests : IDisposable
                 AetherPerfProfile = "high",
                 AetherStats = true,
                 AetherStatsSecs = 15,
+                AetherCarrierMode = "psiphon-reverse",
+                AetherPsiphonMode = "cdn",
+                AetherPsiphonRegion = "DE",
+                AetherTorBind = "127.0.0.1:1900",
+                AetherPsiphonBind = "127.0.0.1:1901",
+                AetherPsiphonBin = @"C:\tools\psiphon-tunnel-core.exe",
+                AetherTorPt = "lyrebird.exe",
             };
 
             custom.Save(path);
@@ -509,6 +524,13 @@ public sealed class AetherServiceTests : IDisposable
             Assert.Equal(custom.AetherPerfProfile, loaded.AetherPerfProfile);
             Assert.Equal(custom.AetherStats, loaded.AetherStats);
             Assert.Equal(custom.AetherStatsSecs, loaded.AetherStatsSecs);
+            Assert.Equal(custom.AetherCarrierMode, loaded.AetherCarrierMode);
+            Assert.Equal(custom.AetherPsiphonMode, loaded.AetherPsiphonMode);
+            Assert.Equal(custom.AetherPsiphonRegion, loaded.AetherPsiphonRegion);
+            Assert.Equal(custom.AetherTorBind, loaded.AetherTorBind);
+            Assert.Equal(custom.AetherPsiphonBind, loaded.AetherPsiphonBind);
+            Assert.Equal(custom.AetherPsiphonBin, loaded.AetherPsiphonBin);
+            Assert.Equal(custom.AetherTorPt, loaded.AetherTorPt);
         }
         finally
         {
@@ -684,10 +706,395 @@ public sealed class AetherServiceTests : IDisposable
 
         Assert.Equal(new[] { "--exit-loc", "DE" }, de.SkipWhile(a => a != "--exit-loc").Take(2).ToArray());
 
+        var policy = AetherService.Arguments(Warp.AetherProfile.MasqueH2,
+            new AppSettings { AetherExitLoc = "!ir, ru,ir" }, Wiring(), ipv6: true);
+
+        Assert.Equal(new[] { "--exit-loc", "!IR,RU" }, policy.SkipWhile(a => a != "--exit-loc").Take(2).ToArray());
+
         var junk = AetherService.Arguments(Warp.AetherProfile.MasqueH2,
             new AppSettings { AetherExitLoc = "Россия" }, Wiring(), ipv6: true);
 
         Assert.DoesNotContain("--exit-loc", junk);
+    }
+
+    /// <summary>Политика --exit-loc: список разрешённых и список запрещённых.</summary>
+    [Fact]
+    public void ExitLocPolicyNormalizesAndChecksCountries()
+    {
+        Assert.Null(AetherService.NormalizeExitLoc(null));
+        Assert.Null(AetherService.NormalizeExitLoc("  "));
+        Assert.Null(AetherService.NormalizeExitLoc("!"));
+        Assert.Null(AetherService.NormalizeExitLoc("DE,"));
+        Assert.Null(AetherService.NormalizeExitLoc("Россия"));
+        Assert.Null(AetherService.NormalizeExitLoc("DE,RUS"));
+
+        Assert.Equal("DE,SE", AetherService.NormalizeExitLoc(" de, se ,de "));
+        Assert.Equal("!IR,AZ,RU", AetherService.NormalizeExitLoc("!ir,az,ru,az"));
+
+        Assert.True(AetherService.ExitLocAllows("DE,SE", "de"));
+        Assert.False(AetherService.ExitLocAllows("DE,SE", "NL"));
+        Assert.False(AetherService.ExitLocAllows("DE,SE", null));
+        Assert.False(AetherService.ExitLocAllows("DE,SE", "Россия"));
+
+        Assert.False(AetherService.ExitLocAllows("!IR,AZ,RU", "IR"));
+        Assert.True(AetherService.ExitLocAllows("!IR,AZ,RU", "NL"));
+        Assert.True(AetherService.ExitLocAllows(null, "IR"));
+        Assert.True(AetherService.ExitLocAllows("garbage", "IR"));
+    }
+
+    /// <summary>
+    /// Режимы-носители WARP → Tor/Psiphon: основной SOCKS остаётся WARP,
+    /// второй выход слушает на --tor-bind/--psiphon-bind с портом проводки.
+    /// </summary>
+    [Fact]
+    public void ChainModesKeepWarpExitAndServeCarrierOnSecondBind()
+    {
+        var torSettings = new AppSettings
+        {
+            AetherCarrierMode = "tor",
+            AetherTorBind = "localhost:9999",
+            AetherTorPt = "lyrebird.exe",
+        };
+        var tor = AetherService.Arguments(Warp.AetherProfile.WireGuard, torSettings,
+            Wiring(socks: 21850, carrier: 1820), ipv6: false);
+
+        Assert.Equal(new[] { "--bind", "127.0.0.1:21850" }, tor.Take(2).ToArray());
+        Assert.Contains("--warp", tor);
+        Assert.Contains("--tor", tor);
+        Assert.Equal(new[] { "--tor-bind", "localhost:1820" }, Pair(tor, "--tor-bind"));
+        Assert.Equal(new[] { "--tor-pt", "lyrebird.exe" }, Pair(tor, "--tor-pt"));
+        Assert.DoesNotContain("--upstream", tor);
+
+        var torEnv = AetherService.Environment(Warp.AetherProfile.WireGuard, torSettings,
+            Wiring(socks: 21850, carrier: 1820));
+
+        Assert.Equal("127.0.0.1:21850", torEnv["AETHER_SOCKS"]);
+        Assert.Equal("1", torEnv["AETHER_TOR"]);
+        Assert.Equal("localhost:1820", torEnv["AETHER_TOR_BIND"]);
+        Assert.Equal("lyrebird.exe", torEnv["AETHER_TOR_PT"]);
+        Assert.False(torEnv.ContainsKey("AETHER_UPSTREAM"));
+
+        var psiphonSettings = new AppSettings
+        {
+            AetherCarrierMode = "psiphon",
+            AetherPsiphonBind = "0.0.0.0:9999",
+            AetherPsiphonMode = "CDN",
+            AetherPsiphonRegion = "de",
+            AetherPsiphonBin = @"C:\helpers\psiphon-tunnel-core.exe",
+        };
+        var psiphon = AetherService.Arguments(Warp.AetherProfile.MasqueH3, psiphonSettings,
+            Wiring(socks: 21851, carrier: 1821), ipv6: true);
+
+        Assert.Contains("--h3", psiphon);
+        Assert.Contains("--psiphon", psiphon);
+        Assert.Equal(new[] { "--psiphon-bind", "0.0.0.0:1821" }, Pair(psiphon, "--psiphon-bind"));
+        Assert.Equal(new[] { "--psiphon-mode", "cdn" }, Pair(psiphon, "--psiphon-mode"));
+        Assert.Equal(new[] { "--psiphon-region", "DE" }, Pair(psiphon, "--psiphon-region"));
+        Assert.Equal(new[] { "--psiphon-bin", @"C:\helpers\psiphon-tunnel-core.exe" }, Pair(psiphon, "--psiphon-bin"));
+
+        var psiphonEnv = AetherService.Environment(Warp.AetherProfile.MasqueH3, psiphonSettings,
+            Wiring(socks: 21851, carrier: 1821));
+
+        Assert.Equal("1", psiphonEnv["AETHER_PSIPHON"]);
+        Assert.Equal("0.0.0.0:1821", psiphonEnv["AETHER_PSIPHON_BIND"]);
+        Assert.Equal("cdn", psiphonEnv["AETHER_PSIPHON_MODE"]);
+        Assert.Equal("DE", psiphonEnv["AETHER_PSIPHON_REGION"]);
+        Assert.Equal(@"C:\helpers\psiphon-tunnel-core.exe", psiphonEnv["AETHER_PSIPHON_BIN"]);
+        Assert.False(psiphonEnv.ContainsKey("AETHER_UPSTREAM"));
+
+        // Мусорные форма и регион Psiphon не уезжают движку.
+        var junk = new AppSettings
+        {
+            AetherCarrierMode = "psiphon",
+            AetherPsiphonMode = "турбо",
+            AetherPsiphonRegion = "Россия",
+        };
+        var junkArgs = AetherService.Arguments(Warp.AetherProfile.MasqueH2, junk, Wiring(carrier: 1821), ipv6: true);
+        var junkEnv = AetherService.Environment(Warp.AetherProfile.MasqueH2, junk, Wiring(carrier: 1821));
+
+        Assert.Equal(new[] { "--psiphon-mode", "auto" }, Pair(junkArgs, "--psiphon-mode"));
+        Assert.DoesNotContain("--psiphon-region", junkArgs);
+        Assert.Equal("auto", junkEnv["AETHER_PSIPHON_MODE"]);
+        Assert.False(junkEnv.ContainsKey("AETHER_PSIPHON_REGION"));
+    }
+
+    /// <summary>Reverse: WARP идёт через носитель по HTTP/2, AETHER_UPSTREAM ведёт на носитель.</summary>
+    [Fact]
+    public void ReverseCarriersForceHttp2AndOverwriteUpstream()
+    {
+        var keys = EngineKeys.Generate();
+        var wiring = Wiring(socks: 21850, detour: 21842, exitThrough: true, carrier: 1900);
+        var settings = new AppSettings
+        {
+            AetherCarrierMode = "tor-reverse",
+            AetherTorBind = "127.0.0.1:9999",
+            AetherUpstreamProxy = "socks5://127.0.0.1:1080",
+            AetherHandshakeVia = "DE",
+        };
+
+        var args = AetherService.Arguments(Warp.AetherProfile.MasqueH3, settings, wiring, ipv6: true, keys);
+
+        Assert.Contains("--tor-reverse", args);
+        Assert.Contains("--h2", args);
+        Assert.DoesNotContain("--h3", args);
+        Assert.DoesNotContain("--upstream", args);
+        Assert.DoesNotContain("--handshake-via", args);
+        Assert.Equal(new[] { "--tor-bind", "127.0.0.1:1900" }, Pair(args, "--tor-bind"));
+
+        var env = AetherService.Environment(Warp.AetherProfile.MasqueH3, settings, wiring, keys);
+
+        Assert.Equal("127.0.0.1:21850", env["AETHER_SOCKS"]);
+        Assert.Equal("1", env["AETHER_TOR"]);
+        Assert.Equal("127.0.0.1:1900", env["AETHER_TOR_BIND"]);
+        Assert.Equal("socks5://127.0.0.1:1900", env["AETHER_UPSTREAM"]);
+        Assert.False(env.ContainsKey("AETHER_EXIT_LOC"));
+
+        var psiphonSettings = new AppSettings
+        {
+            AetherCarrierMode = "psiphon-reverse",
+            AetherPsiphonBind = "[::1]:9999",
+            AetherPsiphonMode = "direct",
+            AetherPsiphonRegion = "nl",
+        };
+        var psiphon = AetherService.Arguments(Warp.AetherProfile.MimH3, psiphonSettings,
+            Wiring(socks: 21852, carrier: 1821), ipv6: true);
+
+        Assert.Contains("--psiphon-reverse", psiphon);
+        Assert.Contains("--h2", psiphon);
+        Assert.DoesNotContain("--h3", psiphon);
+        Assert.Equal(new[] { "--psiphon-bind", "[::1]:1821" }, Pair(psiphon, "--psiphon-bind"));
+
+        var psiphonEnv = AetherService.Environment(Warp.AetherProfile.MimH3, psiphonSettings,
+            Wiring(socks: 21852, carrier: 1821));
+
+        Assert.Equal("1", psiphonEnv["AETHER_PSIPHON"]);
+        Assert.Equal("[::1]:1821", psiphonEnv["AETHER_PSIPHON_BIND"]);
+        Assert.Equal("socks5://[::1]:1821", psiphonEnv["AETHER_UPSTREAM"]);
+    }
+
+    /// <summary>Reverse не передаётся WireGuard и классическому WARP-in-WARP.</summary>
+    [Fact]
+    public void ReverseCarrierIsIgnoredForIncompatibleTransports()
+    {
+        foreach (var profile in new[] { Warp.AetherProfile.WireGuard, Warp.AetherProfile.GoolClassic })
+        {
+            var settings = new AppSettings { AetherCarrierMode = "tor-reverse" };
+            var wiring = Wiring(socks: 21850, carrier: 1900);
+            var args = AetherService.Arguments(profile, settings, wiring, ipv6: false);
+            var env = AetherService.Environment(profile, settings, wiring);
+
+            Assert.DoesNotContain("--tor-reverse", args);
+            Assert.DoesNotContain("--tor-bind", args);
+            Assert.False(env.ContainsKey("AETHER_TOR"));
+            Assert.False(env.ContainsKey("AETHER_TOR_BIND"));
+            Assert.False(env.ContainsKey("AETHER_UPSTREAM"));
+        }
+    }
+
+    /// <summary>
+    /// Регистрация в reverse-режиме идёт через носитель при любом протоколе:
+    /// WireGuard и gool-classic разрешены здесь, хотя туннель их отвергает.
+    /// </summary>
+    [Fact]
+    public void RegistrationGoesThroughReverseCarrierForAnyProtocol()
+    {
+        var keys = EngineKeys.Generate();
+        var wiring = Wiring(detour: 21842, carrier: 1820);
+        var settings = new AppSettings
+        {
+            AetherCarrierMode = "psiphon-reverse",
+            AetherPsiphonBind = "127.0.0.1:9999",
+            AetherPsiphonRegion = "de",
+        };
+
+        var wg = AetherService.RegistrationArguments(Warp.AetherProfile.WireGuard, settings, wiring, 21842, keys);
+        var expectedHead = new[]
+        {
+            "--register", "wg", "--psiphon-reverse", "--psiphon-bind", "127.0.0.1:1820",
+            "--psiphon-mode", "auto", "--psiphon-region", "DE",
+        };
+
+        Assert.Equal(expectedHead, wg.Take(expectedHead.Length).ToArray());
+        Assert.DoesNotContain("--upstream", wg);
+
+        var classic = AetherService.RegistrationArguments(Warp.AetherProfile.GoolClassic, settings, wiring, 21842, keys);
+        Assert.Equal("gool-classic", classic[1]);
+        Assert.Contains("--psiphon-reverse", classic);
+        Assert.DoesNotContain("--upstream", classic);
+
+        var direct = AetherService.RegistrationArguments(Warp.AetherProfile.MasqueH2,
+            new AppSettings(), wiring, 21842, keys);
+
+        Assert.Equal(new[]
+        {
+            "--register", "masque", "--upstream",
+            $"socks5://{keys.User}:{keys.Password}@127.0.0.1:21842",
+        }, direct);
+    }
+
+    /// <summary>
+    /// Handshake-via только для H3, принуждает IPv4, по умолчанию задаёт
+    /// --exit-loc регионом (если нет NAT64), а с NAT64 auto/пустым идёт напрямую.
+    /// </summary>
+    [Fact]
+    public void HandshakeViaForcesIpv4AndDefaultsExitLocUnlessNat64IsUsed()
+    {
+        var settings = new AppSettings
+        {
+            AetherHandshakeVia = "de",
+            AetherIpVersion = "dual",
+            AetherExitLocSecs = 45,
+        };
+
+        var args = AetherService.Arguments(Warp.AetherProfile.GoolH3, settings, Wiring(), ipv6: true);
+        var env = AetherService.Environment(Warp.AetherProfile.GoolH3, settings);
+
+        Assert.Equal(new[] { "--handshake-via", "DE" }, Pair(args, "--handshake-via"));
+        Assert.Equal(new[] { "--nat64", "off" }, Pair(args, "--nat64"));
+        Assert.Contains("-4", args);
+        Assert.DoesNotContain("--dual", args);
+        Assert.Equal(new[] { "--exit-loc", "DE" }, Pair(args, "--exit-loc"));
+        Assert.Equal("DE", env["AETHER_EXIT_LOC"]);
+        Assert.Equal("45", env["AETHER_EXIT_LOC_SECS"]);
+
+        // Явная политика старше региона помощника; auto с помощником всё равно off.
+        var explicitPolicy = settings with { AetherExitLoc = "!ir,ru", AetherGoolNat64 = "auto" };
+        var explicitArgs = AetherService.Arguments(Warp.AetherProfile.GoolH3, explicitPolicy, Wiring(), ipv6: true);
+        var explicitEnv = AetherService.Environment(Warp.AetherProfile.GoolH3, explicitPolicy);
+
+        Assert.Equal(new[] { "--nat64", "off" }, Pair(explicitArgs, "--nat64"));
+        Assert.Equal(new[] { "--exit-loc", "!IR,RU" }, Pair(explicitArgs, "--exit-loc"));
+        Assert.Equal("!IR,RU", explicitEnv["AETHER_EXIT_LOC"]);
+
+        // Явный NAT64-край/список не даёт подставить регион помощника в --exit-loc.
+        var nat64Country = settings with { AetherGoolNat64 = "nl" };
+        var nat64Args = AetherService.Arguments(Warp.AetherProfile.GoolH3, nat64Country, Wiring(), ipv6: true);
+        var nat64Env = AetherService.Environment(Warp.AetherProfile.GoolH3, nat64Country);
+
+        Assert.Equal(new[] { "--nat64", "NL" }, Pair(nat64Args, "--nat64"));
+        Assert.DoesNotContain("--exit-loc", nat64Args);
+        Assert.False(nat64Env.ContainsKey("AETHER_EXIT_LOC"));
+
+        // Явный off — NAT64 не используется, регион помощника снова край по умолчанию.
+        var nat64Off = settings with { AetherGoolNat64 = "off" };
+        var offArgs = AetherService.Arguments(Warp.AetherProfile.GoolH3, nat64Off, Wiring(), ipv6: true);
+        var offEnv = AetherService.Environment(Warp.AetherProfile.GoolH3, nat64Off);
+
+        Assert.Equal(new[] { "--nat64", "off" }, Pair(offArgs, "--nat64"));
+        Assert.Equal(new[] { "--exit-loc", "DE" }, Pair(offArgs, "--exit-loc"));
+        Assert.Equal("DE", offEnv["AETHER_EXIT_LOC"]);
+
+        // URL помощника тоже принуждает IPv4, но регионом край не задаёт.
+        var url = new AppSettings { AetherHandshakeVia = "socks5://127.0.0.1:1080" };
+        var urlArgs = AetherService.Arguments(Warp.AetherProfile.MasqueH3, url, Wiring(), ipv6: true);
+        var urlEnv = AetherService.Environment(Warp.AetherProfile.MasqueH3, url);
+
+        Assert.Equal(new[] { "--handshake-via", "socks5://127.0.0.1:1080" }, Pair(urlArgs, "--handshake-via"));
+        Assert.Contains("-4", urlArgs);
+        Assert.DoesNotContain("--exit-loc", urlArgs);
+        Assert.False(urlEnv.ContainsKey("AETHER_EXIT_LOC"));
+    }
+
+    /// <summary>Среда движка: SOCKS, upstream посредника и политика стран.</summary>
+    [Fact]
+    public void EnvironmentCarriesSocksUpstreamAndExitPolicy()
+    {
+        var keys = EngineKeys.Generate();
+        var wiring = Wiring(socks: 21850, detour: 21842, exitThrough: true, carrier: 1820);
+        var settings = new AppSettings { AetherExitLoc = "!ir,ru", AetherExitLocSecs = 30 };
+        var env = AetherService.Environment(Warp.AetherProfile.MasqueH2, settings, wiring, keys);
+
+        Assert.Equal("127.0.0.1:21850", env["AETHER_SOCKS"]);
+        Assert.Equal($"socks5://{keys.User}:{keys.Password}@127.0.0.1:21842", env["AETHER_UPSTREAM"]);
+        Assert.Equal("!IR,RU", env["AETHER_EXIT_LOC"]);
+        Assert.Equal("30", env["AETHER_EXIT_LOC_SECS"]);
+
+        var custom = AetherService.Environment(Warp.AetherProfile.MasqueH2,
+            new AppSettings { AetherUpstreamProxy = "socks5://127.0.0.1:1080" }, Wiring());
+
+        Assert.Equal("socks5://127.0.0.1:1080", custom["AETHER_UPSTREAM"]);
+    }
+
+    /// <summary>Порты и адреса носителей: порт из проводки, хост из настроек.</summary>
+    [Fact]
+    public void CarrierPortsAndBindsComeFromSettingsAndWiring()
+    {
+        Assert.Equal(SingBoxOptions.DefaultAetherCarrierPort, AetherService.PreferredCarrierPort(new AppSettings()));
+        Assert.Equal(SingBoxOptions.DefaultAetherCarrierPort, AetherService.PreferredCarrierPort(
+            new AppSettings { AetherCarrierMode = "direct", AetherTorBind = "127.0.0.1:1900" }));
+        Assert.Equal(1900, AetherService.PreferredCarrierPort(
+            new AppSettings { AetherCarrierMode = "tor", AetherTorBind = "127.0.0.1:1900" }));
+        Assert.Equal(1901, AetherService.PreferredCarrierPort(
+            new AppSettings { AetherCarrierMode = "psiphon-reverse", AetherPsiphonBind = "127.0.0.1:1901" }));
+        Assert.Equal(SingBoxOptions.DefaultAetherCarrierPort, AetherService.PreferredCarrierPort(
+            new AppSettings { AetherCarrierMode = "tor", AetherTorBind = "мусор" }));
+
+        Assert.Equal("127.0.0.1:1820", AetherService.CarrierBind("127.0.0.1:9999", 1820));
+        Assert.Equal("localhost:1821", AetherService.CarrierBind("localhost:9999", 1821));
+        Assert.Equal("0.0.0.0:1820", AetherService.CarrierBind("0.0.0.0:9999", 1820));
+        Assert.Equal("[::1]:1820", AetherService.CarrierBind("[::1]:9999", 1820));
+        Assert.Equal("127.0.0.1:1820", AetherService.CarrierBind(null, 1820));
+        Assert.Equal("127.0.0.1:1820", AetherService.CarrierBind("example.com:1820", 1820));
+
+        Assert.Equal("socks5://127.0.0.1:1900", AetherService.CarrierUpstream("0.0.0.0:9999", 1900));
+        Assert.Equal("socks5://[::1]:1900", AetherService.CarrierUpstream("[::]:9999", 1900));
+        Assert.Equal("socks5://[::1]:1900", AetherService.CarrierUpstream("[::1]:9999", 1900));
+
+        Assert.True(AetherService.IsBind("127.0.0.1:1820"));
+        Assert.True(AetherService.IsBind("localhost:1820"));
+        Assert.True(AetherService.IsBind("[::1]:1820"));
+        Assert.False(AetherService.IsBind("example.com:1820"));
+        Assert.False(AetherService.IsBind("127.0.0.1:0"));
+        Assert.False(AetherService.IsBind("127.0.0.1"));
+        Assert.False(AetherService.IsBind(""));
+    }
+
+    /// <summary>Двоичные файлы pt/ рядом с aether находятся сами; явный путь старше.</summary>
+    [Fact]
+    public void BundledCarrierBinariesAreFoundBesideAetherAndExplicitPathsWin()
+    {
+        var dir = Path.Combine(_root, "bundled");
+        var pt = Path.Combine(dir, "pt");
+        Directory.CreateDirectory(pt);
+
+        var psiphon = Path.Combine(pt, "psiphon-tunnel-core.exe");
+        var lyrebird = Path.Combine(pt, "lyrebird.exe");
+        File.WriteAllText(psiphon, "");
+        File.WriteAllText(lyrebird, "");
+        var exe = Path.Combine(dir, "aether.exe");
+
+        Assert.Equal(psiphon, AetherService.BundledBinary(exe, "psiphon-tunnel-core.exe"));
+        Assert.Equal(lyrebird, AetherService.BundledBinary(exe, "lyrebird.exe"));
+        Assert.Null(AetherService.BundledBinary(null, "lyrebird.exe"));
+
+        var torArgs = AetherService.Arguments(Warp.AetherProfile.MasqueH2,
+            new AppSettings { AetherCarrierMode = "tor" }, Wiring(carrier: 1820), ipv6: true, enginePath: exe);
+        Assert.Equal(new[] { "--tor-pt", lyrebird }, Pair(torArgs, "--tor-pt"));
+
+        var psiphonSettings = new AppSettings { AetherCarrierMode = "psiphon" };
+        var psiphonArgs = AetherService.Arguments(Warp.AetherProfile.MasqueH2, psiphonSettings,
+            Wiring(carrier: 1821), ipv6: true, enginePath: exe);
+        var psiphonEnv = AetherService.Environment(Warp.AetherProfile.MasqueH2, psiphonSettings,
+            Wiring(carrier: 1821), enginePath: exe);
+
+        Assert.Equal(new[] { "--psiphon-bin", psiphon }, Pair(psiphonArgs, "--psiphon-bin"));
+        Assert.Equal(psiphon, psiphonEnv["AETHER_PSIPHON_BIN"]);
+
+        var explicitSettings = new AppSettings
+        {
+            AetherCarrierMode = "psiphon",
+            AetherPsiphonBin = @"C:\explicit\psiphon.exe",
+            AetherTorPt = @"C:\explicit\lyrebird.exe",
+        };
+        var explicitArgs = AetherService.Arguments(Warp.AetherProfile.MasqueH2, explicitSettings,
+            Wiring(carrier: 1821), ipv6: true, enginePath: exe);
+
+        Assert.Equal(new[] { "--psiphon-bin", @"C:\explicit\psiphon.exe" }, Pair(explicitArgs, "--psiphon-bin"));
+
+        var explicitTor = AetherService.Arguments(Warp.AetherProfile.MasqueH2,
+            explicitSettings with { AetherCarrierMode = "tor" }, Wiring(carrier: 1820), ipv6: true, enginePath: exe);
+
+        Assert.Equal(new[] { "--tor-pt", @"C:\explicit\lyrebird.exe" }, Pair(explicitTor, "--tor-pt"));
     }
 
     /// <summary>
@@ -745,10 +1152,14 @@ public sealed class AetherServiceTests : IDisposable
         Directory.CreateDirectory(_root);
         var path = Path.Combine(_root, "aether.json");
 
-        AetherWiring.Save(path, new AetherWiring(21850, 21860, true));
+        AetherWiring.Save(path, new AetherWiring(21850, 21860, true, 1820));
 
-        Assert.Equal(new AetherWiring(21850, 21860, true), AetherWiring.Load(path));
-        Assert.Equal(new AetherWiring(21850, null, true), AetherWiring.Load(path) with { DetourPort = null });
+        Assert.Equal(new AetherWiring(21850, 21860, true, 1820), AetherWiring.Load(path));
+        Assert.Equal(new AetherWiring(21850, 21860, true), AetherWiring.Load(path) with { CarrierPort = SingBoxOptions.DefaultAetherCarrierPort });
+
+        // Старая проводка без CarrierPort читается портом носителя по умолчанию.
+        File.WriteAllText(path, """{"SocksPort":21850,"DetourPort":21860,"ExitThroughDetour":true}""");
+        Assert.Equal(new AetherWiring(21850, 21860, true, SingBoxOptions.DefaultAetherCarrierPort), AetherWiring.Load(path));
 
         // Так проводка и пишется, когда страна не выбрана: "DetourPort": null.
         // Раньше TryGetInt32 на null бросал, и aether не запускался вовсе.

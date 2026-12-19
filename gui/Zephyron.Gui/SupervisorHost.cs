@@ -518,7 +518,11 @@ internal static class SupervisorHost
         // Под хостом dotnet.exe разрешение «своей программе» открыло бы выход всем программам .NET.
         var own = Environment.ProcessPath is { } path
             && !Path.GetFileNameWithoutExtension(path).Equals("dotnet", StringComparison.OrdinalIgnoreCase) ? path : null;
-        var allowed = new[] { Engines.FindSingBox(), Engines.FindAether(), own }.OfType<string>().ToList();
+        // Помощники Tor/Psiphon запускаются самим aether и тоже ходят наружу:
+        // без них фильтр закрыл бы мосты и Psiphon, и WARP через них не поднялся бы.
+        var allowed = new[] { Engines.FindSingBox(), Engines.FindAether(), own,
+                Engines.FindPsiphon(), Engines.FindLyrebird() }
+            .OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         var opened = KillSwitch.Open(allowed, out var problem);
 
         Console.WriteLine(opened is null

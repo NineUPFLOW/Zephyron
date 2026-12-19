@@ -607,6 +607,75 @@ public partial class WarpTests
         Assert.Equal(WarpExitVerdict.Down, WarpTrace.Judge(null, null));
     }
 
+    /// <summary>Порт носителя не подменяет основной WARP-выход: цепочка добавляет второй SOCKS.</summary>
+    [Fact]
+    public void CarrierPortDoesNotChangeWarpExitPort()
+    {
+        var outbound = Compile(new SingBoxOptions { AetherSocksPort = 21850, AetherCarrierPort = 1820 },
+                Warp.MasqueServer())
+            .GetProperty("outbounds").EnumerateArray()
+            .First(o => o.GetProperty("tag").GetString() == Warp.MasqueTag);
+
+        Assert.Equal(21850, outbound.GetProperty("server_port").GetInt32());
+    }
+
+    /// <summary>Режимы-носители: какие способы с ними совместимы и как сторож идёт дальше.</summary>
+    [Fact]
+    public void CarrierModesFilterCompatibleWaysAndAdvance()
+    {
+        Assert.Equal(Warp.CarrierDirect, Warp.NormalizeCarrier(null));
+        Assert.Equal(Warp.CarrierDirect, Warp.NormalizeCarrier("неизвестный"));
+        Assert.Equal(Warp.CarrierTor, Warp.NormalizeCarrier(" TOR "));
+        Assert.Equal(Warp.CarrierPsiphon, Warp.NormalizeCarrier("Psiphon"));
+        Assert.Equal(Warp.CarrierTorReverse, Warp.NormalizeCarrier("tor-reverse"));
+        Assert.Equal(Warp.CarrierPsiphonReverse, Warp.NormalizeCarrier("psiphon-reverse"));
+
+        Assert.True(Warp.IsReverseCarrier(Warp.CarrierTorReverse));
+        Assert.True(Warp.IsReverseCarrier(Warp.CarrierPsiphonReverse));
+        Assert.False(Warp.IsReverseCarrier(Warp.CarrierTor));
+        Assert.False(Warp.IsReverseCarrier(Warp.CarrierDirect));
+
+        Assert.True(Warp.IsChainCarrier(Warp.CarrierTor));
+        Assert.True(Warp.IsChainCarrier(Warp.CarrierPsiphon));
+        Assert.False(Warp.IsChainCarrier(Warp.CarrierTorReverse));
+        Assert.False(Warp.IsChainCarrier(Warp.CarrierDirect));
+
+        Assert.Equal("tor", Warp.CarrierKind(Warp.CarrierTor));
+        Assert.Equal("tor", Warp.CarrierKind(Warp.CarrierTorReverse));
+        Assert.Equal("psiphon", Warp.CarrierKind(Warp.CarrierPsiphon));
+        Assert.Equal("psiphon", Warp.CarrierKind(Warp.CarrierPsiphonReverse));
+        Assert.Null(Warp.CarrierKind(Warp.CarrierDirect));
+
+        // Цепочка внутри WARP допустима на любом транспорте, reverse — только HTTP/2-профили.
+        for (var i = 0; i < Warp.Ways.Count; i++)
+        {
+            Assert.True(Warp.CarrierCompatible(Warp.Ways[i], Warp.CarrierTor));
+            Assert.True(Warp.CarrierCompatible(Warp.Ways[i], Warp.CarrierDirect));
+
+            bool expected = Warp.Ways[i] is not (Warp.AetherProfile.WireGuard or Warp.AetherProfile.GoolClassic);
+            Assert.Equal(expected, Warp.CarrierCompatible(Warp.Ways[i], Warp.CarrierTorReverse));
+            Assert.Equal(expected, Warp.CarrierCompatible(Warp.Ways[i], Warp.CarrierPsiphonReverse));
+        }
+
+        Assert.Equal([0, 1, 2, 3, 4, 5, 6, 7], Warp.WaysFor(Warp.CarrierDirect));
+        Assert.Equal([0, 1, 2, 3, 4, 5, 6, 7], Warp.WaysFor(Warp.CarrierTor));
+        Assert.Equal([0, 1, 3, 4, 6, 7], Warp.WaysFor(Warp.CarrierTorReverse));
+        Assert.Equal([0, 1, 3, 4, 6, 7], Warp.WaysFor(Warp.CarrierPsiphonReverse));
+
+        Assert.Equal(1, Warp.NextWay(0, Warp.CarrierTorReverse));
+        Assert.Equal(3, Warp.NextWay(1, Warp.CarrierTorReverse));
+        Assert.Equal(3, Warp.NextWay(2, Warp.CarrierTorReverse));
+        Assert.Equal(6, Warp.NextWay(4, Warp.CarrierTorReverse));
+        Assert.Equal(6, Warp.NextWay(5, Warp.CarrierTorReverse));
+        Assert.Equal(0, Warp.NextWay(7, Warp.CarrierTorReverse));
+        Assert.Equal(1, Warp.NextWay(0, Warp.CarrierDirect));
+        Assert.Equal(0, Warp.NextWay(7, Warp.CarrierDirect));
+
+        Assert.Equal(["NL", "GB", "FI", "US"], Warp.GoolCountries.Select(c => c.Code).ToArray());
+        Assert.Contains(Warp.HandshakeRegion, c => c.Code == "DE");
+        Assert.Equal(Warp.HandshakeRegion.Count, Warp.HandshakeRegion.Select(c => c.Code).Distinct().Count());
+    }
+
     /// <summary>Настройка страны: сохраняется, а у старых настроек без поля — «как есть».</summary>
     [Fact]
     public void CountrySettingRoundTripsAndOldFilesReadAsNone()

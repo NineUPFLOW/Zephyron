@@ -58,7 +58,7 @@ rem by name took down other programs too (Hiddify, NekoBox and Zapret GUI run th
 rem same sing-box.exe and winws2.exe - audit 13.12). The path goes through an
 rem environment variable so quotes in it cannot break the command.
 set "ZY_ROOT=%ROOT%"
-powershell -NoProfile -Command "$names='winws2.exe','sing-box.exe','aether.exe','tg-ws-proxy.exe','dnscrypt-proxy.exe'; Get-CimInstance Win32_Process | Where-Object { $names -contains $_.Name -and $_.ExecutablePath -and $_.ExecutablePath.StartsWith($env:ZY_ROOT, [StringComparison]::OrdinalIgnoreCase) } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }" >nul 2>&1
+powershell -NoProfile -Command "$names='winws2.exe','sing-box.exe','aether.exe','psiphon-tunnel-core.exe','lyrebird.exe','tor.exe','tg-ws-proxy.exe','dnscrypt-proxy.exe'; Get-CimInstance Win32_Process | Where-Object { $names -contains $_.Name -and $_.ExecutablePath -and $_.ExecutablePath.StartsWith($env:ZY_ROOT, [StringComparison]::OrdinalIgnoreCase) } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }" >nul 2>&1
 
 echo   Removing the autostart task...
 schtasks /delete /tn "Zephyron" /f >nul 2>&1

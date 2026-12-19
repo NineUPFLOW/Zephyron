@@ -727,6 +727,36 @@ public sealed record AppSettings
     public int AetherStatsSecs { get; init; } = 60;
 
     /// <summary>
+    /// Экспериментальный режим-носитель движка aether (<c>--tor</c>/<c>--psiphon</c> и reverse).
+    /// </summary>
+    /// <remarks>
+    /// direct — обычный WARP; tor/psiphon — WARP несёт Tor/Psiphon внутри и отдаёт
+    /// второй SOCKS-выход на <see cref="AetherTorBind"/>/<see cref="AetherPsiphonBind"/>;
+    /// tor-reverse/psiphon-reverse — сам WARP поднимается через Tor/Psiphon. Reverse
+    /// работает только по HTTP/2 и не со всеми транспортами (Warp.CarrierCompatible).
+    /// Пустое и незнакомое значение — direct.
+    /// </remarks>
+    public string AetherCarrierMode { get; init; } = "direct";
+
+    /// <summary>Форма Psiphon (<c>--psiphon-mode</c>): auto, cdn или direct.</summary>
+    public string AetherPsiphonMode { get; init; } = "auto";
+
+    /// <summary>Страна выхода Psiphon (<c>--psiphon-region</c>): две буквы или пусто.</summary>
+    public string AetherPsiphonRegion { get; init; } = "";
+
+    /// <summary>Адрес SOCKS-входа Tor (<c>--tor-bind</c>); порт уточняется проводкой.</summary>
+    public string AetherTorBind { get; init; } = "127.0.0.1:1820";
+
+    /// <summary>Адрес SOCKS-входа Psiphon (<c>--psiphon-bind</c>); порт уточняется проводкой.</summary>
+    public string AetherPsiphonBind { get; init; } = "127.0.0.1:1821";
+
+    /// <summary>Свой <c>psiphon-tunnel-core.exe</c> (<c>--psiphon-bin</c>); пусто — из pt/ или PATH.</summary>
+    public string AetherPsiphonBin { get; init; } = "";
+
+    /// <summary>Свой транспорт для мостов Tor (<c>--tor-pt [name=]path</c>); пусто — из pt/.</summary>
+    public string AetherTorPt { get; init; } = "";
+
+    /// <summary>
     /// Уводить трафик мимо туннеля, когда его выходы перестали отвечать.
     /// </summary>
     /// <remarks>

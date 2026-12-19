@@ -23,7 +23,11 @@ namespace Zephyron.Proxy;
 /// пересборки конфига.
 /// </para>
 /// </remarks>
-public sealed record AetherWiring(int SocksPort, int? DetourPort, bool ExitThroughDetour)
+public sealed record AetherWiring(
+    int SocksPort,
+    int? DetourPort,
+    bool ExitThroughDetour,
+    int CarrierPort = SingBoxOptions.DefaultAetherCarrierPort)
 {
     public static string DefaultPath => Path.Combine("runtime", "aether.json");
 
@@ -57,7 +61,14 @@ public sealed record AetherWiring(int SocksPort, int? DetourPort, bool ExitThrou
 
             bool exit = root.TryGetProperty("ExitThroughDetour", out var exitThrough) && exitThrough.ValueKind == JsonValueKind.True;
 
-            return new AetherWiring(socks, detour, exit);
+            // Старая проводка поля не знает — порт носителя остаётся умолчанием.
+            int carrier = root.TryGetProperty("CarrierPort", out var carrierPort)
+                && carrierPort.ValueKind == JsonValueKind.Number
+                && carrierPort.TryGetInt32(out var carrierValue) && carrierValue is > 0 and <= 65535
+                ? carrierValue
+                : SingBoxOptions.DefaultAetherCarrierPort;
+
+            return new AetherWiring(socks, detour, exit, carrier);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -66,7 +77,7 @@ public sealed record AetherWiring(int SocksPort, int? DetourPort, bool ExitThrou
     }
 
     /// <summary>Умолчание: свой порт, без посредника — так жил бы WARP без подписки.</summary>
-    public static AetherWiring Default => new(SingBoxOptions.DefaultAetherSocksPort, null, false);
+    public static AetherWiring Default => new(SingBoxOptions.DefaultAetherSocksPort, null, false, SingBoxOptions.DefaultAetherCarrierPort);
 
     /// <summary>Записать файл атомарно: служба читает его при каждом старте.</summary>
     public static void Save(string path, AetherWiring wiring) =>

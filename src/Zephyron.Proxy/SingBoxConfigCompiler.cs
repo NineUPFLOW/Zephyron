@@ -424,6 +424,9 @@ public sealed class SingBoxOptions
     /// <summary>Порт входа-посредника <c>warp-detour</c> по умолчанию; занятый — сместится при сборке.</summary>
     public const int DefaultAetherDetourPort = 21842;
 
+    /// <summary>Порт второго SOCKS-выхода движка aether (Tor/Psiphon внутри WARP) по умолчанию.</summary>
+    public const int DefaultAetherCarrierPort = 21843;
+
     /// <summary>
     /// Порт SOCKS движка aether — адрес WARP-выхода туннеля.
     /// </summary>
@@ -432,6 +435,9 @@ public sealed class SingBoxOptions
     /// проводку движка (<see cref="AetherWiring"/>), так что разойтись они не могут.
     /// </remarks>
     public int AetherSocksPort { get; init; } = DefaultAetherSocksPort;
+
+    /// <summary>Порт второго SOCKS-выхода aether (цепочка WARP → Tor/Psiphon).</summary>
+    public int AetherCarrierPort { get; init; } = DefaultAetherCarrierPort;
 
     /// <summary>
     /// Порт входа-посредника <c>warp-detour</c>: регистрацию и страну WARP движок
@@ -2669,7 +2675,7 @@ public sealed class SingBoxConfigCompiler
         // привязан к физическому интерфейсу (auto_detect_interface) и петлю рвёт.
         rules.Add(new JsonObject
         {
-            ["process_name"] = new JsonArray { "aether.exe" },
+            ["process_name"] = new JsonArray { "aether.exe", "psiphon-tunnel-core.exe", "lyrebird.exe", "tor.exe" },
             ["outbound"] = "direct",
         });
 
