@@ -534,7 +534,7 @@ internal static class SupervisorHost
 
         if (singBox is null)
         {
-            Console.Error.WriteLine("sing-box.exe не найден в engines/.";
+            Console.Error.WriteLine("sing-box.exe не найден в engines/.");
             return false;
         }
 
@@ -617,8 +617,9 @@ internal static class SupervisorHost
 
         // Движок WARP — после туннеля: его служба регистрирует запись
         // Cloudflare через вход warp-detour, и туннель должен уже слушать.
-        // Свой файл WARP работает через sing-box — движок не нужен.
-        if (AppSettings.Load(AppSettings.DefaultPath).WarpEnabled && Zephyron.Subscriptions.Warp.FileServer() is null)
+        // Нужен и на пути WARP, и при запасном WARP: с 2.1 выход WARP в конфиге —
+        // SOCKS на этот движок, и без него выход мёртв у обоих (Warp.TunnelExits).
+        if (settings.WarpEnabled || Zephyron.Subscriptions.Warp.UsesFallback(settings))
         {
             var aether = Engines.FindAether();
 
@@ -800,7 +801,7 @@ internal static class SupervisorHost
         WinwsCommandLine.PrepareWritable(arguments, paths.Root);
 
         // Ступени попроще на случай, если WinDivert не примет фильтр (WinwsService.Fallbacks, аудит 05.12):
-        // меньше серверов туннеля; без серверов, подменных адресов и локалок; без всего своего и без game filter.
+        // меньше серверов; без серверов, подменных адресов и локалок; без всего своего и без game filter.
         List<string> Simpler(IReadOnlyList<System.Net.IPAddress> s, string? fake, IReadOnlyList<string> udp,
             IReadOnlyList<System.Net.IPAddress> tunAddresses, IReadOnlyList<string> lanList, bool game)
         {
