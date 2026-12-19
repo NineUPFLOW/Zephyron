@@ -167,7 +167,28 @@ if not defined SINGBOX_DIR (
 )
 
 echo Bundling sing-box
-robocopy "%SINGBOX_DIR%." "%ENGINES%\sing-box" /E /R:2 /W:1 /NJH /NJS /NP /NDL /NFL >nul
+if /i "%SINGBOX_DIR%"=="%ROOT%tools\" (
+    if exist "%ENGINES%\sing-box" rmdir /s /q "%ENGINES%\sing-box"
+    robocopy "%SINGBOX_DIR%." "%ENGINES%\sing-box" sing-box.exe wintun.dll libcronet.dll LICENSE /R:2 /W:1 /NJH /NJS /NP /NDL /NFL >nul
+) else (
+    robocopy "%SINGBOX_DIR%." "%ENGINES%\sing-box" /E /R:2 /W:1 /NJH /NJS /NP /NDL /NFL >nul
+)
+if errorlevel 8 exit /b 1
+
+rem Aether (CluvexStudio/Aether, v2.5.0) - the free WARP engine, mandatory in the
+rem archive: the WARP exit is a SOCKS to this engine, and an archive without it
+rem ships a permanently dead exit. Same recursive search as build.cmd.
+set "AETHER_DIR="
+for /f "delims=" %%F in ('dir /s /b "%ROOT%tools\aether.exe" 2^>nul') do set "AETHER_DIR=%%~dpF"
+
+if not defined AETHER_DIR (
+    echo aether not found in tools\ - the archive would ship without free WARP.
+    echo Download it from https://github.com/CluvexStudio/Aether/releases ^(v2.5.0, aether-windows-x86_64.zip^)
+    exit /b 1
+)
+
+echo Bundling aether
+robocopy "%AETHER_DIR%." "%ENGINES%\aether" /E /R:2 /W:1 /NJH /NJS /NP /NDL /NFL >nul
 if errorlevel 8 exit /b 1
 
 rem The Telegram proxy (tg-ws-proxy-rs) for the "TG Proxy" tab. Required in the
@@ -184,7 +205,12 @@ if not defined TGWS_DIR (
 )
 
 echo Bundling tg-ws-proxy
-robocopy "%TGWS_DIR%." "%ENGINES%\tg-ws-proxy" /E /R:2 /W:1 /NJH /NJS /NP /NDL /NFL >nul
+if /i "%TGWS_DIR%"=="%ROOT%tools\" (
+    if exist "%ENGINES%\tg-ws-proxy" rmdir /s /q "%ENGINES%\tg-ws-proxy"
+    robocopy "%TGWS_DIR%." "%ENGINES%\tg-ws-proxy" tg-ws-proxy.exe /R:2 /W:1 /NJH /NJS /NP /NDL /NFL >nul
+) else (
+    robocopy "%TGWS_DIR%." "%ENGINES%\tg-ws-proxy" /E /R:2 /W:1 /NJH /NJS /NP /NDL /NFL >nul
+)
 if errorlevel 8 exit /b 1
 
 rem dnscrypt-proxy (pinned 2.1.21) for encrypted DNS, with the signed server lists.

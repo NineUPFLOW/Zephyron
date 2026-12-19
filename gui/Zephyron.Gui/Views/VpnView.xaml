@@ -435,6 +435,16 @@
                                     AutomationProperties.Name="Страна выхода WARP" />
                         </HeaderedContentControl>
 
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="Режим Tor/Psiphon">
+                            <StackPanel>
+                                <Button x:Name="AetherCarrierButton" Style="{StaticResource Drop}" Click="OnAetherCarrierMenu"
+                                        AutomationProperties.Name="Режим Tor/Psiphon aether"
+                                        ToolTip="Обычный WARP или экспериментальная цепочка/обратный режим через Tor и Psiphon" />
+                                <TextBlock x:Name="AetherCarrierWarn" Style="{StaticResource Caption}" Foreground="{DynamicResource Warn}"
+                                           TextWrapping="Wrap" Margin="0,4,0,0" Visibility="Collapsed" />
+                            </StackPanel>
+                        </HeaderedContentControl>
+
                         <HeaderedContentControl Style="{StaticResource Row}" Header="Задержка">
                             <TextBlock x:Name="WarpMs" Foreground="{DynamicResource Accent}" FontSize="14" Text="—" />
                         </HeaderedContentControl>
@@ -443,7 +453,418 @@
                             <TextBlock x:Name="WarpSource" FontSize="14" TextTrimming="CharacterEllipsis" MaxWidth="380" />
                         </HeaderedContentControl>
 
-                        <TextBlock Style="{StaticResource Caption}" Margin="0,6,0,0" TextWrapping="Wrap"
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="Транспорт">
+                            <Button x:Name="WarpWayButton" Style="{StaticResource Drop}" Click="OnWarpWayMenu"
+                                    AutomationProperties.Name="Транспорт aether"
+                                    ToolTip="Протокол и транспорт движка aether: MASQUE HTTP/2 и HTTP/3, WireGuard, gool (WireGuard в MASQUE), классический WARP-in-WARP и MASQUE-in-MASQUE" />
+                        </HeaderedContentControl>
+
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="Скан краёв">
+                            <Button x:Name="AetherScanButton" Style="{StaticResource Drop}" Click="OnAetherScanMenu"
+                                    AutomationProperties.Name="Режим скана aether" />
+                        </HeaderedContentControl>
+
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="Шум (noize)">
+                            <Button x:Name="AetherNoizeButton" Style="{StaticResource Drop}" Click="OnAetherNoizeMenu"
+                                    AutomationProperties.Name="Шум aether"
+                                    ToolTip="Профиль маскировки трафика: auto — движок сам выбирает firewall для MASQUE и balanced для WireGuard/gool" />
+                        </HeaderedContentControl>
+
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="IP-версия">
+                            <Button x:Name="AetherIpButton" Style="{StaticResource Drop}" Click="OnAetherIpMenu"
+                                    AutomationProperties.Name="Версия IP aether" />
+                        </HeaderedContentControl>
+
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="Резать TLS-приветствие">
+                            <ToggleButton x:Name="AetherFragmentToggle" Style="{StaticResource CardCheck}"
+                                          Click="OnAetherFragment" AutomationProperties.Name="Разрез TLS-приветствия"
+                                          ToolTip="Разрезать приветствие TLS на краях HTTP/2 (и у gool H2); QUIC-профиль не затрагивает" />
+                        </HeaderedContentControl>
+
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="Фрагменты: размер и задержка">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBox x:Name="AetherFragSizeBox" Width="72" Tag="AetherFragmentSize"
+                                         FontFamily="{DynamicResource MonoFont}" VerticalContentAlignment="Center"
+                                         LostFocus="OnAetherFieldLostFocus" KeyDown="OnAetherFieldKey"
+                                         AutomationProperties.Name="Размер фрагментов TLS"
+                                         ToolTip="Размер фрагментов приветствия (байты или диапазон, например 16-32)" />
+                                <TextBlock Style="{StaticResource Caption}" Text="байт" VerticalAlignment="Center" Margin="6,0,12,0" />
+                                <TextBox x:Name="AetherFragDelayBox" Width="64" Tag="AetherFragmentDelay"
+                                         FontFamily="{DynamicResource MonoFont}" VerticalContentAlignment="Center"
+                                         LostFocus="OnAetherFieldLostFocus" KeyDown="OnAetherFieldKey"
+                                         AutomationProperties.Name="Задержка фрагментов TLS"
+                                         ToolTip="Задержка между фрагментами приветствия (мс или диапазон, например 2-10)" />
+                                <TextBlock Style="{StaticResource Caption}" Text="мс" VerticalAlignment="Center" Margin="6,0,0,0" />
+                            </StackPanel>
+                        </HeaderedContentControl>
+
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="Резать приветствие WireGuard">
+                            <ToggleButton x:Name="AetherFragmentWgToggle" Style="{StaticResource CardCheck}"
+                                          Tag="AetherFragmentWireguard" Click="OnAetherToggle"
+                                          AutomationProperties.Name="Разрез TLS-приветствия WireGuard"
+                                          ToolTip="Фрагментировать TLS-приветствие WireGuard и классического WARP-in-WARP (--fragment)" />
+                        </HeaderedContentControl>
+
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="Помнить рабочие края">
+                            <ToggleButton x:Name="AetherCacheToggle" Style="{StaticResource CardCheck}"
+                                          Click="OnAetherCacheEdges" AutomationProperties.Name="Помнить рабочие края"
+                                          ToolTip="Кэшировать последние удачные края Cloudflare и переподключаться к ним без нового скана" />
+                        </HeaderedContentControl>
+
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="Страны выхода (--exit-loc)">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBox x:Name="AetherExitLocBox" Width="140" HorizontalAlignment="Left"
+                                         CharacterCasing="Upper" VerticalContentAlignment="Center"
+                                         FontFamily="{DynamicResource MonoFont}"
+                                         LostFocus="OnAetherExitLoc" KeyDown="OnAetherExitLocKey"
+                                         AutomationProperties.Name="Политика стран выхода Cloudflare"
+                                         ToolTip="Политика стран выхода (--exit-loc): DE,SE — только эти страны; !IR,AZ,RU — все, кроме перечисленных. Пусто — без проверки" />
+                                <Button x:Name="AetherExitPresetButton" Style="{StaticResource Drop}" Content="Пресет"
+                                        Click="OnAetherExitPresetMenu" Margin="8,0,0,0"
+                                        AutomationProperties.Name="Пресеты стран выхода"
+                                        ToolTip="Готовые политики --exit-loc: не пускать IR/AZ/RU, только DE/SE, только NL/GB/FI/US и другие" />
+                                <TextBlock Style="{StaticResource Caption}" Text="проверять каждые" VerticalAlignment="Center" Margin="10,0,6,0" />
+                                <TextBox x:Name="AetherExitLocSecsBox" Width="56" Tag="AetherExitLocSecs"
+                                         FontFamily="{DynamicResource MonoFont}" VerticalContentAlignment="Center"
+                                         LostFocus="OnAetherFieldLostFocus" KeyDown="OnAetherFieldKey"
+                                         AutomationProperties.Name="Перепроверка края, секунды"
+                                         ToolTip="Как часто перепроверять страну выхода (--exit-loc-secs); 0 — умолчание движка" />
+                                <TextBlock Style="{StaticResource Caption}" Text="с" VerticalAlignment="Center" Margin="6,0,0,0" />
+                            </StackPanel>
+                        </HeaderedContentControl>
+
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="MTU">
+                            <TextBox x:Name="AetherMtuBox" Width="64" Tag="AetherMtu" HorizontalAlignment="Left"
+                                     FontFamily="{DynamicResource MonoFont}" VerticalContentAlignment="Center"
+                                     LostFocus="OnAetherFieldLostFocus" KeyDown="OnAetherFieldKey"
+                                     AutomationProperties.Name="MTU туннеля aether"
+                                     ToolTip="MTU туннеля движка (576–1380; по умолчанию 1280). Передаётся через AETHER_MASQUE_MTU / AETHER_WG_MTU" />
+                        </HeaderedContentControl>
+
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="MASQUE SNI">
+                            <TextBox x:Name="AetherMasqueSniBox" Width="300" Tag="AetherMasqueSni"
+                                     FontFamily="{DynamicResource MonoFont}" VerticalContentAlignment="Center"
+                                     LostFocus="OnAetherFieldLostFocus" KeyDown="OnAetherFieldKey"
+                                     AutomationProperties.Name="MASQUE SNI"
+                                     ToolTip="Имя в TLS-приветствии MASQUE (--masque-sni): одно имя, список через запятую или auto" />
+                        </HeaderedContentControl>
+
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="Handshake via">
+                            <TextBox x:Name="AetherHandshakeViaBox" Width="300" Tag="AetherHandshakeVia"
+                                     FontFamily="{DynamicResource MonoFont}" VerticalContentAlignment="Center"
+                                     LostFocus="OnAetherFieldLostFocus" KeyDown="OnAetherFieldKey"
+                                     AutomationProperties.Name="Помощник HTTP/3-рукопожатия"
+                                     ToolTip="Помощник для рукопожатия HTTP/3 (--handshake-via): код страны (DE) или URL прокси (socks5://…). Только у профилей HTTP/3" />
+                        </HeaderedContentControl>
+
+                        <Expander Style="{StaticResource CardFold}" Header="Свои узлы и посредник" IsExpanded="False" Margin="0,12,0,0">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,8"
+                                           Text="Пусто — движок сам ищет края сканом. Узлы записываются как ip:port (порт обязателен)." />
+                                <TextBlock Style="{StaticResource Caption}" Text="Узел вручную (MASQUE / WireGuard: --peer / --wg-peer)" Margin="0,0,0,3" />
+                                <TextBox x:Name="AetherManualPeerBox" Tag="AetherManualPeer" FontFamily="{DynamicResource MonoFont}"
+                                         LostFocus="OnAetherFieldLostFocus" KeyDown="OnAetherFieldKey" Margin="0,0,0,8"
+                                         AutomationProperties.Name="Свой узел aether" />
+                                <TextBlock Style="{StaticResource Caption}" Text="Gool: внутренний узел (--gool-peer) и NAT64 (--nat64)" Margin="0,0,0,3" />
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="AetherGoolPeerBox" Tag="AetherGoolPeer" FontFamily="{DynamicResource MonoFont}"
+                                             LostFocus="OnAetherFieldLostFocus" KeyDown="OnAetherFieldKey"
+                                             AutomationProperties.Name="Внутренний узел gool" />
+                                    <TextBox x:Name="AetherGoolNat64Box" Grid.Column="2" Tag="AetherGoolNat64" FontFamily="{DynamicResource MonoFont}"
+                                             LostFocus="OnAetherFieldLostFocus" KeyDown="OnAetherFieldKey"
+                                             AutomationProperties.Name="NAT64 для gool"
+                                             ToolTip="auto, off, страна или список стран (NL,GB) либо свой префикс /96" />
+                                </Grid>
+                                <TextBlock Style="{StaticResource Caption}" Text="Классический WARP-in-WARP: внешний и внутренний хоп (--wiw-outer / --wiw-inner)" Margin="0,0,0,3" />
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="AetherWiwOuterBox" Tag="AetherWiwOuterPeer" FontFamily="{DynamicResource MonoFont}"
+                                             LostFocus="OnAetherFieldLostFocus" KeyDown="OnAetherFieldKey"
+                                             AutomationProperties.Name="Внешний хоп WARP-in-WARP" />
+                                    <TextBox x:Name="AetherWiwInnerBox" Grid.Column="2" Tag="AetherWiwInnerPeer" FontFamily="{DynamicResource MonoFont}"
+                                             LostFocus="OnAetherFieldLostFocus" KeyDown="OnAetherFieldKey"
+                                             AutomationProperties.Name="Внутренний хоп WARP-in-WARP" />
+                                </Grid>
+                                <TextBlock Style="{StaticResource Caption}" Text="MASQUE-in-MASQUE: внешний и внутренний хоп (--mim-outer / --mim-inner)" Margin="0,0,0,3" />
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="AetherMimOuterBox" Tag="AetherMimOuterPeer" FontFamily="{DynamicResource MonoFont}"
+                                             LostFocus="OnAetherFieldLostFocus" KeyDown="OnAetherFieldKey"
+                                             AutomationProperties.Name="Внешний хоп MASQUE-in-MASQUE" />
+                                    <TextBox x:Name="AetherMimInnerBox" Grid.Column="2" Tag="AetherMimInnerPeer" FontFamily="{DynamicResource MonoFont}"
+                                             LostFocus="OnAetherFieldLostFocus" KeyDown="OnAetherFieldKey"
+                                             AutomationProperties.Name="Внутренний хоп MASQUE-in-MASQUE" />
+                                </Grid>
+                                <TextBlock Style="{StaticResource Caption}" Text="Свой вышестоящий прокси (--upstream): socks5:// или http(s)://" Margin="0,0,0,3" />
+                                <TextBox x:Name="AetherUpstreamProxyBox" Tag="AetherUpstreamProxy" FontFamily="{DynamicResource MonoFont}"
+                                         LostFocus="OnAetherFieldLostFocus" KeyDown="OnAetherFieldKey" Margin="0,0,0,8"
+                                         AutomationProperties.Name="Вышестоящий прокси aether" />
+                                <TextBlock Style="{StaticResource Caption}" Text="Посредник WARP из подписки (весь выход через сервер подписки)" Margin="0,0,0,3" />
+                                <Button x:Name="WarpDetourButton" Style="{StaticResource Drop}" Click="OnWarpDetourMenu"
+                                        AutomationProperties.Name="Посредник WARP из подписки"
+                                        ToolTip="Сервер подписки, через который движок выходит к Cloudflare (страна выхода WARP); «ближайшая» — напрямую" />
+                            </StackPanel>
+                        </Expander>
+
+                        <Expander Style="{StaticResource CardFold}" Header="Tor и Psiphon (эксперимент)" IsExpanded="False" Margin="0,12,0,0">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,8"
+                                           Text="Экспериментальные режимы aether. Tor/Psiphon внутри WARP отдают второй SOCKS-выход; reverse поднимает WARP через Tor/Psiphon и работает только по HTTP/2 (не с WireGuard и классическим WARP-in-WARP). Двоичные файлы из pt/ подхватываются автоматически." />
+                                <CheckBox x:Name="AetherCarrierStrictToggle" Tag="AetherCarrierStrict" Click="OnAetherToggle"
+                                          Content="Строгий режим: не запускать WARP, если носитель недоступен или несовместим"
+                                          ToolTip="При недоступном помощнике, несовместимом транспорте или отсутствии флага в движке WARP не запускается с понятной причиной вместо тихого выхода напрямую (AetherCarrierStrict)."
+                                          Margin="0,0,0,10" AutomationProperties.Name="Строгий режим носителя" />
+                                <TextBlock Style="{StaticResource Caption}" Text="Привязка Tor и Psiphon (--tor-bind / --psiphon-bind), хост:порт" Margin="0,0,0,3" />
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="AetherTorBindBox" Tag="AetherTorBind" FontFamily="{DynamicResource MonoFont}"
+                                             LostFocus="OnAetherFieldLostFocus" KeyDown="OnAetherFieldKey"
+                                             AutomationProperties.Name="Привязка Tor"
+                                             ToolTip="Адрес SOCKS-входа Tor (--tor-bind), хост:порт. Порт уточняется проводкой при сборке конфига" />
+                                    <TextBox x:Name="AetherPsiphonBindBox" Grid.Column="2" Tag="AetherPsiphonBind" FontFamily="{DynamicResource MonoFont}"
+                                             LostFocus="OnAetherFieldLostFocus" KeyDown="OnAetherFieldKey"
+                                             AutomationProperties.Name="Привязка Psiphon"
+                                             ToolTip="Адрес SOCKS-входа Psiphon (--psiphon-bind), хост:порт. Порт уточняется проводкой при сборке конфига" />
+                                </Grid>
+                                <TextBlock Style="{StaticResource Caption}" Text="Psiphon: форма (--psiphon-mode) и страна выхода (--psiphon-region)" Margin="0,0,0,3" />
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                    <Button x:Name="AetherPsiphonModeButton" Style="{StaticResource Drop}" Click="OnAetherPsiphonModeMenu"
+                                            Margin="0,0,10,0" AutomationProperties.Name="Режим Psiphon" />
+                                    <TextBox x:Name="AetherPsiphonRegionBox" Width="56" MaxLength="2" Tag="AetherPsiphonRegion"
+                                             CharacterCasing="Upper" VerticalContentAlignment="Center" FontFamily="{DynamicResource MonoFont}"
+                                             LostFocus="OnAetherFieldLostFocus" KeyDown="OnAetherFieldKey"
+                                             AutomationProperties.Name="Регион Psiphon"
+                                             ToolTip="Страна выхода Psiphon (--psiphon-region), две буквы; пусто — движок выбирает сам" />
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource Caption}" Text="Свои двоичные файлы (пусто — из pt/ рядом с aether)" Margin="0,0,0,3" />
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="AetherTorPtBox" Tag="AetherTorPt" FontFamily="{DynamicResource MonoFont}"
+                                             LostFocus="OnAetherFieldLostFocus" KeyDown="OnAetherFieldKey"
+                                             AutomationProperties.Name="Транспорт Tor"
+                                             ToolTip="Плагин-транспорт для мостов Tor (--tor-pt [name=]path); пусто — lyrebird.exe из pt/" />
+                                    <TextBox x:Name="AetherPsiphonBinBox" Grid.Column="2" Tag="AetherPsiphonBin" FontFamily="{DynamicResource MonoFont}"
+                                             LostFocus="OnAetherFieldLostFocus" KeyDown="OnAetherFieldKey"
+                                             AutomationProperties.Name="Двоичный файл Psiphon"
+                                             ToolTip="psiphon-tunnel-core.exe (--psiphon-bin); пусто — из pt/" />
+                                </Grid>
+                                <TextBlock Style="{StaticResource Caption}" Text="Tor: мосты, релеи и порты (--tor-bridges / --no-tor-bridges, --tor-bridge, --tor-relays, --tor-relay-ports)" Margin="0,6,0,3" TextWrapping="Wrap" />
+                                <WrapPanel Margin="0,0,0,6">
+                                    <TextBlock Style="{StaticResource Caption}" Text="Мосты" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                    <Button x:Name="AetherTorBridgeModeButton" Style="{StaticResource Drop}" Click="OnAetherTorBridgeModeMenu"
+                                            Margin="0,0,12,0" AutomationProperties.Name="Режим мостов Tor"
+                                            ToolTip="--tor-bridges — сразу идти через мосты; --no-tor-bridges — никогда; default — решает движок" />
+                                    <TextBlock Style="{StaticResource Caption}" Text="Релеи" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                    <Button x:Name="AetherTorRelaysButton" Style="{StaticResource Drop}" Click="OnAetherTorRelaysMenu"
+                                            Margin="0,0,12,0" AutomationProperties.Name="Релеи Tor"
+                                            ToolTip="--tor-relays: auto, only, off или число (движок берёт релеи onionoo вместо мостов bridgedb)" />
+                                    <TextBlock Style="{StaticResource Caption}" Text="Порты" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                    <Button x:Name="AetherTorRelayPortsButton" Style="{StaticResource Drop}" Click="OnAetherTorRelayPortsMenu"
+                                            AutomationProperties.Name="Порты релеев Tor"
+                                            ToolTip="--tor-relay-ports: web (80/443) или any" />
+                                </WrapPanel>
+                                <TextBlock Style="{StaticResource Caption}" Text="Свои мосты Tor (--tor-bridge; несколько — через «;») и файл мостов (--tor-bridge-file)" Margin="0,0,0,3" />
+                                <TextBox x:Name="AetherTorBridgeLinesBox" Tag="AetherTorBridgeLines" FontFamily="{DynamicResource MonoFont}"
+                                         LostFocus="OnAetherFieldLostFocus" KeyDown="OnAetherFieldKey" Margin="0,0,0,6"
+                                         AutomationProperties.Name="Строки мостов Tor"
+                                         ToolTip="Строки мостов через «;» или перенос строки, например: obfs4 1.2.3.4:443 FINGERPRINT cert=... iat-mode=0" />
+                                <TextBox x:Name="AetherTorBridgeFileBox" Tag="AetherTorBridgeFile" FontFamily="{DynamicResource MonoFont}"
+                                         LostFocus="OnAetherFieldLostFocus" KeyDown="OnAetherFieldKey" Margin="0,0,0,10"
+                                         AutomationProperties.Name="Файл мостов Tor"
+                                         ToolTip="Путь к файлу мостов (--tor-bridge-file), по строке на мост; пусто — движок берёт мосты сам" />
+                                <TextBlock Style="{StaticResource Caption}" Text="Psiphon: CDN-адреса, SNI и наборы (--psiphon-cdn-ips / -sni / -sets; пусто — встроенные)" Margin="0,0,0,3" TextWrapping="Wrap" />
+                                <TextBox x:Name="AetherPsiphonCdnIpsBox" Tag="AetherPsiphonCdnIps" FontFamily="{DynamicResource MonoFont}"
+                                         LostFocus="OnAetherFieldLostFocus" KeyDown="OnAetherFieldKey" Margin="0,0,0,6"
+                                         AutomationProperties.Name="CDN-адреса Psiphon"
+                                         ToolTip="Адреса CDN-краёв Psiphon через запятую; пусто — встроенный список" />
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="AetherPsiphonCdnSniBox" Tag="AetherPsiphonCdnSni" FontFamily="{DynamicResource MonoFont}"
+                                             LostFocus="OnAetherFieldLostFocus" KeyDown="OnAetherFieldKey"
+                                             AutomationProperties.Name="SNI CDN-краёв Psiphon"
+                                             ToolTip="Имена для SNI CDN-краёв Psiphon через запятую (--psiphon-cdn-sni)" />
+                                    <TextBox x:Name="AetherPsiphonCdnSetsBox" Grid.Column="2" Tag="AetherPsiphonCdnSets" FontFamily="{DynamicResource MonoFont}"
+                                             LostFocus="OnAetherFieldLostFocus" KeyDown="OnAetherFieldKey"
+                                             AutomationProperties.Name="Наборы CDN-краёв Psiphon"
+                                             ToolTip="Наборы: cloudflare, fastly, cloudfront, psiphon-akamai, psiphon-bunny, vercel, github, curated-fronting, legacy-android-overrides" />
+                                </Grid>
+                            </StackPanel>
+                        </Expander>
+
+                        <Expander Style="{StaticResource CardFold}" Header="TLS, ECH и производительность" IsExpanded="False" Margin="0,12,0,0">
+                            <StackPanel>
+                                <CheckBox x:Name="AetherEchToggle" Tag="AetherEch" Click="OnAetherToggle" Margin="0,0,0,6"
+                                          Content="ECH — шифровать имя сервера в TLS (--ech auto)" AutomationProperties.Name="ECH" />
+                                <TextBlock Style="{StaticResource Caption}" Text="DNS и домен для ключа ECH (пусто — умолчания движка)" Margin="0,0,0,3" />
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="AetherEchDnsBox" Tag="AetherEchDns" FontFamily="{DynamicResource MonoFont}"
+                                             LostFocus="OnAetherFieldLostFocus" KeyDown="OnAetherFieldKey"
+                                             AutomationProperties.Name="DNS для ключа ECH" />
+                                    <TextBox x:Name="AetherEchDomainBox" Grid.Column="2" Tag="AetherEchDomain" FontFamily="{DynamicResource MonoFont}"
+                                             LostFocus="OnAetherFieldLostFocus" KeyDown="OnAetherFieldKey"
+                                             AutomationProperties.Name="Домен ключа ECH" />
+                                </Grid>
+
+                                <CheckBox x:Name="AetherTlsVerifyToggle" Tag="AetherTlsVerify" Click="OnAetherToggle" Margin="0,0,0,6"
+                                          Content="Проверять сертификаты (--tls-verify)" AutomationProperties.Name="Проверка TLS" />
+                                <TextBlock Style="{StaticResource Caption}" Text="TLS 1.2 ciphers (только HTTP/2)" Margin="0,0,0,3" />
+                                <TextBox x:Name="AetherTlsCiphersBox" Tag="AetherTlsCiphers" FontFamily="{DynamicResource MonoFont}"
+                                         LostFocus="OnAetherFieldLostFocus" KeyDown="OnAetherFieldKey" Margin="0,0,0,8"
+                                         AutomationProperties.Name="TLS 1.2 cipher suites" />
+                                <TextBlock Style="{StaticResource Caption}" Text="TLS 1.3 ciphers" Margin="0,0,0,3" />
+                                <TextBox x:Name="AetherTls13CiphersBox" Tag="AetherTls13Ciphers" FontFamily="{DynamicResource MonoFont}"
+                                         LostFocus="OnAetherFieldLostFocus" KeyDown="OnAetherFieldKey" Margin="0,0,0,8"
+                                         AutomationProperties.Name="TLS 1.3 cipher suites" />
+                                <TextBlock Style="{StaticResource Caption}" Text="TLS groups (только HTTP/2)" Margin="0,0,0,3" />
+                                <TextBox x:Name="AetherTlsGroupsBox" Tag="AetherTlsGroups" FontFamily="{DynamicResource MonoFont}"
+                                         LostFocus="OnAetherFieldLostFocus" KeyDown="OnAetherFieldKey" Margin="0,0,0,8"
+                                         AutomationProperties.Name="TLS groups" />
+                                <TextBlock Style="{StaticResource Caption}" Text="Signature algorithms (--tls-sigalgs)" Margin="0,0,0,3" />
+                                <TextBox x:Name="AetherTlsSigalgsBox" Tag="AetherTlsSigalgs" FontFamily="{DynamicResource MonoFont}"
+                                         LostFocus="OnAetherFieldLostFocus" KeyDown="OnAetherFieldKey" Margin="0,0,0,8"
+                                         AutomationProperties.Name="TLS signature algorithms" />
+                                <TextBlock Style="{StaticResource Caption}" Text="Key shares (--tls-key-shares)" Margin="0,0,0,3" />
+                                <TextBox x:Name="AetherTlsKeySharesBox" Tag="AetherTlsKeyShares" FontFamily="{DynamicResource MonoFont}"
+                                         LostFocus="OnAetherFieldLostFocus" KeyDown="OnAetherFieldKey" Margin="0,0,0,8"
+                                         AutomationProperties.Name="TLS key shares" />
+
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                    <TextBlock Style="{StaticResource Caption}" Text="ALPS" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <Button x:Name="AetherTlsAlpsButton" Style="{StaticResource Drop}" Click="OnAetherTlsAlpsMenu"
+                                            AutomationProperties.Name="ALPS" />
+                                </StackPanel>
+
+                                <CheckBox x:Name="AetherDisableGreaseToggle" Tag="AetherDisableGrease" Click="OnAetherToggle" Margin="0,0,0,4"
+                                          Content="Убрать GREASE (--disable-grease)" />
+                                <CheckBox x:Name="AetherDisableOcspToggle" Tag="AetherDisableOcspStapling" Click="OnAetherToggle" Margin="0,0,0,4"
+                                          Content="Убрать OCSP stapling (--disable-ocsp-stapling)" />
+                                <CheckBox x:Name="AetherDisableSctToggle" Tag="AetherDisableSct" Click="OnAetherToggle" Margin="0,0,0,4"
+                                          Content="Убрать SCT (--disable-sct)" />
+                                <CheckBox x:Name="AetherDisableSessionTicketToggle" Tag="AetherDisableSessionTicket" Click="OnAetherToggle" Margin="0,0,0,4"
+                                          Content="Убрать session ticket (--disable-session-ticket)" />
+                                <CheckBox x:Name="AetherDisableExtensionPermutationToggle" Tag="AetherDisableExtensionPermutation" Click="OnAetherToggle" Margin="0,0,0,4"
+                                          Content="Не перемешивать расширения TLS (--disable-extension-permutation)" />
+                                <CheckBox x:Name="AetherEnableEchGreaseToggle" Tag="AetherEnableEchGrease" Click="OnAetherToggle" Margin="0,0,0,10"
+                                          Content="GREASE ECH без ключа (--enable-ech-grease)" />
+
+                                <TextBlock Style="{StaticResource Caption}" Text="Проверка дата-плоскости и таймауты, секунды (0 — умолчание движка)" Margin="0,0,0,3" />
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource Caption}" Text="validate" Margin="0,0,0,2" />
+                                        <TextBox x:Name="AetherValidateSecsBox" Tag="AetherValidateSecs" FontFamily="{DynamicResource MonoFont}"
+                                                 LostFocus="OnAetherFieldLostFocus" KeyDown="OnAetherFieldKey"
+                                                 AutomationProperties.Name="Проверка дата-плоскости, секунды" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Style="{StaticResource Caption}" Text="startup" Margin="0,0,0,2" />
+                                        <TextBox x:Name="AetherStartupSecsBox" Tag="AetherStartupSecs" FontFamily="{DynamicResource MonoFont}"
+                                                 LostFocus="OnAetherFieldLostFocus" KeyDown="OnAetherFieldKey"
+                                                 AutomationProperties.Name="Дедлайн запуска, секунды" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="4">
+                                        <TextBlock Style="{StaticResource Caption}" Text="reconnect" Margin="0,0,0,2" />
+                                        <TextBox x:Name="AetherReconnectSecsBox" Tag="AetherReconnectSecs" FontFamily="{DynamicResource MonoFont}"
+                                                 LostFocus="OnAetherFieldLostFocus" KeyDown="OnAetherFieldKey"
+                                                 AutomationProperties.Name="Пауза переподключения, секунды" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <WrapPanel Margin="0,0,0,8">
+                                    <TextBlock Style="{StaticResource Caption}" Text="Журнал" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <Button x:Name="AetherLogLevelButton" Style="{StaticResource Drop}" Click="OnAetherLogLevelMenu" Margin="0,0,18,0"
+                                            AutomationProperties.Name="Уровень журнала aether" />
+                                    <TextBlock Style="{StaticResource Caption}" Text="Ресурсы" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <Button x:Name="AetherPerfButton" Style="{StaticResource Drop}" Click="OnAetherPerfMenu"
+                                            AutomationProperties.Name="Профиль ресурсов aether" />
+                                </WrapPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <CheckBox x:Name="AetherStatsToggle" Tag="AetherStats" Click="OnAetherToggle" Margin="0,0,12,0"
+                                              Content="Статистика трафика (--stats)" VerticalAlignment="Center" />
+                                    <TextBlock Style="{StaticResource Caption}" Text="каждые" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                    <TextBox x:Name="AetherStatsSecsBox" Width="64" Tag="AetherStatsSecs" FontFamily="{DynamicResource MonoFont}"
+                                             VerticalContentAlignment="Center"
+                                             LostFocus="OnAetherFieldLostFocus" KeyDown="OnAetherFieldKey"
+                                             AutomationProperties.Name="Интервал статистики, секунды" />
+                                    <TextBlock Style="{StaticResource Caption}" Text="с" VerticalAlignment="Center" Margin="6,0,0,0" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Expander>
+
+                        <Expander Style="{StaticResource CardFold}" Header="Диагностика и обслуживание aether" IsExpanded="False" Margin="0,12,0,0">
+                            <StackPanel>
+                                <TextBlock x:Name="AetherDiagText" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                           FontFamily="{DynamicResource MonoFont}" Margin="0,0,0,8"
+                                           Text="Сведения о движке, аргументах, портах, pt/ и записях WARP появятся после обновления." />
+                                <WrapPanel Margin="0,0,0,4">
+                                    <Button x:Name="AetherDiagRefreshButton" Style="{StaticResource SmallButton}" Content="Обновить сведения"
+                                            Click="OnAetherDiagRefresh" Margin="0,0,10,8"
+                                            AutomationProperties.Name="Обновить диагностику aether"
+                                            ToolTip="Перечитать версию/отпечаток движка, справку, аргументы, порты и записи WARP" />
+                                    <Button x:Name="AetherEgressButton" Style="{StaticResource SmallButton}" Content="Проверить выход WARP"
+                                            Click="OnAetherEgress" Margin="0,0,10,8" ToolTipService.ShowOnDisabled="True"
+                                            AutomationProperties.Name="Проверить фактический выход WARP"
+                                            ToolTip="Запрос к cloudflare.com/cdn-cgi/trace через SOCKS движка: фактический IP, страна, colo, warp и сверка с --exit-loc" />
+                                    <Button x:Name="AetherCarrierEgressButton" Style="{StaticResource SmallButton}" Content="Проверить выход носителя"
+                                            Click="OnAetherCarrierEgress" Margin="0,0,10,8" Visibility="Collapsed"
+                                            ToolTipService.ShowOnDisabled="True"
+                                            AutomationProperties.Name="Проверить фактический выход носителя Tor/Psiphon"
+                                            ToolTip="Запрос к cloudflare.com/cdn-cgi/trace через второй SOCKS-выход носителя (Tor/Psiphon внутри WARP)" />
+                                    <Button x:Name="AetherResetButton" Style="{StaticResource SmallButton}" Content="Сбросить регистрацию"
+                                            Click="OnAetherReset" Margin="0,0,10,8"
+                                            ToolTip="Удалить файлы записей WARP в runtime\\aether — движок зарегистрируется заново" />
+                                    <Button x:Name="AetherUpdateCheckButton" Style="{StaticResource SmallButton}" Content="Проверить обновление ядра"
+                                            Click="OnAetherUpdateCheck" Margin="0,0,10,8"
+                                            ToolTip="Спросить GitHub CluvexStudio/Aether о последнем выпуске ядра (aether-windows-x86_64.zip)" />
+                                    <Button x:Name="AetherUpdateApplyButton" Style="{StaticResource SmallButton}" Content="Обновить ядро"
+                                            Click="OnAetherUpdateApply" Margin="0,0,10,8" Visibility="Collapsed"
+                                            ToolTip="Скачать выпуск, проверить SHA-256 и флаги по --help, заменить engines\\aether вместе с pt/ и LICENSES/" />
+                                    <Button x:Name="AetherRollbackButton" Style="{StaticResource SmallButton}" Content="Откатить ядро"
+                                            Click="OnAetherRollback" Margin="0,0,10,8" Visibility="Collapsed"
+                                            ToolTip="Вернуть прошлое ядро aether из резервной копии" />
+                                </WrapPanel>
+                                <TextBlock x:Name="AetherDiagStatus" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource Accent}" />
+                            </StackPanel>
+                        </Expander>
+
+                        <TextBlock Style="{StaticResource Caption}" Margin="0,10,0,0" TextWrapping="Wrap"
                                    Text="Работает без подписки, но не открывает сайты, закрытые для России. Есть свой WARP (из приложения 1.1.1.1 или генератора)? Загрузите его файл — программа будет ходить через него." />
 
                         <TextBlock x:Name="WarpCountryWarn" Style="{StaticResource Caption}" Margin="0,6,0,0" TextWrapping="Wrap"

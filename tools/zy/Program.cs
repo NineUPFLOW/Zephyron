@@ -1,6 +1,8 @@
 using System.Text;
 using Zephyron.Core;
 using Zephyron.Core.Rules;
+using Zephyron.Proxy;
+using Zephyron.Subscriptions;
 using Zephyron.Supervisor;
 
 // Лёгкий инструмент для разбора неисправностей.
@@ -50,6 +52,7 @@ return command switch
     "fix" or "починить" => await Fix(string.Join(' ', args.Skip(1))),
     "voice" or "голос" => Voice(),
     "doctor" or "диагностика" => DoctorCommand(),
+    "aether" or "аэтер" => await Aether(args.Skip(1).ToList()),
     "watch" or "наблюдение" => await Watch(args.Skip(1).ToList()),
     null or "help" or "--help" or "-h" => Help(),
     _ => Unknown(command),
@@ -379,6 +382,89 @@ async Task<int> Watch(List<string> options)
     return 0;
 }
 
+// aether: диагностика, проверка фактического выхода, сброс регистрации и
+// обновление ядра — те же библиотеки, которыми пользуется карточка WARP.
+// Сеть трогает только `check` и `update` — по явной команде.
+async Task<int> Aether(List<string> words)
+{
+    var action = words.FirstOrDefault()?.ToLowerInvariant();
+    var settings = AppSettings.Load(AppSettings.DefaultPath);
+
+    switch (action)
+    {
+        case null or "info" or "инфо" or "диагностика":
+            Console.WriteLine(AetherDiagnostics.Text(settings));
+            return 0;
+
+        case "check" or "проверить":
+        {
+            var wiring = AetherWiring.Load();
+            Console.WriteLine("проверяю фактический выход через SOCKS движка…");
+
+            var pair = await AetherEgress.CheckAllAsync(settings, wiring);
+
+            foreach (var line in AetherEgress.Describe(pair))
+                Console.WriteLine("  " + line);
+
+            return pair.Ok ? 0 : 1;
+        }
+
+        case "reset" or "сброс":
+        {
+            if (Warp.FileServer() is not null)
+            {
+                Console.Error.WriteLine("установлен свой файл WARP (config\\warp.conf): запись движка получена из него, сброс не нужен.");
+                return 1;
+            }
+
+            var removed = AetherIdentity.Reset(AetherIdentity.DefaultDir);
+
+            if (removed.Count == 0)
+                Console.WriteLine("файлов записей aether нет — сбрасывать нечего.");
+            else
+                Console.WriteLine("удалены записи: " + string.Join(", ", removed) + ". Движок зарегистрируется заново при следующем запуске.");
+
+            return 0;
+        }
+
+        case "update" or "обновить":
+        {
+            bool checkOnly = words.Skip(1).Any(w => w is "--check" or "-c" or "проверить");
+            var check = await AetherUpdate.CheckAsync();
+
+            if (check.Release is null || !check.UpdateAvailable)
+            {
+                Console.WriteLine(check.Message + (check.Release is null ? string.Empty : $"; текущая {check.CurrentVersion ?? "не определена"}"));
+                return 0;
+            }
+
+            Console.WriteLine(check.Message);
+
+            if (checkOnly)
+                return 0;
+
+            Console.WriteLine("скачиваю и проверяю SHA-256…");
+            var result = await AetherUpdate.ApplyAsync(
+                check.Release,
+                settings: settings,
+                progress: new Progress<double>(p => Console.WriteLine($"  {p * 100:0}%")));
+
+            Console.WriteLine(result.Message);
+            return result.Ok ? 0 : 1;
+        }
+
+        case "rollback" or "откатить":
+        {
+            var result = await AetherUpdate.RollbackAsync();
+            Console.WriteLine(result.Message);
+            return result.Ok ? 0 : 1;
+        }
+
+        default:
+            return Unknown("aether " + action);
+    }
+}
+
 // Те же проверки, что раздел «Диагностика» окна и doctor.txt в отчёте.
 // Права не проверяются: zy идёт без администратора намеренно.
 int DoctorCommand()
@@ -572,6 +658,10 @@ int Help()
     Console.WriteLine("  zy report    отчёт для разбора архивом в reports\\: журналы, настройки, сеть,");
     Console.WriteLine("               диагностика, голос Discord, hosts, сторож серверов, наблюдение —");
     Console.WriteLine("               без ссылок подписок и ключей");
+    Console.WriteLine("  zy aether [info|check|reset|update [--check]|rollback]");
+    Console.WriteLine("               WARP на aether: диагностика (аргументы, порты, pt/, записи),");
+    Console.WriteLine("               проверка фактического выхода через SOCKS, сброс регистрации,");
+    Console.WriteLine("               обновление ядра с SHA-256 и откат; сеть — только у check/update");
     Console.WriteLine();
     Console.WriteLine("Поднять и погасить движки можно самой программой:");
     Console.WriteLine("  Zephyron.exe --start");

@@ -58,6 +58,43 @@ GPLv3 прямо оговаривает такой случай: объедин�
 только исходный проект: исходный код этой сборки лежит в репозитории форка,
 ссылка на который приведена выше.
 
+## Aether
+
+`engines/aether/aether.exe` — движок бесплатного WARP: MASQUE и WireGuard
+со сканом краёв Cloudflare. С версии 2.1 выход WARP в туннеле — SOCKS на
+этот движок (см. `docs/aether.md`). Берётся готовым двоичным файлом из
+выпусков [github.com/CluvexStudio/Aether](https://github.com/CluvexStudio/Aether),
+выпуск v2.5.0, архив `aether-windows-x86_64.zip` (в `tools/README.md` —
+откуда он и сверка по `.sha256`).
+
+**GNU AGPL v3 или новее.** Текст лицензии — файл `LICENSE` репозитория
+CluvexStudio/Aether (`engines/aether/LICENSES/aether-LICENSE.txt`). Отдельный
+процесс, без линковки и без общих структур — агрегация, и обязательство —
+назвать источник: исходный код доступен по ссылке выше. Не класть код aether
+в репозиторий и не линковать его библиотекой — тогда AGPL не расползается на
+Zephyron.
+
+Из того же выпуска v2.5.0 в `engines/aether/pt/` (и в `tools/aether/pt/`)
+лежат два помощника, которые aether запускает сам для режимов Tor и Psiphon
+(`--tor`, `--psiphon`, `--tor-reverse`, `--psiphon-reverse`); они берутся
+байт-в-байт из архива выпуска, не пересобираются и не изменяются:
+
+* `pt/lyrebird.exe` — транспортный плагин мостов Tor (lyrebird из
+  `gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/lyrebird`).
+  В шапке — `lyrebird-LICENSE-GPL3.txt` (GNU GPL v3) и
+  `lyrebird-LICENSE.txt` (BSD-3-Clause, © 2023 The Tor Project; © 2014–2023
+  Yawning Angel), плюс уведомления и тексты сторонних Go-модулей —
+  `lyrebird-THIRD-PARTY-NOTICES.txt`;
+* `pt/psiphon-tunnel-core.exe` — ядро Psiphon
+  ([github.com/Psiphon-Labs/psiphon-tunnel-core](https://github.com/Psiphon-Labs/psiphon-tunnel-core)).
+  Лицензия — GNU GPL v3 (`psiphon-tunnel-core-LICENSE.txt`), уведомления и
+  тексты сторонних Go-модулей — `psiphon-tunnel-core-THIRD-PARTY-NOTICES.txt`.
+
+Тексты всех четырёх файлов лежат рядом с движком — в
+`tools/aether/LICENSES/`, откуда `build.cmd`/`pack.cmd` копируют их вместе с
+`aether.exe` и `pt/` в `engines/aether/LICENSES/`. Исходники помощников —
+в репозиториях выше; мы их не правим и собираем не сами.
+
 ## wintun.dll
 
 `engines/sing-box/wintun.dll`, версия 0.14.1, © 2018–2021 WireGuard LLC —

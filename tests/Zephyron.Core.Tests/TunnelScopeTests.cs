@@ -280,9 +280,14 @@ public class TunnelScopeTests
         Assert.Equal("auto", rules[health].GetProperty("outbound").GetString());
 
         // Раньше всех правил с выходом: иначе частное правило перехватит проверку.
-        int firstRouted = rules.FindIndex(r => r.TryGetProperty("outbound", out _));
+        // Служебный обход TUN для aether.exe — не правило маршрутизации проверки.
+        int firstRouted = rules.FindIndex(r => r.TryGetProperty("outbound", out _) && !IsAetherBypass(r));
         Assert.Equal(health, firstRouted);
     }
+
+    private static bool IsAetherBypass(JsonElement rule) =>
+        rule.TryGetProperty("process_name", out var names)
+        && names.EnumerateArray().Any(n => n.GetString() == "aether.exe");
 
     [Fact]
     public void HealthInboundDoesNotCollideWithProbePort()

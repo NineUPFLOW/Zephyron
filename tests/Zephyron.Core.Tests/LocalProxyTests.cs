@@ -114,6 +114,7 @@ public class LocalProxyTests
     {
         Assert.False(LocalProxyInbound.PortAllowed(80));
         Assert.False(LocalProxyInbound.PortAllowed(9090));
+        Assert.False(LocalProxyInbound.PortAllowed(SingBoxOptions.DefaultAetherCarrierPort));
         Assert.False(LocalProxyInbound.PortAllowed(70000));
         Assert.True(LocalProxyInbound.PortAllowed(2080));
     }
