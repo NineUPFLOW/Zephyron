@@ -160,7 +160,7 @@ public sealed class SingBoxOptions
     /// По умолчанию выключено, и намеренно. Включённое, оно ставит разрешение
     /// имён в зависимость от туннеля: пока тот не поднялся или лёг, не
     /// открывается вообще ничего, включая то, что прекрасно работало
-    /// на десинке. Это хуже исходной беды, поэтому включать стоит тогда,
+    /// на десинке. Это хуже исходной беды, поэтому включивать стоит тогда,
     /// когда прямой DoH уже перестал отвечать, а не заранее.
     /// </para>
     /// <para>
@@ -382,42 +382,72 @@ public sealed class SingBoxOptions
     public string? PreferredServerTag { get; init; }
 
     /// <summary>
-    /// Сервер, через который выход MASQUE доходит до Cloudflare (<c>profile.detour</c>).
+    /// Сервер, через который движок aether доходит до Cloudflare (<c>--upstream</c>).
     /// </summary>
     /// <remarks>
+    /// <para>
     /// Идёт в конфиг скрытым выходом: ни в селекторе, ни в автоподборе, ни в пулах
-    /// его нет, и трафик правил на него не попадёт. Без выхода MASQUE в конфиге
+    /// его нет, и трафик правил на него не попадёт. Без выхода WARP в конфиге
     /// игнорируется.
+    /// </para>
+    /// <para>
+    /// Сам WARP-выход — SOCKS на движок aether — о посреднике не знает: движок
+    /// звонит Cloudflare сам через служебный вход <see cref="WarpDetourInboundTag"/>,
+    /// и правило ведёт с него на скрытый выход. Выбранный сервер — как и прежде
+    /// <see cref="Warp.Detour"/>, проводка — <see cref="AetherWiring"/>.
+    /// </para>
     /// </remarks>
     public ProxyServer? WarpDetour { get; init; }
 
     /// <summary>
-    /// Весь туннель MASQUE, а не только регистрация, идёт через <see cref="WarpDetour"/>
-    /// (<c>detour</c> у выхода): Cloudflare видит адрес сервера и выпускает в его стране.
+    /// Весь туннель WARP, а не только регистрация, идёт через <see cref="WarpDetour"/>:
+    /// Cloudflare видит адрес сервера и выпускает в его стране.
     /// </summary>
     /// <remarks>
-    /// Замер: <c>profile.detour</c> переносит через сервер только заведение учётной
-    /// записи; соединение с узлом Cloudflare остаётся прямым. Выход через сервер
-    /// — это <c>detour</c> самого выхода, и он же объясняет ответы движка
-    /// «Failed to connect tunnel: EOF» у серверов, до узла не доходящих.
+    /// Это <c>--upstream</c> движка aether (проводка <see cref="AetherWiring"/>),
+    /// в конфиге sing-box поле одноимённого <c>detour</c> больше не выставляется:
+    /// туннель отправляет WARP-трафик движку, и узел Cloudflare выбирает сам движок.
+    /// Замер прежней механики (<c>profile.detour</c> переносил через сервер только
+    /// заведение учётной записи) — история в <c>docs/warp.md</c>.
     /// </remarks>
     public bool WarpExitThroughDetour { get; init; }
 
-    /// <summary>Тег скрытого выхода для <see cref="WarpDetour"/>.</summary>
+    /// <summary>Тег скрытого выхода для <see cref="WarpDetour"/>: правила ведут на него.</summary>
     public const string WarpDetourTag = "warp-via";
 
+    /// <summary>Тег служебного входа-посредника WARP: с него правило ведёт на <see cref="WarpDetourTag"/>.</summary>
+    public const string WarpDetourInboundTag = "warp-detour";
+
+    /// <summary>Порт SOCKS движка aether по умолчанию; занятый — сместится при сборке.</summary>
+    public const int DefaultAetherSocksPort = 21841;
+
+    /// <summary>Порт входа-посредника <c>warp-detour</c> по умолчанию; занятый — сместится при сборке.</summary>
+    public const int DefaultAetherDetourPort = 21842;
+
+    /// <summary>Порт второго SOCKS-выхода движка aether (Tor/Psiphon внутри WARP) по умолчанию.</summary>
+    public const int DefaultAetherCarrierPort = 21843;
+
     /// <summary>
-    /// Узлы Cloudflare для регистрации WARP без посредника; пусто — как назначит DNS.
+    /// Порт SOCKS движка aether — адрес WARP-выхода туннеля.
     /// </summary>
     /// <remarks>
-    /// Регистрация идёт скрытым прямым выходом, имя которого движок разрешает своим
-    /// резолвером-таблицей в эти адреса (WarpRegistration.Edges). Штатные адреса API
-    /// у части провайдеров не принимают и TCP.
+    /// Выбирается при сборке и уходит сразу в два места: в конфиг туннеля и в
+    /// проводку движка (<see cref="AetherWiring"/>), так что разойтись они не могут.
     /// </remarks>
-    public IReadOnlyList<string> WarpRegistrationEdges { get; init; } = [];
+    public int AetherSocksPort { get; init; } = DefaultAetherSocksPort;
 
-    /// <summary>Тег скрытого прямого выхода регистрации и его резолвера.</summary>
-    public const string WarpRegistrationTag = "warp-reg";
+    /// <summary>Порт второго SOCKS-выхода aether (цепочка WARP → Tor/Psiphon).</summary>
+    public int AetherCarrierPort { get; init; } = DefaultAetherCarrierPort;
+
+    /// <summary>
+    /// Порт входа-посредника <c>warp-detour</c>: регистрацию и страну WARP движок
+    /// aether ведёт через него (<c>--upstream</c>).
+    /// </summary>
+    /// <remarks>
+    /// Тот же порядок, что у служебных портов sing-box: занятый или зарезервированный
+    /// Hyper-V/WinNAT смещается при сборке, фактический порт — в конфиге и в проводке.
+    /// </remarks>
+    public int AetherDetourPort { get; init; } = DefaultAetherDetourPort;
 
     /// <summary>
     /// Пулы серверов (<see cref="ServerPools"/>): своя группа выбора у каждого,
@@ -629,15 +659,21 @@ public sealed class SingBoxConfigCompiler
 
         bool localProxy = options.LocalProxy && tags.Count > 0;
 
+        // Проводка посредника WARP: скрытый выход, служебный вход и правило к нему
+        // появляются вместе, и тег выхода здесь один — разойтись они не могут.
+        // Окно кладёт это же условие в проводку движка (AetherWiring): порт
+        // посредника нужен движку ровно тогда, когда вход слушает туннель.
+        string? detourTag = WarpDetourWired(options, usable) ? DetourTagOf(tags) : null;
+
         var root = new JsonObject
         {
             // Время в каждой строке: без него в журнале не понять, когда ошибка случилась.
             ["log"] = new JsonObject { ["level"] = options.LogLevel, ["timestamp"] = true },
             ["certificate"] = Certificates(),
             ["dns"] = BuildDns(options, tags.Count > 0, ruleSet),
-            ["inbounds"] = BuildInbounds(options, CollectProxyAddresses(ruleSet), localProxy),
-            ["outbounds"] = BuildOutbounds(usable, tags, options, PoolsInUse(ruleSet, options), localProxy),
-            ["route"] = BuildRoute(ruleSet, tags, options, localProxy),
+            ["inbounds"] = BuildInbounds(options, CollectProxyAddresses(ruleSet), localProxy, detourTag),
+            ["outbounds"] = BuildOutbounds(usable, tags, options, PoolsInUse(ruleSet, options), localProxy, detourTag),
+            ["route"] = BuildRoute(ruleSet, tags, options, localProxy, detourTag),
             ["experimental"] = new JsonObject
             {
                 ["clash_api"] = new JsonObject { ["external_controller"] = options.ClashApiListen },
@@ -658,14 +694,13 @@ public sealed class SingBoxConfigCompiler
         if (endpoints.Count > 0)
             root["endpoints"] = endpoints;
 
-        // Кэш движка нужен двоим. MASQUE: движок заводит себе учётную запись
-        // Cloudflare сам и хранит её там; без кэша он регистрировался бы
-        // заново при каждом запуске, плодя записи и теряя единственное, ради
-        // чего всё затевалось, — работать, когда подписки уже нет. И память
-        // подставных адресов (с 20.10, по выключателю): без неё после
-        // перезапуска имена «через VPN» получают другие fakeip, а браузер
-        // со старыми в кэше упирается в отказ. Иначе файл не заводится:
-        // он переживает удаление программы и хранит ещё и выбор в селекторе.
+        // Кэш движка нужен памяти подставных адресов (с 20.10, по выключателю):
+        // без неё после перезапуска имена «через VPN» получают другие fakeip,
+        // а браузер со старыми в кэше упирается в отказ. Учётную запись WARP
+        // здесь больше не хранят: с 2.1 её ведёт движок aether в своём рабочем
+        // каталоге (AetherIdentity), и кэш включается при WARP ради той же
+        // памяти — иначе файл не заводится вовсе. Он переживает удаление
+        // программы и хранит ещё и выбор в селекторе.
         bool masque = usable.Any(s => s.IsSelfRegistering);
 
         if (masque || options.StoreFakeIp)
@@ -684,9 +719,6 @@ public sealed class SingBoxConfigCompiler
                 ["enabled"] = true,
                 ["path"] = cache,
             };
-
-            if (masque)
-                cacheFile["store_masque_config"] = true;
 
             if (options.StoreFakeIp)
                 cacheFile["store_fakeip"] = true;
@@ -772,6 +804,29 @@ public sealed class SingBoxConfigCompiler
 
     /// <summary>Выход WARP — встроенный MASQUE или свой файл: имя у обоих одно.</summary>
     private static bool IsWarp(ProxyServer server) => server.IsSelfRegistering || server.Tag == Warp.MasqueTag;
+
+    /// <summary>
+    /// Будет ли в конфиге посредник WARP: скрытый выход, служебный вход и правило под него.
+    /// </summary>
+    /// <remarks>
+    /// Окно кладёт это же условие в проводку движка aether (<see cref="AetherWiring"/>):
+    /// порт посредника нужен движку ровно тогда, когда вход слушает туннель,
+    /// и разойтись они не могут.
+    /// </remarks>
+    public static bool WarpDetourWired(SingBoxOptions options, IReadOnlyList<ProxyServer> servers) =>
+        options.WarpDetour is { IsUsableOutbound: true, IsEndpoint: false, IsSelfRegistering: false }
+        && servers.Any(s => s.IsSelfRegistering);
+
+    /// <summary>Фактический тег скрытого выхода-посредника: занятый тег уступает ему.</summary>
+    private static string DetourTagOf(IReadOnlyDictionary<ProxyServer, string> tags)
+    {
+        var hidden = SingBoxOptions.WarpDetourTag;
+
+        while (tags.Values.Contains(hidden, StringComparer.OrdinalIgnoreCase))
+            hidden += "'";
+
+        return hidden;
+    }
 
     /// <summary>Резолвер для имён самих серверов подписки, всегда в обход туннеля.</summary>
     private const string BootstrapTag = "bootstrap";
@@ -872,7 +927,7 @@ public sealed class SingBoxConfigCompiler
 
         // Endpoint проверяется ровно так же, как исходящий: разница только
         // в том, каким разделом он описан. Без этого «Замерить все» молча
-        // объявляло бы WARP мёртвым — конфиг проверки собирался бы с исходящим,
+        // объявила бы WARP мёртвым — конфиг проверки собирался бы с исходящим,
         // которого для WireGuard не бывает.
         if (server.IsEndpoint)
             root["endpoints"] = BuildEndpoints(new[] { server }, new Dictionary<ProxyServer, string> { [server] = "probe-out" });
@@ -1121,18 +1176,9 @@ public sealed class SingBoxConfigCompiler
             });
         }
 
-        if (options.WarpRegistrationEdges.Count > 0)
-        {
-            servers.Add(new JsonObject
-            {
-                ["tag"] = SingBoxOptions.WarpRegistrationTag,
-                ["type"] = "hosts",
-                ["predefined"] = new JsonObject
-                {
-                    [WarpRegistration.Host] = new JsonArray(options.WarpRegistrationEdges.Select(e => (JsonNode)e!).ToArray()),
-                },
-            });
-        }
+        // Резолвер-таблица адресов API регистрации WARP ушла вместе с самой
+        // регистрацией: движок aether сканирует края сам (--scan), и адреса
+        // Cloudflare движку туннеля больше не назначаются.
 
         // independent_cache не пишется: в 1.14.0 он объявлен устаревшим, а в
         // 1.16.0 будет убран, и кэш там разделяется сам по резолверам. Держать
@@ -1413,7 +1459,7 @@ public sealed class SingBoxConfigCompiler
         }
     }
 
-    private static JsonArray BuildInbounds(SingBoxOptions options, IReadOnlyList<string> proxyAddresses, bool localProxy)
+    private static JsonArray BuildInbounds(SingBoxOptions options, IReadOnlyList<string> proxyAddresses, bool localProxy, string? detourTag)
     {
         var inbounds = options.UseTun
             ? BuildTunInbound(options, proxyAddresses)
@@ -1456,6 +1502,33 @@ public sealed class SingBoxConfigCompiler
             }
 
             inbounds.Add(health);
+        }
+
+        // Вход-посредник WARP: движок aether звонит Cloudflare через него
+        // (--upstream), а правило ведёт с него на скрытый выход — общий случай
+        // регистрации через сервер подписки и страны выхода. Появляется только
+        // вместе со скрытым выходом (проводка посредника в AetherWiring — то же
+        // условие). С паролем служебных входов, как health-in: вход ведёт к
+        // чужому серверу, и открытым отдавал бы его адрес перебору портов петли.
+        if (detourTag is not null)
+        {
+            var detour = new JsonObject
+            {
+                ["type"] = "socks",
+                ["tag"] = SingBoxOptions.WarpDetourInboundTag,
+                ["listen"] = "127.0.0.1",
+                ["listen_port"] = options.AetherDetourPort,
+            };
+
+            if (options.Keys is { User.Length: > 0 } keys)
+            {
+                detour["users"] = new JsonArray
+                {
+                    new JsonObject { ["username"] = keys.User, ["password"] = keys.Password },
+                };
+            }
+
+            inbounds.Add(detour);
         }
 
         // Только петля и без пароля: программы человека (браузеры) SOCKS с паролем не умеют,
@@ -1596,7 +1669,8 @@ public sealed class SingBoxConfigCompiler
         IReadOnlyDictionary<ProxyServer, string> tags,
         SingBoxOptions options,
         IReadOnlyList<ServerPool> pools,
-        bool localProxy)
+        bool localProxy,
+        string? detourTag)
     {
         var outbounds = new JsonArray
         {
@@ -1606,36 +1680,15 @@ public sealed class SingBoxConfigCompiler
         // Endpoint'ы описаны отдельным разделом, но в группы входят наравне
         // с исходящими: для urltest и селектора это такой же тег.
         foreach (var server in servers.Where(s => !s.IsEndpoint))
-            outbounds.Add(Fragment(PinAddress(BuildOutbound(server, tags[server]), server, Live(server, options)), options.TlsFragment, server));
+            outbounds.Add(Fragment(PinAddress(BuildOutbound(server, tags[server], options.AetherSocksPort), server, Live(server, options)), options.TlsFragment, server));
 
-        // Скрытый выход под регистрацию и страну WARP: только как detour у MASQUE.
-        // Занятый тег уступает ему: в тегах подписки мог оказаться и такой.
-        if (options.WarpDetour is { IsUsableOutbound: true, IsEndpoint: false, IsSelfRegistering: false } via
-            && servers.FirstOrDefault(s => s.IsSelfRegistering) is { } masque)
+        // Скрытый выход-посредник WARP: на него ведёт правило со служебного
+        // входа warp-detour, а сам WARP-выход — SOCKS на движок aether — о
+        // посреднике не знает (AetherService звонит через вход сам). Занятый
+        // тег уступает ему: в тегах подписки мог оказаться и такой.
+        if (detourTag is { } hidden && options.WarpDetour is { IsUsableOutbound: true, IsEndpoint: false, IsSelfRegistering: false } via)
         {
-            var hidden = SingBoxOptions.WarpDetourTag;
-            while (tags.Values.Contains(hidden, StringComparer.OrdinalIgnoreCase))
-                hidden += "'";
-
-            outbounds.Add(Fragment(PinAddress(BuildOutbound(via, hidden), via, Live(via, options)), options.TlsFragment, via));
-            var wrapped = (JsonObject)outbounds.First(o => (string?)o?["tag"] == tags[masque])!;
-            wrapped["profile"] = new JsonObject { ["detour"] = hidden };
-
-            if (options.WarpExitThroughDetour)
-                wrapped["detour"] = hidden;
-        }
-        else if (options.WarpRegistrationEdges.Count > 0
-            && servers.FirstOrDefault(s => s.IsSelfRegistering) is { } alone)
-        {
-            outbounds.Add(new JsonObject
-            {
-                ["type"] = "direct",
-                ["tag"] = SingBoxOptions.WarpRegistrationTag,
-                ["domain_resolver"] = SingBoxOptions.WarpRegistrationTag,
-            });
-
-            var wrapped = (JsonObject)outbounds.First(o => (string?)o?["tag"] == tags[alone])!;
-            wrapped["profile"] = new JsonObject { ["detour"] = SingBoxOptions.WarpRegistrationTag };
+            outbounds.Add(Fragment(PinAddress(BuildOutbound(via, hidden, options.AetherSocksPort), via, Live(via, options)), options.TlsFragment, via));
         }
 
         if (servers.Count == 0)
@@ -1929,41 +1982,34 @@ public sealed class SingBoxConfigCompiler
         return outbound;
     }
 
-    private static JsonObject BuildOutbound(ProxyServer server, string tag)
+    private static JsonObject BuildOutbound(ProxyServer server, string tag, int aetherSocksPort = SingBoxOptions.DefaultAetherSocksPort)
     {
-        // MASQUE поверх HTTP/2, а не QUIC, — так WARP ожил 23.09, на движке
-        // 1.14.1-extended-2.7.2. Замер на машине владельца, отдельный
-        // sing-box, рабочие движки не тронуты:
+        // Выход WARP — SOCKS на движок aether: с 2.1 туннель не сам ходит в
+        // Cloudflare, а отправляет WARP-трафик движку на петле (AetherService).
+        // Тег прежний — по нему работают выбор выхода и сторож. Порт — из
+        // проводки, и способ подключения его не меняет: способ — профиль
+        // запуска самого движка, и смена его перезапускает один движок. UDP
+        // нужен: движок несёт WARP-трафик целиком, включая дейтаграммы.
         //
-        //   QUIC, как было         узел 162.159.198.2 молчит, трафика нет
-        //   HTTP/2, пустой кэш     регистрация напрямую прошла, warp=on, 204 мс
-        //   HTTP/2, запись в кэше  warp=on, 173 мс, без туннеля
-        //
-        // HTTP/2 — обычный TLS на TCP 443; QUIC до узла Cloudflare у этого
-        // оператора не доходит. Регистрация на 1.14.0 не проходила вовсе
-        // (приветствие Go), на 1.14.1 проходит напрямую — движок её переделал.
-        //
-        // Узел движок по-прежнему выбирает сам. Имя выхода не менять:
-        // учётная запись в кэше привязана к нему, и с другим именем движок
-        // пошёл бы регистрироваться заново. История — docs/warp.md.
-        // С 13.12 способов несколько (Warp.Ways): QUIC — use_http2 выключен; IP вместо имени — свой
-        // узел и порт (поля address и port движка 1.14.3-extended-2.7.3).
+        // Замеры MASQUE-способов (23.09–13.12: HTTP/2 оживлял WARP, QUIC до
+        // узла не доходил) относились к sing-box-клиенту и ушли вместе с ним —
+        // история в docs/warp.md; провайдер, режущий узел, закрывается теперь
+        // сканом краёв (--scan) и сменой способа сторожем.
         if (server.Protocol == ProxyProtocol.Masque)
         {
-            var masque = new JsonObject
+            return new JsonObject
             {
-                ["type"] = "masque",
+                ["type"] = "socks",
                 ["tag"] = tag,
-                ["use_http2"] = server.Transport != "quic",
+                ["server"] = "127.0.0.1",
+                ["server_port"] = aetherSocksPort,
+                ["version"] = "5",
+
+                // В sing-box 1.14 у socks-выхода нет поля "udp" (check его
+                // отвергает); UDP включается явным списком сетей. Движок
+                // несёт WARP-трафик целиком, включая дейтаграммы.
+                ["network"] = new JsonArray { "tcp", "udp" },
             };
-
-            if (System.Net.IPAddress.TryParse(server.Host, out _))
-            {
-                masque["address"] = server.Host;
-                masque["port"] = (int)server.Port;
-            }
-
-            return masque;
         }
 
         var outbound = new JsonObject
@@ -2610,7 +2656,8 @@ public sealed class SingBoxConfigCompiler
         RuleSet ruleSet,
         IReadOnlyDictionary<ProxyServer, string> tags,
         SingBoxOptions options,
-        bool localProxy)
+        bool localProxy,
+        string? detourTag)
     {
         bool haveServers = tags.Count > 0;
         var rules = new JsonArray
@@ -2619,6 +2666,18 @@ public sealed class SingBoxConfigCompiler
             // правила срабатывали и на соединениях без обращения к DNS.
             new JsonObject { ["action"] = "sniff" },
         };
+
+        // Движок WARP — всегда мимо TUN: в полном перехвате («Туннель» без десинка)
+        // его собственные соединения к Cloudflare иначе попадают в TUN и уходят
+        // обратно в его же SOCKS-выход — петля, из которой туннель не поднимается
+        // (а регистрации gool-classic/mim не проходят вовсе). sing-box на Windows
+        // узнаёт процесс по соединению из TUN («found process path»); direct-выход
+        // привязан к физическому интерфейсу (auto_detect_interface) и петлю рвёт.
+        rules.Add(new JsonObject
+        {
+            ["process_name"] = new JsonArray { "aether.exe", "psiphon-tunnel-core.exe", "lyrebird.exe", "tor.exe" },
+            ["outbound"] = "direct",
+        });
 
         // Свои запросы dnscrypt-proxy — мимо всего, раньше перехвата DNS: иначе
         // hijack-dns вернул бы их резолверу движка, то есть ему же самому.
@@ -2647,6 +2706,19 @@ public sealed class SingBoxConfigCompiler
             {
                 ["inbound"] = new JsonArray { "health-in" },
                 ["outbound"] = options.SelectorTag,
+            });
+        }
+
+        // Вход-посредник WARP — на скрытый выход, мимо общих правил: движок
+        // aether звонит через него к Cloudflare (регистрация, страна выхода),
+        // и путь не должен зависеть от правил владельца. Тег — фактический:
+        // занятый тег скрытого выхода уступает ему (DetourTagOf).
+        if (detourTag is { } hidden)
+        {
+            rules.Add(new JsonObject
+            {
+                ["inbound"] = new JsonArray { SingBoxOptions.WarpDetourInboundTag },
+                ["outbound"] = hidden,
             });
         }
 

@@ -682,11 +682,18 @@ public class SingBoxConfigCompilerTests
 
         int reject = Array.FindIndex(rules, r =>
             r.TryGetProperty("action", out var a) && a.GetString() == "reject");
-        int firstOutbound = Array.FindIndex(rules, r => r.TryGetProperty("outbound", out _));
+        int firstOutbound = Array.FindIndex(rules, r =>
+            r.TryGetProperty("outbound", out _) && !IsAetherBypass(r));
 
         Assert.True(reject >= 0, "правило отказа отсутствует");
         Assert.True(reject < firstOutbound, "отказ должен стоять раньше маршрутизации");
     }
+
+    // Служебный обход TUN для движка aether — не решение о маршруте трафика TUN:
+    // он касается только соединений самого движка и намеренно стоит раньше отказа DoH.
+    private static bool IsAetherBypass(JsonElement rule) =>
+        rule.TryGetProperty("process_name", out var names)
+        && names.EnumerateArray().Any(n => n.GetString() == "aether.exe");
 
     [Fact]
     public void WithoutSelectiveCaptureThereIsNothingToReject()

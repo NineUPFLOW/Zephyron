@@ -518,7 +518,11 @@ internal static class SupervisorHost
         // Под хостом dotnet.exe разрешение «своей программе» открыло бы выход всем программам .NET.
         var own = Environment.ProcessPath is { } path
             && !Path.GetFileNameWithoutExtension(path).Equals("dotnet", StringComparison.OrdinalIgnoreCase) ? path : null;
-        var allowed = new[] { Engines.FindSingBox(), own }.OfType<string>().ToList();
+        // Помощники Tor/Psiphon запускаются самим aether и тоже ходят наружу:
+        // без них фильтр закрыл бы мосты и Psiphon, и WARP через них не поднялся бы.
+        var allowed = new[] { Engines.FindSingBox(), Engines.FindAether(), own,
+                Engines.FindPsiphon(), Engines.FindLyrebird() }
+            .OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         var opened = KillSwitch.Open(allowed, out var problem);
 
         Console.WriteLine(opened is null
@@ -566,7 +570,8 @@ internal static class SupervisorHost
             return true;
         }
 
-        // Порт берётся оттуда же, откуда его берёт компилятор конфига:
+
+        // Порт берётся оттуда же, откуда его берет компилятор конфига:
         // разъехавшись, эти два значения дают вечно проваливающуюся проверку,
         // а выглядит она как неисправный движок.
         int? trafficPort = options.VerifyTraffic ? ports.HealthPort : null;
@@ -613,6 +618,27 @@ internal static class SupervisorHost
             }
         };
         services.Add(service);
+
+        // Движок WARP — после туннеля: его служба регистрирует запись
+        // Cloudflare через вход warp-detour, и туннель должен уже слушать.
+        // Нужен и на пути WARP, и при запасном WARP: с 2.1 выход WARP в конфиге —
+        // SOCKS на этот движок, и без него выход мёртв у обоих (Warp.TunnelExits).
+        if (settings.WarpEnabled || Zephyron.Subscriptions.Warp.UsesFallback(settings))
+        {
+            var aether = Engines.FindAether();
+
+            if (aether is null)
+            {
+                Console.Error.WriteLine("aether.exe не найден в engines/ — бесплатный WARP недоступен.");
+
+                return false;
+            }
+
+            services.Add(new AetherService(aether, Path.Combine("runtime", "aether"))
+            {
+                OutputLogPath = Path.Combine("runtime", "aether.log"),
+            });
+        }
 
         return true;
     }
@@ -779,7 +805,7 @@ internal static class SupervisorHost
         WinwsCommandLine.PrepareWritable(arguments, paths.Root);
 
         // Ступени попроще на случай, если WinDivert не примет фильтр (WinwsService.Fallbacks, аудит 05.12):
-        // меньше серверов туннеля; без серверов, подменных адресов и локалок; без всего своего и без game filter.
+        // меньше серверов; без серверов, подменных адресов и локалок; без всего своего и без game filter.
         List<string> Simpler(IReadOnlyList<System.Net.IPAddress> s, string? fake, IReadOnlyList<string> udp,
             IReadOnlyList<System.Net.IPAddress> tunAddresses, IReadOnlyList<string> lanList, bool game)
         {

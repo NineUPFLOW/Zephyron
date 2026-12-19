@@ -1,6 +1,8 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Net.Http;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -908,6 +910,7 @@ public partial class VpnView : UserControl
             // под ними, и чистка по исходным тегам выбросила бы их.
             ApplyPool(settings);
             FillWarpCountry(settings);
+            FillWarpDetour(settings);
 
         // Не блокирует выбор: только предупреждает, что последние проверки WARP молчали.
         WarpBlockedNote.Visibility = Zephyron.Proxy.WarpReach.LooksBlocked() ? Visibility.Visible : Visibility.Collapsed;
@@ -1808,10 +1811,86 @@ public partial class VpnView : UserControl
 
         var exitServer = Warp.Exits()[0];
         WarpMs.Text = Seen(exitServer.Tag) is { Success: true, LatencyMs: { } ms } ? $"{ms:0} мс" : "—";
-        WarpSource.Text = file is null ? "встроенный" : $"свой файл «{file}»";
+        WarpSource.Text = file is null ? "встроенный (aether)" : $"свой файл «{file}»";
         WarpFileRemove.Visibility = file is null ? Visibility.Collapsed : Visibility.Visible;
 
+        WarpWayButton.Content = file is null ? Warp.DescribeWay(Warp.ActiveWay()) : "WireGuard (свой файл)";
+        WarpWayButton.IsEnabled = file is null;
+        WarpWayButton.ToolTip = file is null
+            ? "Протокол и транспорт движка aether: MASQUE HTTP/2 и HTTP/3, WireGuard, gool, классический WARP-in-WARP и MASQUE-in-MASQUE"
+            : "Свой файл WARP работает только профилем WireGuard — выбор транспорта недоступен";
+
+        AetherScanButton.Content = AetherScanLabel(settings.AetherScanMode);
+        AetherNoizeButton.Content = AetherNoizeLabel(settings.AetherNoize);
+        AetherIpButton.Content = AetherIpLabel(settings.AetherIpVersion);
+        AetherFragmentToggle.IsChecked = settings.AetherFragment;
+        AetherFragmentWgToggle.IsChecked = settings.AetherFragmentWireguard;
+        AetherCacheToggle.IsChecked = settings.AetherCacheEdges;
+        AetherExitLocBox.Text = AetherService.NormalizeExitLoc(settings.AetherExitLoc) ?? string.Empty;
+        AetherFragSizeBox.Text = string.IsNullOrWhiteSpace(settings.AetherFragmentSize) ? "16-32" : settings.AetherFragmentSize.Trim();
+        AetherFragDelayBox.Text = string.IsNullOrWhiteSpace(settings.AetherFragmentDelay) ? "2-10" : settings.AetherFragmentDelay.Trim();
+        AetherExitLocSecsBox.Text = settings.AetherExitLocSecs > 0
+            ? settings.AetherExitLocSecs.ToString(CultureInfo.InvariantCulture) : string.Empty;
+        AetherMtuBox.Text = (settings.AetherMtu <= 0 ? 1280 : Math.Clamp(settings.AetherMtu, 576, 1380))
+            .ToString(CultureInfo.InvariantCulture);
+        AetherMasqueSniBox.Text = settings.AetherMasqueSni ?? string.Empty;
+        AetherHandshakeViaBox.Text = settings.AetherHandshakeVia ?? string.Empty;
+        AetherManualPeerBox.Text = settings.AetherManualPeer ?? string.Empty;
+        AetherGoolPeerBox.Text = settings.AetherGoolPeer ?? string.Empty;
+        AetherGoolNat64Box.Text = settings.AetherGoolNat64 ?? string.Empty;
+        AetherWiwOuterBox.Text = settings.AetherWiwOuterPeer ?? string.Empty;
+        AetherWiwInnerBox.Text = settings.AetherWiwInnerPeer ?? string.Empty;
+        AetherMimOuterBox.Text = settings.AetherMimOuterPeer ?? string.Empty;
+        AetherMimInnerBox.Text = settings.AetherMimInnerPeer ?? string.Empty;
+        AetherUpstreamProxyBox.Text = settings.AetherUpstreamProxy ?? string.Empty;
+        AetherCarrierButton.Content = CarrierModeLabel(settings.AetherCarrierMode);
+        AetherTorBindBox.Text = string.IsNullOrWhiteSpace(settings.AetherTorBind) ? "127.0.0.1:1820" : settings.AetherTorBind.Trim();
+        AetherPsiphonBindBox.Text = string.IsNullOrWhiteSpace(settings.AetherPsiphonBind) ? "127.0.0.1:1821" : settings.AetherPsiphonBind.Trim();
+        AetherPsiphonModeButton.Content = PsiphonModeLabel(settings.AetherPsiphonMode);
+        AetherPsiphonRegionBox.Text = (settings.AetherPsiphonRegion ?? string.Empty).Trim().ToUpperInvariant();
+        AetherTorPtBox.Text = settings.AetherTorPt ?? string.Empty;
+        AetherPsiphonBinBox.Text = settings.AetherPsiphonBin ?? string.Empty;
+        AetherEchToggle.IsChecked = settings.AetherEch;
+        AetherEchDnsBox.Text = settings.AetherEchDns ?? string.Empty;
+        AetherEchDomainBox.Text = settings.AetherEchDomain ?? string.Empty;
+        AetherTlsVerifyToggle.IsChecked = settings.AetherTlsVerify;
+        AetherTlsCiphersBox.Text = settings.AetherTlsCiphers ?? string.Empty;
+        AetherTls13CiphersBox.Text = settings.AetherTls13Ciphers ?? string.Empty;
+        AetherTlsGroupsBox.Text = settings.AetherTlsGroups ?? string.Empty;
+        AetherTlsSigalgsBox.Text = settings.AetherTlsSigalgs ?? string.Empty;
+        AetherTlsKeySharesBox.Text = settings.AetherTlsKeyShares ?? string.Empty;
+        AetherTlsAlpsButton.Content = AetherAlpsLabel(settings.AetherTlsAlps);
+        AetherDisableGreaseToggle.IsChecked = settings.AetherDisableGrease;
+        AetherDisableOcspToggle.IsChecked = settings.AetherDisableOcspStapling;
+        AetherDisableSctToggle.IsChecked = settings.AetherDisableSct;
+        AetherDisableSessionTicketToggle.IsChecked = settings.AetherDisableSessionTicket;
+        AetherDisableExtensionPermutationToggle.IsChecked = settings.AetherDisableExtensionPermutation;
+        AetherEnableEchGreaseToggle.IsChecked = settings.AetherEnableEchGrease;
+        AetherValidateSecsBox.Text = (settings.AetherValidateSecs <= 0 ? 12 : Math.Clamp(settings.AetherValidateSecs, 1, 300))
+            .ToString(CultureInfo.InvariantCulture);
+        AetherStartupSecsBox.Text = settings.AetherStartupSecs > 0
+            ? settings.AetherStartupSecs.ToString(CultureInfo.InvariantCulture) : string.Empty;
+        AetherReconnectSecsBox.Text = settings.AetherReconnectSecs > 0
+            ? settings.AetherReconnectSecs.ToString(CultureInfo.InvariantCulture) : string.Empty;
+        AetherLogLevelButton.Content = AetherLogLevelLabel(settings.AetherLogLevel);
+        AetherPerfButton.Content = AetherPerfLabel(settings.AetherPerfProfile);
+        AetherStatsToggle.IsChecked = settings.AetherStats;
+        AetherStatsSecsBox.Text = (settings.AetherStatsSecs <= 0 ? 60 : Math.Clamp(settings.AetherStatsSecs, 1, 86400))
+            .ToString(CultureInfo.InvariantCulture);
+        AetherCarrierStrictToggle.IsChecked = settings.AetherCarrierStrict;
+        AetherTorBridgeModeButton.Content = TorBridgeModeLabel(settings.AetherTorBridgeMode);
+        AetherTorBridgeLinesBox.Text = settings.AetherTorBridgeLines ?? string.Empty;
+        AetherTorBridgeFileBox.Text = settings.AetherTorBridgeFile ?? string.Empty;
+        AetherTorRelaysButton.Content = TorRelaysLabel(settings.AetherTorRelays);
+        AetherTorRelayPortsButton.Content = TorRelayPortsLabel(settings.AetherTorRelayPorts);
+        AetherPsiphonCdnIpsBox.Text = settings.AetherPsiphonCdnIps ?? string.Empty;
+        AetherPsiphonCdnSniBox.Text = settings.AetherPsiphonCdnSni ?? string.Empty;
+        AetherPsiphonCdnSetsBox.Text = settings.AetherPsiphonCdnSets ?? string.Empty;
+
         FillWarpCountry(settings);
+        FillWarpDetour(settings);
+        UpdateCarrierWarn(settings);
+        FillAetherDiagnostics(settings, probe: false);
 
         // Замер — руками движка, а он знает WARP, только когда тот в конфиге.
         // Кнопка на месте всегда: пропадая, она не говорила, почему её нет.
@@ -1821,6 +1900,28 @@ public partial class VpnView : UserControl
             : EnginesRunning
                 ? "Проверить отклик WARP"
                 : "Замер пинга WARP доступен, когда движки работают";
+
+        AetherEgressButton.IsEnabled = on && EnginesRunning;
+        AetherEgressButton.ToolTip = !on
+            ? "Туннель идёт не через WARP — проверять SOCKS движка нечего"
+            : EnginesRunning
+                ? "Запрос cloudflare.com/cdn-cgi/trace через SOCKS движка: фактический IP, страна, colo и сверка с --exit-loc"
+                : "Проверка фактического выхода доступна, когда движки работают";
+        AetherCarrierEgressButton.Visibility = Warp.IsChainCarrier(settings.AetherCarrierMode)
+            ? Visibility.Visible : Visibility.Collapsed;
+        AetherCarrierEgressButton.IsEnabled = on && EnginesRunning;
+        AetherCarrierEgressButton.ToolTip = !on
+            ? "Туннель идёт не через WARP — проверять выход носителя нечего"
+            : EnginesRunning
+                ? "Запрос cloudflare.com/cdn-cgi/trace через второй SOCKS-выход носителя (Tor/Psiphon внутри WARP)"
+                : "Проверка выхода носителя доступна, когда движки работают";
+        AetherResetButton.IsEnabled = Warp.FileServer() is null;
+        AetherResetButton.ToolTip = Warp.FileServer() is null
+            ? "Удалить файлы записей WARP в runtime\\aether — движок зарегистрируется заново"
+            : "Установлен свой файл WARP: запись движка получена из него, сброс не нужен";
+        AetherUpdateApplyButton.Visibility = _aetherUpdate is { UpdateAvailable: true, Release: not null }
+            ? Visibility.Visible : Visibility.Collapsed;
+        AetherRollbackButton.Visibility = AetherUpdate.CanRollback() ? Visibility.Visible : Visibility.Collapsed;
 
         // Подписки не используются, пока туннель не идёт через них — при WARP и в режиме «Десинк».
         _paused = !settings.Engines.Tunnel;
@@ -1923,19 +2024,94 @@ public partial class VpnView : UserControl
         Reshow();
     }
 
-    /// <summary>Строка выбора «Страны выхода» WARP.</summary>
-    public sealed record WarpCountryChoice(string? Tag, string Label, BitmapImage? Flag, Visibility FlagShown);
+    /// <summary>Строка выбора страны или посредника WARP: вид, значение, подпись и флаг.</summary>
+    public sealed record WarpCountryChoice(string Kind, string? Value, string Label, BitmapImage? Flag, Visibility FlagShown);
 
     private CancellationTokenSource? _warpWatch;
 
+    private List<WarpCountryChoice> _warpChoices = [];
+    private List<WarpCountryChoice> _warpDetourChoices = [];
+    private string _warpCountryNote = "";
+    private string _warpDetourNote = "";
+    private AetherUpdateCheck? _aetherUpdate;
+
     /// <summary>
-    /// Список «Страны выхода»: «ближайшая» и серверы подписок в работе — те же, что в ленте быстрой смены.
+    /// «Страна выхода» по нынешнему транспорту: Gool — страны NAT64, HTTP/3 —
+    /// регионы помощника рукопожатия. Остальным бесплатный выбор страны не дан:
+    /// у них страна меняется посредником подписки.
     /// </summary>
     /// <remarks>
-    /// Выбранный сервер, которого в подписке уже нет, остаётся в списке с пометкой:
-    /// молча сбрасывать выбор нельзя, человек решит сам. У своего файла страну не выбрать.
+    /// Подсказки честные: регион помощника требует HTTP/3, IPv4, установленного
+    /// psiphon-tunnel-core.exe и отсутствия вышестоящего прокси; в reverse-режиме
+    /// он не работает вовсе (движок сам ведёт WARP через Tor/Psiphon).
     /// </remarks>
     private void FillWarpCountry(AppSettings settings)
+    {
+        var way = Warp.ActiveWay();
+        var profile = Warp.Ways[way];
+        var carrier = Warp.NormalizeCarrier(settings.AetherCarrierMode);
+        bool reverse = Warp.IsReverseCarrier(carrier);
+        bool gool = profile is Warp.AetherProfile.GoolH2 or Warp.AetherProfile.GoolH3;
+        bool helperCapable = profile is Warp.AetherProfile.MasqueH3 or Warp.AetherProfile.GoolH3 or Warp.AetherProfile.MimH3;
+        bool helperAllowed = helperCapable && !reverse && !HasUpstream(settings)
+            && !IsIpv6Only(settings.AetherIpVersion) && HasPsiphonHelper(settings);
+
+        var choices = new List<WarpCountryChoice>();
+
+        if (gool)
+        {
+            choices.Add(new("nat64", "auto", "NAT64: авто (NL/GB/FI/US)", null, Visibility.Collapsed));
+            choices.Add(new("nat64", "off", "NAT64: напрямую (off)", null, Visibility.Collapsed));
+
+            foreach (var (code, name) in Warp.GoolCountries)
+                choices.Add(CountryChoice("nat64", code, $"NAT64: {name} ({code})", code));
+        }
+
+        if (helperAllowed)
+        {
+            choices.Add(new("handshake", "", "Помощник: без помощника", null, Visibility.Collapsed));
+
+            foreach (var (code, name) in Warp.HandshakeRegion)
+                choices.Add(CountryChoice("handshake", code, $"Помощник: {name} ({code})", code));
+        }
+
+        _warpChoices = choices;
+        _warpCountryNote = CountryNote(settings, helperCapable, helperAllowed, reverse);
+
+        if (choices.Count == 0)
+        {
+            WarpCountryButton.IsEnabled = false;
+            WarpCountryButton.Content = "недоступно для этого транспорта";
+            WarpCountryButton.ToolTip = "Бесплатный выбор страны есть у Gool (NAT64) и у HTTP/3 (помощник --handshake-via). "
+                + "У остальных транспортов страна меняется посредником подписки.";
+        }
+        else
+        {
+            WarpCountryButton.IsEnabled = true;
+            WarpCountryButton.Content = CountryButtonLabel(settings, gool, helperAllowed);
+            WarpCountryButton.ToolTip = gool && helperAllowed
+                ? "Страна выхода: NAT64 (--nat64) для gool и регион помощника HTTP/3 (--handshake-via)"
+                : gool
+                    ? "Страна выхода gool через NAT64 (--nat64): NL, GB, FI, US или напрямую"
+                    : "Регион помощника HTTP/3 (--handshake-via): выход остаётся в стране помощника";
+        }
+
+        RefreshWarpCountryWarn();
+
+        static WarpCountryChoice CountryChoice(string kind, string value, string label, string? flagCode)
+        {
+            var flag = flagCode is { Length: 2 } ? FlagImages.For(flagCode) : null;
+
+            return new(kind, value, label, flag, flag is null ? Visibility.Collapsed : Visibility.Visible);
+        }
+    }
+
+    /// <summary>
+    /// «Посредник WARP»: сервер подписки, через который движок выходит к
+    /// Cloudflare. Отдельно от страны: у Gool и HTTP/3 страна выбирается сама,
+    /// а посредник лишь меняет путь до Cloudflare.
+    /// </summary>
+    private void FillWarpDetour(AppSettings settings)
     {
         var servers = _rows
             .Where(r => r.Active)
@@ -1945,43 +2121,150 @@ public partial class VpnView : UserControl
             .ToList();
 
         var saved = settings.WarpCountryTag;
-        bool ownFile = Warp.FileServer() is not null;
+        bool reverse = Warp.IsReverseCarrier(settings.AetherCarrierMode);
 
-        // Выбранный сервер страны исчез или мёртв — сказать, а не подменять молча.
-        WarpCountryWarn.Text = ownFile || string.IsNullOrWhiteSpace(saved) ? string.Empty
-            : !servers.Any(s => s.Tag.Equals(saved, StringComparison.OrdinalIgnoreCase))
-                ? "Выбранного сервера нет в подписках: WARP пойдёт через другой выход. Выберите страну заново или «ближайшая»."
-                : Seen(saved) is { Success: false }
-                    ? "Выбранный сервер не отвечает: WARP может выйти в другой стране. Выберите другой или «ближайшая»."
-                    : string.Empty;
-        WarpCountryWarn.Visibility = WarpCountryWarn.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-
-        var choices = new List<WarpCountryChoice> { new(null, "ближайшая", null, Visibility.Collapsed) };
+        var choices = new List<WarpCountryChoice> { new("detour", null, "ближайшая (напрямую)", null, Visibility.Collapsed) };
 
         foreach (var server in servers)
-            choices.Add(ChoiceOf(server.Tag, null));
+            choices.Add(DetourChoice(server.Tag, null));
 
         if (!string.IsNullOrWhiteSpace(saved) && !servers.Any(s => s.Tag.Equals(saved, StringComparison.OrdinalIgnoreCase)))
-            choices.Add(ChoiceOf(saved, " — сервера нет в подписке"));
+            choices.Add(DetourChoice(saved, " — сервера нет в подписке"));
 
-        _warpChoices = choices;
+        _warpDetourChoices = choices;
 
-        var current = choices.FirstOrDefault(c => c.Tag is not null && c.Tag.Equals(saved, StringComparison.OrdinalIgnoreCase))
+        var current = choices.FirstOrDefault(c => c.Value is not null && c.Value.Equals(saved, StringComparison.OrdinalIgnoreCase))
             ?? choices[0];
 
-        WarpCountryButton.IsEnabled = !ownFile;
-        WarpCountryButton.Content = ownFile ? "недоступно для своего файла" : current.Label;
+        WarpDetourButton.IsEnabled = !reverse;
+        WarpDetourButton.Content = reverse ? "не используется в reverse-режиме" : current.Label;
+        WarpDetourButton.ToolTip = reverse
+            ? "В обратном режиме WARP идёт через Tor/Psiphon: вышестоящий прокси и посредник подписки не используются"
+            : "Сервер подписки, через который движок выходит к Cloudflare; «ближайшая» — напрямую";
 
-        static WarpCountryChoice ChoiceOf(string tag, string? note)
+        _warpDetourNote = reverse || string.IsNullOrWhiteSpace(saved) ? string.Empty
+            : !servers.Any(s => s.Tag.Equals(saved, StringComparison.OrdinalIgnoreCase))
+                ? "Выбранного сервера-посредника нет в подписках: WARP пойдёт через другой выход. Выберите заново или «ближайшая»."
+                : Seen(saved) is { Success: false }
+                    ? "Выбранный сервер-посредник не отвечает: WARP может выйти в другой стране. Выберите другой или «ближайшая»."
+                    : string.Empty;
+
+        RefreshWarpCountryWarn();
+
+        static WarpCountryChoice DetourChoice(string tag, string? note)
         {
             var (country, name) = CountryTag.Split(tag);
             var flag = country.Length == 2 ? FlagImages.For(country) : null;
 
-            return new(tag, (name.Length > 0 ? name : tag) + note, flag, flag is null ? Visibility.Collapsed : Visibility.Visible);
+            return new("detour", tag, (name.Length > 0 ? name : tag) + note, flag,
+                flag is null ? Visibility.Collapsed : Visibility.Visible);
         }
     }
 
-    private List<WarpCountryChoice> _warpChoices = [];
+    private void RefreshWarpCountryWarn()
+    {
+        var text = string.Join(" ", new[] { _warpCountryNote, _warpDetourNote }.Where(s => s.Length > 0));
+
+        WarpCountryWarn.Text = text;
+        WarpCountryWarn.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>Почему регион помощника недоступен — одной строкой, без догадок.</summary>
+    private static string CountryNote(AppSettings settings, bool helperCapable, bool helperAllowed, bool reverse)
+    {
+        if (!helperCapable || helperAllowed)
+            return string.Empty;
+
+        if (reverse)
+            return "Регион помощника HTTP/3 недоступен в reverse-режиме.";
+
+        if (HasUpstream(settings))
+            return "Регион помощника HTTP/3 недоступен, пока задан вышестоящий прокси или посредник подписки.";
+
+        if (IsIpv6Only(settings.AetherIpVersion))
+            return "Регион помощника HTTP/3 недоступен при IPv6-only (-6).";
+
+        if (!HasPsiphonHelper(settings))
+            return "Регион помощника HTTP/3 недоступен: не найден psiphon-tunnel-core.exe (pt/ рядом с aether или путь в настройках).";
+
+        return string.Empty;
+    }
+
+    private static string CountryButtonLabel(AppSettings settings, bool gool, bool helperAllowed)
+    {
+        var nat64 = Nat64Label(settings.AetherGoolNat64);
+        var via = HandshakeLabel(settings.AetherHandshakeVia);
+
+        if (gool && helperAllowed)
+            return $"{nat64} · {via}";
+
+        return gool ? nat64 : helperAllowed ? via : "недоступно";
+    }
+
+    private static string Nat64Label(string? value)
+    {
+        var text = (value ?? string.Empty).Trim();
+
+        if (text.Length == 0 || text.Equals("auto", StringComparison.OrdinalIgnoreCase))
+            return "NAT64: авто";
+
+        if (text.Equals("off", StringComparison.OrdinalIgnoreCase))
+            return "NAT64: напрямую";
+
+        var upper = text.ToUpperInvariant();
+
+        return upper.Length == 2 ? $"NAT64: {CountryName(upper)}" : $"NAT64: {upper}";
+    }
+
+    private static string HandshakeLabel(string? value)
+    {
+        var text = (value ?? string.Empty).Trim();
+
+        if (text.Length == 0)
+            return "помощник: без помощника";
+
+        return text.Length == 2 && text.All(c => c is >= 'A' and <= 'Z' or >= 'a' and <= 'z')
+            ? $"помощник: {CountryName(text.ToUpperInvariant())}"
+            : $"помощник: {text}";
+    }
+
+    private static bool IsIpv6Only(string? version) =>
+        (version ?? string.Empty).Trim().ToLowerInvariant() is "6" or "v6" or "ipv6";
+
+    private static bool HasUpstream(AppSettings settings) =>
+        !string.IsNullOrWhiteSpace(settings.WarpCountryTag)
+        || (!string.IsNullOrWhiteSpace(settings.AetherUpstreamProxy)
+            && IsUpstreamProxy(settings.AetherUpstreamProxy.Trim()));
+
+    private static bool HasPsiphonHelper(AppSettings settings) =>
+        HelperAvailable(settings.AetherPsiphonBin, Engines.FindPsiphon);
+
+    private static bool HasTorTransport(AppSettings settings) =>
+        HelperAvailable(TransportPath(settings.AetherTorPt), Engines.FindLyrebird);
+
+    private static string? TransportPath(string? value)
+    {
+        var text = value?.Trim();
+
+        if (string.IsNullOrEmpty(text))
+            return null;
+
+        int equals = text.IndexOf('=');
+
+        return equals >= 0 ? text[(equals + 1)..].Trim() : text;
+    }
+
+    private static bool HelperAvailable(string? configured, Func<string?> find)
+    {
+        var path = TransportPath(configured);
+
+        if (string.IsNullOrEmpty(path))
+            return find() is not null;
+
+        // Относительный путь движок решает от своего рабочего каталога: не
+        // придираемся к нему здесь, а вот явно несуществующий абсолютный виден.
+        return !Path.IsPathRooted(path) || File.Exists(path);
+    }
 
     private void OnWarpCountryMenu(object sender, RoutedEventArgs e)
     {
@@ -1996,30 +2279,1278 @@ public partial class VpnView : UserControl
         menu.IsOpen = true;
     }
 
+    private void OnWarpDetourMenu(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu { PlacementTarget = WarpDetourButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+
+        foreach (var choice in _warpDetourChoices)
+        {
+            var picked = choice;
+            menu.Items.Add(Item(string.Empty, choice.Label, () => SetWarpCountry(picked)));
+        }
+
+        menu.IsOpen = true;
+    }
+
+    /// <summary>Режимы-носители aether: обычный WARP, цепочка и обратный режим.</summary>
+    private static readonly (string Code, string Label)[] CarrierModes =
+    [
+        ("direct", "обычный WARP"),
+        ("tor", "Tor внутри WARP (второй выход)"),
+        ("psiphon", "Psiphon внутри WARP (второй выход)"),
+        ("tor-reverse", "WARP через Tor (обратный)"),
+        ("psiphon-reverse", "WARP через Psiphon (обратный)"),
+    ];
+
+    private static string CarrierModeLabel(string? mode)
+    {
+        var code = Warp.NormalizeCarrier(mode);
+
+        return CarrierModes.FirstOrDefault(s => s.Code == code).Label ?? CarrierModes[0].Label;
+    }
+
+    private void OnAetherCarrierMenu(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu { PlacementTarget = AetherCarrierButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        var current = Warp.NormalizeCarrier(AppSettings.Load(AppSettings.DefaultPath).AetherCarrierMode);
+
+        foreach (var (code, label) in CarrierModes)
+        {
+            var chosen = code;
+            menu.Items.Add(Item(string.Empty, label + (code == current ? "  · выбран" : string.Empty), () => SetAetherCarrier(chosen)));
+        }
+
+        menu.IsOpen = true;
+    }
+
+    private void SetAetherCarrier(string mode)
+    {
+        try
+        {
+            var normalized = Warp.NormalizeCarrier(mode);
+            var current = AppSettings.Load(AppSettings.DefaultPath);
+
+            if (normalized == Warp.NormalizeCarrier(current.AetherCarrierMode))
+                return;
+
+            // Обратный режим несовместим с WireGuard и классическим WARP-in-WARP:
+            // выбрать его и оставить несовместимый транспорт значило бы молча
+            // получить обычный WARP. Переводим способ на следующий совместимый.
+            string extra = string.Empty;
+
+            if (Warp.IsReverseCarrier(normalized) && Warp.FileServer() is null)
+            {
+                int way = Warp.ActiveWay();
+
+                if (!Warp.CarrierCompatible(Warp.Ways[way], normalized))
+                {
+                    int next = Warp.NextWay(way, normalized);
+                    Warp.WriteWay(next);
+                    extra = $" Транспорт переключён на «{Warp.DescribeWay(next)}».";
+                }
+            }
+
+            SaveAether(s => s with { AetherCarrierMode = normalized },
+                $"Режим Tor/Psiphon: {CarrierModeLabel(normalized)}.{extra}");
+        }
+        catch (Exception ex)
+        {
+            Status.Text = "Режим Tor/Psiphon не записался: " + ex.GetBaseException().Message;
+        }
+    }
+
+    private static readonly (string Code, string Label)[] PsiphonModes =
+    [
+        ("auto", "auto — выбирает Psiphon"),
+        ("cdn", "cdn — только через CDN"),
+        ("direct", "direct — без фронтинга"),
+    ];
+
+    private static string PsiphonModeLabel(string? mode)
+    {
+        var code = (mode ?? string.Empty).Trim().ToLowerInvariant();
+
+        return PsiphonModes.FirstOrDefault(s => s.Code == code).Label ?? PsiphonModes[0].Label;
+    }
+
+    private void OnAetherPsiphonModeMenu(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu { PlacementTarget = AetherPsiphonModeButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        var current = (AppSettings.Load(AppSettings.DefaultPath).AetherPsiphonMode ?? string.Empty).Trim().ToLowerInvariant();
+
+        foreach (var (code, label) in PsiphonModes)
+        {
+            var chosen = code;
+            menu.Items.Add(Item(string.Empty, label + (code == current ? "  · выбран" : string.Empty),
+                () => SaveAether(s => s with { AetherPsiphonMode = chosen }, $"Форма Psiphon: {label}.")));
+        }
+
+        menu.IsOpen = true;
+    }
+
+    /// <summary>Режим мостов Tor: default, bridges, off.</summary>
+    private static readonly (string Code, string Label)[] TorBridgeModes =
+    [
+        ("default", "Мосты: решает движок"),
+        ("bridges", "Мосты: сразу (--tor-bridges)"),
+        ("off", "Мосты: никогда (--no-tor-bridges)"),
+    ];
+
+    private static string TorBridgeModeLabel(string? mode)
+    {
+        var code = AetherService.NormalizeTorBridgeMode(mode);
+
+        return TorBridgeModes.FirstOrDefault(s => s.Code == code).Label ?? TorBridgeModes[0].Label;
+    }
+
+    private void OnAetherTorBridgeModeMenu(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu { PlacementTarget = AetherTorBridgeModeButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        var current = AetherService.NormalizeTorBridgeMode(AppSettings.Load(AppSettings.DefaultPath).AetherTorBridgeMode);
+
+        foreach (var (code, label) in TorBridgeModes)
+        {
+            var chosen = code;
+            menu.Items.Add(Item(string.Empty, label + (code == current ? "  · выбран" : string.Empty),
+                () => SaveAether(s => s with { AetherTorBridgeMode = chosen }, $"Режим мостов Tor: {label}.")));
+        }
+
+        menu.IsOpen = true;
+    }
+
+    /// <summary>Источник релеев Tor: default (пусто), auto, only, off, число.</summary>
+    private static readonly (string Code, string Label)[] TorRelayModes =
+    [
+        ("", "Релеи: решает движок"),
+        ("auto", "Релеи: auto"),
+        ("only", "Релеи: only (только onionoo)"),
+        ("off", "Релеи: off"),
+        ("40", "Релеи: 40 штук"),
+        ("80", "Релеи: 80 штук"),
+    ];
+
+    private static string TorRelaysLabel(string? value)
+    {
+        var code = AetherService.NormalizeTorRelays(value) ?? string.Empty;
+
+        return TorRelayModes.FirstOrDefault(s => s.Code == code).Label ?? $"Релеи: {code} шт.";
+    }
+
+    private void OnAetherTorRelaysMenu(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu { PlacementTarget = AetherTorRelaysButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        var current = AetherService.NormalizeTorRelays(AppSettings.Load(AppSettings.DefaultPath).AetherTorRelays) ?? string.Empty;
+
+        foreach (var (code, label) in TorRelayModes)
+        {
+            var chosen = code;
+            menu.Items.Add(Item(string.Empty, label + (code == current ? "  · выбран" : string.Empty),
+                () => SaveAether(s => s with { AetherTorRelays = chosen },
+                    code.Length == 0 ? "Релеи Tor: умолчание движка." : $"Релеи Tor: {code}.")));
+        }
+
+        menu.IsOpen = true;
+    }
+
+    /// <summary>Порты релеев Tor: web (80/443) или any.</summary>
+    private static readonly (string Code, string Label)[] TorRelayPortModes =
+    [
+        ("", "Порты: решает движок"),
+        ("web", "Порты: 80/443 (web)"),
+        ("any", "Порты: любые (any)"),
+    ];
+
+    private static string TorRelayPortsLabel(string? value)
+    {
+        var code = AetherService.NormalizeTorRelayPorts(value) ?? string.Empty;
+
+        return TorRelayPortModes.FirstOrDefault(s => s.Code == code).Label ?? TorRelayPortModes[0].Label;
+    }
+
+    private void OnAetherTorRelayPortsMenu(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu { PlacementTarget = AetherTorRelayPortsButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        var current = AetherService.NormalizeTorRelayPorts(AppSettings.Load(AppSettings.DefaultPath).AetherTorRelayPorts) ?? string.Empty;
+
+        foreach (var (code, label) in TorRelayPortModes)
+        {
+            var chosen = code;
+            menu.Items.Add(Item(string.Empty, label + (code == current ? "  · выбран" : string.Empty),
+                () => SaveAether(s => s with { AetherTorRelayPorts = chosen },
+                    code.Length == 0 ? "Порты релеев Tor: умолчание движка." : $"Порты релеев Tor: {code}.")));
+        }
+
+        menu.IsOpen = true;
+    }
+
+    /// <summary>Заполнить блок диагностики aether; <paramref name="probe"/> — читать справку и версию движка.</summary>
+    private void FillAetherDiagnostics(AppSettings settings, bool probe)
+    {
+        try
+        {
+            var report = AetherDiagnostics.Capture(settings, probe: probe);
+            AetherDiagText.Text = string.Join(Environment.NewLine, report.Lines());
+        }
+        catch (Exception ex)
+        {
+            AetherDiagText.Text = "диагностика aether недоступна: " + ex.GetBaseException().Message;
+        }
+    }
+
+    private void OnAetherDiagRefresh(object sender, RoutedEventArgs e)
+    {
+        FillAetherDiagnostics(AppSettings.Load(AppSettings.DefaultPath), probe: true);
+        AetherDiagStatus.Text = "Сведения о aether обновлены.";
+    }
+
+    private async void OnAetherEgress(object sender, RoutedEventArgs e) => await CheckAetherEgressAsync(carrierOnly: false);
+
+    private async void OnAetherCarrierEgress(object sender, RoutedEventArgs e) => await CheckAetherEgressAsync(carrierOnly: true);
+
+    /// <summary>Проверка фактического выхода через SOCKS движка: WARP и отдельно носитель.</summary>
+    private async Task CheckAetherEgressAsync(bool carrierOnly)
+    {
+        AetherEgressButton.IsEnabled = false;
+        AetherCarrierEgressButton.IsEnabled = false;
+        AetherDiagStatus.Text = "Проверяю фактический выход через SOCKS движка…";
+
+        try
+        {
+            var settings = AppSettings.Load(AppSettings.DefaultPath);
+            var wiring = AetherWiring.Load();
+            var pair = await AetherEgress.CheckAllAsync(settings, wiring);
+
+            IReadOnlyList<string> lines;
+
+            if (carrierOnly)
+            {
+                lines = pair.Carrier is null
+                    ? ["Носитель не выбран: режим обычного WARP."]
+                    : [$"Носитель ({pair.CarrierLabel}): {AetherEgress.Describe(pair.Carrier)}"];
+            }
+            else
+            {
+                lines = AetherEgress.Describe(pair);
+            }
+
+            AetherDiagStatus.Text = string.Join(Environment.NewLine, lines);
+        }
+        catch (Exception ex)
+        {
+            AetherDiagStatus.Text = "Проверка выхода не вышла: " + ex.GetBaseException().Message;
+        }
+        finally
+        {
+            ShowWarp(AppSettings.Load(AppSettings.DefaultPath));
+        }
+    }
+
+    private void OnAetherReset(object sender, RoutedEventArgs e)
+    {
+        if (Warp.FileServer() is not null)
+        {
+            AetherDiagStatus.Text = "Установлен свой файл WARP: запись aether получена из него, сброс не нужен.";
+            return;
+        }
+
+        if (!ConfirmDialog.Ask(Window.GetWindow(this), "Сбросить регистрацию aether?",
+                "Файлы записей WARP в runtime\\aether будут удалены. Движок зарегистрируется заново при следующем запуске — "
+                + "если файлы заняты работающим движком, остановите движки и повторите.",
+                "Сбросить", "Отмена", danger: true, defaultNo: true))
+            return;
+
+        try
+        {
+            var removed = AetherIdentity.Reset(AetherIdentity.DefaultDir);
+
+            if (removed.Count == 0)
+                AetherDiagStatus.Text = "Файлов записей aether нет — сбрасывать нечего.";
+            else
+            {
+                AetherDiagStatus.Text = "Удалены записи: " + string.Join(", ", removed) + ". Движок зарегистрируется заново.";
+                RequestAetherRestart("сброс регистрации aether");
+            }
+        }
+        catch (Exception ex)
+        {
+            AetherDiagStatus.Text = "Сброс регистрации не вышел: " + ex.GetBaseException().Message;
+        }
+
+        ShowWarp(AppSettings.Load(AppSettings.DefaultPath));
+    }
+
+    private static string ActiveAetherEngine() => Engines.FindAether() ?? AetherDiagnostics.DefaultEnginePath();
+
+    private async void OnAetherUpdateCheck(object sender, RoutedEventArgs e)
+    {
+        AetherUpdateCheckButton.IsEnabled = false;
+        AetherDiagStatus.Text = "Проверяю обновление ядра aether на GitHub…";
+
+        try
+        {
+            var check = await AetherUpdate.CheckAsync(enginePath: ActiveAetherEngine());
+            _aetherUpdate = check;
+            AetherDiagStatus.Text = check.Message;
+        }
+        catch (Exception ex)
+        {
+            AetherDiagStatus.Text = "Проверка обновления не вышла: " + ex.GetBaseException().Message;
+        }
+        finally
+        {
+            AetherUpdateCheckButton.IsEnabled = true;
+            ShowWarp(AppSettings.Load(AppSettings.DefaultPath));
+        }
+    }
+
+    private async void OnAetherUpdateApply(object sender, RoutedEventArgs e)
+    {
+        if (_aetherUpdate is not { UpdateAvailable: true, Release: { } release })
+            return;
+
+        bool wasRunning = EngineControl.IsRunning;
+        AetherUpdateApplyButton.IsEnabled = false;
+        AetherUpdateCheckButton.IsEnabled = false;
+
+        try
+        {
+            if (wasRunning)
+            {
+                AetherDiagStatus.Text = "Останавливаю движки для замены ядра aether…";
+                await EngineControl.StopAsync("обновление ядра aether", CancellationToken.None);
+            }
+
+            AetherDiagStatus.Text = $"Скачиваю и проверяю ядро aether {release.Version}…";
+
+            var progress = new Progress<double>(p =>
+                AetherDiagStatus.Text = $"Скачиваю ядро aether {release.Version}: {p * 100:0}%");
+
+            var result = await AetherUpdate.ApplyAsync(
+                release,
+                enginePath: ActiveAetherEngine(),
+                settings: AppSettings.Load(AppSettings.DefaultPath),
+                progress: progress);
+
+            AetherDiagStatus.Text = result.Message;
+            _aetherUpdate = null;
+        }
+        catch (Exception ex)
+        {
+            AetherDiagStatus.Text = "Обновление ядра не вышло: " + ex.GetBaseException().Message;
+        }
+        finally
+        {
+            if (wasRunning)
+            {
+                var start = await EngineControl.StartAsync("обновление ядра aether", CancellationToken.None);
+
+                if (!start.Ok)
+                    AetherDiagStatus.Text += " Движки не запустились: " + start.Message;
+            }
+
+            AetherUpdateApplyButton.IsEnabled = true;
+            AetherUpdateCheckButton.IsEnabled = true;
+            ShowWarp(AppSettings.Load(AppSettings.DefaultPath));
+        }
+    }
+
+    private async void OnAetherRollback(object sender, RoutedEventArgs e)
+    {
+        bool wasRunning = EngineControl.IsRunning;
+        AetherRollbackButton.IsEnabled = false;
+
+        try
+        {
+            if (wasRunning)
+            {
+                AetherDiagStatus.Text = "Останавливаю движки для отката ядра aether…";
+                await EngineControl.StopAsync("откат ядра aether", CancellationToken.None);
+            }
+
+            var result = await AetherUpdate.RollbackAsync(enginePath: ActiveAetherEngine());
+            AetherDiagStatus.Text = result.Message;
+        }
+        catch (Exception ex)
+        {
+            AetherDiagStatus.Text = "Откат ядра не вышел: " + ex.GetBaseException().Message;
+        }
+        finally
+        {
+            if (wasRunning)
+            {
+                var start = await EngineControl.StartAsync("откат ядра aether", CancellationToken.None);
+
+                if (!start.Ok)
+                    AetherDiagStatus.Text += " Движки не запустились: " + start.Message;
+            }
+
+            AetherRollbackButton.IsEnabled = true;
+            ShowWarp(AppSettings.Load(AppSettings.DefaultPath));
+        }
+    }
+
+    /// <summary>Предупреждения режима-носителя: несовместимость, помощник, двоичные файлы.</summary>
+    private void UpdateCarrierWarn(AppSettings settings)
+    {
+        var carrier = Warp.NormalizeCarrier(settings.AetherCarrierMode);
+
+        if (carrier == Warp.CarrierDirect)
+        {
+            AetherCarrierWarn.Text = string.Empty;
+            AetherCarrierWarn.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var way = Warp.ActiveWay();
+        var profile = Warp.Ways[way];
+        var notes = new List<string>();
+
+        if (Warp.IsReverseCarrier(carrier))
+        {
+            if (!Warp.CarrierCompatible(profile, carrier))
+            {
+                notes.Add(Warp.FileServer() is not null
+                    ? "Свой файл WARP работает только WireGuard, а reverse-режим WireGuard не поддерживает: "
+                      + "WARP пойдёт обычным путём. Уберите свой файл, чтобы включить обратный режим."
+                    : $"Обратный режим требует HTTP/2-транспорт (не WireGuard и не классический gool). "
+                      + $"Сейчас выбран «{Warp.DescribeWay(way)}», поэтому WARP пойдёт обычным путём — выберите другой транспорт.");
+            }
+
+            if (!string.IsNullOrWhiteSpace(settings.AetherHandshakeVia))
+                notes.Add("Handshake via в обратном режиме не действует: помощник работает только с HTTP/3.");
+
+            if (HasUpstream(settings))
+                notes.Add("В обратном режиме вышестоящий прокси и посредник подписки не используются: WARP идёт через носитель.");
+        }
+
+        if (Warp.CarrierKind(carrier) == "psiphon" && !HasPsiphonHelper(settings))
+            notes.Add("psiphon-tunnel-core.exe не найден (pt/ рядом с aether или путь в настройках): Psiphon не запустится.");
+
+        if (Warp.CarrierKind(carrier) == "tor" && !HasTorTransport(settings))
+            notes.Add("lyrebird.exe не найден (pt/ рядом с aether или --tor-pt в настройках): мосты Tor могут не подняться.");
+
+        if (settings.AetherCarrierStrict && AetherService.CarrierGate(profile, settings, ActiveAetherEngine()) is { } gate)
+            notes.Add("Строгий режим: " + gate + ".");
+
+        AetherCarrierWarn.Text = string.Join(" ", notes);
+        AetherCarrierWarn.Visibility = AetherCarrierWarn.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>Режимы скана краёв aether: код движка и подпись для человека.</summary>
+    private static readonly (string Mode, string Label)[] AetherScans =
+    [
+        ("turbo", "turbo — быстрый"),
+        ("balanced", "balanced — сбалансированный"),
+        ("thorough", "thorough — тщательный"),
+        ("verified", "verified — с проверкой"),
+        ("ironclad", "ironclad — максимальный"),
+    ];
+
+    private static string AetherScanLabel(string? mode)
+    {
+        var code = mode?.Trim().ToLowerInvariant();
+
+        return AetherScans.FirstOrDefault(s => s.Mode == code).Label ?? AetherScans[0].Label;
+    }
+
+    private void OnAetherScanMenu(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu
+        {
+            PlacementTarget = AetherScanButton,
+            Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
+        };
+
+        foreach (var (mode, label) in AetherScans)
+        {
+            var chosen = mode;
+            menu.Items.Add(Item(string.Empty, label, () => SetAetherScan(chosen)));
+        }
+
+        menu.IsOpen = true;
+    }
+
+    private void SetAetherScan(string mode) =>
+        SaveAether(s => s with { AetherScanMode = mode }, $"Скан краёв aether: {AetherScanLabel(mode)}.");
+
+    private void OnAetherFragment(object sender, RoutedEventArgs e)
+    {
+        bool on = ((System.Windows.Controls.Primitives.ToggleButton)sender).IsChecked == true;
+        SaveAether(s => s with { AetherFragment = on }, $"Разрез TLS-приветствия aether: {(on ? "включён" : "выключен")}.");
+    }
+
+    private void OnAetherCacheEdges(object sender, RoutedEventArgs e)
+    {
+        bool on = ((System.Windows.Controls.Primitives.ToggleButton)sender).IsChecked == true;
+        SaveAether(s => s with { AetherCacheEdges = on }, $"Кэш рабочих краёв aether: {(on ? "включён" : "выключен")}.");
+    }
+
+    private void OnAetherExitLoc(object sender, RoutedEventArgs e) => CommitAetherExitLoc();
+
+    private void OnAetherExitLocKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key != System.Windows.Input.Key.Enter)
+            return;
+
+        CommitAetherExitLoc();
+        e.Handled = true;
+    }
+
+    /// <summary>Готовые политики --exit-loc: код-список или отрицание, понятные человеку.</summary>
+    private static readonly (string Label, string Value)[] AetherExitPresets =
+    [
+        ("Без проверки (любая страна)", ""),
+        ("Не пускать IR, AZ, RU (!IR,AZ,RU)", "!IR,AZ,RU"),
+        ("Не пускать RU, BY, IR, KP (!RU,BY,IR,KP)", "!RU,BY,IR,KP"),
+        ("Только Германия и Швеция (DE,SE)", "DE,SE"),
+        ("Только NAT64-страны gool (NL,GB,FI,US)", "NL,GB,FI,US"),
+        ("Только Европа (DE,NL,GB,FR,SE,FI,PL,EE,LV,LT)", "DE,NL,GB,FR,SE,FI,PL,EE,LV,LT"),
+    ];
+
+    private void OnAetherExitPresetMenu(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu
+        {
+            PlacementTarget = AetherExitPresetButton,
+            Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
+        };
+
+        var current = AetherService.NormalizeExitLoc(AppSettings.Load(AppSettings.DefaultPath).AetherExitLoc) ?? string.Empty;
+
+        foreach (var (label, value) in AetherExitPresets)
+        {
+            var chosen = value;
+            menu.Items.Add(Item(string.Empty, label + ((AetherService.NormalizeExitLoc(value) ?? string.Empty) == current ? "  · выбран" : string.Empty),
+                () => ApplyAetherExitLoc(chosen, null)));
+        }
+
+        menu.IsOpen = true;
+    }
+
+    private void CommitAetherExitLoc()
+    {
+        var input = AetherExitLocBox.Text.Trim();
+        var loc = AetherService.NormalizeExitLoc(input);
+
+        if (input.Length > 0 && loc is null)
+        {
+            Status.Text = "Страны выхода (--exit-loc): DE,SE — только эти; !IR,AZ,RU — все, кроме перечисленных; пусто — без проверки.";
+            AetherExitLocBox.Text = (AetherService.NormalizeExitLoc(AppSettings.Load(AppSettings.DefaultPath).AetherExitLoc) ?? string.Empty);
+            return;
+        }
+
+        ApplyAetherExitLoc(loc, loc);
+    }
+
+    private void ApplyAetherExitLoc(string? raw, string? shown)
+    {
+        var loc = AetherService.NormalizeExitLoc(raw);
+        var current = AppSettings.Load(AppSettings.DefaultPath);
+
+        AetherExitLocBox.Text = shown ?? loc ?? string.Empty;
+
+        if (string.Equals(AetherService.NormalizeExitLoc(current.AetherExitLoc) ?? string.Empty, loc ?? string.Empty, StringComparison.Ordinal))
+            return;
+
+        SaveAether(s => s with { AetherExitLoc = loc },
+            loc is null ? "Страны выхода: без проверки." : $"Страны выхода (--exit-loc): {loc}.");
+    }
+
+    private void SaveAether(Func<AppSettings, AppSettings> change, string message)
+    {
+        try
+        {
+            var settings = change(AppSettings.Load(AppSettings.DefaultPath));
+            settings.Save(AppSettings.DefaultPath);
+
+            // Движок aether читает настройки при запуске: записка надзору
+            // перезапускает только его, не трогая туннель и десинк.
+            RequestAetherRestart("настройки aether изменены на вкладке VPN");
+
+            ShowWarp(settings);
+            Status.Text = message + (EngineControl.IsRunning
+                ? " Движок aether перезапустится сам."
+                : " Вступит в силу после следующего запуска движков.");
+            this.Offer("Настройки aether сохранены");
+        }
+        catch (Exception ex)
+        {
+            Status.Text = "Настройка aether не записалась: " + ex.GetBaseException().Message;
+        }
+    }
+
+    private static void RequestAetherRestart(string reason)
+    {
+        if (!EngineControl.IsRunning)
+            return;
+
+        try
+        {
+            AetherRestartNote.Write(reason);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Надзор перечитает настройки при следующем перезапуске движков.
+        }
+    }
+
+    private void OnWarpWayMenu(object sender, RoutedEventArgs e)
+    {
+        // Свой файл WARP — запись WireGuard из warp.conf: транспорты движку не выбираются.
+        if (Warp.FileServer() is not null)
+            return;
+
+        var menu = new ContextMenu
+        {
+            PlacementTarget = WarpWayButton,
+            Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
+        };
+
+        var current = Warp.ReadWay();
+        var carrier = Warp.NormalizeCarrier(AppSettings.Load(AppSettings.DefaultPath).AetherCarrierMode);
+
+        // В reverse-режиме WireGuard и классический WARP-in-WARP не работают:
+        // предлагаем только совместимые транспорты, а не прячем отказ в журнале.
+        foreach (int way in Warp.WaysFor(carrier))
+        {
+            int picked = way;
+            var label = Warp.DescribeWay(way) + (way == current ? "  · выбран" : string.Empty);
+            menu.Items.Add(Item(string.Empty, label, () => SetWarpWay(picked)));
+        }
+
+        menu.IsOpen = true;
+    }
+
+    private void SetWarpWay(int way)
+    {
+        try
+        {
+            if (Warp.ReadWay() == way)
+                return;
+
+            Warp.WriteWay(way);
+
+            // aether перечитает способ при перезапуске движка; у запущенного
+            // туннеля он перезапустится сам по записке надзору.
+            RequestAetherRestart($"выбран транспорт aether: {Warp.DescribeWay(way)}");
+
+            var settings = AppSettings.Load(AppSettings.DefaultPath);
+            ShowWarp(settings);
+            Status.Text = $"Транспорт aether: {Warp.DescribeWay(way)}. "
+                + (EngineControl.IsRunning ? "Движок перезапустится сам." : "Вступит в силу после запуска движков.");
+            this.Offer("Транспорт aether изменён");
+        }
+        catch (Exception ex)
+        {
+            Status.Text = "Транспорт aether не записался: " + ex.GetBaseException().Message;
+        }
+    }
+
+    private static readonly (string Code, string Label)[] AetherNoizes =
+    [
+        ("auto", "auto — по протоколу"),
+        ("off", "off — выкл"),
+        ("light", "light — лёгкий"),
+        ("firewall", "firewall — под firewall"),
+        ("balanced", "balanced — сбалансированный"),
+        ("gfw", "gfw — под GFW"),
+        ("aggressive", "aggressive — агрессивный"),
+    ];
+
+    private static string AetherNoizeLabel(string? value)
+    {
+        var code = value?.Trim().ToLowerInvariant();
+
+        return AetherNoizes.FirstOrDefault(s => s.Code == code).Label ?? AetherNoizes[0].Label;
+    }
+
+    private void OnAetherNoizeMenu(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu
+        {
+            PlacementTarget = AetherNoizeButton,
+            Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
+        };
+
+        foreach (var (code, label) in AetherNoizes)
+        {
+            var chosen = code;
+            menu.Items.Add(Item(string.Empty, label, () =>
+                SaveAether(s => s with { AetherNoize = chosen }, $"Шум aether: {AetherNoizeLabel(chosen)}.")));
+        }
+
+        menu.IsOpen = true;
+    }
+
+    private static readonly (string Code, string Label)[] AetherIps =
+    [
+        ("auto", "auto — по сети"),
+        ("4", "IPv4 только (-4)"),
+        ("6", "IPv6 только (-6)"),
+        ("dual", "IPv4 + IPv6 (--dual)"),
+    ];
+
+    private static string AetherIpLabel(string? value)
+    {
+        var code = value?.Trim().ToLowerInvariant();
+
+        return AetherIps.FirstOrDefault(s => s.Code == code).Label ?? AetherIps[0].Label;
+    }
+
+    private void OnAetherIpMenu(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu
+        {
+            PlacementTarget = AetherIpButton,
+            Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
+        };
+
+        foreach (var (code, label) in AetherIps)
+        {
+            var chosen = code;
+            menu.Items.Add(Item(string.Empty, label, () =>
+                SaveAether(s => s with { AetherIpVersion = chosen }, $"Версия IP aether: {AetherIpLabel(chosen)}.")));
+        }
+
+        menu.IsOpen = true;
+    }
+
+    private static readonly (string Code, string Label)[] AetherAlps =
+    [
+        ("", "выкл"),
+        ("new", "new (0x44cd)"),
+        ("old", "old (0x4469)"),
+    ];
+
+    private static string AetherAlpsLabel(string? value)
+    {
+        var code = value?.Trim().ToLowerInvariant() ?? string.Empty;
+
+        return AetherAlps.FirstOrDefault(s => s.Code == code).Label ?? AetherAlps[0].Label;
+    }
+
+    private void OnAetherTlsAlpsMenu(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu
+        {
+            PlacementTarget = AetherTlsAlpsButton,
+            Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
+        };
+
+        foreach (var (code, label) in AetherAlps)
+        {
+            var chosen = code;
+            menu.Items.Add(Item(string.Empty, label, () =>
+                SaveAether(s => s with { AetherTlsAlps = chosen }, $"ALPS: {label}.")));
+        }
+
+        menu.IsOpen = true;
+    }
+
+    private static readonly (string Code, string Label)[] AetherLogLevels =
+    [
+        ("error", "error"),
+        ("warn", "warn"),
+        ("info", "info"),
+        ("debug", "debug"),
+        ("trace", "trace"),
+    ];
+
+    private static string AetherLogLevelLabel(string? value)
+    {
+        var code = value?.Trim().ToLowerInvariant();
+
+        return AetherLogLevels.FirstOrDefault(s => s.Code == code).Label ?? "info";
+    }
+
+    private void OnAetherLogLevelMenu(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu
+        {
+            PlacementTarget = AetherLogLevelButton,
+            Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
+        };
+
+        foreach (var (code, label) in AetherLogLevels)
+        {
+            var chosen = code;
+            menu.Items.Add(Item(string.Empty, label, () =>
+                SaveAether(s => s with { AetherLogLevel = chosen }, $"Уровень журнала aether: {label}.")));
+        }
+
+        menu.IsOpen = true;
+    }
+
+    private static readonly (string Code, string Label)[] AetherPerfs =
+    [
+        ("auto", "auto — по ресурсам"),
+        ("low", "low — экономия"),
+        ("medium", "medium — обычный"),
+        ("high", "high — максимум"),
+    ];
+
+    private static string AetherPerfLabel(string? value)
+    {
+        var code = value?.Trim().ToLowerInvariant();
+
+        return AetherPerfs.FirstOrDefault(s => s.Code == code).Label ?? AetherPerfs[0].Label;
+    }
+
+    private void OnAetherPerfMenu(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu
+        {
+            PlacementTarget = AetherPerfButton,
+            Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
+        };
+
+        foreach (var (code, label) in AetherPerfs)
+        {
+            var chosen = code;
+            menu.Items.Add(Item(string.Empty, label, () =>
+                SaveAether(s => s with { AetherPerfProfile = chosen }, $"Профиль ресурсов aether: {label}.")));
+        }
+
+        menu.IsOpen = true;
+    }
+
+    private void OnAetherToggle(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.Primitives.ToggleButton { Tag: string name } toggle)
+            return;
+
+        bool on = toggle.IsChecked == true;
+
+        switch (name)
+        {
+            case "AetherFragmentWireguard":
+                SaveAether(s => s with { AetherFragmentWireguard = on },
+                    $"Разрез TLS-приветствия WireGuard: {(on ? "включён" : "выключен")}.");
+                break;
+            case "AetherEch":
+                SaveAether(s => s with { AetherEch = on }, $"ECH: {(on ? "включён" : "выключен")}.");
+                break;
+            case "AetherTlsVerify":
+                SaveAether(s => s with { AetherTlsVerify = on },
+                    $"Проверка TLS-сертификатов: {(on ? "включена" : "выключена")}.");
+                break;
+            case "AetherDisableGrease":
+                SaveAether(s => s with { AetherDisableGrease = on },
+                    $"GREASE: {(on ? "убран" : "оставлен")}.");
+                break;
+            case "AetherDisableOcspStapling":
+                SaveAether(s => s with { AetherDisableOcspStapling = on },
+                    $"OCSP stapling: {(on ? "убран" : "оставлен")}.");
+                break;
+            case "AetherDisableSct":
+                SaveAether(s => s with { AetherDisableSct = on }, $"SCT: {(on ? "убран" : "оставлен")}.");
+                break;
+            case "AetherDisableSessionTicket":
+                SaveAether(s => s with { AetherDisableSessionTicket = on },
+                    $"Session ticket: {(on ? "убран" : "оставлен")}.");
+                break;
+            case "AetherDisableExtensionPermutation":
+                SaveAether(s => s with { AetherDisableExtensionPermutation = on },
+                    $"Перемешивание расширений TLS: {(on ? "выключено" : "включено")}.");
+                break;
+            case "AetherEnableEchGrease":
+                SaveAether(s => s with { AetherEnableEchGrease = on },
+                    $"GREASE ECH без ключа: {(on ? "включён" : "выключен")}.");
+                break;
+            case "AetherStats":
+                SaveAether(s => s with { AetherStats = on }, $"Статистика трафика: {(on ? "включена" : "выключена")}.");
+                break;
+            case "AetherCarrierStrict":
+                SaveAether(s => s with { AetherCarrierStrict = on },
+                    $"Строгий режим носителя: {(on ? "включён" : "выключен")}.");
+                break;
+        }
+    }
+
+    private void OnAetherFieldLostFocus(object sender, RoutedEventArgs e)
+    {
+        if (sender is TextBox { Tag: string field } box)
+            CommitAetherField(box, field);
+    }
+
+    private void OnAetherFieldKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key != System.Windows.Input.Key.Enter)
+            return;
+
+        if (sender is TextBox { Tag: string field } box)
+            CommitAetherField(box, field);
+
+        e.Handled = true;
+    }
+
+    private void CommitAetherField(TextBox box, string field)
+    {
+        var current = AppSettings.Load(AppSettings.DefaultPath);
+        var text = box.Text.Trim();
+        AppSettings next;
+        string message;
+
+        switch (field)
+        {
+            case "AetherFragmentSize":
+            {
+                var value = text.Length == 0 ? "16-32" : text;
+                if (!IsFragmentRange(value))
+                {
+                    RejectAetherField($"Размер фрагментов TLS — число или диапазон байт (например, 16-32), не «{text}».");
+                    return;
+                }
+                next = current with { AetherFragmentSize = value };
+                message = $"Размер фрагментов TLS: {value} байт.";
+                break;
+            }
+            case "AetherFragmentDelay":
+            {
+                var value = text.Length == 0 ? "2-10" : text;
+                if (!IsFragmentRange(value))
+                {
+                    RejectAetherField($"Задержка фрагментов TLS — число или диапазон миллисекунд (например, 2-10), не «{text}».");
+                    return;
+                }
+                next = current with { AetherFragmentDelay = value };
+                message = $"Задержка фрагментов TLS: {value} мс.";
+                break;
+            }
+            case "AetherExitLocSecs":
+                if (!TryParseOptionalSecs(text, 10, 3600, out var exitSecs))
+                {
+                    RejectAetherField("Перепроверка края — целое число секунд от 10 до 3600 или 0 (умолчание движка).");
+                    return;
+                }
+                next = current with { AetherExitLocSecs = exitSecs };
+                message = exitSecs == 0 ? "Перепроверка края: умолчание движка." : $"Перепроверка края: каждые {exitSecs} с.";
+                break;
+            case "AetherMtu":
+                if (text.Length == 0)
+                    text = "1280";
+                if (!TryParseInt(text, 576, 1380, out var mtu))
+                {
+                    RejectAetherField("MTU туннеля — целое число от 576 до 1380 (по умолчанию 1280).");
+                    return;
+                }
+                next = current with { AetherMtu = mtu };
+                message = $"MTU туннеля aether: {mtu}.";
+                break;
+            case "AetherMasqueSni":
+                next = current with { AetherMasqueSni = text };
+                message = text.Length == 0 ? "MASQUE SNI: авто движка." : $"MASQUE SNI: {text}.";
+                break;
+            case "AetherHandshakeVia":
+            {
+                var value = text.Length == 2 ? text.ToUpperInvariant() : text;
+
+                if (value.Length > 0 && !(value.Length == 2 && value.All(c => c is >= 'A' and <= 'Z'))
+                    && !IsUpstreamProxy(value))
+                {
+                    RejectAetherField("Handshake via — код страны из двух букв (DE) или socks5:// / http(s):// прокси; пусто — без помощника.");
+                    return;
+                }
+
+                next = current with { AetherHandshakeVia = value };
+                message = value.Length == 0 ? "Handshake via: выкл." : $"Handshake via: {value}.";
+                break;
+            }
+            case "AetherTorBind":
+            {
+                var value = text.Length == 0 ? "127.0.0.1:1820" : text;
+
+                if (!AetherService.IsBind(value))
+                {
+                    RejectAetherField("Привязка Tor — хост:порт (например, 127.0.0.1:1820).");
+                    return;
+                }
+
+                next = current with { AetherTorBind = value };
+                message = $"Привязка Tor: {value}; порт уточнит проводка.";
+                break;
+            }
+            case "AetherPsiphonBind":
+            {
+                var value = text.Length == 0 ? "127.0.0.1:1821" : text;
+
+                if (!AetherService.IsBind(value))
+                {
+                    RejectAetherField("Привязка Psiphon — хост:порт (например, 127.0.0.1:1821).");
+                    return;
+                }
+
+                next = current with { AetherPsiphonBind = value };
+                message = $"Привязка Psiphon: {value}; порт уточнит проводка.";
+                break;
+            }
+            case "AetherPsiphonRegion":
+            {
+                var value = text.ToUpperInvariant();
+
+                if (value.Length > 0 && (value.Length != 2 || !value.All(c => c is >= 'A' and <= 'Z')))
+                {
+                    RejectAetherField("Страна выхода Psiphon — две латинские буквы (например, DE) или пусто.");
+                    return;
+                }
+
+                next = current with { AetherPsiphonRegion = value };
+                message = value.Length == 0 ? "Страна выхода Psiphon: выбирает сам." : $"Страна выхода Psiphon: {value}.";
+                break;
+            }
+            case "AetherTorPt":
+            {
+                if (text.Length > 0 && TransportPath(text) is not { Length: > 0 })
+                {
+                    RejectAetherField("Транспорт Tor — путь к двоичному файлу или имя=путь (например, lyrebird.exe).");
+                    return;
+                }
+
+                next = current with { AetherTorPt = text };
+                message = text.Length == 0 ? "Транспорт Tor: из pt/ рядом с aether." : $"Транспорт Tor: {text}.";
+                break;
+            }
+            case "AetherPsiphonBin":
+                next = current with { AetherPsiphonBin = text };
+                message = text.Length == 0 ? "Psiphon: из pt/ рядом с aether." : $"Psiphon: {text}.";
+                break;
+            case "AetherTorBridgeLines":
+                next = current with { AetherTorBridgeLines = text };
+                message = text.Length == 0 ? "Свои мосты Tor: не заданы." : "Свои мосты Tor сохранены.";
+                break;
+            case "AetherTorBridgeFile":
+                next = current with { AetherTorBridgeFile = text };
+                message = text.Length == 0 ? "Файл мостов Tor: не задан." : $"Файл мостов Tor: {text}.";
+                break;
+            case "AetherPsiphonCdnIps":
+            {
+                var value = AetherService.NormalizePsiphonList(text) ?? string.Empty;
+                next = current with { AetherPsiphonCdnIps = value };
+                message = value.Length == 0 ? "CDN-адреса Psiphon: встроенные." : "CDN-адреса Psiphon сохранены.";
+                break;
+            }
+            case "AetherPsiphonCdnSni":
+            {
+                var value = AetherService.NormalizePsiphonList(text) ?? string.Empty;
+                next = current with { AetherPsiphonCdnSni = value };
+                message = value.Length == 0 ? "CDN SNI Psiphon: встроенные." : "CDN SNI Psiphon сохранены.";
+                break;
+            }
+            case "AetherPsiphonCdnSets":
+            {
+                var value = AetherService.NormalizePsiphonList(text) ?? string.Empty;
+                next = current with { AetherPsiphonCdnSets = value };
+                message = value.Length == 0 ? "Наборы CDN Psiphon: все встроенные." : "Наборы CDN Psiphon сохранены.";
+                break;
+            }
+            case "AetherManualPeer":
+                next = current with { AetherManualPeer = text };
+                message = text.Length == 0 ? "Свой узел aether: авто." : $"Свой узел aether: {text}.";
+                break;
+            case "AetherGoolPeer":
+                next = current with { AetherGoolPeer = text };
+                message = text.Length == 0 ? "Узел gool: из регистрации." : $"Узел gool: {text}.";
+                break;
+            case "AetherGoolNat64":
+                next = current with { AetherGoolNat64 = text };
+                message = text.Length == 0 ? "NAT64 gool: авто движка." : $"NAT64 gool: {text}.";
+                break;
+            case "AetherWiwOuterPeer":
+                next = current with { AetherWiwOuterPeer = text };
+                message = text.Length == 0 ? "Внешний хоп WARP-in-WARP: авто." : $"Внешний хоп WARP-in-WARP: {text}.";
+                break;
+            case "AetherWiwInnerPeer":
+                next = current with { AetherWiwInnerPeer = text };
+                message = text.Length == 0 ? "Внутренний хоп WARP-in-WARP: авто." : $"Внутренний хоп WARP-in-WARP: {text}.";
+                break;
+            case "AetherMimOuterPeer":
+                next = current with { AetherMimOuterPeer = text };
+                message = text.Length == 0 ? "Внешний хоп MASQUE-in-MASQUE: авто." : $"Внешний хоп MASQUE-in-MASQUE: {text}.";
+                break;
+            case "AetherMimInnerPeer":
+                next = current with { AetherMimInnerPeer = text };
+                message = text.Length == 0 ? "Внутренний хоп MASQUE-in-MASQUE: авто." : $"Внутренний хоп MASQUE-in-MASQUE: {text}.";
+                break;
+            case "AetherUpstreamProxy":
+                if (text.Length > 0 && !IsUpstreamProxy(text))
+                {
+                    RejectAetherField("Вышестоящий прокси — socks5://…, socks5h://…, http://… или https://…; пусто — без него.");
+                    return;
+                }
+                next = current with { AetherUpstreamProxy = text };
+                message = text.Length == 0 ? "Вышестоящий прокси: не задан." : $"Вышестоящий прокси: {text}.";
+                break;
+            case "AetherEchDns":
+                next = current with { AetherEchDns = text };
+                message = text.Length == 0 ? "DNS для ключа ECH: умолчание движка." : $"DNS для ключа ECH: {text}.";
+                break;
+            case "AetherEchDomain":
+                next = current with { AetherEchDomain = text };
+                message = text.Length == 0 ? "Домен ключа ECH: умолчание движка." : $"Домен ключа ECH: {text}.";
+                break;
+            case "AetherTlsCiphers":
+                next = current with { AetherTlsCiphers = text };
+                message = text.Length == 0 ? "TLS 1.2 ciphers: умолчание движка." : "TLS 1.2 ciphers сохранены.";
+                break;
+            case "AetherTls13Ciphers":
+                next = current with { AetherTls13Ciphers = text };
+                message = text.Length == 0 ? "TLS 1.3 ciphers: умолчание движка." : "TLS 1.3 ciphers сохранены.";
+                break;
+            case "AetherTlsGroups":
+                next = current with { AetherTlsGroups = text };
+                message = text.Length == 0 ? "TLS groups: умолчание движка." : "TLS groups сохранены.";
+                break;
+            case "AetherTlsSigalgs":
+                next = current with { AetherTlsSigalgs = text };
+                message = text.Length == 0 ? "TLS sigalgs: умолчание движка." : "TLS sigalgs сохранены.";
+                break;
+            case "AetherTlsKeyShares":
+                next = current with { AetherTlsKeyShares = text };
+                message = text.Length == 0 ? "TLS key shares: умолчание движка." : "TLS key shares сохранены.";
+                break;
+            case "AetherValidateSecs":
+                if (text.Length == 0)
+                    text = "12";
+                if (!TryParseInt(text, 1, 300, out var validate))
+                {
+                    RejectAetherField("Проверка дата-плоскости — целое число секунд от 1 до 300.");
+                    return;
+                }
+                next = current with { AetherValidateSecs = validate };
+                message = $"Проверка дата-плоскости: {validate} с.";
+                break;
+            case "AetherStartupSecs":
+                if (!TryParseOptionalSecs(text, 5, 600, out var startup))
+                {
+                    RejectAetherField("Дедлайн запуска — целое число секунд от 5 до 600 или 0 (умолчание движка).");
+                    return;
+                }
+                next = current with { AetherStartupSecs = startup };
+                message = startup == 0 ? "Дедлайн запуска: умолчание движка." : $"Дедлайн запуска: {startup} с.";
+                break;
+            case "AetherReconnectSecs":
+                if (!TryParseOptionalSecs(text, 1, 600, out var reconnect))
+                {
+                    RejectAetherField("Пауза переподключения — целое число секунд от 1 до 600 или 0 (умолчание движка).");
+                    return;
+                }
+                next = current with { AetherReconnectSecs = reconnect };
+                message = reconnect == 0 ? "Пауза переподключения: умолчание движка." : $"Пауза переподключения: {reconnect} с.";
+                break;
+            case "AetherStatsSecs":
+                if (!TryParseInt(text, 1, 86400, out var statsSecs))
+                {
+                    RejectAetherField("Интервал статистики — целое число секунд от 1 до 86400.");
+                    return;
+                }
+                next = current with { AetherStatsSecs = statsSecs };
+                message = $"Интервал статистики: {statsSecs} с.";
+                break;
+            default:
+                return;
+        }
+
+        if (next == current)
+            return;
+
+        SaveAether(_ => next, message);
+    }
+
+    private void RejectAetherField(string message)
+    {
+        Status.Text = message;
+        ShowWarp(AppSettings.Load(AppSettings.DefaultPath));
+    }
+
+    private static bool TryParseInt(string text, int min, int max, out int value)
+    {
+        value = 0;
+
+        return int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out value)
+            && value >= min && value <= max;
+    }
+
+    /// <summary>Пусто и ноль — умолчание движка; иначе целое в диапазоне.</summary>
+    private static bool TryParseOptionalSecs(string text, int min, int max, out int value)
+    {
+        value = 0;
+
+        if (text.Length == 0 || text == "0")
+            return true;
+
+        return TryParseInt(text, min, max, out value);
+    }
+
+    private static bool IsFragmentRange(string value) =>
+        Regex.IsMatch(value, @"^\d{1,4}(-\d{1,4})?$");
+
+    private static bool IsUpstreamProxy(string value)
+    {
+        foreach (var scheme in new[] { "socks5://", "socks5h://", "http://", "https://" })
+        {
+            if (value.StartsWith(scheme, StringComparison.OrdinalIgnoreCase) && value.Length > scheme.Length)
+                return true;
+        }
+
+        return false;
+    }
+
     private void SetWarpCountry(WarpCountryChoice choice)
     {
         try
         {
             var settings = AppSettings.Load(AppSettings.DefaultPath);
 
-            if (string.Equals(settings.WarpCountryTag ?? string.Empty, choice.Tag ?? string.Empty, StringComparison.OrdinalIgnoreCase))
+            switch (choice.Kind)
+            {
+                case "nat64":
+                {
+                    var value = (choice.Value ?? string.Empty).Trim();
+
+                    if (value.Equals("auto", StringComparison.OrdinalIgnoreCase))
+                        value = "auto";
+                    else if (value.Equals("off", StringComparison.OrdinalIgnoreCase))
+                        value = "off";
+                    else
+                        value = value.ToUpperInvariant();
+
+                    if (string.Equals((settings.AetherGoolNat64 ?? string.Empty).Trim(), value, StringComparison.OrdinalIgnoreCase))
+                        return;
+
+                    SaveAether(s => s with { AetherGoolNat64 = value }, $"Страна выхода gool (NAT64): {choice.Label}.");
+                    return;
+                }
+                case "handshake":
+                {
+                    var value = (choice.Value ?? string.Empty).Trim().ToUpperInvariant();
+
+                    if (string.Equals((settings.AetherHandshakeVia ?? string.Empty).Trim(), value, StringComparison.OrdinalIgnoreCase))
+                        return;
+
+                    SaveAether(s => s with { AetherHandshakeVia = value },
+                        value.Length == 0 ? "Помощник HTTP/3: без помощника." : $"Регион помощника HTTP/3: {choice.Label}.");
+                    return;
+                }
+            }
+
+            if (string.Equals(settings.WarpCountryTag ?? string.Empty, choice.Value ?? string.Empty, StringComparison.OrdinalIgnoreCase))
                 return;
 
-            settings = settings with { WarpCountryTag = choice.Tag };
+            settings = settings with { WarpCountryTag = choice.Value };
             settings.Save(AppSettings.DefaultPath);
             ShowWarp(settings);
 
-            Status.Text = choice.Tag is null
-                ? "Страна выхода WARP: ближайшая. Вступит в силу после следующего запуска движков."
+            Status.Text = choice.Value is null
+                ? "Посредник WARP: ближайшая, напрямую. Вступит в силу после следующего запуска движков."
                 : $"Выход WARP через «{choice.Label}». Вступит в силу после следующего запуска движков; "
                   + "страну проверю сам, когда туннель поднимется.";
 
-            this.Offer("Страна выхода WARP изменена");
+            this.Offer("Посредник WARP изменён");
             _ = VerifyWarpAsync(settings, TimeSpan.FromSeconds(90));
         }
         catch (Exception ex)
         {
-            Status.Text = "Страна выхода не записалась: " + ex.GetBaseException().Message;
+            Status.Text = "Посредник WARP не записался: " + ex.GetBaseException().Message;
         }
     }
 

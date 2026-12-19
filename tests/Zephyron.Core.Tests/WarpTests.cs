@@ -21,67 +21,54 @@ namespace Zephyron.Core.Tests;
 public partial class WarpTests
 {
     /// <summary>
-    /// MASQUE описывается двумя строками: узла у него нет, движок выбирает
-    /// его сам. Поля server и server_port он объявляет незнакомыми
-    /// и отказывается читать конфиг целиком — то есть лишнее поле здесь
-    /// роняет туннель, а не портит один выход.
+    /// Выход WARP — SOCKS на движок aether: не в sing-box, как было, а на петле.
+    /// Тег тот же, что раньше, — по нему работают выбор выхода и сторож.
+    /// UDP нужен: движок несёт WARP-трафик целиком, включая дейтаграммы.
     /// </summary>
     [Fact]
-    public void MasqueOutboundCarriesNoServerAddress()
+    public void WarpExitIsSocksOnTheAetherEngine()
     {
         var outbound = Compile(Warp.MasqueServer())
             .GetProperty("outbounds").EnumerateArray()
             .First(o => o.GetProperty("tag").GetString() == Warp.MasqueTag);
 
-        Assert.Equal("masque", outbound.GetProperty("type").GetString());
-        Assert.False(outbound.TryGetProperty("server", out _));
-        Assert.False(outbound.TryGetProperty("server_port", out _));
-    }
-
-    /// <summary>MASQUE идёт поверх HTTP/2, а не QUIC.</summary>
-    /// <remarks>
-    /// Замер 23.09 на 1.14.1-extended-2.7.2: по QUIC узел 162.159.198.2
-    /// молчит, по HTTP/2 — warp=on за 173–204 мс, с пустым кэшем и с полным.
-    /// Сними этот ключ — и WARP снова мёртв.
-    /// </remarks>
-    [Fact]
-    public void MasqueGoesOverHttp2()
-    {
-        var outbound = Compile(Warp.MasqueServer())
-            .GetProperty("outbounds").EnumerateArray()
-            .First(o => o.GetProperty("tag").GetString() == Warp.MasqueTag);
-
-        Assert.True(outbound.GetProperty("use_http2").GetBoolean());
+        Assert.Equal("socks", outbound.GetProperty("type").GetString());
+        Assert.Equal("127.0.0.1", outbound.GetProperty("server").GetString());
+        Assert.Equal(SingBoxOptions.DefaultAetherSocksPort, outbound.GetProperty("server_port").GetInt32());
+        Assert.Equal("5", outbound.GetProperty("version").GetString());
+        Assert.Contains("udp", outbound.GetProperty("network").EnumerateArray().Select(n => n.GetString()));
     }
 
     /// <summary>
-    /// Способы подключения WARP (отчёт 13.12): HTTP/2 на узел по умолчанию, HTTP/2 на 8443 —
-    /// полями address/port движка, QUIC — без use_http2. Без server/server_port у всех.
+    /// Порт WARP-выхода — из проводки: при занятом умолчании сборка берёт
+    /// свободный, и у движения и у надзора он один.
     /// </summary>
     [Fact]
-    public void Each_way_builds_its_own_masque_outbound()
+    public void WarpExitPortFollowsTheWiring()
     {
-        JsonElement Outbound(int way) => Compile(Warp.MasqueServer(way))
+        var outbound = Compile(new SingBoxOptions { AetherSocksPort = 21850 }, Warp.MasqueServer())
             .GetProperty("outbounds").EnumerateArray()
             .First(o => o.GetProperty("tag").GetString() == Warp.MasqueTag);
 
-        var standard = Outbound(0);
-        Assert.True(standard.GetProperty("use_http2").GetBoolean());
-        Assert.False(standard.TryGetProperty("address", out _));
+        Assert.Equal(21850, outbound.GetProperty("server_port").GetInt32());
+    }
 
-        var alternate = Outbound(1);
-        Assert.True(alternate.GetProperty("use_http2").GetBoolean());
-        Assert.Equal("162.159.198.2", alternate.GetProperty("address").GetString());
-        Assert.Equal(8443, alternate.GetProperty("port").GetInt32());
-
-        var quic = Outbound(2);
-        Assert.False(quic.GetProperty("use_http2").GetBoolean());
-        Assert.False(quic.TryGetProperty("address", out _));
-
-        foreach (var outbound in new[] { standard, alternate, quic })
+    /// <summary>
+    /// Все способы подключения — один и тот же выход в конфиге: способ — это
+    /// профиль запуска движка aether (AetherService.Arguments), и смена его
+    /// перезапускает один движок, не пересобирая туннель.
+    /// </summary>
+    [Fact]
+    public void EveryWaySharesOneWarpExit()
+    {
+        for (var way = 0; way < Warp.Ways.Count; way++)
         {
-            Assert.False(outbound.TryGetProperty("server", out _));
-            Assert.False(outbound.TryGetProperty("server_port", out _));
+            var outbound = Compile(Warp.MasqueServer())
+                .GetProperty("outbounds").EnumerateArray()
+                .First(o => o.GetProperty("tag").GetString() == Warp.MasqueTag);
+
+            Assert.Equal("socks", outbound.GetProperty("type").GetString());
+            Assert.Equal(SingBoxOptions.DefaultAetherSocksPort, outbound.GetProperty("server_port").GetInt32());
         }
     }
 
@@ -96,8 +83,8 @@ public partial class WarpTests
 
             Warp.WriteWay(2, path);
             Assert.Equal(2, Warp.ReadWay(path));
-            Assert.Equal("QUIC", Warp.DescribeWay(2));
-            Assert.Equal("HTTP/2, порт 8443", Warp.DescribeWay(1));
+            Assert.Equal("WireGuard", Warp.DescribeWay(2));
+            Assert.Equal("MASQUE, HTTP/3 (QUIC)", Warp.DescribeWay(1));
 
             File.WriteAllText(path, "9");
             Assert.Equal(0, Warp.ReadWay(path));
@@ -112,11 +99,12 @@ public partial class WarpTests
     }
 
     /// <summary>
-    /// Даже когда адрес выяснен заранее, в MASQUE его подставлять нельзя:
-    /// поля для него нет, и конфиг пробника перестал бы читаться.
+    /// Даже когда адрес выяснен заранее, в WARP-выход его подставлять нельзя:
+    /// выход — SOCKS на петлю движка, и чужой адрес превратил бы его в выход
+    /// на произвольный прокси.
     /// </summary>
     [Fact]
-    public void ResolvedAddressIsNotPinnedIntoMasque()
+    public void ResolvedAddressIsNotPinnedIntoWarpExit()
     {
         var json = new SingBoxConfigCompiler()
             .CompileProbeConfig(Warp.MasqueServer(), 21080, null, "warn", "104.16.24.84");
@@ -125,7 +113,8 @@ public partial class WarpTests
             .GetProperty("outbounds").EnumerateArray()
             .First(o => o.GetProperty("tag").GetString() == "probe-out");
 
-        Assert.False(outbound.TryGetProperty("server", out _));
+        Assert.Equal("127.0.0.1", outbound.GetProperty("server").GetString());
+        Assert.Equal(SingBoxOptions.DefaultAetherSocksPort, outbound.GetProperty("server_port").GetInt32());
     }
 
     /// <summary>
@@ -140,7 +129,11 @@ public partial class WarpTests
 
         Assert.True(withMasque.TryGetProperty("cache_file", out var cache));
         Assert.True(cache.GetProperty("enabled").GetBoolean());
-        Assert.True(cache.GetProperty("store_masque_config").GetBoolean());
+
+        // Учётной записи Cloudflare здесь больше нет: с 2.1 её ведёт движок
+        // aether в своём рабочем каталоге. Кэш остаётся ради памяти
+        // подставных адресов и выбора в селекторе.
+        Assert.False(cache.TryGetProperty("store_masque_config", out _));
 
         // Полным путём, и это не придирка: относительный решается от текущего
         // каталога движка, где runtime может не существовать вовсе. Движок
@@ -183,11 +176,12 @@ public partial class WarpTests
         var (ok, said) = SingBoxCheck.Run(root.GetRawText());
         Assert.True(ok, said);
 
-        // С MASQUE — оба поля: учётная запись и таблица адресов живут в одном файле.
+        // С WARP — то же поле: у движка туннеля записи Cloudflare больше нет,
+        // кэш держит только таблицу адресов.
         var both = Compile(options, Warp.MasqueServer()).GetProperty("experimental").GetProperty("cache_file");
 
         Assert.True(both.GetProperty("store_fakeip").GetBoolean());
-        Assert.True(both.GetProperty("store_masque_config").GetBoolean());
+        Assert.False(both.TryGetProperty("store_masque_config", out _));
     }
 
     /// <summary>
@@ -421,47 +415,70 @@ public partial class WarpTests
     };
 
     /// <summary>
-    /// Посредник MASQUE — скрытый выход: сам есть в конфиге, на него указывает
-    /// profile.detour, а в селекторе, автоподборе и пулах его нет.
+    /// Посредник WARP — скрытый выход за служебным входом: сам есть в конфиге,
+    /// правило ведёт с входа warp-detour на него, а в селекторе, автоподборе
+    /// и пулах его нет. Сам WARP-выход ничего об этом не знает — движок
+    /// aether звонит через вход сам (--upstream, проводка).
     /// </summary>
     [Fact]
-    public void DetourIsHiddenOutboundReferencedByMasqueProfile()
+    public void DetourIsHiddenOutboundBehindTheWarpInbound()
     {
         var config = Compile(
-            new SingBoxOptions { WarpDetour = Vless("🇪🇪 Эстония", "198.51.100.7") },
+            new SingBoxOptions { WarpDetour = Vless("🇪🇪 Эстония", "198.51.100.7"), Keys = EngineKeys.Generate() },
             Warp.MasqueServer());
 
         var outbounds = config.GetProperty("outbounds").EnumerateArray().ToList();
-        var masque = outbounds.First(o => o.GetProperty("tag").GetString() == Warp.MasqueTag);
-        var via = masque.GetProperty("profile").GetProperty("detour").GetString();
+        var warp = outbounds.First(o => o.GetProperty("tag").GetString() == Warp.MasqueTag);
 
-        Assert.Equal(SingBoxOptions.WarpDetourTag, via);
+        // Выход WARP ничего о посреднике не знает: он — SOCKS на движок aether.
+        Assert.False(warp.TryGetProperty("profile", out _));
+        Assert.False(warp.TryGetProperty("detour", out _));
 
-        var hidden = outbounds.Single(o => o.GetProperty("tag").GetString() == via);
+        var hidden = outbounds.Single(o => o.GetProperty("tag").GetString() == SingBoxOptions.WarpDetourTag);
         Assert.Equal("vless", hidden.GetProperty("type").GetString());
         Assert.Equal("198.51.100.7", hidden.GetProperty("server").GetString());
 
         foreach (var group in outbounds.Where(o => o.TryGetProperty("outbounds", out _)))
-            Assert.DoesNotContain(group.GetProperty("outbounds").EnumerateArray(), m => m.GetString() == via);
+            Assert.DoesNotContain(group.GetProperty("outbounds").EnumerateArray(), m => m.GetString() == SingBoxOptions.WarpDetourTag);
 
-        Assert.DoesNotContain("Эстония", masque.ToString());
+        // Вход — только петля, с паролем служебных входов: он ведёт к чужому
+        // серверу, и открытым отдавал бы его адрес перебору портов.
+        var inbound = config.GetProperty("inbounds").EnumerateArray()
+            .Single(i => i.GetProperty("tag").GetString() == SingBoxOptions.WarpDetourInboundTag);
 
-        // Регистрация через сервер, сам туннель — напрямую: detour у выхода не пишется.
-        Assert.False(masque.TryGetProperty("detour", out _));
+        Assert.Equal("socks", inbound.GetProperty("type").GetString());
+        Assert.Equal("127.0.0.1", inbound.GetProperty("listen").GetString());
+        Assert.Equal(SingBoxOptions.DefaultAetherDetourPort, inbound.GetProperty("listen_port").GetInt32());
+
+        // С паролем, как health-in: вход ведёт к чужому серверу.
+        var users = inbound.GetProperty("users").EnumerateArray().ToList();
+        Assert.Single(users);
+        Assert.StartsWith("zy-", users[0].GetProperty("username").GetString());
+
+        // Правило ведёт с входа на скрытый выход, мимо общих правил.
+        var rule = config.GetProperty("route").GetProperty("rules").EnumerateArray()
+            .Single(r => r.TryGetProperty("inbound", out _));
+
+        Assert.Equal(SingBoxOptions.WarpDetourInboundTag, rule.GetProperty("inbound").EnumerateArray().First().GetString());
+        Assert.Equal(SingBoxOptions.WarpDetourTag, rule.GetProperty("outbound").GetString());
     }
 
-    /// <summary>Страна выбрана — через сервер идёт и сам туннель (detour у выхода).</summary>
+    /// <summary>
+    /// Страна выбрана — конфиг тот же, что без неё: «весь туннель через
+    /// посредника» решает движок aether своим <c>--upstream</c> (проводка),
+    /// а не detour у WARP-выхода.
+    /// </summary>
     [Fact]
-    public void CountryRoutesWholeTunnelThroughDetour()
+    public void CountryLeavesConfigToTheEngineUpstream()
     {
-        var masque = Compile(
+        var config = Compile(
                 new SingBoxOptions { WarpDetour = Vless("🇪🇪 Эстония"), WarpExitThroughDetour = true },
                 Warp.MasqueServer())
             .GetProperty("outbounds").EnumerateArray()
             .First(o => o.GetProperty("tag").GetString() == Warp.MasqueTag);
 
-        Assert.Equal(SingBoxOptions.WarpDetourTag, masque.GetProperty("detour").GetString());
-        Assert.Equal(SingBoxOptions.WarpDetourTag, masque.GetProperty("profile").GetProperty("detour").GetString());
+        Assert.False(config.TryGetProperty("detour", out _));
+        Assert.False(config.TryGetProperty("profile", out _));
 
         var estonia = Vless("🇪🇪 Эстония");
         Assert.True(Warp.ExitsThrough(new AppSettings { WarpCountryTag = "🇪🇪 эстония" }, estonia));
@@ -470,24 +487,57 @@ public partial class WarpTests
         Assert.False(Warp.ExitsThrough(new AppSettings { WarpCountryTag = "DE" }, null));
     }
 
-    /// <summary>Без посредника конфиг прежний: ни profile, ни лишнего выхода.</summary>
+    /// <summary>
+    /// Соединения движка aether идут мимо TUN: иначе в полном перехвате они
+    /// попадают в TUN и возвращаются в его же SOCKS-выход — петля.
+    /// Правило стоит раньше перехвата DNS.
+    /// </summary>
+    [Fact]
+    public void AetherBypassesTunnelToAvoidLoop()
+    {
+        var config = Compile(Warp.MasqueServer());
+        var rules = config.GetProperty("route").GetProperty("rules").EnumerateArray().ToList();
+
+        var bypass = rules.FindIndex(r =>
+            r.TryGetProperty("process_name", out var names)
+            && names.EnumerateArray().Any(n => n.GetString() == "aether.exe")
+            && r.TryGetProperty("outbound", out var outbound)
+            && outbound.GetString() == "direct");
+
+        Assert.True(bypass >= 0, "нет правила process_name=aether.exe → direct");
+
+        var hijack = rules.FindIndex(r =>
+            r.TryGetProperty("protocol", out var p) && p.GetString() == "dns"
+            && r.TryGetProperty("action", out var a) && a.GetString() == "hijack-dns");
+
+        if (hijack >= 0)
+            Assert.True(bypass < hijack, "правило aether.exe должно стоять раньше hijack-dns");
+    }
+
+    /// <summary>Без посредника конфиг прежний: ни скрытого выхода, ни служебного входа.</summary>
     [Fact]
     public void NoDetourLeavesConfigAsBefore()
     {
-        var outbounds = Compile(Warp.MasqueServer()).GetProperty("outbounds").EnumerateArray().ToList();
+        var config = Compile(Warp.MasqueServer());
 
-        Assert.False(outbounds.First(o => o.GetProperty("tag").GetString() == Warp.MasqueTag).TryGetProperty("profile", out _));
+        var outbounds = config.GetProperty("outbounds").EnumerateArray().ToList();
+
         Assert.DoesNotContain(outbounds, o => o.GetProperty("tag").GetString() == SingBoxOptions.WarpDetourTag);
+        Assert.DoesNotContain(config.GetProperty("inbounds").EnumerateArray(),
+            i => i.GetProperty("tag").GetString() == SingBoxOptions.WarpDetourInboundTag);
     }
 
-    /// <summary>Посредник без MASQUE в конфиге никуда не попадает.</summary>
+    /// <summary>Посредник без выхода WARP в конфиге никуда не попадает.</summary>
     [Fact]
     public void DetourWithoutMasqueIsIgnored()
     {
-        var outbounds = Compile(new SingBoxOptions { WarpDetour = Vless("DE") }, Vless("NL", "198.51.100.9"))
-            .GetProperty("outbounds").EnumerateArray().ToList();
+        var config = Compile(new SingBoxOptions { WarpDetour = Vless("DE") }, Vless("NL", "198.51.100.9"));
+
+        var outbounds = config.GetProperty("outbounds").EnumerateArray().ToList();
 
         Assert.DoesNotContain(outbounds, o => o.GetProperty("tag").GetString() == SingBoxOptions.WarpDetourTag);
+        Assert.DoesNotContain(config.GetProperty("inbounds").EnumerateArray(),
+            i => i.GetProperty("tag").GetString() == SingBoxOptions.WarpDetourInboundTag);
     }
 
     /// <summary>Адрес посредника виден десинку так же, как адреса серверов туннеля.</summary>
@@ -555,6 +605,75 @@ public partial class WarpTests
         Assert.Equal(WarpExitVerdict.Mismatch, WarpTrace.Judge(ee, "DE"));
         Assert.Equal(WarpExitVerdict.Down, WarpTrace.Judge(plain, "EE"));
         Assert.Equal(WarpExitVerdict.Down, WarpTrace.Judge(null, null));
+    }
+
+    /// <summary>Порт носителя не подменяет основной WARP-выход: цепочка добавляет второй SOCKS.</summary>
+    [Fact]
+    public void CarrierPortDoesNotChangeWarpExitPort()
+    {
+        var outbound = Compile(new SingBoxOptions { AetherSocksPort = 21850, AetherCarrierPort = 1820 },
+                Warp.MasqueServer())
+            .GetProperty("outbounds").EnumerateArray()
+            .First(o => o.GetProperty("tag").GetString() == Warp.MasqueTag);
+
+        Assert.Equal(21850, outbound.GetProperty("server_port").GetInt32());
+    }
+
+    /// <summary>Режимы-носители: какие способы с ними совместимы и как сторож идёт дальше.</summary>
+    [Fact]
+    public void CarrierModesFilterCompatibleWaysAndAdvance()
+    {
+        Assert.Equal(Warp.CarrierDirect, Warp.NormalizeCarrier(null));
+        Assert.Equal(Warp.CarrierDirect, Warp.NormalizeCarrier("неизвестный"));
+        Assert.Equal(Warp.CarrierTor, Warp.NormalizeCarrier(" TOR "));
+        Assert.Equal(Warp.CarrierPsiphon, Warp.NormalizeCarrier("Psiphon"));
+        Assert.Equal(Warp.CarrierTorReverse, Warp.NormalizeCarrier("tor-reverse"));
+        Assert.Equal(Warp.CarrierPsiphonReverse, Warp.NormalizeCarrier("psiphon-reverse"));
+
+        Assert.True(Warp.IsReverseCarrier(Warp.CarrierTorReverse));
+        Assert.True(Warp.IsReverseCarrier(Warp.CarrierPsiphonReverse));
+        Assert.False(Warp.IsReverseCarrier(Warp.CarrierTor));
+        Assert.False(Warp.IsReverseCarrier(Warp.CarrierDirect));
+
+        Assert.True(Warp.IsChainCarrier(Warp.CarrierTor));
+        Assert.True(Warp.IsChainCarrier(Warp.CarrierPsiphon));
+        Assert.False(Warp.IsChainCarrier(Warp.CarrierTorReverse));
+        Assert.False(Warp.IsChainCarrier(Warp.CarrierDirect));
+
+        Assert.Equal("tor", Warp.CarrierKind(Warp.CarrierTor));
+        Assert.Equal("tor", Warp.CarrierKind(Warp.CarrierTorReverse));
+        Assert.Equal("psiphon", Warp.CarrierKind(Warp.CarrierPsiphon));
+        Assert.Equal("psiphon", Warp.CarrierKind(Warp.CarrierPsiphonReverse));
+        Assert.Null(Warp.CarrierKind(Warp.CarrierDirect));
+
+        // Цепочка внутри WARP допустима на любом транспорте, reverse — только HTTP/2-профили.
+        for (var i = 0; i < Warp.Ways.Count; i++)
+        {
+            Assert.True(Warp.CarrierCompatible(Warp.Ways[i], Warp.CarrierTor));
+            Assert.True(Warp.CarrierCompatible(Warp.Ways[i], Warp.CarrierDirect));
+
+            bool expected = Warp.Ways[i] is not (Warp.AetherProfile.WireGuard or Warp.AetherProfile.GoolClassic);
+            Assert.Equal(expected, Warp.CarrierCompatible(Warp.Ways[i], Warp.CarrierTorReverse));
+            Assert.Equal(expected, Warp.CarrierCompatible(Warp.Ways[i], Warp.CarrierPsiphonReverse));
+        }
+
+        Assert.Equal([0, 1, 2, 3, 4, 5, 6, 7], Warp.WaysFor(Warp.CarrierDirect));
+        Assert.Equal([0, 1, 2, 3, 4, 5, 6, 7], Warp.WaysFor(Warp.CarrierTor));
+        Assert.Equal([0, 1, 3, 4, 6, 7], Warp.WaysFor(Warp.CarrierTorReverse));
+        Assert.Equal([0, 1, 3, 4, 6, 7], Warp.WaysFor(Warp.CarrierPsiphonReverse));
+
+        Assert.Equal(1, Warp.NextWay(0, Warp.CarrierTorReverse));
+        Assert.Equal(3, Warp.NextWay(1, Warp.CarrierTorReverse));
+        Assert.Equal(3, Warp.NextWay(2, Warp.CarrierTorReverse));
+        Assert.Equal(6, Warp.NextWay(4, Warp.CarrierTorReverse));
+        Assert.Equal(6, Warp.NextWay(5, Warp.CarrierTorReverse));
+        Assert.Equal(0, Warp.NextWay(7, Warp.CarrierTorReverse));
+        Assert.Equal(1, Warp.NextWay(0, Warp.CarrierDirect));
+        Assert.Equal(0, Warp.NextWay(7, Warp.CarrierDirect));
+
+        Assert.Equal(["NL", "GB", "FI", "US"], Warp.GoolCountries.Select(c => c.Code).ToArray());
+        Assert.Contains(Warp.HandshakeRegion, c => c.Code == "DE");
+        Assert.Equal(Warp.HandshakeRegion.Count, Warp.HandshakeRegion.Select(c => c.Code).Distinct().Count());
     }
 
     /// <summary>Настройка страны: сохраняется, а у старых настроек без поля — «как есть».</summary>

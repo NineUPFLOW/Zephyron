@@ -12,6 +12,11 @@
   <ItemGroup>
     <ProjectReference Include="..\Zephyron.Core\Zephyron.Core.csproj" />
     <ProjectReference Include="..\Zephyron.Proxy\Zephyron.Proxy.csproj" />
+    <!--
+      Ради Warp: способы подключения (Warp.Ways) и записи движка aether
+      (AetherIdentity) читает его служба надзора (AetherService).
+    -->
+    <ProjectReference Include="..\Zephyron.Subscriptions\Zephyron.Subscriptions.csproj" />
     <ProjectReference Include="..\Zephyron.Zapret\Zephyron.Zapret.csproj" />
     <ProjectReference Include="..\Zephyron.Etw\Zephyron.Etw.csproj" />
   </ItemGroup>

@@ -360,7 +360,7 @@ public sealed record AppSettings
 
     /// <summary>
     /// Как мерить пинг серверов: <c>false</c> — TCP, время до самого сервера (как в v2rayN);
-    /// <c>true</c> — через VPN, время ответа сайта через сервер (прежний способ). Владелец 06.12: «и тот, и этот».
+    /// <c>true</c> — через VPN, время ответа сайта через сервер (прошлый способ). Владелец 06.12: «и тот, и этот».
     /// </summary>
     public bool PingThroughVpn { get; init; }
 
@@ -569,6 +569,223 @@ public sealed record AppSettings
     /// содержат — читаются как «как есть».
     /// </remarks>
     public string? WarpCountryTag { get; init; }
+
+    /// <summary>
+    /// Режим скана краёв Cloudflare движком aether: turbo, balanced,
+    /// thorough, verified или ironclad.
+    /// </summary>
+    /// <remarks>
+    /// Турбо закрывает большинство сетей и потому по умолчанию; незнакомое
+    /// слово из правленого файла читается как турбо (AetherService.ScanMode).
+    /// Старые настройки поля не содержат — читается турбо, как было константой
+    /// первой фазы.
+    /// </remarks>
+    public string AetherScanMode { get; init; } = "turbo";
+
+    /// <summary>Разрез TLS-приветствия у HTTP/2-профиля движка aether; включён по умолчанию.</summary>
+    /// <remarks>
+    /// То, что раньше делал десинк по секции «Cloudflare WARP API» пресетов:
+    /// движок режет своё приветствие сам. QUIC-профилю не нужно — приветствия
+    /// там не видно.
+    /// </remarks>
+    public bool AetherFragment { get; init; } = true;
+
+    /// <summary>Кэш последних рабочих краёв Cloudflare у движка aether; включён по умолчанию.</summary>
+    /// <remarks>Без него каждый запуск движка начинался бы новым сканом.</remarks>
+    public bool AetherCacheEdges { get; init; } = true;
+
+    /// <summary>Край Cloudflare в стране для движка aether (<c>--exit-loc</c>); <c>null</c> — ближайший.</summary>
+    /// <remarks>
+    /// Две буквы кода страны; всё остальное читается как «ближайший». Старые
+    /// настройки поля не содержат — читается как «ближайший».
+    /// </remarks>
+    public string? AetherExitLoc { get; init; }
+
+    /// <summary>Шумовой профиль движка aether (<c>--noize</c>): auto — родной для протокола.</summary>
+    /// <remarks>
+    /// off, light, firewall, balanced, gfw, aggressive. Пустое и незнакомое
+    /// слово — auto: флаг не передаётся, движок берёт своё умолчание
+    /// (firewall для MASQUE, balanced для WireGuard и gool).
+    /// </remarks>
+    public string AetherNoize { get; init; } = "auto";
+
+    /// <summary>Версия IP для скана и соединений движка: auto — по IPv6 машины, 4, 6 или dual.</summary>
+    public string AetherIpVersion { get; init; } = "auto";
+
+    /// <summary>MTU туннеля движка aether (AETHER_MASQUE_MTU / AETHER_WG_MTU), 576–1380; умолчание 1280.</summary>
+    public int AetherMtu { get; init; } = 1280;
+
+    /// <summary>Размер фрагментов TLS-приветствия (<c>--fragment-size</c>), байты или диапазон.</summary>
+    public string AetherFragmentSize { get; init; } = "16-32";
+
+    /// <summary>Задержка между фрагментами TLS-приветствия (<c>--fragment-delay</c>), мс или диапазон.</summary>
+    public string AetherFragmentDelay { get; init; } = "2-10";
+
+    /// <summary>Разрез TLS-приветствия у WireGuard и классического WARP-in-WARP (<c>--fragment</c>).</summary>
+    public bool AetherFragmentWireguard { get; init; }
+
+    /// <summary>Сколько секунд движок ждёт подтверждения дата-плоскости (<c>--validate-secs</c>), 1–300.</summary>
+    public int AetherValidateSecs { get; init; } = 12;
+
+    /// <summary>Общий дедлайн запуска MASQUE (<c>--startup-secs</c>); 0 — умолчание движка.</summary>
+    public int AetherStartupSecs { get; init; }
+
+    /// <summary>Пауза перед переподключением после обрыва (<c>--reconnect-secs</c>); 0 — умолчание движка.</summary>
+    public int AetherReconnectSecs { get; init; }
+
+    /// <summary>Как часто движок перепроверяет страну выхода (<c>--exit-loc-secs</c>); 0 — умолчание движка.</summary>
+    public int AetherExitLocSecs { get; init; }
+
+    /// <summary>Имена TLS-приветствия MASQUE (<c>--masque-sni</c>); пусто — авто движка.</summary>
+    public string AetherMasqueSni { get; init; } = "";
+
+    /// <summary>Помощник для HTTP/3-рукопожатия (<c>--handshake-via</c>): код страны или URL прокси.</summary>
+    public string AetherHandshakeVia { get; init; } = "";
+
+    /// <summary>Внутренний WireGuard-узел gool (<c>--gool-peer</c>); пусто — из регистрации.</summary>
+    public string AetherGoolPeer { get; init; } = "";
+
+    /// <summary>NAT64 для gool (<c>--nat64</c>): auto, off, страна/список стран или префикс /96.</summary>
+    public string AetherGoolNat64 { get; init; } = "";
+
+    /// <summary>Свой узел MASQUE/WireGuard вручную (<c>--peer</c> / <c>--wg-peer</c>), ip:port.</summary>
+    public string AetherManualPeer { get; init; } = "";
+
+    /// <summary>Внешний хоп классического WARP-in-WARP (<c>--wiw-outer</c>), ip:port.</summary>
+    public string AetherWiwOuterPeer { get; init; } = "";
+
+    /// <summary>Внутренний хоп классического WARP-in-WARP (<c>--wiw-inner</c>), ip:port.</summary>
+    public string AetherWiwInnerPeer { get; init; } = "";
+
+    /// <summary>Внешний хоп MASQUE-in-MASQUE (<c>--mim-outer</c>), ip:port.</summary>
+    public string AetherMimOuterPeer { get; init; } = "";
+
+    /// <summary>Внутренний хоп MASQUE-in-MASQUE (<c>--mim-inner</c>), ip:port.</summary>
+    public string AetherMimInnerPeer { get; init; } = "";
+
+    /// <summary>Свой вышестоящий прокси для движка (<c>--upstream</c>), socks5:// или http(s)://.</summary>
+    public string AetherUpstreamProxy { get; init; } = "";
+
+    /// <summary>Включить Encrypted Client Hello в движке aether (<c>--ech auto</c>).</summary>
+    public bool AetherEch { get; init; }
+
+    /// <summary>Резолвер для поиска ключа ECH (<c>--ech-dns</c>); пусто — умолчание движка.</summary>
+    public string AetherEchDns { get; init; } = "";
+
+    /// <summary>Домен, чей ключ ECH берётся (<c>--ech-domain</c>); пусто — умолчание движка.</summary>
+    public string AetherEchDomain { get; init; } = "";
+
+    /// <summary>Проверять сертификаты по системным корням (<c>--tls-verify</c>).</summary>
+    public bool AetherTlsVerify { get; init; }
+
+    /// <summary>TLS 1.2 cipher suites движка (<c>--tls-ciphers</c>, только HTTP/2).</summary>
+    public string AetherTlsCiphers { get; init; } = "";
+
+    /// <summary>TLS 1.3 cipher suites движка (<c>--tls13-ciphers</c>).</summary>
+    public string AetherTls13Ciphers { get; init; } = "";
+
+    /// <summary>Порядок TLS-групп движка (<c>--tls-groups</c>, только HTTP/2).</summary>
+    public string AetherTlsGroups { get; init; } = "";
+
+    /// <summary>Порядок алгоритмов подписи TLS (<c>--tls-sigalgs</c>).</summary>
+    public string AetherTlsSigalgs { get; init; } = "";
+
+    /// <summary>Группы с обменом ключами (<c>--tls-key-shares</c>).</summary>
+    public string AetherTlsKeyShares { get; init; } = "";
+
+    /// <summary>ALPS: new или old (<c>--tls-alps</c>); пусто — не предлагать.</summary>
+    public string AetherTlsAlps { get; init; } = "";
+
+    /// <summary>Убрать GREASE-значения из TLS-приветствия (<c>--disable-grease</c>).</summary>
+    public bool AetherDisableGrease { get; init; }
+
+    /// <summary>Убрать OCSP stapling (<c>--disable-ocsp-stapling</c>).</summary>
+    public bool AetherDisableOcspStapling { get; init; }
+
+    /// <summary>Убрать SCT (<c>--disable-sct</c>).</summary>
+    public bool AetherDisableSct { get; init; }
+
+    /// <summary>Убрать session_ticket (<c>--disable-session-ticket</c>).</summary>
+    public bool AetherDisableSessionTicket { get; init; }
+
+    /// <summary>Не перемешивать расширения TLS (<c>--disable-extension-permutation</c>).</summary>
+    public bool AetherDisableExtensionPermutation { get; init; }
+
+    /// <summary>Слать GREASE ECH без ключа (<c>--enable-ech-grease</c>).</summary>
+    public bool AetherEnableEchGrease { get; init; }
+
+    /// <summary>Уровень журнала движка aether: error, warn, info, debug или trace.</summary>
+    public string AetherLogLevel { get; init; } = "info";
+
+    /// <summary>Профиль ресурсов движка (<c>--perf</c>): auto, low, medium или high.</summary>
+    public string AetherPerfProfile { get; init; } = "auto";
+
+    /// <summary>Писать в журнал объём и время работы туннеля (<c>--stats</c>).</summary>
+    public bool AetherStats { get; init; }
+
+    /// <summary>Как часто писать строку статистики, секунды (<c>--stats-secs</c>).</summary>
+    public int AetherStatsSecs { get; init; } = 60;
+
+    /// <summary>
+    /// Экспериментальный режим-носитель движка aether (<c>--tor</c>/<c>--psiphon</c> и reverse).
+    /// </summary>
+    /// <remarks>
+    /// direct — обычный WARP; tor/psiphon — WARP несёт Tor/Psiphon внутри и отдаёт
+    /// второй SOCKS-выход на <see cref="AetherTorBind"/>/<see cref="AetherPsiphonBind"/>;
+    /// tor-reverse/psiphon-reverse — сам WARP поднимается через Tor/Psiphon. Reverse
+    /// работает только по HTTP/2 и не со всеми транспортами (Warp.CarrierCompatible).
+    /// Пустое и незнакомое значение — direct.
+    /// </remarks>
+    public string AetherCarrierMode { get; init; } = "direct";
+
+    /// <summary>Форма Psiphon (<c>--psiphon-mode</c>): auto, cdn или direct.</summary>
+    public string AetherPsiphonMode { get; init; } = "auto";
+
+    /// <summary>Страна выхода Psiphon (<c>--psiphon-region</c>): две буквы или пусто.</summary>
+    public string AetherPsiphonRegion { get; init; } = "";
+
+    /// <summary>Адрес SOCKS-входа Tor (<c>--tor-bind</c>); порт уточняется проводкой.</summary>
+    public string AetherTorBind { get; init; } = "127.0.0.1:1820";
+
+    /// <summary>Адрес SOCKS-входа Psiphon (<c>--psiphon-bind</c>); порт уточняется проводкой.</summary>
+    public string AetherPsiphonBind { get; init; } = "127.0.0.1:1821";
+
+    /// <summary>Свой <c>psiphon-tunnel-core.exe</c> (<c>--psiphon-bin</c>); пусто — из pt/ или PATH.</summary>
+    public string AetherPsiphonBin { get; init; } = "";
+
+    /// <summary>Свой транспорт для мостов Tor (<c>--tor-pt [name=]path</c>); пусто — из pt/.</summary>
+    public string AetherTorPt { get; init; } = "";
+
+    /// <summary>
+    /// Строгий режим носителя: если выбранный Tor/Psiphon несовместим с
+    /// профилем или не найден его бинарник — движок не запускается с понятной
+    /// причиной, вместо тихого отката на прямой WARP.
+    /// </summary>
+    public bool AetherCarrierStrict { get; init; }
+
+    /// <summary>Мосты Tor (<c>--tor-bridges</c>/<c>--no-tor-bridges</c>): default — решает движок, bridges — сразу мосты, off — никогда.</summary>
+    public string AetherTorBridgeMode { get; init; } = "default";
+
+    /// <summary>Свои строки мостов Tor (<c>--tor-bridge</c>), по строке или через <c>;</c>; пусто — не задавать.</summary>
+    public string AetherTorBridgeLines { get; init; } = "";
+
+    /// <summary>Файл мостов Tor (<c>--tor-bridge-file</c>), по строке на мост; пусто — не задавать.</summary>
+    public string AetherTorBridgeFile { get; init; } = "";
+
+    /// <summary>Откуда брать релеи Tor (<c>--tor-relays</c>): auto, only, off или число; пусто — умолчание движка.</summary>
+    public string AetherTorRelays { get; init; } = "";
+
+    /// <summary>Порты релеев Tor (<c>--tor-relay-ports</c>): web или any; пусто — умолчание движка.</summary>
+    public string AetherTorRelayPorts { get; init; } = "";
+
+    /// <summary>Свои CDN-адреса Psiphon (<c>--psiphon-cdn-ips</c>), через запятую или пробел; пусто — встроенные.</summary>
+    public string AetherPsiphonCdnIps { get; init; } = "";
+
+    /// <summary>Свои SNI CDN-краёв Psiphon (<c>--psiphon-cdn-sni</c>); пусто — не задавать.</summary>
+    public string AetherPsiphonCdnSni { get; init; } = "";
+
+    /// <summary>Наборы CDN-краёв Psiphon (<c>--psiphon-cdn-sets</c>); пусто — все встроенные.</summary>
+    public string AetherPsiphonCdnSets { get; init; } = "";
 
     /// <summary>
     /// Уводить трафик мимо туннеля, когда его выходы перестали отвечать.
@@ -812,7 +1029,7 @@ public sealed record AppSettings
     /// </summary>
     /// <remarks>
     /// Один на всё — интерфейс, заголовки и данные (владелец, 24.09: «лучше
-    /// было бы, если бы на всю программу был один шрифт»). Прежде их было
+    /// было бы, если бы на всю программу был один шрифт»). Прежних было
     /// два, и шрифт данных не менялся вовсе. Цена известна: не моноширинный
     /// шрифт не держит цифры столбиком, адреса в таблицах чуть гуляют.
     /// </remarks>

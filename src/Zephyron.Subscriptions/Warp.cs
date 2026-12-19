@@ -7,24 +7,31 @@ namespace Zephyron.Subscriptions;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Выход один — MASQUE, и от нас ему не нужно ничего: движок в поставке несёт
-/// готовый клиент Cloudflare, сам регистрируется и сам хранит запись в своём
-/// кэше. Нам остаётся добавить его к серверам подписки, когда включён.
+/// С 2.1 выход WARP — SOCKS на движок aether: туннель отправляет ему
+/// WARP-трафик на петле, а сам движок ходит в Cloudflare MASQUE или
+/// WireGuard (<see cref="Ways"/> — профиль запуска, сменяет их сторож
+/// запиской надзору, не трогая туннель). Тег выхода прежний, и всё, что
+/// сверяется по нему, работает как прежде.
 /// </para>
 /// <para>
-/// Второй выход, по WireGuard, здесь был и убран. Он не мог работать
-/// в принципе: Cloudflare кладёт идентификатор записи в поле <c>reserved</c>
-/// каждого пакета, а sing-box 1.14 убрал это поле из настройки пира вовсе —
-/// в структуре остались адрес, порт, ключи, allowed_ips и keepalive.
-/// Проверено на живой сети: рукопожатие проходит, данные не возвращаются
-/// ни на 2408, ни на 500, 4500, 1701, 908. В списке он держался вечным
-/// «не отвечает», а закреплённый по ошибке — обрывал сеть целиком.
+/// Свой файл WARP (WireGuard/AmneziaWG, <c>config/warp.conf</c>) с 2.1 тоже
+/// живёт движком: поля файла конвертируются в его запись (AetherIdentity)
+/// и профиль запуска — WireGuard со своим узлом. Рукописная история — почему
+/// WireGuard не работал в sing-box — сохранена ниже: поле <c>reserved</c>
+/// движок 1.14 убрал, и файл без клиентского идентификатора проходит
+/// рукопожатие, но не пропускает данные. У aether идентификатор есть
+/// (<c>client_id</c>), и файл с ним поднимается; без него загрузка честно
+/// отказывается, а не работает вечно «не отвечает».
 /// </para>
 /// <para>
-/// Вместе с ним ушла и вся обвязка: заведение ключей движком, регистрация
-/// в Cloudflare, разрезанное приветствие TLS для обхода закрытого домена
-/// регистрации и файл <c>config/warp.json</c>, где хранилась запись. Ничего
-/// из этого MASQUE не требует — он делает это сам, внутри движка.
+/// Второй выход, по WireGuard, в sing-box здесь был и убран. Он не мог
+/// работать в принципе: Cloudflare кладёт идентификатор записи в поле
+/// <c>reserved</c> каждого пакета, а sing-box 1.14 убрал это поле из
+/// настройки пира вовсе — в структуре остались адрес, порт, ключи,
+/// allowed_ips и keepalive. Проверено на живой сети: рукопожатие проходит,
+/// данные не возвращаются ни на 2408, ни на 500, 4500, 1701, 908. В списке
+/// он держался вечным «не отвечает», а закреплённый по ошибке — обрывал
+/// сеть целиком.
 /// </para>
 /// </remarks>
 public static class Warp
@@ -76,7 +83,10 @@ public static class Warp
     public const string RegistrationHost = "api.cloudflareclient.com";
 
     /// <summary>
-    /// Выходы, которые подмешиваются к серверам действующей подписки.
+    /// Выходы туннеля: встроенный WARP — SOCKS на движок aether, единый для всех
+    /// способов и источников. Своего файла среди них нет: он меняет не выход,
+    /// а запись движка (профиль WireGuard, AetherIdentity), и карточка WARP
+    /// показывает источник рядом.
     /// </summary>
     /// <remarks>
     /// Подмешиваются, а не образуют свою подписку. Своей быть не может:
@@ -84,13 +94,23 @@ public static class Warp
     /// в списке подписок занимал её место — выбор его выхода отключал рабочий
     /// VPN целиком.
     /// </remarks>
-    public static IReadOnlyList<ProxyServer> Exits() => [FileServer() ?? MasqueServer()];
+    public static IReadOnlyList<ProxyServer> Exits() => [MasqueServer()];
 
     /// <summary>Свой файл WARP (WireGuard/AmneziaWG), загруженный в карточке WARP.</summary>
     /// <remarks>
-    /// Это источник WARP, а не ключ VPN: при включённом WARP туннель идёт через него вместо
-    /// встроенного MASQUE, имя выхода то же (<see cref="MasqueTag"/>), и всё, что сверяет
-    /// выход с WARP, продолжает работать. Без файла — встроенный.
+    /// <para>
+    /// Это источник WARP, а не ключ VPN: с 2.1 поля файла конвертируются
+    /// в запись движка aether (<see cref="SaveFile"/>, AetherIdentity), и движок
+    /// работает с ней как со своей — профилем WireGuard со своим узлом.
+    /// Выход туннеля от этого не меняется: он и со своим файлом — тот же SOCKS
+    /// на движок с именем <see cref="MasqueTag"/>, и всё, что сверяет выход
+    /// с WARP, продолжает работать. Без файла — встроенный.
+    /// </para>
+    /// <para>
+    /// Сервер из файла (<see cref="FileServer"/>) нужен карточке — показать
+    /// источник и узел движку (<c>--wg-peer</c>, AetherService); в конфиг туннеля
+    /// он со 2.1 не попадает.
+    /// </para>
     /// </remarks>
     public static string FilePath => Path.Combine("config", "warp.conf");
 
@@ -141,6 +161,21 @@ public static class Warp
     }
 
     /// <summary>Сохраняет свой файл WARP; бросает, если он не читается.</summary>
+    /// <remarks>
+    /// <para>
+    /// Файл проверяется дважды. <see cref="Parse"/> смотрит, что это WireGuard
+    /// с ключами и адресом; <see cref="AetherIdentity.TryFromWarpConf"/> — что есть
+    /// клиентский идентификатор Cloudflare (<c>Reserved</c>/<c>ClientID</c>): без него
+    /// рукопожатие проходит, данные — нет (то же поле <c>reserved</c>, из-за которого
+    /// WireGuard не работал в sing-box), и отказ здесь честнее вечного
+    /// «не отвечает» в карточке.
+    /// </para>
+    /// <para>
+    /// Конвертация пишется рядом с движком — <c>runtime\aether\aether.toml</c>,
+    /// атомарно, как и сам файл: движок поднимет запись своим профилем
+    /// WireGuard (<c>--warp --wg-peer</c>, AetherService) при первом запуске после загрузки.
+    /// </para>
+    /// </remarks>
     public static void SaveFile(string sourcePath)
     {
         var text = File.ReadAllText(sourcePath);
@@ -148,9 +183,17 @@ public static class Warp
         if (!Parse(text, out _, out var error))
             throw new InvalidDataException(error ?? "файл не читается");
 
+        if (!AetherIdentity.TryFromWarpConf(text, out var identity, out var problem))
+            throw new InvalidDataException(problem ?? error ?? "файл не читается");
+
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(FilePath))!);
         WriteAtomic(FilePath, text);
         WriteAtomic(FileNamePath, Path.GetFileName(sourcePath));
+
+        // Запись чужого WARP — в рабочий каталог движка: обрыв записи не
+        // оставит полфайла вместо рабочей записи (WriteAtomic).
+        Directory.CreateDirectory(AetherIdentity.DefaultDir);
+        WriteAtomic(AetherIdentity.DefaultWarpPath, identity!);
     }
 
     // Подмена файла целиком: оборванная запись не оставит обрубок вместо рабочего файла.
@@ -171,10 +214,16 @@ public static class Warp
     }
 
     /// <summary>Убирает свой файл: WARP снова встроенный.</summary>
+    /// <remarks>
+    /// Вместе с файлом уходит и сконвертированная из него запись движка:
+    /// чужая запись без файла — нелепость, движок завёл бы её заново лишь
+    /// при нужде, а остался бы работать именно с ней. Свою движок заведёт сам.
+    /// </remarks>
     public static void RemoveFile()
     {
         File.Delete(FilePath);
         File.Delete(FileNamePath);
+        File.Delete(AetherIdentity.DefaultWarpPath);
     }
 
     /// <summary>Имя своего файла WARP; <c>null</c> — используется встроенный.</summary>
@@ -273,31 +322,60 @@ public static class Warp
     public static string? PreferredExit(AppSettings settings) =>
         settings.WarpEnabled ? MasqueTag : settings.PreferredServer;
 
-    /// <summary>Выход MASQUE способом подключения, выбранным сторожем WARP (<see cref="ReadWay"/>).</summary>
-    public static ProxyServer MasqueServer() => MasqueServer(ReadWay());
-
     /// <summary>
-    /// Выход MASQUE способом <paramref name="way"/> из <see cref="Ways"/>. Имя выхода у всех одно:
-    /// учётная запись в кэше движка привязана к нему.
+    /// Выход MASQUE способом подключения, выбранным сторожем WARP (<see cref="ReadWay"/>).
     /// </summary>
     /// <remarks>
-    /// Адрес — подмена узла, только если это IP (поля движка <c>address</c> и <c>port</c>); имя —
-    /// узел из учётной записи, как выбирает сам движок.
+    /// Адрес и порт больше не зависят от способа: выход WARP в конфиге один и
+    /// тот же SOCKS-выход на движок aether, а способ — это профиль запуска
+    /// самого движка (<see cref="Warp.Ways"/>), который читает
+    /// <c>AetherService.BuildStartInfo</c>.
     /// </remarks>
-    public static ProxyServer MasqueServer(int way)
+    public static ProxyServer MasqueServer()
     {
-        var (transport, host, port) = Ways[Math.Clamp(way, 0, Ways.Count - 1)];
-
         return new()
         {
             Protocol = ProxyProtocol.Masque,
             Tag = MasqueTag,
-            Host = host,
-            Port = port,
+            Host = "127.0.0.1",
+            Port = 21841,
             Credential = string.Empty,
-            Transport = transport,
             Security = "tls",
         };
+    }
+
+    /// <summary>Профиль запуска движка aether: протокол и транспорт.</summary>
+    /// <remarks>
+    /// Первая тройка — прежняя лестница способов (её индексы лежат в
+    /// <c>runtime\warp-way.txt</c> у существующих установок). Дальше — остальные
+    /// транспорты движка по эталону Se7en-Pro: gool поверх MASQUE (H2 и H3),
+    /// классический WARP-in-WARP и MASQUE-in-MASQUE (H2 и H3).
+    /// </remarks>
+    public enum AetherProfile
+    {
+        /// <summary>MASQUE поверх HTTP/2 — обычный TLS на TCP, как у большинства провайдеров.</summary>
+        MasqueH2,
+
+        /// <summary>MASQUE поверх HTTP/3 (QUIC): у кого-то его, наоборот, не режут.</summary>
+        MasqueH3,
+
+        /// <summary>WireGuard: движок кладёт клиентский идентификатор в каждый пакет сам.</summary>
+        WireGuard,
+
+        /// <summary>Gool: WireGuard внутри MASQUE поверх HTTP/2, выход через NAT64.</summary>
+        GoolH2,
+
+        /// <summary>Gool: WireGuard внутри MASQUE поверх HTTP/3.</summary>
+        GoolH3,
+
+        /// <summary>Классический WARP-in-WARP: WireGuard внутри WireGuard.</summary>
+        GoolClassic,
+
+        /// <summary>MASQUE-in-MASQUE поверх HTTP/2.</summary>
+        MimH2,
+
+        /// <summary>MASQUE-in-MASQUE поверх HTTP/3.</summary>
+        MimH3,
     }
 
     /// <summary>
@@ -305,30 +383,145 @@ public static class Warp
     /// </summary>
     /// <remarks>
     /// <para>
-    /// Отчёт 13.12: «dial tcp 162.159.198.2:443: i/o timeout» минутами (и 11.12, и утром 13.12),
-    /// а официальный клиент WARP у того же человека работал. С 23.09 был один способ — HTTP/2
-    /// на узел по умолчанию, и когда провайдер его резал, ложилось всё, что шло через WARP.
+    /// До 13.12 был один способ — HTTP/2 на узел по умолчанию, и когда провайдер
+    /// его резал, ложилось всё, что шло через WARP. Способами стали перебор
+    /// адресов и QUIC, а с переводом WARP на движок aether (2.1) способом стал
+    /// профиль движка: транспорт MASQUE и WireGuard. Порядок прежний: после
+    /// трёх промахов сторож берёт следующий, не больше круга за полчаса.
     /// </para>
     /// <para>
-    /// Узел HTTP/2 162.159.198.2 принимает TLS на 443 и 8443 (замер 13.12; 2053–2096, 4443, 500,
-    /// 1701, 4500, 8095 закрыты). QUIC — узел из учётной записи, как у официального клиента:
-    /// у владельца он не доходил (23.09), у других провайдеров бывает наоборот.
+    /// HTTP/2 остался первым: по замеру 23.09 у владельца QUIC до узла не
+    /// доходил вовсе, а HTTP/2 давал warp=on за 173–204 мс; WireGuard у
+    /// sing-box не работал в принципе — поле <c>reserved</c> движок 1.14 убрал,
+    /// и у aether он вернулся своим <c>client_id</c>.
+    /// </para>
+    /// <para>
+    /// Первая тройка нарочно оставлена на своих местах: у кого в
+    /// <c>runtime\warp-way.txt</c> записано «2», тот и остаётся на WireGuard.
+    /// Остальные транспорты aether (gool, классический WARP-in-WARP,
+    /// MASQUE-in-MASQUE) идут следом в лестнице сторожа.
     /// </para>
     /// </remarks>
-    public static readonly IReadOnlyList<(string Transport, string Host, ushort Port)> Ways =
+    public static readonly IReadOnlyList<AetherProfile> Ways =
     [
-        ("h2", "cloudflareclient.com", 443),
-        ("h2", "162.159.198.2", 8443),
-        ("quic", "cloudflareclient.com", 443),
+        AetherProfile.MasqueH2,
+        AetherProfile.MasqueH3,
+        AetherProfile.WireGuard,
+        AetherProfile.GoolH2,
+        AetherProfile.GoolH3,
+        AetherProfile.GoolClassic,
+        AetherProfile.MimH2,
+        AetherProfile.MimH3,
     ];
 
-    /// <summary>Способ словами для журнала.</summary>
+    /// <summary>Профиль способа словами для журнала.</summary>
     public static string DescribeWay(int way) => Ways[Math.Clamp(way, 0, Ways.Count - 1)] switch
     {
-        ("quic", _, _) => "QUIC",
-        (_, var host, var port) when System.Net.IPAddress.TryParse(host, out _) => $"HTTP/2, порт {port}",
-        _ => "HTTP/2",
+        AetherProfile.MasqueH3 => "MASQUE, HTTP/3 (QUIC)",
+        AetherProfile.WireGuard => "WireGuard",
+        AetherProfile.GoolH2 => "Gool, MASQUE HTTP/2 + WireGuard",
+        AetherProfile.GoolH3 => "Gool, MASQUE HTTP/3 + WireGuard",
+        AetherProfile.GoolClassic => "Gool Classic (WARP-in-WARP)",
+        AetherProfile.MimH2 => "MASQUE-in-MASQUE, HTTP/2",
+        AetherProfile.MimH3 => "MASQUE-in-MASQUE, HTTP/3",
+        _ => "MASQUE, HTTP/2",
     };
+
+    /// <summary>Что передать движку в <c>--register</c> для профиля: одну запись или
+    /// пару, которую движок заводит одной командой.
+    /// </summary>
+    public static string RegisterTarget(AetherProfile profile) => profile switch
+    {
+        AetherProfile.WireGuard => "wg",
+        AetherProfile.GoolH2 or AetherProfile.GoolH3 => "gool",
+        AetherProfile.GoolClassic => "gool-classic",
+        AetherProfile.MimH2 or AetherProfile.MimH3 => "mim",
+        _ => "masque",
+    };
+
+    /// <summary>Обычный WARP: без добавочного носителя.</summary>
+    public const string CarrierDirect = "direct";
+
+    /// <summary>Экспериментальные режимы-носители.</summary>
+    public const string CarrierTor = "tor";
+    public const string CarrierPsiphon = "psiphon";
+    public const string CarrierTorReverse = "tor-reverse";
+    public const string CarrierPsiphonReverse = "psiphon-reverse";
+
+    /// <summary>Режим-носитель из настроек; незнакомое слово — обычный WARP.</summary>
+    public static string NormalizeCarrier(string? mode) => (mode ?? "").Trim().ToLowerInvariant() switch
+    {
+        CarrierTor => CarrierTor,
+        CarrierPsiphon => CarrierPsiphon,
+        CarrierTorReverse => CarrierTorReverse,
+        CarrierPsiphonReverse => CarrierPsiphonReverse,
+        _ => CarrierDirect,
+    };
+
+    /// <summary>WARP поднимается через носитель (Tor/Psiphon снаружи).</summary>
+    public static bool IsReverseCarrier(string? mode) =>
+        NormalizeCarrier(mode) is CarrierTorReverse or CarrierPsiphonReverse;
+
+    /// <summary>Носитель поднимается через WARP (второй SOCKS-выход на той же петле).</summary>
+    public static bool IsChainCarrier(string? mode) =>
+        NormalizeCarrier(mode) is CarrierTor or CarrierPsiphon;
+
+    /// <summary>Какой носитель у режима; <c>null</c> — обычный WARP.</summary>
+    public static string? CarrierKind(string? mode) => NormalizeCarrier(mode) switch
+    {
+        CarrierTor or CarrierTorReverse => "tor",
+        CarrierPsiphon or CarrierPsiphonReverse => "psiphon",
+        _ => null,
+    };
+
+    /// <summary>Совместим ли транспорт с reverse-режимом: Tor/Psiphon несут только TCP,
+    /// поэтому WARP идёт по HTTP/2; WireGuard и классический WARP-in-WARP отказываются.
+    /// </summary>
+    public static bool CarrierCompatible(AetherProfile profile, string? mode) =>
+        !IsReverseCarrier(mode) || profile is not (AetherProfile.WireGuard or AetherProfile.GoolClassic);
+
+    /// <summary>Индексы способов, совместимых с нынешним режимом-носителем.</summary>
+    public static IReadOnlyList<int> WaysFor(string? mode) =>
+        Enumerable.Range(0, Ways.Count).Where(i => CarrierCompatible(Ways[i], mode)).ToList();
+
+    /// <summary>Следующий совместимый способ по кругу: для сторожа WARP.</summary>
+    public static int NextWay(int way, string? mode)
+    {
+        var allowed = WaysFor(mode);
+
+        foreach (var index in allowed)
+        {
+            if (index > way)
+                return index;
+        }
+
+        return allowed[0];
+    }
+
+    /// <summary>Страны, где gool ищет NAT64 (--nat64): код и подпись.</summary>
+    public static IReadOnlyList<(string Code, string Name)> GoolCountries { get; } =
+    [
+        ("NL", "Нидерланды"), ("GB", "Великобритания"), ("FI", "Финляндия"), ("US", "США"),
+    ];
+
+    /// <summary>Регионы помощника HTTP/3 (--handshake-via): код и подпись.</summary>
+    public static IReadOnlyList<(string Code, string Name)> HandshakeRegion { get; } =
+    [
+        ("DE", "Германия"), ("NL", "Нидерланды"), ("GB", "Великобритания"), ("FR", "Франция"),
+        ("SE", "Швеция"), ("FI", "Финляндия"), ("US", "США"), ("CH", "Швейцария"),
+        ("AT", "Австрия"), ("PL", "Польша"), ("EE", "Эстония"), ("LV", "Латвия"),
+        ("LT", "Литва"), ("TR", "Турция"),
+    ];
+
+    /// <summary>Активный способ: свой файл WARP всегда ходит профилем WireGuard.</summary>
+    public static int ActiveWay() => FileServer() is null ? ReadWay() : WireGuardWay;
+
+    /// <summary>Номер профиля WireGuard в <see cref="Ways"/>: свой файл WARP ходит только им.</summary>
+    /// <remarks>
+    /// Способ из <c>warp-way.txt</c> свой файл не выбирает: сторож его не меняет
+    /// (файл WireGuard способов не имеет), а узел и запись — из самого файла.
+    /// </remarks>
+    public static int WireGuardWay { get; } = Ways.ToList().IndexOf(AetherProfile.WireGuard);
 
     public static string WayPath => Path.Combine("runtime", "warp-way.txt");
 
