@@ -1,7 +1,8 @@
 namespace Zephyron.Subscriptions;
 
 /// <summary>
-/// Файлы записи движка aether в его рабочем каталоге: как понять, что запись жива.
+/// Файлы записи движка aether в его рабочем каталоге: как понять, что запись жива,
+/// и как своя запись из файла WARP становится записью движка.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -17,6 +18,13 @@ namespace Zephyron.Subscriptions;
 /// несёт сертификат с ключом и метку его выдачи, WireGuard-запись — только
 /// ключи. Формат — в <c>docs/aether.md</c>, §5.3.
 /// </para>
+/// <para>
+/// Свой файл WARP (<c>config\warp.conf</c>, WireGuard/AmneziaWG) с 2.1 тоже
+/// живёт записью движка: <see cref="TryFromWarpConf"/> конвертирует его поля
+/// в <c>aether.toml</c>, и движок работает с чужой записью как со своей.
+/// Отличие — пустые <c>device_id</c>/<c>access_token</c>: токена у чужой записи
+/// нет, и валидатор смотрит на ключи и клиентский идентификатор, не на токен.
+/// </para>
 /// </remarks>
 public static class AetherIdentity
 {
@@ -26,9 +34,15 @@ public static class AetherIdentity
     /// <summary>Запись WireGuard — профиль <c>--warp</c>.</summary>
     public const string WarpFile = "aether.toml";
 
+    /// <summary>Рабочий каталог движка при запуске из корня установки.</summary>
+    public static string DefaultDir => Path.Combine("runtime", "aether");
+
     public static string MasquePath(string workDir) => Path.Combine(workDir, MasqueFile);
 
     public static string WarpPath(string workDir) => Path.Combine(workDir, WarpFile);
+
+    /// <summary>Путь записи WireGuard в рабочем каталоге движка при запуске из корня установки.</summary>
+    public static string DefaultWarpPath => Path.Combine(DefaultDir, WarpFile);
 
     /// <summary>Жива ли запись MASQUE: без неё движок пойдёт регистрироваться.</summary>
     public static bool HasValidMasque(string workDir) => ValidMasque(MasquePath(workDir));
@@ -63,9 +77,129 @@ public static class AetherIdentity
         if (!TryRead(path, out var text))
             return false;
 
-        return text.Contains("device_id", StringComparison.Ordinal)
-            && text.Contains("access_token", StringComparison.Ordinal)
-            && text.Contains("wg_private_key", StringComparison.Ordinal);
+        // Ключи и клиентский идентификатор — то, чем живёт запись; токенов у
+        // чужой записи нет, и их отсутствие записью не рушит. Без client_id
+        // WireGuard у Cloudflare не работает вовсе — то самое поле, из-за
+        // которого выход не работал в sing-box.
+        return text.Contains("wg_private_key", StringComparison.Ordinal)
+            && text.Contains("wg_peer_public_key", StringComparison.Ordinal)
+            && text.Contains("client_id", StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Свой файл WARP в запись движка: поля WireGuard — в TOML рабочего каталога.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Формат — §5.3 в <c>docs/aether.md</c>: поля <c>[Interface]</c> и <c>[Peer]</c>
+    /// файла ложатся в ключи записи, а <c>device_id</c>/<c>access_token</c> у чужой
+    /// записи — пустые строки: движок с ними работает как со своей, а валидатор
+    /// смотрит на ключи и <c>client_id</c>, не на токен.
+    /// </para>
+    /// <para>
+    /// Без <c>Reserved</c>/<c>ClientID</c> — отказ: идентификатор записи
+    /// Cloudflare кладётся в каждый пакет (у sing-box поле <c>reserved</c>), и без
+    /// него рукопожатие проходит, а данные — нет. Честный отказ при загрузке
+    /// честнее вечного «выход не отвечает» (docs/warp.md).
+    /// </para>
+    /// </remarks>
+    /// <param name="text">Содержимое файла WARP (.conf).</param>
+    /// <param name="toml">Запись движка для <c>runtime\aether\aether.toml</c>.</param>
+    /// <param name="error">Чем не подошёл файл; <c>null</c>, если подошёл.</param>
+    public static bool TryFromWarpConf(string text, out string? toml, out string? error)
+    {
+        toml = null;
+
+        var face = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var peer = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, string>? section = null;
+
+        foreach (var raw in text.Split('\n'))
+        {
+            // Как wg-quick: всё после «#» — комментарий, в том числе в конце значения.
+            var hash = raw.IndexOf('#');
+            var line = (hash >= 0 ? raw[..hash] : raw).Trim();
+
+            if (line.Length == 0 || line.StartsWith('#') || line.StartsWith(';'))
+                continue;
+
+            if (line.StartsWith('['))
+            {
+                section = line.Equals("[Interface]", StringComparison.OrdinalIgnoreCase) ? face
+                    : line.Equals("[Peer]", StringComparison.OrdinalIgnoreCase) ? peer
+                    : null;
+                continue;
+            }
+
+            int equals = line.IndexOf('=');
+
+            if (section is null || equals <= 0)
+                continue;
+
+            // Значение — всё после первого «=»: в ключах base64 свои «=» на конце.
+            section[line[..equals].Trim()] = line[(equals + 1)..].Trim();
+        }
+
+        string? Field(Dictionary<string, string> from, string key) =>
+            from.TryGetValue(key, out var value) && value.Length > 0 ? value : null;
+
+        var privateKey = Field(face, "PrivateKey");
+        var publicKey = Field(peer, "PublicKey");
+        var endpoint = Field(peer, "Endpoint");
+
+        if (privateKey is null || publicKey is null || endpoint is null)
+        {
+            error = "в файле нет настроек WireGuard (ключи и адрес сервера)";
+            return false;
+        }
+
+        // Клиентский идентификатор Cloudflare: поле reserved движка и то, чего
+        // sing-box не умел. В файлах warp+ и wireproxy зовётся и ClientID.
+        var clientId = Field(face, "Reserved") ?? Field(peer, "Reserved") ?? Field(face, "ClientID") ?? Field(peer, "ClientID");
+
+        if (clientId is null)
+        {
+            error = "файл без клиентского идентификатора Cloudflare (Reserved/ClientID): aether его поднять не может";
+            return false;
+        }
+
+        var ipv4 = new List<string>();
+        var ipv6 = new List<string>();
+
+        foreach (var one in (Field(face, "Address") ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            // Маску движку не нужно: адрес в туннель, не правило маршрута.
+            var address = one.Split('/')[0].Trim();
+
+            if (address.Length == 0)
+                continue;
+
+            if (address.Contains(':'))
+                ipv6.Add(address);
+            else
+                ipv4.Add(address);
+        }
+
+        var lines = new List<string>
+        {
+            // Чужая запись: токена у неё нет, и пустые строки — норма.
+            "device_id = \"\"",
+            "access_token = \"\"",
+        };
+
+        lines.AddRange(ipv4.Select(a => $"ipv4 = \"{a}\""));
+        lines.AddRange(ipv6.Select(a => $"ipv6 = \"{a}\""));
+        lines.Add($"wg_private_key = \"{privateKey}\"");
+        lines.Add($"wg_peer_public_key = \"{publicKey}\"");
+        lines.Add($"client_id = \"{clientId}\"");
+        lines.Add("organization = \"\"");
+        lines.Add("gateway_proxy = \"\"");
+        lines.Add($"assigned_endpoint = \"{endpoint}\"");
+
+        toml = string.Join('\n', lines) + "\n";
+
+        error = null;
+        return true;
     }
 
     private static bool TryRead(string path, out string text)

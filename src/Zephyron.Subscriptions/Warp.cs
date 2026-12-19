@@ -7,24 +7,31 @@ namespace Zephyron.Subscriptions;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Выход один — MASQUE, и от нас ему не нужно ничего: движок в поставке несёт
-/// готовый клиент Cloudflare, сам регистрируется и сам хранит запись в своём
-/// кэше. Нам остаётся добавить его к серверам подписки, когда включён.
+/// С 2.1 выход WARP — SOCKS на движок aether: туннель отправляет ему
+/// WARP-трафик на петле, а сам движок ходит в Cloudflare MASQUE или
+/// WireGuard (<see cref="Ways"/> — профиль запуска, сменяет их сторож
+/// запиской надзору, не трогая туннель). Тег выхода прежний, и всё, что
+/// сверяется по нему, работает как прежде.
 /// </para>
 /// <para>
-/// Второй выход, по WireGuard, здесь был и убран. Он не мог работать
-/// в принципе: Cloudflare кладёт идентификатор записи в поле <c>reserved</c>
-/// каждого пакета, а sing-box 1.14 убрал это поле из настройки пира вовсе —
-/// в структуре остались адрес, порт, ключи, allowed_ips и keepalive.
-/// Проверено на живой сети: рукопожатие проходит, данные не возвращаются
-/// ни на 2408, ни на 500, 4500, 1701, 908. В списке он держался вечным
-/// «не отвечает», а закреплённый по ошибке — обрывал сеть целиком.
+/// Свой файл WARP (WireGuard/AmneziaWG, <c>config/warp.conf</c>) с 2.1 тоже
+/// живёт движком: поля файла конвертируются в его запись (AetherIdentity)
+/// и профиль запуска — WireGuard со своим узлом. Рукописная история — почему
+/// WireGuard не работал в sing-box — сохранена ниже: поле <c>reserved</c>
+/// движок 1.14 убрал, и файл без клиентского идентификатора проходит
+/// рукопожатие, но не пропускает данные. У aether идентификатор есть
+/// (<c>client_id</c>), и файл с ним поднимается; без него загрузка честно
+/// отказывается, а не работает вечно «не отвечает».
 /// </para>
 /// <para>
-/// Вместе с ним ушла и вся обвязка: заведение ключей движком, регистрация
-/// в Cloudflare, разрезанное приветствие TLS для обхода закрытого домена
-/// регистрации и файл <c>config/warp.json</c>, где хранилась запись. Ничего
-/// из этого MASQUE не требует — он делает это сам, внутри движка.
+/// Второй выход, по WireGuard, в sing-box здесь был и убран. Он не мог
+/// работать в принципе: Cloudflare кладёт идентификатор записи в поле
+/// <c>reserved</c> каждого пакета, а sing-box 1.14 убрал это поле из
+/// настройки пира вовсе — в структуре остались адрес, порт, ключи,
+/// allowed_ips и keepalive. Проверено на живой сети: рукопожатие проходит,
+/// данные не возвращаются ни на 2408, ни на 500, 4500, 1701, 908. В списке
+/// он держался вечным «не отвечает», а закреплённый по ошибке — обрывал
+/// сеть целиком.
 /// </para>
 /// </remarks>
 public static class Warp
@@ -76,7 +83,10 @@ public static class Warp
     public const string RegistrationHost = "api.cloudflareclient.com";
 
     /// <summary>
-    /// Выходы, которые подмешиваются к серверам действующей подписки.
+    /// Выходы туннеля: встроенный WARP — SOCKS на движок aether, единый для всех
+    /// способов и источников. Своего файла среди них нет: он меняет не выход,
+    /// а запись движка (профиль WireGuard, AetherIdentity), и карточка WARP
+    /// показывает источник рядом.
     /// </summary>
     /// <remarks>
     /// Подмешиваются, а не образуют свою подписку. Своей быть не может:
@@ -84,13 +94,23 @@ public static class Warp
     /// в списке подписок занимал её место — выбор его выхода отключал рабочий
     /// VPN целиком.
     /// </remarks>
-    public static IReadOnlyList<ProxyServer> Exits() => [FileServer() ?? MasqueServer()];
+    public static IReadOnlyList<ProxyServer> Exits() => [MasqueServer()];
 
     /// <summary>Свой файл WARP (WireGuard/AmneziaWG), загруженный в карточке WARP.</summary>
     /// <remarks>
-    /// Это источник WARP, а не ключ VPN: при включённом WARP туннель идёт через него вместо
-    /// встроенного MASQUE, имя выхода то же (<see cref="MasqueTag"/>), и всё, что сверяет
-    /// выход с WARP, продолжает работать. Без файла — встроенный.
+    /// <para>
+    /// Это источник WARP, а не ключ VPN: с 2.1 поля файла конвертируются
+    /// в запись движка aether (<see cref="SaveFile"/>, AetherIdentity), и движок
+    /// работает с ней как со своей — профилем WireGuard со своим узлом.
+    /// Выход туннеля от этого не меняется: он и со своим файлом — тот же SOCKS
+    /// на движок с именем <see cref="MasqueTag"/>, и всё, что сверяет выход
+    /// с WARP, продолжает работать. Без файла — встроенный.
+    /// </para>
+    /// <para>
+    /// Сервер из файла (<see cref="FileServer"/>) нужен карточке — показать
+    /// источник и узел движку (<c>--wg-peer</c>, AetherService); в конфиг туннеля
+    /// он со 2.1 не попадает.
+    /// </para>
     /// </remarks>
     public static string FilePath => Path.Combine("config", "warp.conf");
 
@@ -141,6 +161,21 @@ public static class Warp
     }
 
     /// <summary>Сохраняет свой файл WARP; бросает, если он не читается.</summary>
+    /// <remarks>
+    /// <para>
+    /// Файл проверяется дважды. <see cref="Parse"/> смотрит, что это WireGuard
+    /// с ключами и адресом; <see cref="AetherIdentity.TryFromWarpConf"/> — что есть
+    /// клиентский идентификатор Cloudflare (<c>Reserved</c>/<c>ClientID</c>): без него
+    /// рукопожатие проходит, данные — нет (то же поле <c>reserved</c>, из-за которого
+    /// WireGuard не работал в sing-box), и отказ здесь честнее вечного
+    /// «не отвечает» в карточке.
+    /// </para>
+    /// <para>
+    /// Конвертация пишется рядом с движком — <c>runtime\aether\aether.toml</c>,
+    /// атомарно, как и сам файл: движок поднимет запись своим профилем
+    /// WireGuard (<c>--warp --wg-peer</c>, AetherService) при первом запуске после загрузки.
+    /// </para>
+    /// </remarks>
     public static void SaveFile(string sourcePath)
     {
         var text = File.ReadAllText(sourcePath);
@@ -148,9 +183,17 @@ public static class Warp
         if (!Parse(text, out _, out var error))
             throw new InvalidDataException(error ?? "файл не читается");
 
+        if (!AetherIdentity.TryFromWarpConf(text, out var identity, out var problem))
+            throw new InvalidDataException(problem ?? error ?? "файл не читается");
+
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(FilePath))!);
         WriteAtomic(FilePath, text);
         WriteAtomic(FileNamePath, Path.GetFileName(sourcePath));
+
+        // Запись чужого WARP — в рабочий каталог движка: обрыв записи не
+        // оставит полфайла вместо рабочей записи (WriteAtomic).
+        Directory.CreateDirectory(AetherIdentity.DefaultDir);
+        WriteAtomic(AetherIdentity.DefaultWarpPath, identity!);
     }
 
     // Подмена файла целиком: оборванная запись не оставит обрубок вместо рабочего файла.
@@ -171,10 +214,16 @@ public static class Warp
     }
 
     /// <summary>Убирает свой файл: WARP снова встроенный.</summary>
+    /// <remarks>
+    /// Вместе с файлом уходит и сконвертированная из него запись движка:
+    /// чужая запись без файла — нелепость, движок завёл бы её заново лишь
+    /// при нужде, а остался бы работать именно с ней. Свою движок заведёт сам.
+    /// </remarks>
     public static void RemoveFile()
     {
         File.Delete(FilePath);
         File.Delete(FileNamePath);
+        File.Delete(AetherIdentity.DefaultWarpPath);
     }
 
     /// <summary>Имя своего файла WARP; <c>null</c> — используется встроенный.</summary>
@@ -336,6 +385,13 @@ public static class Warp
         AetherProfile.WireGuard => "WireGuard",
         _ => "MASQUE, HTTP/2",
     };
+
+    /// <summary>Номер профиля WireGuard в <see cref="Ways"/>: свой файл WARP ходит только им.</summary>
+    /// <remarks>
+    /// Способ из <c>warp-way.txt</c> свой файл не выбирает: сторож его не меняет
+    /// (файл WireGuard способов не имеет), а узел и запись — из самого файла.
+    /// </remarks>
+    public static int WireGuardWay { get; } = Ways.ToList().IndexOf(AetherProfile.WireGuard);
 
     public static string WayPath => Path.Combine("runtime", "warp-way.txt");
 
