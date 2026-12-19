@@ -81,6 +81,114 @@ public static class AetherIdentity
         _ => false,
     };
 
+    /// <summary>Сведения об одном файле записи — для диагностики и карточки.</summary>
+    /// <param name="Name">Имя файла в рабочем каталоге.</param>
+    /// <param name="Path">Полный путь.</param>
+    /// <param name="Exists">Файл есть на диске.</param>
+    /// <param name="Valid">Запись полна и не просрочена.</param>
+    /// <param name="Size">Размер файла в байтах.</param>
+    /// <param name="Modified">Время изменения.</param>
+    /// <param name="IssuedAt">Когда выдан сертификат MASQUE (<c>cert_issued_at</c>); у WireGuard — <c>null</c>.</param>
+    /// <param name="ExpiresAt">Ожидаемый конец годности сертификата; <c>null</c> — не известен.</param>
+    public sealed record FileInfo(
+        string Name,
+        string Path,
+        bool Exists,
+        bool Valid,
+        long Size,
+        DateTime? Modified,
+        DateTimeOffset? IssuedAt,
+        DateTimeOffset? ExpiresAt);
+
+    /// <summary>
+    /// Осмотреть все известные файлы записей в рабочем каталоге. Ничего не
+    /// меняет; отсутствующие файлы тоже попадают в список (чтобы человек видел,
+    /// чего именно не хватает выбранному профилю).
+    /// </summary>
+    public static IReadOnlyList<FileInfo> Inspect(string workDir)
+    {
+        var names = new (string Name, bool Masque)[]
+        {
+            (MasqueFile, true),
+            (WarpFile, false),
+            (GoolMasqueFile, true),
+            (SecondaryFile, false),
+            (MasqueSecondaryFile, true),
+        };
+
+        var result = new List<FileInfo>(names.Length);
+
+        foreach (var (name, masque) in names)
+        {
+            var path = Path.Combine(workDir, name);
+            DateTime? modified = null;
+            long size = 0;
+            var exists = false;
+
+            try
+            {
+                var info = new System.IO.FileInfo(path);
+
+                if (info.Exists)
+                {
+                    exists = true;
+                    size = info.Length;
+                    modified = info.LastWriteTime;
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+            }
+
+            DateTimeOffset? issued = null;
+
+            if (exists && masque && TryRead(path, out var text)
+                && long.TryParse(FieldValue(text, "cert_issued_at"), out var issuedAt) && issuedAt > 0)
+            {
+                issued = DateTimeOffset.FromUnixTimeSeconds(issuedAt);
+            }
+
+            result.Add(new FileInfo(
+                name,
+                path,
+                exists,
+                exists && (masque ? ValidMasque(path) : ValidWarp(path)),
+                size,
+                modified,
+                issued,
+                issued?.AddDays(365)));
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Убрать файлы записей, чтобы движок зарегистрировался заново. Кэш краёв
+    /// и каталоги Tor/Psiphon не трогаем — они не являются identity. Возвращает
+    /// имена удалённых файлов.
+    /// </summary>
+    public static IReadOnlyList<string> Reset(string workDir)
+    {
+        var removed = new List<string>();
+
+        foreach (var file in Inspect(workDir))
+        {
+            if (!file.Exists)
+                continue;
+
+            try
+            {
+                System.IO.File.Delete(file.Path);
+                removed.Add(file.Name);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+            }
+        }
+
+        return removed;
+    }
+
     private static bool ValidMasque(string path)
     {
         if (!TryRead(path, out var text))

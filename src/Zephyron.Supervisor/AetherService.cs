@@ -60,8 +60,17 @@ public sealed class AetherService : SupervisedService
     public override IReadOnlyList<string> EngineProcessNames =>
         ["aether.exe", "psiphon-tunnel-core.exe", "lyrebird.exe", "tor.exe"];
 
-    public override string? ValidatePrerequisites() =>
-        File.Exists(_executablePath) ? null : $"aether не найден: {_executablePath}. Бесплатный WARP недоступен";
+    public override string? ValidatePrerequisites()
+    {
+        if (!File.Exists(_executablePath))
+            return $"aether не найден: {_executablePath}. Бесплатный WARP недоступен";
+
+        // Строгий режим носителя: лучше не поднять WARP с честной причиной,
+        // чем молча откатиться на прямой выход, когда человек просил Tor/Psiphon.
+        var settings = AppSettings.Load(AppSettings.DefaultPath);
+
+        return CarrierGate(ActiveProfile(), settings, _executablePath);
+    }
 
     protected override async Task BeforeStartAsync(CancellationToken cancellationToken)
     {
@@ -89,6 +98,13 @@ public sealed class AetherService : SupervisedService
         if (Warp.IsReverseCarrier(carrier))
         {
             await RegisterThroughDetourAsync(profile, _wiring.DetourPort, settings, cancellationToken);
+            return;
+        }
+
+        // Строгий режим носителя проверяется ещё до регистрации — отказ с той же причиной.
+        if (CarrierGate(profile, settings, _executablePath) is { } gate)
+        {
+            Note(gate);
             return;
         }
 
@@ -123,7 +139,8 @@ public sealed class AetherService : SupervisedService
         AetherWiring wiring,
         int? detourPort = null,
         EngineKeys? keys = null,
-        string? enginePath = null)
+        string? enginePath = null,
+        AetherCapabilities? capabilities = null)
     {
         var target = Warp.RegisterTarget(profile);
         var carrier = Warp.NormalizeCarrier(settings.AetherCarrierMode);
@@ -131,7 +148,7 @@ public sealed class AetherService : SupervisedService
 
         if (Warp.IsReverseCarrier(carrier))
         {
-            AddCarrierArgs(args, profile, settings, wiring, enginePath, allowIncompatible: true);
+            AddCarrierArgs(args, profile, settings, wiring, enginePath, allowIncompatible: true, capabilities);
         }
         else if (detourPort is { } port)
         {
@@ -156,7 +173,8 @@ public sealed class AetherService : SupervisedService
             ? $"записи {target} нет — регистрирую её через носитель {CarrierLabel(carrier)}"
             : $"записи {target} нет — регистрирую её через посредника подписки (127.0.0.1:{detourPort})");
 
-        var args = RegistrationArguments(profile, settings, _wiring, detourPort, enginePath: _executablePath);
+        var capabilities = AetherCapabilities.ForEngine(_executablePath);
+        var args = RegistrationArguments(profile, settings, _wiring, detourPort, enginePath: _executablePath, capabilities: capabilities);
 
         var code = await RunOnceAsync(args, TimeSpan.FromSeconds(120), cancellationToken);
 
@@ -182,6 +200,82 @@ public sealed class AetherService : SupervisedService
         Warp.CarrierPsiphon => "Psiphon",
         _ => "обычный",
     };
+
+    /// <summary>
+    /// Гейт строгого режима: причина отказа запуска или <c>null</c>, если запуск возможен.
+    /// </summary>
+    public static string? CarrierGate(Warp.AetherProfile profile, AppSettings settings, string? enginePath)
+    {
+        var carrier = Warp.NormalizeCarrier(settings.AetherCarrierMode);
+
+        if (carrier == Warp.CarrierDirect || !settings.AetherCarrierStrict)
+            return null;
+
+        if (Warp.IsReverseCarrier(carrier) && !Warp.CarrierCompatible(profile, carrier))
+        {
+            return $"строгий режим носителя: {CarrierLabel(carrier)} несовместим с профилем "
+                + $"«{Warp.DescribeWay(Warp.Ways.ToList().IndexOf(profile))}» — WARP не запущен";
+        }
+
+        var capabilities = AetherCapabilities.ForEngine(enginePath);
+        var flag = carrier switch
+        {
+            Warp.CarrierTor => "--tor",
+            Warp.CarrierPsiphon => "--psiphon",
+            Warp.CarrierTorReverse => "--tor-reverse",
+            Warp.CarrierPsiphonReverse => "--psiphon-reverse",
+            _ => null,
+        };
+
+        if (flag is null || (capabilities.IsKnown && !capabilities.Supports(flag)))
+            return $"строгий режим носителя: движок не поддерживает флаг {flag ?? carrier} — WARP не запущен";
+
+        if (Warp.CarrierKind(carrier) == "tor")
+        {
+            if (TorPluggableTransport(settings, enginePath) is not { } pt || !BinaryAvailable(pt, enginePath))
+                return "строгий режим носителя: lyrebird.exe (--tor-pt) не найден — мосты Tor не поднять, WARP не запущен";
+        }
+        else if (PsiphonBinary(settings, enginePath) is not { } bin || !BinaryAvailable(bin, enginePath))
+        {
+            return "строгий режим носителя: psiphon-tunnel-core.exe (--psiphon-bin) не найден — Psiphon не поднять, WARP не запущен";
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Есть ли двоичный помощник: абсолютный путь проверяется на диске, относительный —
+    /// от рабочего каталога движка. Имя без каталога движок ищет в PATH.
+    /// </summary>
+    public static bool BinaryAvailable(string configured, string? enginePath)
+    {
+        try
+        {
+            if (Path.IsPathRooted(configured))
+                return File.Exists(configured);
+
+            // Имя без каталога — движок ищет в PATH; путь с разделителем — от
+            // своего каталога (pt/ рядом с aether.exe или рабочий каталог).
+            if (!configured.Contains('/') && !configured.Contains('\\'))
+                return true;
+
+            var name = configured.IndexOf('=') is >= 0 and var eq ? configured[(eq + 1)..].Trim() : configured;
+
+            if (Path.IsPathRooted(name))
+                return File.Exists(name);
+
+            var engineDir = enginePath is null ? null : Path.GetDirectoryName(Path.GetFullPath(enginePath));
+            var runtimeDir = Path.Combine(System.Environment.CurrentDirectory, "runtime", "aether");
+
+            return (engineDir is not null && File.Exists(Path.Combine(engineDir, name)))
+                || File.Exists(Path.Combine(runtimeDir, name))
+                || File.Exists(Path.Combine(System.Environment.CurrentDirectory, name));
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return false;
+        }
+    }
 
     /// <summary>Адрес прокси-посредника: вход warp-detour туннеля, с его же паролем.</summary>
     private static string Upstream(int detourPort, EngineKeys? keys)
@@ -220,11 +314,17 @@ public sealed class AetherService : SupervisedService
             StandardErrorEncoding = new UTF8Encoding(false),
         };
 
+        // Аргументы гейтятся по справке самого движка: после его обновления
+        // неподдерживаемый флаг не должен ломать запуск.
+        var capabilities = AetherCapabilities.ForEngine(_executablePath);
+
         foreach (var argument in Arguments(profile, settings, _wiring, !Zephyron.Core.Diagnostics.WindowsIpv6.Disabled(),
-                     wgPeer: own is null ? null : $"{own.Host}:{own.Port}", enginePath: _executablePath))
+                     wgPeer: own is null ? null : $"{own.Host}:{own.Port}", enginePath: _executablePath,
+                     capabilities: capabilities))
             start.ArgumentList.Add(argument);
 
-        foreach (var (key, value) in Environment(profile, settings, _wiring, enginePath: _executablePath))
+        foreach (var (key, value) in Environment(profile, settings, _wiring, enginePath: _executablePath,
+                     capabilities: capabilities))
             start.Environment[key] = value;
 
         return start;
@@ -240,8 +340,12 @@ public sealed class AetherService : SupervisedService
     /// <param name="keys">Учётка служебного входа посредника; <c>null</c> — из конфига туннеля.</param>
     /// <param name="wgPeer">Узел из своего файла WARP; <c>null</c> — движок выбирает края сам.</param>
     /// <param name="enginePath">Путь к aether.exe: рядом ищутся pt/двоичные носители; <c>null</c> — не искать.</param>
-    public static IReadOnlyList<string> Arguments(Warp.AetherProfile profile, AppSettings settings, AetherWiring wiring, bool ipv6, EngineKeys? keys = null, string? wgPeer = null, string? enginePath = null)
+    public static IReadOnlyList<string> Arguments(Warp.AetherProfile profile, AppSettings settings, AetherWiring wiring, bool ipv6, EngineKeys? keys = null, string? wgPeer = null, string? enginePath = null, AetherCapabilities? capabilities = null)
     {
+        // Флаг, которого нет в справке движка, не шлём: после обновления ядра
+        // необязательная возможность просто отключается, а не роняет запуск.
+        bool OK(string flag) => capabilities is null || capabilities.Supports(flag);
+
         var args = new List<string>
         {
             "--bind", $"127.0.0.1:{wiring.SocksPort}",
@@ -365,19 +469,19 @@ public sealed class AetherService : SupervisedService
         // Политика стран выхода (--exit-loc): DE,SE — только эти; !IR,AZ,RU —
         // все, кроме этих. При --handshake-via регионом и без NAT64 политика по
         // умолчанию совпадает с регионом помощника (help v2.5.0).
-        if (EffectiveExitLoc(profile, settings, handshakeVia) is { } loc)
+        if (OK("--exit-loc") && EffectiveExitLoc(profile, settings, handshakeVia) is { } loc)
         {
             args.Add("--exit-loc");
             args.Add(loc);
 
-            if (settings.AetherExitLocSecs > 0)
+            if (settings.AetherExitLocSecs > 0 && OK("--exit-loc-secs"))
             {
                 args.Add("--exit-loc-secs");
                 args.Add(Math.Clamp(settings.AetherExitLocSecs, 10, 3600).ToString(CultureInfo.InvariantCulture));
             }
         }
 
-        if (Noize(settings) is { } noize)
+        if (OK("--noize") && Noize(settings) is { } noize)
         {
             args.Add("--noize");
             args.Add(noize);
@@ -388,13 +492,21 @@ public sealed class AetherService : SupervisedService
 
         // Разрез приветствия: у HTTP/2 (и на вызовах WARP API) — замена десинку
         // по секции «Cloudflare WARP API»; QUIC приветствия не видит.
-        if (ShouldFragment(profile, settings))
+        if (OK("--fragment") && ShouldFragment(profile, settings))
         {
             args.Add("--fragment");
-            args.Add("--fragment-size");
-            args.Add(FragmentRange(settings.AetherFragmentSize, "16-32"));
-            args.Add("--fragment-delay");
-            args.Add(FragmentRange(settings.AetherFragmentDelay, "2-10"));
+
+            if (OK("--fragment-size"))
+            {
+                args.Add("--fragment-size");
+                args.Add(FragmentRange(settings.AetherFragmentSize, "16-32"));
+            }
+
+            if (OK("--fragment-delay"))
+            {
+                args.Add("--fragment-delay");
+                args.Add(FragmentRange(settings.AetherFragmentDelay, "2-10"));
+            }
         }
 
         if (upstream is not null)
@@ -403,21 +515,24 @@ public sealed class AetherService : SupervisedService
             args.Add(upstream);
         }
 
-        AddOptional(args, settings, tlsSurface, isGool, handshakeVia);
-        AddCarrierArgs(args, profile, settings, wiring, enginePath, allowIncompatible: false);
+        AddOptional(args, settings, tlsSurface, isGool, handshakeVia, OK);
+        AddCarrierArgs(args, profile, settings, wiring, enginePath, allowIncompatible: false, capabilities);
 
         // Проверка дата-плоскости края: рукопожатие прошло — не значит,
         // что данные идут; движок сам перепроверяет край и меняет его.
-        args.Add("--validate-secs");
-        args.Add(ValidateSecs(settings).ToString(CultureInfo.InvariantCulture));
+        if (OK("--validate-secs"))
+        {
+            args.Add("--validate-secs");
+            args.Add(ValidateSecs(settings).ToString(CultureInfo.InvariantCulture));
+        }
 
-        if (settings.AetherStartupSecs > 0)
+        if (settings.AetherStartupSecs > 0 && OK("--startup-secs"))
         {
             args.Add("--startup-secs");
             args.Add(Math.Clamp(settings.AetherStartupSecs, 5, 600).ToString(CultureInfo.InvariantCulture));
         }
 
-        if (settings.AetherReconnectSecs > 0)
+        if (settings.AetherReconnectSecs > 0 && OK("--reconnect-secs"))
         {
             args.Add("--reconnect-secs");
             args.Add(Math.Clamp(settings.AetherReconnectSecs, 1, 600).ToString(CultureInfo.InvariantCulture));
@@ -425,19 +540,25 @@ public sealed class AetherService : SupervisedService
 
         // Полноценный WireGuard: клиентский идентификатор записи движок кладёт
         // в каждый пакет сам — то, чего sing-box не умел вовсе.
-        if (isWireGuard)
+        if (isWireGuard && OK("--keepalive"))
         {
             args.Add("--keepalive");
             args.Add("5");
         }
 
         // Резолверы движка: свои — как у туннеля, чужие — родные Cloudflare.
-        args.Add("--dns");
-        args.Add(DnsField(settings));
+        if (OK("--dns"))
+        {
+            args.Add("--dns");
+            args.Add(DnsField(settings));
+        }
 
         // Кэш последних рабочих краёв (AetherCacheEdges): без него каждый
         // запуск — новый скан.
-        args.Add(settings.AetherCacheEdges ? "--quick-reconnect" : "--no-quick-reconnect");
+        var reconnectFlag = settings.AetherCacheEdges ? "--quick-reconnect" : "--no-quick-reconnect";
+
+        if (OK(reconnectFlag))
+            args.Add(reconnectFlag);
 
         return args;
     }
@@ -446,7 +567,7 @@ public sealed class AetherService : SupervisedService
     /// Переменные окружения движка: MTU, срок проверки дата-плоскости, профиль
     /// ресурсов, статистика и настройки, у которых в v2.5.0 есть env-эквивалент.
     /// </summary>
-    public static IReadOnlyDictionary<string, string> Environment(Warp.AetherProfile profile, AppSettings settings, AetherWiring? wiring = null, EngineKeys? keys = null, string? enginePath = null)
+    public static IReadOnlyDictionary<string, string> Environment(Warp.AetherProfile profile, AppSettings settings, AetherWiring? wiring = null, EngineKeys? keys = null, string? enginePath = null, AetherCapabilities? capabilities = null)
     {
         bool masqueCarrying = profile is Warp.AetherProfile.MasqueH2 or Warp.AetherProfile.MasqueH3
             or Warp.AetherProfile.GoolH2 or Warp.AetherProfile.GoolH3
@@ -552,27 +673,27 @@ public sealed class AetherService : SupervisedService
     }
 
     /// <summary>Дополнительные флаги по TLS-поверхности: ECH, SNI, handshake-via, NAT64, TLS и ALPS.</summary>
-    private static void AddOptional(List<string> args, AppSettings settings, int tlsSurface, bool isGool, string? handshakeVia)
+    private static void AddOptional(List<string> args, AppSettings settings, int tlsSurface, bool isGool, string? handshakeVia, Func<string, bool> ok)
     {
-        if (settings.AetherEch && tlsSurface != 0)
+        if (ok("--ech") && settings.AetherEch && tlsSurface != 0)
         {
             args.Add("--ech");
             args.Add("auto");
 
-            if (NonEmpty(settings.AetherEchDns) is { } echDns)
+            if (ok("--ech-dns") && NonEmpty(settings.AetherEchDns) is { } echDns)
             {
                 args.Add("--ech-dns");
                 args.Add(echDns);
             }
 
-            if (NonEmpty(settings.AetherEchDomain) is { } echDomain)
+            if (ok("--ech-domain") && NonEmpty(settings.AetherEchDomain) is { } echDomain)
             {
                 args.Add("--ech-domain");
                 args.Add(echDomain);
             }
         }
 
-        if (tlsSurface != 0 && NonEmpty(settings.AetherMasqueSni) is { } sni)
+        if (ok("--masque-sni") && tlsSurface != 0 && NonEmpty(settings.AetherMasqueSni) is { } sni)
         {
             args.Add("--masque-sni");
             args.Add(sni);
@@ -581,7 +702,7 @@ public sealed class AetherService : SupervisedService
         // Помощник рукопожатия — только у HTTP/3: двухбуквенная страна идёт
         // кодом, URL прокси — как записан. Несовместимость с H2, -6, reverse
         // и --upstream учтена в HandshakeVia.
-        if (handshakeVia is { } via)
+        if (ok("--handshake-via") && handshakeVia is { } via)
         {
             args.Add("--handshake-via");
             args.Add(via);
@@ -597,62 +718,62 @@ public sealed class AetherService : SupervisedService
             if (handshakeVia is not null && (nat64 is null || nat64 == "auto"))
                 nat64 = "off";
 
-            if (nat64 is not null)
+            if (nat64 is not null && ok("--nat64"))
             {
                 args.Add("--nat64");
                 args.Add(nat64);
             }
         }
 
-        if (settings.AetherTlsVerify)
+        if (ok("--tls-verify") && settings.AetherTlsVerify)
             args.Add("--tls-verify");
 
         if (tlsSurface == 0)
             return;
 
-        if (tlsSurface == 1 && NonEmpty(settings.AetherTlsCiphers) is { } tls12Ciphers)
+        if (tlsSurface == 1 && ok("--tls-ciphers") && NonEmpty(settings.AetherTlsCiphers) is { } tls12Ciphers)
         {
             args.Add("--tls-ciphers");
             args.Add(tls12Ciphers);
         }
 
-        if (NonEmpty(settings.AetherTls13Ciphers) is { } tls13Ciphers)
+        if (ok("--tls13-ciphers") && NonEmpty(settings.AetherTls13Ciphers) is { } tls13Ciphers)
         {
             args.Add("--tls13-ciphers");
             args.Add(tls13Ciphers);
         }
 
-        if (tlsSurface == 1 && NonEmpty(settings.AetherTlsGroups) is { } groups)
+        if (tlsSurface == 1 && ok("--tls-groups") && NonEmpty(settings.AetherTlsGroups) is { } groups)
         {
             args.Add("--tls-groups");
             args.Add(groups);
         }
 
-        if (NonEmpty(settings.AetherTlsKeyShares) is { } shares)
+        if (ok("--tls-key-shares") && NonEmpty(settings.AetherTlsKeyShares) is { } shares)
         {
             args.Add("--tls-key-shares");
             args.Add(shares);
         }
 
-        if (NonEmpty(settings.AetherTlsSigalgs) is { } sigalgs)
+        if (ok("--tls-sigalgs") && NonEmpty(settings.AetherTlsSigalgs) is { } sigalgs)
         {
             args.Add("--tls-sigalgs");
             args.Add(sigalgs);
         }
 
         var alps = settings.AetherTlsAlps?.Trim().ToLowerInvariant();
-        if (alps is "new" or "old")
+        if (ok("--tls-alps") && alps is "new" or "old")
         {
             args.Add("--tls-alps");
             args.Add(alps);
         }
 
-        if (settings.AetherDisableGrease) args.Add("--disable-grease");
-        if (settings.AetherDisableOcspStapling) args.Add("--disable-ocsp-stapling");
-        if (settings.AetherDisableSct) args.Add("--disable-sct");
-        if (settings.AetherDisableSessionTicket) args.Add("--disable-session-ticket");
-        if (settings.AetherDisableExtensionPermutation) args.Add("--disable-extension-permutation");
-        if (settings.AetherEnableEchGrease) args.Add("--enable-ech-grease");
+        if (ok("--disable-grease") && settings.AetherDisableGrease) args.Add("--disable-grease");
+        if (ok("--disable-ocsp-stapling") && settings.AetherDisableOcspStapling) args.Add("--disable-ocsp-stapling");
+        if (ok("--disable-sct") && settings.AetherDisableSct) args.Add("--disable-sct");
+        if (ok("--disable-session-ticket") && settings.AetherDisableSessionTicket) args.Add("--disable-session-ticket");
+        if (ok("--disable-extension-permutation") && settings.AetherDisableExtensionPermutation) args.Add("--disable-extension-permutation");
+        if (ok("--enable-ech-grease") && settings.AetherEnableEchGrease) args.Add("--enable-ech-grease");
     }
 
     /// <summary>Режим скана из настроек; незнакомое слово — турбо, как было первой фазой.</summary>
@@ -936,15 +1057,79 @@ public sealed class AetherService : SupervisedService
         return null;
     }
 
-    private static string? PsiphonBinary(AppSettings settings, string? enginePath) =>
+    public static string? PsiphonBinary(AppSettings settings, string? enginePath) =>
         NonEmpty(settings.AetherPsiphonBin) ?? BundledBinary(enginePath, "psiphon-tunnel-core.exe");
 
-    private static string? TorPluggableTransport(AppSettings settings, string? enginePath) =>
+    public static string? TorPluggableTransport(AppSettings settings, string? enginePath) =>
         NonEmpty(settings.AetherTorPt) ?? BundledBinary(enginePath, "lyrebird.exe");
 
-    /// <summary>Флаги носителя Tor/Psiphon (включая reverse) для запуска и регистрации.</summary>
-    private static void AddCarrierArgs(List<string> args, Warp.AetherProfile profile, AppSettings settings, AetherWiring wiring, string? enginePath, bool allowIncompatible)
+    /// <summary>Режим мостов Tor (<c>--tor-bridges</c>/<c>--no-tor-bridges</c>): default, bridges, off.</summary>
+    public static string NormalizeTorBridgeMode(string? value) => (value ?? "").Trim().ToLowerInvariant() switch
     {
+        "bridges" or "on" or "always" or "да" => "bridges",
+        "off" or "no" or "never" or "нет" => "off",
+        _ => "default",
+    };
+
+    /// <summary>Строки мостов Tor из настроек: по строке, «;» тоже разделитель; комментарии отбрасываются.</summary>
+    public static IReadOnlyList<string> TorBridgeLines(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return [];
+
+        return value
+            .Split(['\r', '\n', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(line => line.Length > 0 && !line.StartsWith('#'))
+            .ToList();
+    }
+
+    /// <summary>Источник релеев Tor (<c>--tor-relays</c>): auto, only, off или положительное число; иначе null.</summary>
+    public static string? NormalizeTorRelays(string? value)
+    {
+        var text = (value ?? "").Trim().ToLowerInvariant();
+
+        if (text is "auto" or "only" or "off")
+            return text;
+
+        return int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var count) && count > 0
+            ? count.ToString(CultureInfo.InvariantCulture)
+            : null;
+    }
+
+    /// <summary>Порты релеев Tor (<c>--tor-relay-ports</c>): web или any; иначе null.</summary>
+    public static string? NormalizeTorRelayPorts(string? value) => (value ?? "").Trim().ToLowerInvariant() switch
+    {
+        "web" => "web",
+        "any" => "any",
+        _ => null,
+    };
+
+    /// <summary>Список CDN-значений Psiphon: запятые и пробелы — разделители, вывод через запятую.</summary>
+    public static string? NormalizePsiphonList(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+
+        var parts = value
+            .Split([',', ' ', ';', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        return parts.Count == 0 ? null : string.Join(",", parts);
+    }
+
+    /// <summary>Флаги носителя Tor/Psiphon (включая reverse) для запуска и регистрации.</summary>
+    private static void AddCarrierArgs(
+        List<string> args,
+        Warp.AetherProfile profile,
+        AppSettings settings,
+        AetherWiring wiring,
+        string? enginePath,
+        bool allowIncompatible,
+        AetherCapabilities? capabilities)
+    {
+        bool OK(string flag) => capabilities is null || capabilities.Supports(flag);
+
         var carrier = Warp.NormalizeCarrier(settings.AetherCarrierMode);
 
         if (carrier == Warp.CarrierDirect)
@@ -962,40 +1147,106 @@ public sealed class AetherService : SupervisedService
             _ => null,
         };
 
-        if (flag is null)
+        if (flag is null || !OK(flag))
             return;
 
         args.Add(flag);
 
         if (Warp.CarrierKind(carrier) == "tor")
         {
-            args.Add("--tor-bind");
-            args.Add(CarrierBind(settings.AetherTorBind, wiring.CarrierPort));
+            if (OK("--tor-bind"))
+            {
+                args.Add("--tor-bind");
+                args.Add(CarrierBind(settings.AetherTorBind, wiring.CarrierPort));
+            }
 
-            if (TorPluggableTransport(settings, enginePath) is { } pt)
+            if (OK("--tor-pt") && TorPluggableTransport(settings, enginePath) is { } pt)
             {
                 args.Add("--tor-pt");
                 args.Add(pt);
             }
 
+            var bridgeMode = NormalizeTorBridgeMode(settings.AetherTorBridgeMode);
+
+            if (bridgeMode == "bridges" && OK("--tor-bridges"))
+            {
+                args.Add("--tor-bridges");
+            }
+            else if (bridgeMode == "off" && OK("--no-tor-bridges"))
+            {
+                args.Add("--no-tor-bridges");
+            }
+
+            if (OK("--tor-bridge"))
+            {
+                foreach (var line in TorBridgeLines(settings.AetherTorBridgeLines))
+                {
+                    args.Add("--tor-bridge");
+                    args.Add(line);
+                }
+            }
+
+            if (OK("--tor-bridge-file") && NonEmpty(settings.AetherTorBridgeFile) is { } bridgeFile)
+            {
+                args.Add("--tor-bridge-file");
+                args.Add(bridgeFile);
+            }
+
+            if (OK("--tor-relays") && NormalizeTorRelays(settings.AetherTorRelays) is { } relays)
+            {
+                args.Add("--tor-relays");
+                args.Add(relays);
+            }
+
+            if (OK("--tor-relay-ports") && NormalizeTorRelayPorts(settings.AetherTorRelayPorts) is { } relayPorts)
+            {
+                args.Add("--tor-relay-ports");
+                args.Add(relayPorts);
+            }
+
             return;
         }
 
-        args.Add("--psiphon-bind");
-        args.Add(CarrierBind(settings.AetherPsiphonBind, wiring.CarrierPort));
-        args.Add("--psiphon-mode");
-        args.Add(PsiphonMode(settings.AetherPsiphonMode));
+        if (OK("--psiphon-bind"))
+        {
+            args.Add("--psiphon-bind");
+            args.Add(CarrierBind(settings.AetherPsiphonBind, wiring.CarrierPort));
+        }
 
-        if (PsiphonRegion(settings.AetherPsiphonRegion) is { } region)
+        if (OK("--psiphon-mode"))
+        {
+            args.Add("--psiphon-mode");
+            args.Add(PsiphonMode(settings.AetherPsiphonMode));
+        }
+
+        if (OK("--psiphon-region") && PsiphonRegion(settings.AetherPsiphonRegion) is { } region)
         {
             args.Add("--psiphon-region");
             args.Add(region);
         }
 
-        if (PsiphonBinary(settings, enginePath) is { } bin)
+        if (OK("--psiphon-bin") && PsiphonBinary(settings, enginePath) is { } bin)
         {
             args.Add("--psiphon-bin");
             args.Add(bin);
+        }
+
+        if (OK("--psiphon-cdn-ips") && NormalizePsiphonList(settings.AetherPsiphonCdnIps) is { } cdnIps)
+        {
+            args.Add("--psiphon-cdn-ips");
+            args.Add(cdnIps);
+        }
+
+        if (OK("--psiphon-cdn-sni") && NormalizePsiphonList(settings.AetherPsiphonCdnSni) is { } cdnSni)
+        {
+            args.Add("--psiphon-cdn-sni");
+            args.Add(cdnSni);
+        }
+
+        if (OK("--psiphon-cdn-sets") && NormalizePsiphonList(settings.AetherPsiphonCdnSets) is { } cdnSets)
+        {
+            args.Add("--psiphon-cdn-sets");
+            args.Add(cdnSets);
         }
     }
 

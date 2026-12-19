@@ -4,6 +4,7 @@ using Zephyron.Core;
 using Zephyron.Core.Diagnostics;
 using Zephyron.Core.Rules;
 using Zephyron.Proxy;
+using Zephyron.Subscriptions;
 using Zephyron.Zapret;
 
 namespace Zephyron.Supervisor;
@@ -61,7 +62,7 @@ public static class Doctor
             sections.Add(new("Права", Elevation()));
 
         sections.Add(new("Папка программы", Place(Path.GetFullPath("."))));
-        sections.Add(new("Движки", Engines()));
+        sections.Add(new("Движки", Engines(settings)));
         sections.Add(new("Десинк", Zapret(settings)));
         sections.Add(new("Правила", Rules(settings)));
         sections.Add(new("Конфиг туннеля", Proxy(settings)));
@@ -270,7 +271,7 @@ public static class Doctor
             + "Частая причина — порт занят другим tg-ws-proxy; журнал — runtime\tg-ws-proxy.log."),
     };
 
-    private static IReadOnlyList<DoctorCheck> Engines()
+    private static IReadOnlyList<DoctorCheck> Engines(AppSettings settings)
     {
         var lines = new List<DoctorCheck>();
         var singBox = Path.Combine(Zephyron.Core.InstallRoot.AppFolder, "engines", "sing-box", "sing-box.exe");
@@ -300,7 +301,42 @@ public static class Doctor
 
         if (File.Exists(aether))
         {
-            lines.Add(Ok(AetherVersion(aether) is { } version ? $"{version} на месте." : "aether на месте."));
+            var diag = AetherDiagnostics.Capture(settings, enginePath: aether);
+
+            var version = diag.Version ?? AetherVersion(aether);
+
+            lines.Add(Ok((version is { Length: > 0 } ? version : "aether") + " на месте."
+                + (diag.Sha256 is { Length: >= 16 } sha ? $" SHA-256 {sha[..16]}…" : string.Empty)));
+
+            lines.Add(diag.UnsupportedCount > 0
+                ? Warn($"aether: справка движка не знает {diag.UnsupportedCount} флаг(ов) из текущих настроек — они не переданы.")
+                : Ok($"aether: {diag.ProfileLabel}; носитель: {diag.CarrierLabel}."));
+
+            if (diag.CarrierGate is { Length: > 0 } gate)
+                lines.Add(Warn(gate + "."));
+
+            foreach (var helper in diag.Helpers)
+            {
+                bool needed = diag.CarrierMode != Warp.CarrierDirect
+                    && (helper.Name == "lyrebird.exe" ? Warp.CarrierKind(diag.CarrierMode) == "tor"
+                        : Warp.CarrierKind(diag.CarrierMode) == "psiphon");
+
+                if (!helper.Exists)
+                    lines.Add(needed ? Warn($"aether: помощник {helper.Name} не найден.") : Warn($"aether: помощник {helper.Name} не найден — режимы с ним недоступны."));
+            }
+
+            if (diag.Helpers.All(h => h.Exists))
+                lines.Add(Ok("aether: помощники Tor/Psiphon (pt/) на месте."));
+
+            var expiring = diag.Identity
+                .Where(f => f.Exists && f.Valid && f.ExpiresAt is { } at && at < DateTimeOffset.Now.AddDays(30))
+                .ToList();
+
+            if (expiring.Count > 0)
+                lines.Add(Warn("aether: сертификат записи " + string.Join(", ", expiring.Select(f => f.Name)) + " скоро истекает — движок перевыпустит его сам."));
+
+            if (diag.Identity.Any(f => f.Exists && !f.Valid))
+                lines.Add(Warn("aether: среди файлов записей есть испорченные — можно сбросить регистрацию в карточке WARP или `zy aether reset`."));
         }
         else
         {

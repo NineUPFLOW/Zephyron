@@ -1877,10 +1877,20 @@ public partial class VpnView : UserControl
         AetherStatsToggle.IsChecked = settings.AetherStats;
         AetherStatsSecsBox.Text = (settings.AetherStatsSecs <= 0 ? 60 : Math.Clamp(settings.AetherStatsSecs, 1, 86400))
             .ToString(CultureInfo.InvariantCulture);
+        AetherCarrierStrictToggle.IsChecked = settings.AetherCarrierStrict;
+        AetherTorBridgeModeButton.Content = TorBridgeModeLabel(settings.AetherTorBridgeMode);
+        AetherTorBridgeLinesBox.Text = settings.AetherTorBridgeLines ?? string.Empty;
+        AetherTorBridgeFileBox.Text = settings.AetherTorBridgeFile ?? string.Empty;
+        AetherTorRelaysButton.Content = TorRelaysLabel(settings.AetherTorRelays);
+        AetherTorRelayPortsButton.Content = TorRelayPortsLabel(settings.AetherTorRelayPorts);
+        AetherPsiphonCdnIpsBox.Text = settings.AetherPsiphonCdnIps ?? string.Empty;
+        AetherPsiphonCdnSniBox.Text = settings.AetherPsiphonCdnSni ?? string.Empty;
+        AetherPsiphonCdnSetsBox.Text = settings.AetherPsiphonCdnSets ?? string.Empty;
 
         FillWarpCountry(settings);
         FillWarpDetour(settings);
         UpdateCarrierWarn(settings);
+        FillAetherDiagnostics(settings, probe: false);
 
         // Замер — руками движка, а он знает WARP, только когда тот в конфиге.
         // Кнопка на месте всегда: пропадая, она не говорила, почему её нет.
@@ -1890,6 +1900,28 @@ public partial class VpnView : UserControl
             : EnginesRunning
                 ? "Проверить отклик WARP"
                 : "Замер пинга WARP доступен, когда движки работают";
+
+        AetherEgressButton.IsEnabled = on && EnginesRunning;
+        AetherEgressButton.ToolTip = !on
+            ? "Туннель идёт не через WARP — проверять SOCKS движка нечего"
+            : EnginesRunning
+                ? "Запрос cloudflare.com/cdn-cgi/trace через SOCKS движка: фактический IP, страна, colo и сверка с --exit-loc"
+                : "Проверка фактического выхода доступна, когда движки работают";
+        AetherCarrierEgressButton.Visibility = Warp.IsChainCarrier(settings.AetherCarrierMode)
+            ? Visibility.Visible : Visibility.Collapsed;
+        AetherCarrierEgressButton.IsEnabled = on && EnginesRunning;
+        AetherCarrierEgressButton.ToolTip = !on
+            ? "Туннель идёт не через WARP — проверять выход носителя нечего"
+            : EnginesRunning
+                ? "Запрос cloudflare.com/cdn-cgi/trace через второй SOCKS-выход носителя (Tor/Psiphon внутри WARP)"
+                : "Проверка выхода носителя доступна, когда движки работают";
+        AetherResetButton.IsEnabled = Warp.FileServer() is null;
+        AetherResetButton.ToolTip = Warp.FileServer() is null
+            ? "Удалить файлы записей WARP в runtime\\aether — движок зарегистрируется заново"
+            : "Установлен свой файл WARP: запись движка получена из него, сброс не нужен";
+        AetherUpdateApplyButton.Visibility = _aetherUpdate is { UpdateAvailable: true, Release: not null }
+            ? Visibility.Visible : Visibility.Collapsed;
+        AetherRollbackButton.Visibility = AetherUpdate.CanRollback() ? Visibility.Visible : Visibility.Collapsed;
 
         // Подписки не используются, пока туннель не идёт через них — при WARP и в режиме «Десинк».
         _paused = !settings.Engines.Tunnel;
@@ -2001,6 +2033,7 @@ public partial class VpnView : UserControl
     private List<WarpCountryChoice> _warpDetourChoices = [];
     private string _warpCountryNote = "";
     private string _warpDetourNote = "";
+    private AetherUpdateCheck? _aetherUpdate;
 
     /// <summary>
     /// «Страна выхода» по нынешнему транспорту: Gool — страны NAT64, HTTP/3 —
@@ -2355,6 +2388,307 @@ public partial class VpnView : UserControl
         menu.IsOpen = true;
     }
 
+    /// <summary>Режим мостов Tor: default, bridges, off.</summary>
+    private static readonly (string Code, string Label)[] TorBridgeModes =
+    [
+        ("default", "Мосты: решает движок"),
+        ("bridges", "Мосты: сразу (--tor-bridges)"),
+        ("off", "Мосты: никогда (--no-tor-bridges)"),
+    ];
+
+    private static string TorBridgeModeLabel(string? mode)
+    {
+        var code = AetherService.NormalizeTorBridgeMode(mode);
+
+        return TorBridgeModes.FirstOrDefault(s => s.Code == code).Label ?? TorBridgeModes[0].Label;
+    }
+
+    private void OnAetherTorBridgeModeMenu(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu { PlacementTarget = AetherTorBridgeModeButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        var current = AetherService.NormalizeTorBridgeMode(AppSettings.Load(AppSettings.DefaultPath).AetherTorBridgeMode);
+
+        foreach (var (code, label) in TorBridgeModes)
+        {
+            var chosen = code;
+            menu.Items.Add(Item(string.Empty, label + (code == current ? "  · выбран" : string.Empty),
+                () => SaveAether(s => s with { AetherTorBridgeMode = chosen }, $"Режим мостов Tor: {label}.")));
+        }
+
+        menu.IsOpen = true;
+    }
+
+    /// <summary>Источник релеев Tor: default (пусто), auto, only, off, число.</summary>
+    private static readonly (string Code, string Label)[] TorRelayModes =
+    [
+        ("", "Релеи: решает движок"),
+        ("auto", "Релеи: auto"),
+        ("only", "Релеи: only (только onionoo)"),
+        ("off", "Релеи: off"),
+        ("40", "Релеи: 40 штук"),
+        ("80", "Релеи: 80 штук"),
+    ];
+
+    private static string TorRelaysLabel(string? value)
+    {
+        var code = AetherService.NormalizeTorRelays(value) ?? string.Empty;
+
+        return TorRelayModes.FirstOrDefault(s => s.Code == code).Label ?? $"Релеи: {code} шт.";
+    }
+
+    private void OnAetherTorRelaysMenu(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu { PlacementTarget = AetherTorRelaysButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        var current = AetherService.NormalizeTorRelays(AppSettings.Load(AppSettings.DefaultPath).AetherTorRelays) ?? string.Empty;
+
+        foreach (var (code, label) in TorRelayModes)
+        {
+            var chosen = code;
+            menu.Items.Add(Item(string.Empty, label + (code == current ? "  · выбран" : string.Empty),
+                () => SaveAether(s => s with { AetherTorRelays = chosen },
+                    code.Length == 0 ? "Релеи Tor: умолчание движка." : $"Релеи Tor: {code}.")));
+        }
+
+        menu.IsOpen = true;
+    }
+
+    /// <summary>Порты релеев Tor: web (80/443) или any.</summary>
+    private static readonly (string Code, string Label)[] TorRelayPortModes =
+    [
+        ("", "Порты: решает движок"),
+        ("web", "Порты: 80/443 (web)"),
+        ("any", "Порты: любые (any)"),
+    ];
+
+    private static string TorRelayPortsLabel(string? value)
+    {
+        var code = AetherService.NormalizeTorRelayPorts(value) ?? string.Empty;
+
+        return TorRelayPortModes.FirstOrDefault(s => s.Code == code).Label ?? TorRelayPortModes[0].Label;
+    }
+
+    private void OnAetherTorRelayPortsMenu(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu { PlacementTarget = AetherTorRelayPortsButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        var current = AetherService.NormalizeTorRelayPorts(AppSettings.Load(AppSettings.DefaultPath).AetherTorRelayPorts) ?? string.Empty;
+
+        foreach (var (code, label) in TorRelayPortModes)
+        {
+            var chosen = code;
+            menu.Items.Add(Item(string.Empty, label + (code == current ? "  · выбран" : string.Empty),
+                () => SaveAether(s => s with { AetherTorRelayPorts = chosen },
+                    code.Length == 0 ? "Порты релеев Tor: умолчание движка." : $"Порты релеев Tor: {code}.")));
+        }
+
+        menu.IsOpen = true;
+    }
+
+    /// <summary>Заполнить блок диагностики aether; <paramref name="probe"/> — читать справку и версию движка.</summary>
+    private void FillAetherDiagnostics(AppSettings settings, bool probe)
+    {
+        try
+        {
+            var report = AetherDiagnostics.Capture(settings, probe: probe);
+            AetherDiagText.Text = string.Join(Environment.NewLine, report.Lines());
+        }
+        catch (Exception ex)
+        {
+            AetherDiagText.Text = "диагностика aether недоступна: " + ex.GetBaseException().Message;
+        }
+    }
+
+    private void OnAetherDiagRefresh(object sender, RoutedEventArgs e)
+    {
+        FillAetherDiagnostics(AppSettings.Load(AppSettings.DefaultPath), probe: true);
+        AetherDiagStatus.Text = "Сведения о aether обновлены.";
+    }
+
+    private async void OnAetherEgress(object sender, RoutedEventArgs e) => await CheckAetherEgressAsync(carrierOnly: false);
+
+    private async void OnAetherCarrierEgress(object sender, RoutedEventArgs e) => await CheckAetherEgressAsync(carrierOnly: true);
+
+    /// <summary>Проверка фактического выхода через SOCKS движка: WARP и отдельно носитель.</summary>
+    private async Task CheckAetherEgressAsync(bool carrierOnly)
+    {
+        AetherEgressButton.IsEnabled = false;
+        AetherCarrierEgressButton.IsEnabled = false;
+        AetherDiagStatus.Text = "Проверяю фактический выход через SOCKS движка…";
+
+        try
+        {
+            var settings = AppSettings.Load(AppSettings.DefaultPath);
+            var wiring = AetherWiring.Load();
+            var pair = await AetherEgress.CheckAllAsync(settings, wiring);
+
+            IReadOnlyList<string> lines;
+
+            if (carrierOnly)
+            {
+                lines = pair.Carrier is null
+                    ? ["Носитель не выбран: режим обычного WARP."]
+                    : [$"Носитель ({pair.CarrierLabel}): {AetherEgress.Describe(pair.Carrier)}"];
+            }
+            else
+            {
+                lines = AetherEgress.Describe(pair);
+            }
+
+            AetherDiagStatus.Text = string.Join(Environment.NewLine, lines);
+        }
+        catch (Exception ex)
+        {
+            AetherDiagStatus.Text = "Проверка выхода не вышла: " + ex.GetBaseException().Message;
+        }
+        finally
+        {
+            ShowWarp(AppSettings.Load(AppSettings.DefaultPath));
+        }
+    }
+
+    private void OnAetherReset(object sender, RoutedEventArgs e)
+    {
+        if (Warp.FileServer() is not null)
+        {
+            AetherDiagStatus.Text = "Установлен свой файл WARP: запись aether получена из него, сброс не нужен.";
+            return;
+        }
+
+        if (!ConfirmDialog.Ask(Window.GetWindow(this), "Сбросить регистрацию aether?",
+                "Файлы записей WARP в runtime\\aether будут удалены. Движок зарегистрируется заново при следующем запуске — "
+                + "если файлы заняты работающим движком, остановите движки и повторите.",
+                "Сбросить", "Отмена", danger: true, defaultNo: true))
+            return;
+
+        try
+        {
+            var removed = AetherIdentity.Reset(AetherIdentity.DefaultDir);
+
+            if (removed.Count == 0)
+                AetherDiagStatus.Text = "Файлов записей aether нет — сбрасывать нечего.";
+            else
+            {
+                AetherDiagStatus.Text = "Удалены записи: " + string.Join(", ", removed) + ". Движок зарегистрируется заново.";
+                RequestAetherRestart("сброс регистрации aether");
+            }
+        }
+        catch (Exception ex)
+        {
+            AetherDiagStatus.Text = "Сброс регистрации не вышел: " + ex.GetBaseException().Message;
+        }
+
+        ShowWarp(AppSettings.Load(AppSettings.DefaultPath));
+    }
+
+    private static string ActiveAetherEngine() => Engines.FindAether() ?? AetherDiagnostics.DefaultEnginePath();
+
+    private async void OnAetherUpdateCheck(object sender, RoutedEventArgs e)
+    {
+        AetherUpdateCheckButton.IsEnabled = false;
+        AetherDiagStatus.Text = "Проверяю обновление ядра aether на GitHub…";
+
+        try
+        {
+            var check = await AetherUpdate.CheckAsync(enginePath: ActiveAetherEngine());
+            _aetherUpdate = check;
+            AetherDiagStatus.Text = check.Message;
+        }
+        catch (Exception ex)
+        {
+            AetherDiagStatus.Text = "Проверка обновления не вышла: " + ex.GetBaseException().Message;
+        }
+        finally
+        {
+            AetherUpdateCheckButton.IsEnabled = true;
+            ShowWarp(AppSettings.Load(AppSettings.DefaultPath));
+        }
+    }
+
+    private async void OnAetherUpdateApply(object sender, RoutedEventArgs e)
+    {
+        if (_aetherUpdate is not { UpdateAvailable: true, Release: { } release })
+            return;
+
+        bool wasRunning = EngineControl.IsRunning;
+        AetherUpdateApplyButton.IsEnabled = false;
+        AetherUpdateCheckButton.IsEnabled = false;
+
+        try
+        {
+            if (wasRunning)
+            {
+                AetherDiagStatus.Text = "Останавливаю движки для замены ядра aether…";
+                await EngineControl.StopAsync("обновление ядра aether", CancellationToken.None);
+            }
+
+            AetherDiagStatus.Text = $"Скачиваю и проверяю ядро aether {release.Version}…";
+
+            var progress = new Progress<double>(p =>
+                AetherDiagStatus.Text = $"Скачиваю ядро aether {release.Version}: {p * 100:0}%");
+
+            var result = await AetherUpdate.ApplyAsync(
+                release,
+                enginePath: ActiveAetherEngine(),
+                settings: AppSettings.Load(AppSettings.DefaultPath),
+                progress: progress);
+
+            AetherDiagStatus.Text = result.Message;
+            _aetherUpdate = null;
+        }
+        catch (Exception ex)
+        {
+            AetherDiagStatus.Text = "Обновление ядра не вышло: " + ex.GetBaseException().Message;
+        }
+        finally
+        {
+            if (wasRunning)
+            {
+                var start = await EngineControl.StartAsync("обновление ядра aether", CancellationToken.None);
+
+                if (!start.Ok)
+                    AetherDiagStatus.Text += " Движки не запустились: " + start.Message;
+            }
+
+            AetherUpdateApplyButton.IsEnabled = true;
+            AetherUpdateCheckButton.IsEnabled = true;
+            ShowWarp(AppSettings.Load(AppSettings.DefaultPath));
+        }
+    }
+
+    private async void OnAetherRollback(object sender, RoutedEventArgs e)
+    {
+        bool wasRunning = EngineControl.IsRunning;
+        AetherRollbackButton.IsEnabled = false;
+
+        try
+        {
+            if (wasRunning)
+            {
+                AetherDiagStatus.Text = "Останавливаю движки для отката ядра aether…";
+                await EngineControl.StopAsync("откат ядра aether", CancellationToken.None);
+            }
+
+            var result = await AetherUpdate.RollbackAsync(enginePath: ActiveAetherEngine());
+            AetherDiagStatus.Text = result.Message;
+        }
+        catch (Exception ex)
+        {
+            AetherDiagStatus.Text = "Откат ядра не вышел: " + ex.GetBaseException().Message;
+        }
+        finally
+        {
+            if (wasRunning)
+            {
+                var start = await EngineControl.StartAsync("откат ядра aether", CancellationToken.None);
+
+                if (!start.Ok)
+                    AetherDiagStatus.Text += " Движки не запустились: " + start.Message;
+            }
+
+            AetherRollbackButton.IsEnabled = true;
+            ShowWarp(AppSettings.Load(AppSettings.DefaultPath));
+        }
+    }
+
     /// <summary>Предупреждения режима-носителя: несовместимость, помощник, двоичные файлы.</summary>
     private void UpdateCarrierWarn(AppSettings settings)
     {
@@ -2394,6 +2728,9 @@ public partial class VpnView : UserControl
 
         if (Warp.CarrierKind(carrier) == "tor" && !HasTorTransport(settings))
             notes.Add("lyrebird.exe не найден (pt/ рядом с aether или --tor-pt в настройках): мосты Tor могут не подняться.");
+
+        if (settings.AetherCarrierStrict && AetherService.CarrierGate(profile, settings, ActiveAetherEngine()) is { } gate)
+            notes.Add("Строгий режим: " + gate + ".");
 
         AetherCarrierWarn.Text = string.Join(" ", notes);
         AetherCarrierWarn.Visibility = AetherCarrierWarn.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
@@ -2459,6 +2796,37 @@ public partial class VpnView : UserControl
         e.Handled = true;
     }
 
+    /// <summary>Готовые политики --exit-loc: код-список или отрицание, понятные человеку.</summary>
+    private static readonly (string Label, string Value)[] AetherExitPresets =
+    [
+        ("Без проверки (любая страна)", ""),
+        ("Не пускать IR, AZ, RU (!IR,AZ,RU)", "!IR,AZ,RU"),
+        ("Не пускать RU, BY, IR, KP (!RU,BY,IR,KP)", "!RU,BY,IR,KP"),
+        ("Только Германия и Швеция (DE,SE)", "DE,SE"),
+        ("Только NAT64-страны gool (NL,GB,FI,US)", "NL,GB,FI,US"),
+        ("Только Европа (DE,NL,GB,FR,SE,FI,PL,EE,LV,LT)", "DE,NL,GB,FR,SE,FI,PL,EE,LV,LT"),
+    ];
+
+    private void OnAetherExitPresetMenu(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu
+        {
+            PlacementTarget = AetherExitPresetButton,
+            Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
+        };
+
+        var current = AetherService.NormalizeExitLoc(AppSettings.Load(AppSettings.DefaultPath).AetherExitLoc) ?? string.Empty;
+
+        foreach (var (label, value) in AetherExitPresets)
+        {
+            var chosen = value;
+            menu.Items.Add(Item(string.Empty, label + ((AetherService.NormalizeExitLoc(value) ?? string.Empty) == current ? "  · выбран" : string.Empty),
+                () => ApplyAetherExitLoc(chosen, null)));
+        }
+
+        menu.IsOpen = true;
+    }
+
     private void CommitAetherExitLoc()
     {
         var input = AetherExitLocBox.Text.Trim();
@@ -2471,13 +2839,18 @@ public partial class VpnView : UserControl
             return;
         }
 
+        ApplyAetherExitLoc(loc, loc);
+    }
+
+    private void ApplyAetherExitLoc(string? raw, string? shown)
+    {
+        var loc = AetherService.NormalizeExitLoc(raw);
         var current = AppSettings.Load(AppSettings.DefaultPath);
 
+        AetherExitLocBox.Text = shown ?? loc ?? string.Empty;
+
         if (string.Equals(AetherService.NormalizeExitLoc(current.AetherExitLoc) ?? string.Empty, loc ?? string.Empty, StringComparison.Ordinal))
-        {
-            AetherExitLocBox.Text = loc ?? string.Empty;
             return;
-        }
 
         SaveAether(s => s with { AetherExitLoc = loc },
             loc is null ? "Страны выхода: без проверки." : $"Страны выхода (--exit-loc): {loc}.");
@@ -2787,6 +3160,10 @@ public partial class VpnView : UserControl
             case "AetherStats":
                 SaveAether(s => s with { AetherStats = on }, $"Статистика трафика: {(on ? "включена" : "выключена")}.");
                 break;
+            case "AetherCarrierStrict":
+                SaveAether(s => s with { AetherCarrierStrict = on },
+                    $"Строгий режим носителя: {(on ? "включён" : "выключен")}.");
+                break;
         }
     }
 
@@ -2937,6 +3314,35 @@ public partial class VpnView : UserControl
                 next = current with { AetherPsiphonBin = text };
                 message = text.Length == 0 ? "Psiphon: из pt/ рядом с aether." : $"Psiphon: {text}.";
                 break;
+            case "AetherTorBridgeLines":
+                next = current with { AetherTorBridgeLines = text };
+                message = text.Length == 0 ? "Свои мосты Tor: не заданы." : "Свои мосты Tor сохранены.";
+                break;
+            case "AetherTorBridgeFile":
+                next = current with { AetherTorBridgeFile = text };
+                message = text.Length == 0 ? "Файл мостов Tor: не задан." : $"Файл мостов Tor: {text}.";
+                break;
+            case "AetherPsiphonCdnIps":
+            {
+                var value = AetherService.NormalizePsiphonList(text) ?? string.Empty;
+                next = current with { AetherPsiphonCdnIps = value };
+                message = value.Length == 0 ? "CDN-адреса Psiphon: встроенные." : "CDN-адреса Psiphon сохранены.";
+                break;
+            }
+            case "AetherPsiphonCdnSni":
+            {
+                var value = AetherService.NormalizePsiphonList(text) ?? string.Empty;
+                next = current with { AetherPsiphonCdnSni = value };
+                message = value.Length == 0 ? "CDN SNI Psiphon: встроенные." : "CDN SNI Psiphon сохранены.";
+                break;
+            }
+            case "AetherPsiphonCdnSets":
+            {
+                var value = AetherService.NormalizePsiphonList(text) ?? string.Empty;
+                next = current with { AetherPsiphonCdnSets = value };
+                message = value.Length == 0 ? "Наборы CDN Psiphon: все встроенные." : "Наборы CDN Psiphon сохранены.";
+                break;
+            }
             case "AetherManualPeer":
                 next = current with { AetherManualPeer = text };
                 message = text.Length == 0 ? "Свой узел aether: авто." : $"Свой узел aether: {text}.";

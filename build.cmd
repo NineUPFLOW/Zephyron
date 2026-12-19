@@ -242,7 +242,12 @@ for /f "delims=" %%F in ('dir /s /b "%ROOT%tools\sing-box.exe" 2^>nul') do set "
 
 if defined SINGBOX_DIR (
     echo Bundling sing-box
-    robocopy "%SINGBOX_DIR%." "%ENGINES%\sing-box" /E /R:2 /W:1 /NJH /NJS /NP /NDL /NFL >nul
+    if /i "%SINGBOX_DIR%"=="%ROOT%tools\" (
+        if exist "%ENGINES%\sing-box" rmdir /s /q "%ENGINES%\sing-box"
+        robocopy "%SINGBOX_DIR%." "%ENGINES%\sing-box" sing-box.exe wintun.dll libcronet.dll LICENSE /R:2 /W:1 /NJH /NJS /NP /NDL /NFL >nul
+    ) else (
+        robocopy "%SINGBOX_DIR%." "%ENGINES%\sing-box" /E /R:2 /W:1 /NJH /NJS /NP /NDL /NFL >nul
+    )
     if errorlevel 8 (
         echo Failed to bundle sing-box
         exit /b 1
@@ -279,7 +284,12 @@ for /f "delims=" %%F in ('dir /s /b "%ROOT%tools\tg-ws-proxy.exe" 2^>nul') do se
 
 if defined TGWS_DIR (
     echo Bundling tg-ws-proxy
-    robocopy "%TGWS_DIR%." "%ENGINES%\tg-ws-proxy" /E /R:2 /W:1 /NJH /NJS /NP /NDL /NFL >nul
+    if /i "%TGWS_DIR%"=="%ROOT%tools\" (
+        if exist "%ENGINES%\tg-ws-proxy" rmdir /s /q "%ENGINES%\tg-ws-proxy"
+        robocopy "%TGWS_DIR%." "%ENGINES%\tg-ws-proxy" tg-ws-proxy.exe /R:2 /W:1 /NJH /NJS /NP /NDL /NFL >nul
+    ) else (
+        robocopy "%TGWS_DIR%." "%ENGINES%\tg-ws-proxy" /E /R:2 /W:1 /NJH /NJS /NP /NDL /NFL >nul
+    )
     if errorlevel 8 (
         echo Failed to bundle tg-ws-proxy
         exit /b 1

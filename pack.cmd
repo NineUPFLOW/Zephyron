@@ -167,7 +167,12 @@ if not defined SINGBOX_DIR (
 )
 
 echo Bundling sing-box
-robocopy "%SINGBOX_DIR%." "%ENGINES%\sing-box" /E /R:2 /W:1 /NJH /NJS /NP /NDL /NFL >nul
+if /i "%SINGBOX_DIR%"=="%ROOT%tools\" (
+    if exist "%ENGINES%\sing-box" rmdir /s /q "%ENGINES%\sing-box"
+    robocopy "%SINGBOX_DIR%." "%ENGINES%\sing-box" sing-box.exe wintun.dll libcronet.dll LICENSE /R:2 /W:1 /NJH /NJS /NP /NDL /NFL >nul
+) else (
+    robocopy "%SINGBOX_DIR%." "%ENGINES%\sing-box" /E /R:2 /W:1 /NJH /NJS /NP /NDL /NFL >nul
+)
 if errorlevel 8 exit /b 1
 
 rem Aether (CluvexStudio/Aether, v2.5.0) - the free WARP engine, mandatory in the
@@ -200,7 +205,12 @@ if not defined TGWS_DIR (
 )
 
 echo Bundling tg-ws-proxy
-robocopy "%TGWS_DIR%." "%ENGINES%\tg-ws-proxy" /E /R:2 /W:1 /NJH /NJS /NP /NDL /NFL >nul
+if /i "%TGWS_DIR%"=="%ROOT%tools\" (
+    if exist "%ENGINES%\tg-ws-proxy" rmdir /s /q "%ENGINES%\tg-ws-proxy"
+    robocopy "%TGWS_DIR%." "%ENGINES%\tg-ws-proxy" tg-ws-proxy.exe /R:2 /W:1 /NJH /NJS /NP /NDL /NFL >nul
+) else (
+    robocopy "%TGWS_DIR%." "%ENGINES%\tg-ws-proxy" /E /R:2 /W:1 /NJH /NJS /NP /NDL /NFL >nul
+)
 if errorlevel 8 exit /b 1
 
 rem dnscrypt-proxy (pinned 2.1.21) for encrypted DNS, with the signed server lists.

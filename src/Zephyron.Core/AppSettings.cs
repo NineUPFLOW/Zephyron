@@ -757,6 +757,37 @@ public sealed record AppSettings
     public string AetherTorPt { get; init; } = "";
 
     /// <summary>
+    /// Строгий режим носителя: если выбранный Tor/Psiphon несовместим с
+    /// профилем или не найден его бинарник — движок не запускается с понятной
+    /// причиной, вместо тихого отката на прямой WARP.
+    /// </summary>
+    public bool AetherCarrierStrict { get; init; }
+
+    /// <summary>Мосты Tor (<c>--tor-bridges</c>/<c>--no-tor-bridges</c>): default — решает движок, bridges — сразу мосты, off — никогда.</summary>
+    public string AetherTorBridgeMode { get; init; } = "default";
+
+    /// <summary>Свои строки мостов Tor (<c>--tor-bridge</c>), по строке или через <c>;</c>; пусто — не задавать.</summary>
+    public string AetherTorBridgeLines { get; init; } = "";
+
+    /// <summary>Файл мостов Tor (<c>--tor-bridge-file</c>), по строке на мост; пусто — не задавать.</summary>
+    public string AetherTorBridgeFile { get; init; } = "";
+
+    /// <summary>Откуда брать релеи Tor (<c>--tor-relays</c>): auto, only, off или число; пусто — умолчание движка.</summary>
+    public string AetherTorRelays { get; init; } = "";
+
+    /// <summary>Порты релеев Tor (<c>--tor-relay-ports</c>): web или any; пусто — умолчание движка.</summary>
+    public string AetherTorRelayPorts { get; init; } = "";
+
+    /// <summary>Свои CDN-адреса Psiphon (<c>--psiphon-cdn-ips</c>), через запятую или пробел; пусто — встроенные.</summary>
+    public string AetherPsiphonCdnIps { get; init; } = "";
+
+    /// <summary>Свои SNI CDN-краёв Psiphon (<c>--psiphon-cdn-sni</c>); пусто — не задавать.</summary>
+    public string AetherPsiphonCdnSni { get; init; } = "";
+
+    /// <summary>Наборы CDN-краёв Psiphon (<c>--psiphon-cdn-sets</c>); пусто — все встроенные.</summary>
+    public string AetherPsiphonCdnSets { get; init; } = "";
+
+    /// <summary>
     /// Уводить трафик мимо туннеля, когда его выходы перестали отвечать.
     /// </summary>
     /// <remarks>

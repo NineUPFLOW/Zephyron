@@ -17,7 +17,8 @@
 > в карточке WARP (скан, разрез, кэш краёв, край Cloudflare), подпись источника
 > («встроенный (aether)», VpnView) и живой способ на плашке транспорта
 > (StatusView); строка Aether в таблице компонентов README и запись раздела
-> 19.12 в QA_STATE.md. Этап 10 (самообновление ядра) — отдельный PR;
+> 19.12 в QA_STATE.md. Этап 10 (самообновление ядра) реализован в усилении
+> 19.12 (§5.7: `AetherUpdate`, кнопки в карточке и `zy aether update`);
 > ручная приёмка (чек-лист §7) — по установке движка в `tools\`.
 >
 > **Расширение 19.12 (по эталону Se7en-Pro, по запросу владельца).**
@@ -705,6 +706,85 @@ reverse WireGuard и классический gool скрыты). Ниже — �
 перезапуска aether. Поля проверяются на месте: диапазоны (MTU, секунды,
 размеры фрагментов), формат прокси, политика стран и адреса привязки; при
 ошибке значение восстанавливается, а причина пишется в строку состояния.
+
+**Усиление интеграции (19.12.2026).** Отдельные части усиления, не меняющие
+формат существующих настроек (новые поля имеют умолчания):
+
+- **Capabilities движка.** `AetherCapabilities.ForEngine` один раз на версию
+  файла (кэш по пути, времени изменения и размеру) запускает `aether --help` и
+  `aether --version` без сети и разбирает флаги/версию. `AetherService.Arguments`,
+  `Environment` и `RegistrationArguments` через `OK(flag)` не передают
+  необязательный флаг, которого нет в справке: после обновления ядра
+  возможность отключается, а не роняет запуск. Неизвестный движок (справка не
+  ответила) не гейтится. `AetherDiagnostics` показывает число отброшенных
+  флагов.
+- **Фактический выход.** `AetherEgress.CheckAsync` ходит через SOCKS движка
+  (`AetherSocksPort`) на `https://www.cloudflare.com/cdn-cgi/trace`, разбирает
+  `ip/loc/colo/warp` и сверяет страну с `--exit-loc` через `ExitLocAllows`.
+  `CheckAllAsync` дополнительно проверяет второй SOCKS-выход носителя
+  (`AetherCarrierPort`) для цепочки Tor/Psiphon, а для Psiphon — регион.
+  Сеть — только по кнопке «Проверить выход WARP»/«Проверить выход носителя»
+  или `zy aether check`; при старте запросов нет.
+- **Строгий режим носителя.** `AetherCarrierStrict` (по умолчанию `false`,
+  старые файлы ведут себя как раньше). При включённом режиме
+  `AetherService.CarrierGate` до регистрации и старта отказывает с причиной,
+  если reverse несовместим с профилем, движок не знает флаг носителя или не
+  найден `lyrebird.exe`/`psiphon-tunnel-core.exe`; отказ виден в
+  `ValidatePrerequisites`, карточке WARP, `Doctor.Engines` и диагностике вместо
+  тихого прямого выхода.
+- **Опции Tor/Psiphon.** Новые поля `AppSettings`: `AetherTorBridgeMode`
+  (`default`/`bridges` → `--tor-bridges`/`off` → `--no-tor-bridges`),
+  `AetherTorBridgeLines` (`--tor-bridge` на каждую строку, `;`/перенос,
+  `#`-комментарии пропускаются), `AetherTorBridgeFile` (`--tor-bridge-file`),
+  `AetherTorRelays` (`--tor-relays`: `auto`/`only`/`off`/число),
+  `AetherTorRelayPorts` (`--tor-relay-ports`: `web`/`any`),
+  `AetherPsiphonCdnIps`/`AetherPsiphonCdnSni`/`AetherPsiphonCdnSets`
+  (`--psiphon-cdn-*`, списки через запятую/пробел/`;`, дубли убираются).
+  Аргументы проходят общий capability-гейт; поля есть в свёрнутой секции
+  «Tor и Psiphon» карточки.
+- **Пресеты стран выхода.** Кнопка «Пресет» рядом с полем политики
+  `--exit-loc` предлагает «Без проверки», `!IR,AZ,RU`, `!RU,BY,IR,KP`,
+  `DE,SE`, NAT64-страны gool `NL,GB,FI,US` и список Европы; значение
+  нормализуется и сохраняется тем же путём, что ручной ввод.
+- **Диагностика и обслуживание.** `AetherDiagnostics.Capture/Text` (секция
+  «Диагностика и обслуживание aether» в карточке, `Doctor.Engines`,
+  `SupportReport.Live` → `aether.txt`, `zy aether info`) показывает версию,
+  SHA-256 и размер `aether.exe`, профиль, режим и гейт носителя, реальные
+  аргументы и окружение с маскировкой логинов/паролей (`***@`) и секретов,
+  порты и их прослушивание, помощников `pt/`, осмотр записей
+  `AetherIdentity.Inspect` (валидность, срок сертификата) и хвост
+  `runtime\aether.log` (12 строк, `LogSecrets.Scrub`). `AetherIdentity.Reset`
+  удаляет пять файлов записей; кнопка «Сбросить регистрацию» и
+  `zy aether reset` при своём `config\warp.conf` отказывают с пояснением.
+  `SupportReport` также кладёт `aether.log` в список журналов.
+- **Обновление ядра.** `AetherUpdate` спрашивает
+  `api.github.com/repos/CluvexStudio/Aether/releases/latest` (при отказе API —
+  страницу `releases/latest`), берёт `aether-windows-x86_64.zip`, SHA-256 из
+  поля `digest` (`sha256:…`) или из парного `.sha256`/`SHA256SUMS`-ассета.
+  Без контрольной суммы установка отклоняется. `ApplyAsync` скачивает в
+  `runtime\aether-update`, сверяет размер и SHA-256, распаковывает, требует
+  ответа нового `aether.exe` на `--help`/`--version`, проверяет, что ядро
+  понимает все флаги текущих `Arguments` (`RequiredFlags`), отказывает при
+  запущенных `*.exe` в `engines\aether`, делает бэкап в
+  `runtime\aether-update\backup` и заменяет `engines\aether` целиком (с `pt\`
+  и `LICENSES\`), откатываясь при ошибке копирования. `RollbackAsync`
+  возвращает бэкап. В карточке — кнопки «Проверить обновление ядра»,
+  «Обновить ядро» и «Откатить ядро»; на время замены движки останавливаются
+  `EngineControl.StopAsync` и поднимаются обратно.
+- **CLI.** `zy aether info|check|reset|update [--check]|rollback` вызывает те же
+  библиотеки без GUI; `info/reset` без сети, `check/update` — только по явной
+  команде.
+- **Упаковка без дублей.** Если `sing-box.exe`/`tg-ws-proxy.exe` лежат прямо в
+  `tools\` (flat-раскладка), `build.cmd`/`pack.cmd` копируют только нужные
+  файлы движка (`sing-box.exe`, `wintun.dll`, `libcronet.dll`, `LICENSE` или
+  `tg-ws-proxy.exe`), а не весь `tools\` с `aether\`, `zy\` и другими
+  движками. Для вложенного каталога выпуска поведение прежнее (robocopy /E).
+  Это убрало раздувание архива примерно на 220 МБ дублей.
+- **Тесты.** `tests\Zephyron.Core.Tests\AetherHardeningTests.cs` покрывает
+  разбор справки/версии, гейт флагов, строгий режим, нормализацию и аргументы
+  Tor/Psiphon, разбор трассировки и проверку политики, `Inspect`/`Reset`,
+  маскировку и диагностику, разбор/проверку/отказы обновления и соответствие
+  `RequiredFlags` реальным аргументам.
 
 ## 6. Риски и развязки
 

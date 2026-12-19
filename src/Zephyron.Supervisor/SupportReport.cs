@@ -120,6 +120,10 @@ public static class SupportReport
             // Права не проверяются: отчёт собирает и zy без администратора.
             parts.Add(("doctor.txt", Section(() => Doctor.Describe(Doctor.Run(settings, elevation: false)))));
 
+            // Полная сводка aether: аргументы (секреты скрыты), порты, помощники pt/,
+            // записи WARP и хвост журнала — чтобы разбирать WARP без переспросов.
+            parts.Add(("aether.txt", Section(() => AetherDiagnostics.Text(settings, root: root))));
+
             // Что у человека не открывается — сейчас, его путём. Отчёты 29.11: проверку блокировок
             // не запускали, наблюдение не включали, и по отчёту было не понять, что сломано.
             parts.Add(("sites-now.txt", Section(() => SitesNow(state is not null && state.IsSupervisorAlive(), root,
@@ -154,7 +158,7 @@ public static class SupportReport
         // Журналы сменяются по размеру (RollingLog, 4 МБ), а не по запуску:
         // winws2 пишет строку на соединение, и начало запуска с его первой
         // ошибкой к сбору отчёта нередко уже в прошлом поколении.
-        foreach (var log in new[] { "supervisor.log", "sing-box.log", "winws2.log", "tg-ws-proxy.log", "dnscrypt-proxy.log" })
+        foreach (var log in new[] { "supervisor.log", "sing-box.log", "aether.log", "winws2.log", "tg-ws-proxy.log", "dnscrypt-proxy.log" })
         {
             AddLog(parts, log, At(root, Path.Combine("runtime", log)));
             AddLog(parts, Path.GetFileNameWithoutExtension(log) + ".1.log", At(root, Path.Combine("runtime", log + ".1")));
@@ -179,7 +183,7 @@ public static class SupportReport
         // Сводка ошибок по всем поколениям журналов: выдержка выше теряет середину,
         // а сырые 90 таймаутов без пояснения разбирать вручную (владелец 15.11).
         parts.Insert(1, ("errors.txt", Section(() => ErrorDigest(
-            new[] { "sing-box.log", "tg-ws-proxy.log", "winws2.log", "supervisor.log", "dnscrypt-proxy.log" }
+            new[] { "sing-box.log", "aether.log", "tg-ws-proxy.log", "winws2.log", "supervisor.log", "dnscrypt-proxy.log" }
                 .Select(log => (log, (Read(At(root, Path.Combine("runtime", log + ".1"))) ?? string.Empty)
                     + "\n" + (Read(At(root, Path.Combine("runtime", log))) ?? string.Empty)))
                 .Append(("gui.log", Read(At(root, Path.Combine("logs", "gui.log"))) ?? string.Empty))))));
