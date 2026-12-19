@@ -452,7 +452,7 @@ echo ============================================================
 echo.
 echo  The engines were stopped above, so something else holds them.
 echo  Most often it is the window itself, hidden in the tray: the
-rem  close button hides it rather than exits.
+echo  close button hides it rather than exits.
 echo.
 echo  Who holds them:
 echo    tasklist ^| findstr /i "zephyron sing-box winws2"
