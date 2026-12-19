@@ -153,7 +153,7 @@ rem through its manifest.
 
 rem Engines. Same selection as build.cmd, and for the same reasons - see
 rem tools\README.md. Without them the archive is not self-contained at all,
-which is the whole point of this script.
+rem which is the whole point of this script.
 set "ENGINES=%STAGE%\engines"
 
 set "SINGBOX_DIR="

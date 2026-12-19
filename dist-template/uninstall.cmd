@@ -91,8 +91,8 @@ echo.
 echo   What is left:
 echo     - this folder, including your settings in config\
 echo     - hosts entries this program never wrote (Zapret GUI writes
-rem       there too); ours are removed, a copy of the old file is
-rem       hosts.before-zephyron-uninstall
+echo       there too); ours are removed, a copy of the old file is
+echo       hosts.before-zephyron-uninstall
 echo.
 echo   Delete the folder to finish.
 echo.

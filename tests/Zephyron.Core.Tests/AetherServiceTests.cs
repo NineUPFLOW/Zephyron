@@ -187,7 +187,7 @@ public sealed class AetherServiceTests : IDisposable
             args.SkipWhile(a => a != "--dns").Take(2).ToArray());
     }
 
-    /// <summary>Маркеры подтверждённых данных — по ним журнал говорит о рабочем туннель.</summary>
+    /// <summary>Маркеры подтверждённых данных — по ним журнал говорит о рабочем туннеле.</summary>
     [Theory]
     [InlineData("tunnel established", true)]
     [InlineData("... handshake_confirmed ...", true)]

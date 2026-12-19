@@ -441,3 +441,23 @@ if exist "%ENGINES%\zapret\presets" rd /s /q "%ENGINES%\zapret\presets"
 
 :done
 echo.
+echo Done. Nothing is running now - start Zephyron.exe from build\.
+exit /b 0
+
+:held
+echo.
+echo ============================================================
+echo  BUILD NOT DONE: files in %TARGET% are in use.
+echo ============================================================
+echo.
+echo  The engines were stopped above, so something else holds them.
+echo  Most often it is the window itself, hidden in the tray: the
+rem  close button hides it rather than exits.
+echo.
+echo  Who holds them:
+echo    tasklist ^| findstr /i "zephyron sing-box winws2"
+echo.
+echo  An instance started as administrator can only be stopped
+echo  from a console with the same rights.
+echo.
+exit /b 1
