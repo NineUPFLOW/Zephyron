@@ -345,6 +345,12 @@ public static class Warp
     }
 
     /// <summary>Профиль запуска движка aether: протокол и транспорт.</summary>
+    /// <remarks>
+    /// Первая тройка — прежняя лестница способов (её индексы лежат в
+    /// <c>runtime\warp-way.txt</c> у существующих установок). Дальше — остальные
+    /// транспорты движка по эталону Se7en-Pro: gool поверх MASQUE (H2 и H3),
+    /// классический WARP-in-WARP и MASQUE-in-MASQUE (H2 и H3).
+    /// </remarks>
     public enum AetherProfile
     {
         /// <summary>MASQUE поверх HTTP/2 — обычный TLS на TCP, как у большинства провайдеров.</summary>
@@ -355,6 +361,21 @@ public static class Warp
 
         /// <summary>WireGuard: движок кладёт клиентский идентификатор в каждый пакет сам.</summary>
         WireGuard,
+
+        /// <summary>Gool: WireGuard внутри MASQUE поверх HTTP/2, выход через NAT64.</summary>
+        GoolH2,
+
+        /// <summary>Gool: WireGuard внутри MASQUE поверх HTTP/3.</summary>
+        GoolH3,
+
+        /// <summary>Классический WARP-in-WARP: WireGuard внутри WireGuard.</summary>
+        GoolClassic,
+
+        /// <summary>MASQUE-in-MASQUE поверх HTTP/2.</summary>
+        MimH2,
+
+        /// <summary>MASQUE-in-MASQUE поверх HTTP/3.</summary>
+        MimH3,
     }
 
     /// <summary>
@@ -374,17 +395,53 @@ public static class Warp
     /// sing-box не работал в принципе — поле <c>reserved</c> движок 1.14 убрал,
     /// и у aether он вернулся своим <c>client_id</c>.
     /// </para>
+    /// <para>
+    /// Первая тройка нарочно оставлена на своих местах: у кого в
+    /// <c>runtime\warp-way.txt</c> записано «2», тот и остаётся на WireGuard.
+    /// Остальные транспорты aether (gool, классический WARP-in-WARP,
+    /// MASQUE-in-MASQUE) идут следом в лестнице сторожа.
+    /// </para>
     /// </remarks>
     public static readonly IReadOnlyList<AetherProfile> Ways =
-        [AetherProfile.MasqueH2, AetherProfile.MasqueH3, AetherProfile.WireGuard];
+    [
+        AetherProfile.MasqueH2,
+        AetherProfile.MasqueH3,
+        AetherProfile.WireGuard,
+        AetherProfile.GoolH2,
+        AetherProfile.GoolH3,
+        AetherProfile.GoolClassic,
+        AetherProfile.MimH2,
+        AetherProfile.MimH3,
+    ];
 
     /// <summary>Профиль способа словами для журнала.</summary>
     public static string DescribeWay(int way) => Ways[Math.Clamp(way, 0, Ways.Count - 1)] switch
     {
         AetherProfile.MasqueH3 => "MASQUE, HTTP/3 (QUIC)",
         AetherProfile.WireGuard => "WireGuard",
+        AetherProfile.GoolH2 => "Gool, MASQUE HTTP/2 + WireGuard",
+        AetherProfile.GoolH3 => "Gool, MASQUE HTTP/3 + WireGuard",
+        AetherProfile.GoolClassic => "Gool Classic (WARP-in-WARP)",
+        AetherProfile.MimH2 => "MASQUE-in-MASQUE, HTTP/2",
+        AetherProfile.MimH3 => "MASQUE-in-MASQUE, HTTP/3",
         _ => "MASQUE, HTTP/2",
     };
+
+    /// <summary>
+    /// Что передать движку в <c>--register</c> для профиля: одну запись или
+    /// пару, которую движок заводит одной командой.
+    /// </summary>
+    public static string RegisterTarget(AetherProfile profile) => profile switch
+    {
+        AetherProfile.WireGuard => "wg",
+        AetherProfile.GoolH2 or AetherProfile.GoolH3 => "gool",
+        AetherProfile.GoolClassic => "gool-classic",
+        AetherProfile.MimH2 or AetherProfile.MimH3 => "mim",
+        _ => "masque",
+    };
+
+    /// <summary>Активный способ: свой файл WARP всегда ходит профилем WireGuard.</summary>
+    public static int ActiveWay() => FileServer() is null ? ReadWay() : WireGuardWay;
 
     /// <summary>Номер профиля WireGuard в <see cref="Ways"/>: свой файл WARP ходит только им.</summary>
     /// <remarks>

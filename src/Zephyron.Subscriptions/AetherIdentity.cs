@@ -34,6 +34,15 @@ public static class AetherIdentity
     /// <summary>Запись WireGuard — профиль <c>--warp</c>.</summary>
     public const string WarpFile = "aether.toml";
 
+    /// <summary>Вторая запись классического WARP-in-WARP (внутренний хоп).</summary>
+    public const string SecondaryFile = "aether-secondary.toml";
+
+    /// <summary>Вторая запись MASQUE-in-MASQUE (внутренний хоп).</summary>
+    public const string MasqueSecondaryFile = "aether-masque-secondary.toml";
+
+    /// <summary>Запись WireGuard, которую gool несёт внутри MASQUE.</summary>
+    public const string GoolMasqueFile = "aether-masque-gool.toml";
+
     /// <summary>Рабочий каталог движка при запуске из корня установки.</summary>
     public static string DefaultDir => Path.Combine("runtime", "aether");
 
@@ -49,6 +58,28 @@ public static class AetherIdentity
 
     /// <summary>Жива ли запись WireGuard.</summary>
     public static bool HasValidWarp(string workDir) => ValidWarp(WarpPath(workDir));
+
+    /// <summary>
+    /// Полон ли набор записей для профиля: MASQUE — одна, WireGuard — одна,
+    /// gool и MASQUE-in-MASQUE — пара, классический WARP-in-WARP — пара WireGuard.
+    /// </summary>
+    /// <remarks>
+    /// Имена файлов — те же, что у aether 2.5.0 и Se7en-Pro (IdentityProvisioner,
+    /// GoolLayoutFor): <c>aether-masque.toml</c>, <c>aether-masque-gool.toml</c>,
+    /// <c>aether-secondary.toml</c>, <c>aether-masque-secondary.toml</c>.
+    /// </remarks>
+    public static bool HasValidFor(string workDir, Warp.AetherProfile profile) => profile switch
+    {
+        Warp.AetherProfile.MasqueH2 or Warp.AetherProfile.MasqueH3 => ValidMasque(MasquePath(workDir)),
+        Warp.AetherProfile.WireGuard => ValidWarp(WarpPath(workDir)),
+        Warp.AetherProfile.GoolH2 or Warp.AetherProfile.GoolH3 =>
+            ValidMasque(MasquePath(workDir)) && ValidWarp(Path.Combine(workDir, GoolMasqueFile)),
+        Warp.AetherProfile.GoolClassic =>
+            ValidWarp(WarpPath(workDir)) && ValidWarp(Path.Combine(workDir, SecondaryFile)),
+        Warp.AetherProfile.MimH2 or Warp.AetherProfile.MimH3 =>
+            ValidMasque(MasquePath(workDir)) && ValidMasque(Path.Combine(workDir, MasqueSecondaryFile)),
+        _ => false,
+    };
 
     private static bool ValidMasque(string path)
     {

@@ -296,7 +296,59 @@ public static class Doctor
         // с тех пор, когда окно звало её поднимать движки, и после перехода
         // на собственный супервизор ругалась на исправную установку: в поставке
         // консоли нет вовсе, а «запуск не сработает» — прямая неправда.
+        var aether = Path.Combine(Zephyron.Core.InstallRoot.AppFolder, "engines", "aether", "aether.exe");
+
+        if (File.Exists(aether))
+        {
+            lines.Add(Ok(AetherVersion(aether) is { } version ? $"{version} на месте." : "aether на месте."));
+        }
+        else
+        {
+            lines.Add(Bad($"aether не найден: {aether}. Бесплатный WARP недоступен."));
+        }
+
         return lines;
+    }
+
+    /// <summary>
+    /// Версия движка aether из его же вывода <c>--version</c>; <c>null</c> — не ответил.
+    /// </summary>
+    /// <remarks>
+    /// Запуск с ожиданием пары секунд: Диагностика не должна висеть, если бинарник
+    /// чужой сборки или запуск прерван. Версия видна человеку в строке проверки и в
+    /// отчёте поддержки (docs/aether.md, этап 7).
+    /// </remarks>
+    private static string? AetherVersion(string path)
+    {
+        try
+        {
+            using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = path,
+                ArgumentList = { "--version" },
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            });
+
+            if (process is null)
+                return null;
+
+            if (!process.WaitForExit(2000))
+            {
+                try { process.Kill(entireProcessTree: true); } catch (Exception) { }
+                return null;
+            }
+
+            var said = process.StandardOutput.ReadToEnd().Trim();
+
+            return said.Length > 0 && !said.Contains('\n') ? said : null;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     private static IReadOnlyList<DoctorCheck> Zapret(AppSettings settings)

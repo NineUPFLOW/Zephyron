@@ -30,6 +30,7 @@ Zephyron — отдельный проект со своим интерфейс�
 | Компонент | Зачем | Лицензия | Исходники |
 | --- | --- | --- | --- |
 | sing-box extended | туннель: серверы подписки и WARP | GPL v3 | [shtorm-7/sing-box-extended](https://github.com/shtorm-7/sing-box-extended) |
+| Aether | движок бесплатного WARP: MASQUE, WireGuard, скан краёв Cloudflare | AGPL v3 | [CluvexStudio/Aether](https://github.com/CluvexStudio/Aether) |
 | Zapret 2 | десинк: winws2 и его библиотека lua | MIT | [bol-van/zapret2](https://github.com/bol-van/zapret2) |
 | zapret2-fork, автор — loop-uh | родная сборка winws2 под Windows, без Cygwin | MIT | [zapret2-fork](https://git.zapret.moe/zapretdiscordyoutube/zapret2-fork) |
 | Zapret GUI, автор — loop-uh | сценарии десинка на lua, списки доменов и адресов, пресеты, каталог адресов | MIT | [wiki.zapret.moe](https://wiki.zapret.moe/), [zapretgui](https://git.zapret.moe/zapretdiscordyoutube/zapretgui) |
@@ -140,7 +141,17 @@ WARP и подписки — **взаимоисключающие вариант
 Выбрали снова «VPN по подписке» — туннель возвращается к выбранному там серверу.
 Сам по себе туннель с одного варианта на другой не переходит.
 
-Работает по MASQUE — поверх HTTP/2 на порту 443, для оператора он неотличим от
+Движок — **Aether 2.5.0** (`engines\aether\aether.exe`). В карточке WARP на
+вкладке «VPN» выбирается транспорт: MASQUE поверх HTTP/2 или HTTP/3, WireGuard,
+gool (WireGuard внутри MASQUE, H2/H3), классический WARP-in-WARP и
+MASQUE-in-MASQUE (H2/H3); свой `warp.conf` всегда идёт WireGuard. Там же —
+настройки движка: скан краёв, шум (`noize`), версия IP, MTU, разрез
+TLS-приветствия и его фрагменты, MASQUE SNI, `handshake-via`, NAT64, свои узлы
+и вышестоящий прокси, ECH/TLS, проверка дата-плоскости, журнал, профиль
+ресурсов и статистика. При трёх промахах подряд сторож сам берёт следующий
+транспорт и перезапускает только aether.
+
+По умолчанию работает по MASQUE — поверх HTTP/2 на порту 443, для оператора он неотличим от
 обычного веба. Поднимется там, где открыт `api.cloudflareclient.com`. У российских
 операторов этот адрес закрыт по имени в TLS, но открыть его можно рецептом десинка
 (см. «Маршруты»). После запуска нужно примерно полминуты, прежде чем пойдёт трафик.

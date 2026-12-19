@@ -1998,7 +1998,11 @@ public sealed class SingBoxConfigCompiler
                 ["server"] = "127.0.0.1",
                 ["server_port"] = aetherSocksPort,
                 ["version"] = "5",
-                ["udp"] = true,
+
+                // В sing-box 1.14 у socks-выхода нет поля "udp" (check его
+                // отвергает); UDP включается явным списком сетей. Движок
+                // несёт WARP-трафик целиком, включая дейтаграммы.
+                ["network"] = new JsonArray { "tcp", "udp" },
             };
         }
 
@@ -2656,6 +2660,18 @@ public sealed class SingBoxConfigCompiler
             // правила срабатывали и на соединениях без обращения к DNS.
             new JsonObject { ["action"] = "sniff" },
         };
+
+        // Движок WARP — всегда мимо TUN: в полном перехвате («Туннель» без десинка)
+        // его собственные соединения к Cloudflare иначе попадают в TUN и уходят
+        // обратно в его же SOCKS-выход — петля, из которой туннель не поднимается
+        // (а регистрации gool-classic/mim не проходят вовсе). sing-box на Windows
+        // узнаёт процесс по соединению из TUN («found process path»); direct-выход
+        // привязан к физическому интерфейсу (auto_detect_interface) и петлю рвёт.
+        rules.Add(new JsonObject
+        {
+            ["process_name"] = new JsonArray { "aether.exe" },
+            ["outbound"] = "direct",
+        });
 
         // Свои запросы dnscrypt-proxy — мимо всего, раньше перехвата DNS: иначе
         // hijack-dns вернул бы их резолверу движка, то есть ему же самому.

@@ -41,11 +41,17 @@ public sealed record AetherWiring(int SocksPort, int? DetourPort, bool ExitThrou
             var root = document.RootElement;
 
             int socks = root.TryGetProperty("SocksPort", out var socksPort)
+                && socksPort.ValueKind == JsonValueKind.Number
                 && socksPort.TryGetInt32(out var parsed) && parsed is > 0 and <= 65535
                 ? parsed
                 : SingBoxOptions.DefaultAetherSocksPort;
 
-            int? detour = root.TryGetProperty("DetourPort", out var detourPort) && detourPort.TryGetInt32(out var via) && via is > 0 and <= 65535
+            // ValueKind обязателен: TryGetInt32 на null бросает InvalidOperationException,
+            // а не возвращает false. Из-за этого «DetourPort»: null в проводке ронял
+            // запуск aether (журнал: «target element has type 'Null'»).
+            int? detour = root.TryGetProperty("DetourPort", out var detourPort)
+                && detourPort.ValueKind == JsonValueKind.Number
+                && detourPort.TryGetInt32(out var via) && via is > 0 and <= 65535
                 ? via
                 : null;
 

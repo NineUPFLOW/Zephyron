@@ -36,7 +36,7 @@ public partial class WarpTests
         Assert.Equal("127.0.0.1", outbound.GetProperty("server").GetString());
         Assert.Equal(SingBoxOptions.DefaultAetherSocksPort, outbound.GetProperty("server_port").GetInt32());
         Assert.Equal("5", outbound.GetProperty("version").GetString());
-        Assert.True(outbound.GetProperty("udp").GetBoolean());
+        Assert.Contains("udp", outbound.GetProperty("network").EnumerateArray().Select(n => n.GetString()));
     }
 
     /// <summary>
@@ -485,6 +485,33 @@ public partial class WarpTests
         Assert.False(Warp.ExitsThrough(new AppSettings(), estonia));
         Assert.False(Warp.ExitsThrough(new AppSettings { WarpCountryTag = "DE" }, estonia));
         Assert.False(Warp.ExitsThrough(new AppSettings { WarpCountryTag = "DE" }, null));
+    }
+
+    /// <summary>
+    /// Соединения движка aether идут мимо TUN: иначе в полном перехвате они
+    /// попадают в TUN и возвращаются в его же SOCKS-выход — петля.
+    /// Правило стоит раньше перехвата DNS.
+    /// </summary>
+    [Fact]
+    public void AetherBypassesTunnelToAvoidLoop()
+    {
+        var config = Compile(Warp.MasqueServer());
+        var rules = config.GetProperty("route").GetProperty("rules").EnumerateArray().ToList();
+
+        var bypass = rules.FindIndex(r =>
+            r.TryGetProperty("process_name", out var names)
+            && names.EnumerateArray().Any(n => n.GetString() == "aether.exe")
+            && r.TryGetProperty("outbound", out var outbound)
+            && outbound.GetString() == "direct");
+
+        Assert.True(bypass >= 0, "нет правила process_name=aether.exe → direct");
+
+        var hijack = rules.FindIndex(r =>
+            r.TryGetProperty("protocol", out var p) && p.GetString() == "dns"
+            && r.TryGetProperty("action", out var a) && a.GetString() == "hijack-dns");
+
+        if (hijack >= 0)
+            Assert.True(bypass < hijack, "правило aether.exe должно стоять раньше hijack-dns");
     }
 
     /// <summary>Без посредника конфиг прежний: ни скрытого выхода, ни служебного входа.</summary>

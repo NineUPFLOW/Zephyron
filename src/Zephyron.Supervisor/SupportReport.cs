@@ -427,9 +427,11 @@ public static class SupportReport
 
         var winws = Zephyron.Zapret.ZapretPaths.Discover()?.ExecutablePath;
         var singBox = Path.Combine(Zephyron.Core.InstallRoot.AppFolder, "engines", "sing-box", "sing-box.exe");
+        var aether = Path.Combine(Zephyron.Core.InstallRoot.AppFolder, "engines", "aether", "aether.exe");
 
         text.AppendLine($"winws2.exe: {Fingerprint(winws)}");
         text.AppendLine($"sing-box.exe: {Fingerprint(singBox)}");
+        text.AppendLine($"aether.exe: {Fingerprint(aether)}");
 
         return text.ToString();
     }

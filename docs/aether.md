@@ -12,12 +12,26 @@
 > `AetherService.Arguments`) и поставка этапа 0 (build.cmd/pack.cmd кладут
 > `engines\aether`, деинсталлятор гасит движок, THIRD-PARTY и «О программе» —
 > компонент AGPL v3). Механика ниже описана как построено.
-> Остались мелочи этапа 7: строка движка в «Диагностике» (Doctor.Engines),
-> отпечаток aether.exe в отчёте поддержки (SupportReport), подпись источника
-> на карточке WARP («встроенный (aether)», VpnView) и живой способ на плашке
-> транспорта (StatusView); строка Aether в таблице компонентов README и запись
-> раздела 19.12 в QA_STATE.md. Этап 10 (самообновление ядра) — отдельный PR;
+> Этап 7 доделан целиком: строка движка в «Диагностике» (Doctor.Engines),
+> отпечаток aether.exe в отчёте поддержки (SupportReport), настройки движка
+> в карточке WARP (скан, разрез, кэш краёв, край Cloudflare), подпись источника
+> («встроенный (aether)», VpnView) и живой способ на плашке транспорта
+> (StatusView); строка Aether в таблице компонентов README и запись раздела
+> 19.12 в QA_STATE.md. Этап 10 (самообновление ядра) — отдельный PR;
 > ручная приёмка (чек-лист §7) — по установке движка в `tools\`.
+>
+> **Расширение 19.12 (по эталону Se7en-Pro, по запросу владельца).**
+> Транспорты движка расширены с трёх до восьми профилей (`Warp.AetherProfile`):
+> MASQUE H2/H3, WireGuard, gool H2/H3, классический gool (`--gool-classic`,
+> WARP-in-WARP), MASQUE-in-MASQUE H2/H3 (`--mim`). Транспорт выбирается
+> человеком в карточке WARP (прежнее «не делать» из этапа 7 отменено явным
+> запросом) и по-прежнему перебирается сторожем; свой `warp.conf` остаётся
+> WireGuard. `AetherService` собирает для каждого профиля свой протокол,
+> флаги и цель `--register <masque|wg|gool|gool-classic|mim>`, а новые
+> настройки движка (шум, IP-версия, MTU, размер/задержка фрагментов, SNI,
+> handshake-via, NAT64, свои узлы и посредник, ECH, TLS, ECH-GREASE,
+> validate/startup/reconnect, журнал, профиль ресурсов, статистика)
+> читаются из `AppSettings` и правятся в карточке WARP. Подробности — §5.6.
 
 Референс-интеграция, откуда снят весь интерфейс движка: [KNG7-P/Se7en-Pro](https://github.com/KNG7-P/Se7en-Pro),
 каталоги `Se7enPro/Services/Aether/`, `Se7enPro/Services/Identity/`, `Se7enPro/Services/CoreUpdateService.cs`.
@@ -438,20 +452,38 @@ zip-ассет `aether-windows-x86_64.zip`, сверка SHA-256, стейджи
 | `-4` / `-6` / `--dual` | версия IP |
 | `--exit-loc <CC>` | край Cloudflare в стране |
 | `--keepalive 5` | keepalive WG (профиль `--warp`) |
-| `--register wg\|masque\|gool\|mim\|all` | зарегистрировать identity и выйти |
-| `--ech auto`, `--ech-dns`, `--ech-domain` | ECH (гейтится по `--help`, этап 10+) |
-| `--masque-sni <список>` | подмена SNI (2.5.0: несколько через запятую) |
+| `--register wg\|masque\|gool\|gool-classic\|mim\|all` | зарегистрировать identity и выйти |
+| `--gool` / `--gool-classic` / `--mim` | gool (WireGuard в MASQUE, H2/H3), классический WARP-in-WARP, MASQUE-in-MASQUE |
+| `--noize off\|light\|firewall\|balanced\|gfw\|aggressive` | шумовой профиль; пусто/auto — умолчание движка |
+| `-4` / `-6` / `--dual` / `--ip v4\|v6\|both` | версия IP (настройка `AetherIpVersion`, auto — по IPv6 машины) |
+| `--gool-peer`, `--nat64 auto\|off\|CC,CC\|/96` | внутренний узел gool и способ выхода через NAT64 |
+| `--wiw-outer`, `--wiw-inner` | хопы классического WARP-in-WARP (отменяют скан) |
+| `--mim-outer`, `--mim-inner` | хопы MASQUE-in-MASQUE (отменяют скан) |
+| `--fragment-size <a-b>`, `--fragment-delay <a-b>` | размер и задержка фрагментов TLS-приветствия (H2 и WireGuard) |
+| `--startup-secs`, `--reconnect-secs`, `--exit-loc-secs` | дедлайн запуска, пауза переподключения, перепроверка края |
+| `--ech auto`, `--ech-dns`, `--ech-domain` | ECH (только TLS-профили; `--disable-grease`, `--disable-ocsp-stapling`, `--disable-sct`, `--disable-session-ticket`, `--disable-extension-permutation`, `--enable-ech-grease`) |
+| `--tls-verify`, `--tls-ciphers`, `--tls13-ciphers`, `--tls-groups`, `--tls-key-shares`, `--tls-sigalgs`, `--tls-alps new\|old` | проверка сертификатов и порядок TLS (TLS 1.2-списки — только H2) |
+| `--handshake-via <CC\|url>` | помощник HTTP/3-рукопожатия (только H3, не с `-6`; при `--upstream` профиль идёт H2) |
+| `--perf low\|medium\|high`, `--stats`, `--stats-secs`, `--log-level` | профиль ресурсов, статистика в журнал, уровень журнала |
 
-Незафиксированные флаги (`--gool`, `--mim`, `--nat64`, `--handshake-via`, TLS-цитадель
-`--tls-*`, `--tor*`) — потенциал движка на будущее; перед употреблением гейтить по
-`--help` (как `AetherCapabilities` в Se7en: флага нет — не передавать).
+Все перечисленные флаги сверены с `aether --help` выпуска v2.5.0 (полный
+вывод — `C:\Temp\opencode\aether-help.txt` при работе; в репозитории не
+хранится). Флаги, которых нет в справке конкретной сборки (будущий этап 10
+обновления ядра), движок отверг бы как неизвестные — перед обновлением
+ядра гейтить по `AetherCapabilities` (как в Se7en-Pro); сейчас поставка
+закреплена на v2.5.0.
 
 ### 5.2. Переменные окружения
 
-`AETHER_MASQUE_MTU`, `AETHER_WG_MTU` (MTU туннелей), `AETHER_MASQUE_VALIDATE_SECS`,
-`AETHER_WG_VALIDATE_SECS`, `AETHER_PERF_PROFILE=high`, `AETHER_STATS=1`,
-`AETHER_STATS_SECS` (статистика в журнал), `AETHER_MASQUE_SNI`. Первой фазе достаточно
-умолчаний; MTU вынести в настройки, если замеры попросят.
+`AETHER_MASQUE_MTU` (MTU туннеля; в v2.5.0 буквально читается это имя),
+`AETHER_WG_MTU` (дополнительно для WireGuard-профилей — по образцу Se7en-Pro),
+`AETHER_MASQUE_VALIDATE_SECS`, `AETHER_WG_VALIDATE_SECS`, `AETHER_PERF_PROFILE`
+(low/medium/high), `AETHER_STATS=1`, `AETHER_STATS_SECS` (статистика в журнал).
+Переменные выставляет `AetherService.Environment(profile, settings)` в
+`BuildStartInfo()`; `AETHER_MASQUE_SNI` и fragment-переменные дублируются
+флагами `--masque-sni`, `--fragment`, `--fragment-size`, `--fragment-delay`,
+поэтому отдельно не задаются. MTU, validate, perf и stats вынесены в
+настройки; умолчания — 1280, 12 с, auto, выкл.
 
 ### 5.3. Файлы identity (рабочий каталог `runtime\aether`)
 
@@ -498,6 +530,100 @@ assigned_endpoint = "162.159.192.1:2408"
 - `Se7enPro/Services/Identity/IdentityProvisioner.cs` — формат TOML (§5.3), валидаторы,
   `aether --register … --upstream …` перед стартом;
 - `Se7enPro/Services/CoreUpdateService.cs` — обновление ядра с SHA-256 (этап 10).
+
+### 5.6. Расширенные транспорты и настройки (19.12, эталон Se7en-Pro)
+
+**Профили (`Warp.AetherProfile`, порядок `Warp.Ways`).** Индексы 0–2
+сохранены прежними (у существующих установок `runtime\warp-way.txt` не
+сбивается), новые транспорты добавлены следом и входят в круг сторожа:
+
+| # | Профиль | Флаги запуска | `--register` | Записи identity (`runtime\aether`) |
+| --- | --- | --- | --- | --- |
+| 0 | `MasqueH2` | `--masque --h2` | `masque` | `aether-masque.toml` |
+| 1 | `MasqueH3` | `--masque --h3` | `masque` | `aether-masque.toml` |
+| 2 | `WireGuard` | `--warp --keepalive 5` | `wg` | `aether.toml` |
+| 3 | `GoolH2` | `--gool --h2` | `gool` | `aether-masque.toml` + `aether-masque-gool.toml` |
+| 4 | `GoolH3` | `--gool --h3` | `gool` | `aether-masque.toml` + `aether-masque-gool.toml` |
+| 5 | `GoolClassic` | `--gool-classic` | `gool-classic` | `aether.toml` + `aether-secondary.toml` |
+| 6 | `MimH2` | `--mim --h2` | `mim` | `aether-masque.toml` + `aether-masque-secondary.toml` |
+| 7 | `MimH3` | `--mim --h3` | `mim` | `aether-masque.toml` + `aether-masque-secondary.toml` |
+
+- Свой `warp.conf` (`Warp.FileServer() is not null`) всегда идёт профилем
+  `WireGuard`: выбор транспорта в карточке для него недоступен, узел и
+  запись — из файла (`--wg-peer <Endpoint>`), сторож его не трогает.
+- Перед стартом `AetherService.BeforeStartAsync` проверяет
+  `AetherIdentity.HasValidFor(workDir, profile)` и при отсутствии полного
+  набора записей регистрирует нужную цель через посредника подписки:
+  `aether --register <target> --upstream socks5://127.0.0.1:<detourPort>`
+  (одна команда заводит и пару записей для gool/mim/gool-classic).
+- При вышестоящем прокси (посредник подписки или свой `--upstream` из
+  настроек) H3-профили принудительно идут по HTTP/2: прокси несёт только TCP.
+- `Warp.ActiveWay()` — живой профиль для подписей: у своего файла
+  `WireGuard`, иначе `Warp.ReadWay()`.
+- Выбор транспорта человеком в карточке WARP: меню «Транспорт» пишет
+  `runtime\warp-way.txt` и оставляет записку `AetherRestartNote` — надзор
+  перезапускает только движок aether, не трогая sing-box и десинк. Сторож
+  `WarpWatch` по-прежнему меняет способ после трёх промахов подряд.
+- **Петля в полном перехвате.** В `route.rules` конфига sing-box сразу после
+  `sniff` стоит правило `process_name: ["aether.exe"] → direct`: в режиме
+  «всё через VPN» без десинка соединения самого движка к Cloudflare иначе
+  попадают в TUN и возвращаются в его же SOCKS-выход, туннель не поднимается,
+  а регистрация gool-classic/mim не проходит. `direct` привязан к физическому
+  интерфейсу (`auto_detect_interface`), поэтому петля рвётся. Правило не
+  относится к маршрутизации трафика TUN — тесты порядка DoH-отказа и входа
+  проверки его пропускают.
+- **Живая проверка 19.12 (полный TUN, WARP включён, сторонний туннель
+  отключён).** Записи всех профилей в `runtime\aether` движок завёл сам:
+  `aether-masque.toml` (H2/H3), `aether.toml` (WireGuard),
+  `aether-masque-gool.toml` (gool), `aether-secondary.toml` (gool-classic),
+  `aether-masque-secondary.toml` (mim). Поднялись и дали `warp=on` шесть
+  профилей: MASQUE H2/H3, gool H2/H3, MASQUE-in-MASQUE H2/H3. Прямой
+  WireGuard и классический WARP-in-WARP (`--warp`, `--gool-classic`) на этой
+  сети не находят UDP-узел Cloudflare: движок перебирает все профили шума и
+  пишет `scan deadline reached with no endpoint` (на принудительном
+  `--wg-peer` — `verify timeout`), standalone без приложения так же — сеть
+  режет прямой WireGuard. Это не ошибка интеграции; `--gool` работает, потому
+  что несёт WireGuard внутри MASQUE. Сторож WARP меняет способ после трёх
+  промахов.
+
+**Настройки в `AppSettings` (старые файлы читаются умолчаниями).**
+
+- Общие: `AetherScanMode` (turbo/balanced/thorough/verified/ironclad),
+  `AetherNoize` (auto/off/light/firewall/balanced/gfw/aggressive; auto — флаг
+  не передаётся), `AetherIpVersion` (auto/4/6/dual), `AetherMtu` (576–1380,
+  умолчание 1280), `AetherCacheEdges`, `AetherFragment` (H2 и gool H2),
+  `AetherFragmentWireguard` (WireGuard и классический gool), `AetherFragmentSize`
+  (умолчание `16-32`), `AetherFragmentDelay` (`2-10`), `AetherExitLoc` (две
+  буквы страны), `AetherExitLocSecs`, `AetherValidateSecs` (1–300, 12),
+  `AetherStartupSecs`, `AetherReconnectSecs`, `AetherLogLevel`
+  (error/warn/info/debug/trace), `AetherPerfProfile` (auto/low/medium/high),
+  `AetherStats`, `AetherStatsSecs`.
+- TLS и MASQUE: `AetherMasqueSni`, `AetherHandshakeVia`, `AetherEch`,
+  `AetherEchDns`, `AetherEchDomain`, `AetherTlsVerify`, `AetherTlsCiphers`,
+  `AetherTls13Ciphers`, `AetherTlsGroups`, `AetherTlsSigalgs`,
+  `AetherTlsKeyShares`, `AetherTlsAlps` (new/old), `AetherDisableGrease`,
+  `AetherDisableOcspStapling`, `AetherDisableSct`, `AetherDisableSessionTicket`,
+  `AetherDisableExtensionPermutation`, `AetherEnableEchGrease`.
+  `--handshake-via` передаётся только H3-профилю и не при `-6`; TLS 1.2-списки
+  (`--tls-ciphers`, `--tls-groups`) — только на HTTP/2.
+- Свои узлы и посредник: `AetherManualPeer` (`--peer`, а для WireGuard
+  `--wg-peer`), `AetherGoolPeer` (`--gool-peer`), `AetherGoolNat64` (`--nat64`;
+  auto/off сохраняют регистр, список стран — верхний), `AetherWiwOuterPeer` /
+  `AetherWiwInnerPeer` (`--wiw-outer`/`--wiw-inner`), `AetherMimOuterPeer` /
+  `AetherMimInnerPeer` (`--mim-outer`/`--mim-inner`), `AetherUpstreamProxy`
+  (`--upstream`, только `socks5://`, `socks5h://`, `http://`, `https://`).
+  Заданный узел заменяет `--scan`; у своего файла WARP узел важнее ручного.
+
+**Карточка WARP (`VpnView.xaml`).** Вместо строки «Движок» — кнопка
+«Транспорт» с меню всех профилей (кроме своего файла). Ниже — «Скан краёв»,
+«Шум (noize)», «IP-версия», «Резать TLS-приветствие», «Фрагменты: размер и
+задержка», «Резать приветствие WireGuard», «Помнить рабочие края», «Край
+Cloudflare» (код и период перепроверки), «MTU», «MASQUE SNI», «Handshake via»;
+в свёрнутых разделах «Свои узлы и посредник» и «TLS, ECH и производительность» —
+остальные поля. Правка сохраняет `AppSettings` и оставляет записку
+перезапуска aether. Поля проверяются на месте: диапазоны (MTU, секунды,
+размеры фрагментов), формат прокси; при ошибке значение восстанавливается,
+а причина пишется в строку состояния.
 
 ## 6. Риски и развязки
 

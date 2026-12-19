@@ -70,6 +70,17 @@
 - Исправлено: вердикты проверки блокировок (пин раньше VPN, голый 403, TLS закрыт по адресу), код 1058 не урезает перехват, TG Proxy судит по части «Приложение», ссылка «только для Happ» объясняется, пустой список программы не «не нашёлся».
 - Не проверено: голос Discord (нет клиента), сон/пробуждение и смена Wi-Fi/Ethernet (оборвут связь), чистая Windows (нет виртуальной машины), кнопки записи в «Файл hosts» (пины claude.ai владельца не трогать).
 
+## 19.12 — WARP на движке Aether: вторая фаза
+- WARP переведён со встроенного MASQUE-выхода sing-box на отдельный движок aether (`engines\aether\aether.exe`, v2.5.0): SOCKS-выход «Cloudflare WARP», профили `--masque --h2`, `--masque --h3`, `--warp`; регистрация через вход `warp-detour` и сервер подписки.
+- Свой `warp.conf` конвертируется в запись `runtime\aether\aether.toml`; файл без `Reserved`/`ClientID` отклоняется с объяснением в карточке.
+- Настройки движка: `AetherScanMode`, `AetherFragment`, `AetherCacheEdges`, `AetherExitLoc` — правятся в карточке WARP («Скан краёв», «Резать TLS-приветствие», «Помнить рабочие края», «Край Cloudflare»), там же показан живой способ подключения. Смена способа сторожем перезапускает только aether (записка `runtime\aether-restart.txt`), sing-box не перезапускается.
+- Исправлено: `AetherWiring.Load` падал на `"DetourPort": null` (`TryGetInt32` на null бросает исключение) — из-за этого aether не запускался; добавлена проверка `ValueKind == Number` и тест.
+- Поставка: `build.cmd`/`pack.cmd` кладут `engines\aether`, деинсталлятор гасит `aether.exe`; «О программе», `docs\THIRD-PARTY.md`, строка Aether в README, «Диагностика» (файл и версия), отчёт поддержки (отпечаток), карточка WARP («встроенный (aether)»), плашка транспорта на «Обзоре» (живой способ).
+- Расширение 19.12: восемь транспортов (`Warp.AetherProfile`: MASQUE H2/H3, WireGuard, gool H2/H3, gool-classic, MASQUE-in-MASQUE H2/H3), настройки движка в карточке WARP, выбор транспорта меню «Транспорт» с запиской перезапуска одного aether. Записи профилей движок заводит сам (`runtime\aether`: masque, masque-gool, warp, secondary, masque-secondary).
+- Найдено и исправлено: в полном TUN (`ProxyAll`, без десинка) соединения `aether.exe` попадали в TUN и возвращались в его же SOCKS-выход — петля, туннель не поднимался, регистрация gool-classic/mim не проходила. В `SingBoxConfigCompiler` добавлено правило `process_name: aether.exe → direct` сразу после `sniff`. Тесты: Core 2907/2907, GUI 390/390, `build.cmd` Build 9.
+- Живая проверка в полном TUN с включённым WARP (сторонний туннель отключён): `warp=on` у MASQUE H2/H3, gool H2/H3, MASQUE-in-MASQUE H2/H3. Прямой WireGuard и gool-classic на этой сети не поднимаются: прямой UDP WireGuard до Cloudflare не проходит (движок перебирает профили шума до `scan deadline reached with no endpoint`, на `--wg-peer` — `verify timeout`; standalone без приложения так же). `--gool` работает, потому что несёт WireGuard внутри MASQUE; сторож WARP меняет способ после трёх промахов.
+- Проверено: `dotnet test` — все тесты зелёные. Живая приёмка по чек-листу `docs/aether.md` §7 (установка с движком в `tools\`) — отдельно.
+
 ## Баги — открыты
 - Переключение страницы держит окно 300–670 мс (журнал окна) — после адаптации окна → оптимизация.
 

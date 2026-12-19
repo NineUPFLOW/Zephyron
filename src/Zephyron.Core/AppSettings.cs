@@ -601,6 +601,131 @@ public sealed record AppSettings
     /// </remarks>
     public string? AetherExitLoc { get; init; }
 
+    /// <summary>Шумовой профиль движка aether (<c>--noize</c>): auto — родной для протокола.</summary>
+    /// <remarks>
+    /// off, light, firewall, balanced, gfw, aggressive. Пустое и незнакомое
+    /// слово — auto: флаг не передаётся, движок берёт своё умолчание
+    /// (firewall для MASQUE, balanced для WireGuard и gool).
+    /// </remarks>
+    public string AetherNoize { get; init; } = "auto";
+
+    /// <summary>Версия IP для скана и соединений движка: auto — по IPv6 машины, 4, 6 или dual.</summary>
+    public string AetherIpVersion { get; init; } = "auto";
+
+    /// <summary>MTU туннеля движка aether (AETHER_MASQUE_MTU / AETHER_WG_MTU), 576–1380; умолчание 1280.</summary>
+    public int AetherMtu { get; init; } = 1280;
+
+    /// <summary>Размер фрагментов TLS-приветствия (<c>--fragment-size</c>), байты или диапазон.</summary>
+    public string AetherFragmentSize { get; init; } = "16-32";
+
+    /// <summary>Задержка между фрагментами TLS-приветствия (<c>--fragment-delay</c>), мс или диапазон.</summary>
+    public string AetherFragmentDelay { get; init; } = "2-10";
+
+    /// <summary>Разрез TLS-приветствия у WireGuard и классического WARP-in-WARP (<c>--fragment</c>).</summary>
+    public bool AetherFragmentWireguard { get; init; }
+
+    /// <summary>Сколько секунд движок ждёт подтверждения дата-плоскости (<c>--validate-secs</c>), 1–300.</summary>
+    public int AetherValidateSecs { get; init; } = 12;
+
+    /// <summary>Общий дедлайн запуска MASQUE (<c>--startup-secs</c>); 0 — умолчание движка.</summary>
+    public int AetherStartupSecs { get; init; }
+
+    /// <summary>Пауза перед переподключением после обрыва (<c>--reconnect-secs</c>); 0 — умолчание движка.</summary>
+    public int AetherReconnectSecs { get; init; }
+
+    /// <summary>Как часто движок перепроверяет страну выхода (<c>--exit-loc-secs</c>); 0 — умолчание движка.</summary>
+    public int AetherExitLocSecs { get; init; }
+
+    /// <summary>Имена TLS-приветствия MASQUE (<c>--masque-sni</c>); пусто — авто движка.</summary>
+    public string AetherMasqueSni { get; init; } = "";
+
+    /// <summary>Помощник для HTTP/3-рукопожатия (<c>--handshake-via</c>): код страны или URL прокси.</summary>
+    public string AetherHandshakeVia { get; init; } = "";
+
+    /// <summary>Внутренний WireGuard-узел gool (<c>--gool-peer</c>); пусто — из регистрации.</summary>
+    public string AetherGoolPeer { get; init; } = "";
+
+    /// <summary>NAT64 для gool (<c>--nat64</c>): auto, off, страна/список стран или префикс /96.</summary>
+    public string AetherGoolNat64 { get; init; } = "";
+
+    /// <summary>Свой узел MASQUE/WireGuard вручную (<c>--peer</c> / <c>--wg-peer</c>), ip:port.</summary>
+    public string AetherManualPeer { get; init; } = "";
+
+    /// <summary>Внешний хоп классического WARP-in-WARP (<c>--wiw-outer</c>), ip:port.</summary>
+    public string AetherWiwOuterPeer { get; init; } = "";
+
+    /// <summary>Внутренний хоп классического WARP-in-WARP (<c>--wiw-inner</c>), ip:port.</summary>
+    public string AetherWiwInnerPeer { get; init; } = "";
+
+    /// <summary>Внешний хоп MASQUE-in-MASQUE (<c>--mim-outer</c>), ip:port.</summary>
+    public string AetherMimOuterPeer { get; init; } = "";
+
+    /// <summary>Внутренний хоп MASQUE-in-MASQUE (<c>--mim-inner</c>), ip:port.</summary>
+    public string AetherMimInnerPeer { get; init; } = "";
+
+    /// <summary>Свой вышестоящий прокси для движка (<c>--upstream</c>), socks5:// или http(s)://.</summary>
+    public string AetherUpstreamProxy { get; init; } = "";
+
+    /// <summary>Включить Encrypted Client Hello в движке aether (<c>--ech auto</c>).</summary>
+    public bool AetherEch { get; init; }
+
+    /// <summary>Резолвер для поиска ключа ECH (<c>--ech-dns</c>); пусто — умолчание движка.</summary>
+    public string AetherEchDns { get; init; } = "";
+
+    /// <summary>Домен, чей ключ ECH берётся (<c>--ech-domain</c>); пусто — умолчание движка.</summary>
+    public string AetherEchDomain { get; init; } = "";
+
+    /// <summary>Проверять сертификаты по системным корням (<c>--tls-verify</c>).</summary>
+    public bool AetherTlsVerify { get; init; }
+
+    /// <summary>TLS 1.2 cipher suites движка (<c>--tls-ciphers</c>, только HTTP/2).</summary>
+    public string AetherTlsCiphers { get; init; } = "";
+
+    /// <summary>TLS 1.3 cipher suites движка (<c>--tls13-ciphers</c>).</summary>
+    public string AetherTls13Ciphers { get; init; } = "";
+
+    /// <summary>Порядок TLS-групп движка (<c>--tls-groups</c>, только HTTP/2).</summary>
+    public string AetherTlsGroups { get; init; } = "";
+
+    /// <summary>Порядок алгоритмов подписи TLS (<c>--tls-sigalgs</c>).</summary>
+    public string AetherTlsSigalgs { get; init; } = "";
+
+    /// <summary>Группы с обменом ключами (<c>--tls-key-shares</c>).</summary>
+    public string AetherTlsKeyShares { get; init; } = "";
+
+    /// <summary>ALPS: new или old (<c>--tls-alps</c>); пусто — не предлагать.</summary>
+    public string AetherTlsAlps { get; init; } = "";
+
+    /// <summary>Убрать GREASE-значения из TLS-приветствия (<c>--disable-grease</c>).</summary>
+    public bool AetherDisableGrease { get; init; }
+
+    /// <summary>Убрать OCSP stapling (<c>--disable-ocsp-stapling</c>).</summary>
+    public bool AetherDisableOcspStapling { get; init; }
+
+    /// <summary>Убрать SCT (<c>--disable-sct</c>).</summary>
+    public bool AetherDisableSct { get; init; }
+
+    /// <summary>Убрать session_ticket (<c>--disable-session-ticket</c>).</summary>
+    public bool AetherDisableSessionTicket { get; init; }
+
+    /// <summary>Не перемешивать расширения TLS (<c>--disable-extension-permutation</c>).</summary>
+    public bool AetherDisableExtensionPermutation { get; init; }
+
+    /// <summary>Слать GREASE ECH без ключа (<c>--enable-ech-grease</c>).</summary>
+    public bool AetherEnableEchGrease { get; init; }
+
+    /// <summary>Уровень журнала движка aether: error, warn, info, debug или trace.</summary>
+    public string AetherLogLevel { get; init; } = "info";
+
+    /// <summary>Профиль ресурсов движка (<c>--perf</c>): auto, low, medium или high.</summary>
+    public string AetherPerfProfile { get; init; } = "auto";
+
+    /// <summary>Писать в журнал объём и время работы туннеля (<c>--stats</c>).</summary>
+    public bool AetherStats { get; init; }
+
+    /// <summary>Как часто писать строку статистики, секунды (<c>--stats-secs</c>).</summary>
+    public int AetherStatsSecs { get; init; } = 60;
+
     /// <summary>
     /// Уводить трафик мимо туннеля, когда его выходы перестали отвечать.
     /// </summary>

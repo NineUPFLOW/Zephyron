@@ -813,7 +813,7 @@ public partial class StatusView : UserControl
         try
         {
             if (tag == Warp.MasqueTag)
-                return ("WARP", Warp.Exits().FirstOrDefault()?.ProtocolName ?? "—", null);
+                return ("WARP", Warp.DescribeWay(Warp.ActiveWay()), null);
 
             var parts = SubscriptionBook.Load().Pool
                 .Select(entry => (entry.Name, Kept: SubscriptionPool.Kept(entry.Url)))
