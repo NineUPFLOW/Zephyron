@@ -29,6 +29,21 @@ public sealed class ZoneIndexTests
     }
 
     [Fact]
+    public void RepeatedMixedCaseQueriesAllocateNoSuffixStrings()
+    {
+        var index = new ZoneIndex(new[] { new[] { "other.test" }, new[] { "*.Example.test" } });
+        const string name = "a.b.c.d.e.EXAMPLE.test";
+        Assert.Equal(1, index.First(name));
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var sum = 0;
+        for (int i = 0; i < 10_000; i++)
+            sum += index.First(name);
+        var bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Equal(10_000, sum);
+        Assert.Equal(0, bytes);
+    }
+
+    [Fact]
     public void TheFirstCoveringRuleWins()
     {
         string[][] rules =

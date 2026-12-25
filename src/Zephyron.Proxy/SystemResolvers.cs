@@ -84,7 +84,7 @@ public static class SystemResolvers
             {
                 // Петлевые резолверы заводить в туннель бессмысленно и опасно:
                 // получилась бы петля через собственный процесс.
-                if (IPAddress.IsLoopback(address))
+                if (HostsFile.IsBlocking(address))
                     continue;
 
                 var cidr = ToPrefix(address);
@@ -111,6 +111,9 @@ public static class SystemResolvers
     /// </remarks>
     public static string ToPrefix(IPAddress address)
     {
+        if (address.IsIPv4MappedToIPv6)
+            address = address.MapToIPv4();
+
         if (address.AddressFamily == AddressFamily.InterNetworkV6)
             return $"{new IPAddress(address.GetAddressBytes())}/128";
 

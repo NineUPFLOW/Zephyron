@@ -23,9 +23,9 @@ public sealed record ChatProbe(string Host, bool Dns, bool Tls, int? Http, bool?
 
 public sealed record ChatResult(IReadOnlyList<ChatProbe> Probes)
 {
-    public ChatAccess Access => Probes.FirstOrDefault(p => p.Host == "chatgpt.com") is not { Tls: true } main
+    public ChatAccess Access => Probes.FirstOrDefault(p => p.Host == "chatgpt.com") is not { Dns: true, Tls: true } main
         || main.Http is null or >= 500 ? ChatAccess.Unavailable
-        : Probes.All(p => p.Passed) ? ChatAccess.Full : ChatAccess.Partial;
+        : ChatGptCheck.Complete(Probes) ? ChatAccess.Full : ChatAccess.Partial;
     public string Label => Access switch
     {
         ChatAccess.Full => "сетевые проверки пройдены",
@@ -46,17 +46,23 @@ public sealed record ChatResult(IReadOnlyList<ChatProbe> Probes)
 
 public static class ChatGptCheck
 {
-    public static bool Applies(string host) => host.TrimEnd('.').Equals("chatgpt.com", StringComparison.OrdinalIgnoreCase);
+    private static readonly (string Host, bool Upgrade)[] Endpoints =
+    [
+        ("chatgpt.com", true), ("ws.chatgpt.com", true), ("auth.openai.com", false),
+        ("cdn.oaistatic.com", false), ("ab.chatgpt.com", false),
+    ];
+
+    internal static bool Complete(IReadOnlyList<ChatProbe> probes) =>
+        probes.All(p => p.Passed) && Endpoints.All(e => probes.Any(p => p.Host == e.Host));
+
+    public static bool Applies(string host) =>
+        host.TrimEnd('.').Equals("chatgpt.com", StringComparison.OrdinalIgnoreCase)
+        || host.TrimEnd('.').Equals("www.chatgpt.com", StringComparison.OrdinalIgnoreCase);
+
     public static async Task<ChatResult> RunAsync(CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        var probes = await Task.WhenAll(
-            Probe("chatgpt.com", true, token),
-            Probe("ws.chatgpt.com", true, token),
-            Probe("auth.openai.com", false, token),
-            Probe("cdn.oaistatic.com", false, token),
-            Probe("ab.chatgpt.com", false, token)).ConfigureAwait(false);
-        return new(probes);
+        return new(await Task.WhenAll(Endpoints.Select(e => Probe(e.Host, e.Upgrade, token))).ConfigureAwait(false));
     }
 
     private static async Task<ChatProbe> Probe(string host, bool ws, CancellationToken token)
@@ -90,11 +96,13 @@ public static class ChatGptCheck
                 if (buffer.AsSpan(0, count).IndexOf("\r\n\r\n"u8) >= 0) break;
             }
             var headers = Encoding.ASCII.GetString(buffer, 0, count);
+            if (!headers.Contains("\r\n\r\n", StringComparison.Ordinal))
+                return new(host, dns, tls, null, upgrade, "неполный ответ HTTP");
             if (headers.StartsWith("HTTP/", StringComparison.Ordinal) && int.TryParse(headers.Split(' ').ElementAtOrDefault(1), out int code))
                 status = code;
             if (headers.Contains("cf-mitigated: challenge", StringComparison.OrdinalIgnoreCase))
                 detail = "требуется проверка браузером";
-            if (ws)
+            if (ws && status is not null)
             {
                 using var socket = new ClientWebSocket();
                 socket.Options.Proxy = null;
@@ -106,7 +114,7 @@ public static class ChatGptCheck
         catch (OperationCanceledException) when (!token.IsCancellationRequested) { detail = "таймаут"; }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            detail = ex is WebSocketException ? "WebSocket отклонён, возможна авторизация"
+            detail = detail.Length != 0 ? detail : ex is WebSocketException ? "WebSocket отклонён, возможна авторизация"
                 : dns && !tcpConnected ? "TCP не подключён" : ex.GetType().Name;
         }
         token.ThrowIfCancellationRequested();

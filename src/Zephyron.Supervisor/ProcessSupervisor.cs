@@ -146,6 +146,9 @@ public sealed class ProcessSupervisor
 
     public async Task RunAsync(CancellationToken cancellationToken)
     {
+        if (cancellationToken.IsCancellationRequested)
+            return;
+
         Log($"супервизор запущен, PID {Environment.ProcessId}");
 
         // Чужой обход на WinDivert ломает наш десинк молча: останавливаем его до подъёма своего (владелец 01.12).
@@ -171,6 +174,7 @@ public sealed class ProcessSupervisor
             // держа «Запускается…» при давно работающих десинке и туннеле (владелец 06.12: «очень долго»).
             foreach (var service in _services)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 await StartServiceAsync(service, cancellationToken);
                 SaveState();
             }
@@ -192,7 +196,9 @@ public sealed class ProcessSupervisor
                         service.OnResume();
                 }
 
+                cancellationToken.ThrowIfCancellationRequested();
                 await CheckAllAsync(cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
                 SaveState();
             }
         }
@@ -269,6 +275,8 @@ public sealed class ProcessSupervisor
     {
         foreach (var service in _services)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             // Служба ждёт перезапуска после паузы — до срока её не проверяем, после — поднимаем.
             if (_restartDue.TryGetValue(service.Name, out var due))
             {

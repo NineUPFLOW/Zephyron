@@ -29,7 +29,16 @@ public static class SystemDnsCheck
     }
 
     private static bool Usable(IPAddress[]? addresses) =>
-        addresses is { Length: > 0 } && addresses.Any(a => !IPAddress.IsLoopback(a) && !a.Equals(IPAddress.Any) && !Private(a));
+        addresses is { Length: > 0 } && addresses.Any(IsUsable);
+
+    private static bool IsUsable(IPAddress address)
+    {
+        if (address.IsIPv4MappedToIPv6)
+            address = address.MapToIPv4();
+
+        return !IPAddress.IsLoopback(address) && !address.Equals(IPAddress.IPv6Any)
+            && !address.IsIPv6LinkLocal && !address.IsIPv6Multicast && !Private(address);
+    }
 
     private static bool Private(IPAddress address) =>
         address.AddressFamily == AddressFamily.InterNetwork

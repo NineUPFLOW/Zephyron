@@ -41,7 +41,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name || github.event.inputs.tag }}
         run: |
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body,url,tagName > release.json
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body,url,tagName,isDraft,isPrerelease > release.json
+          python3 tools/telegram/post_release.py --check-release release.json
 
       - name: Отправить в канал
         env:

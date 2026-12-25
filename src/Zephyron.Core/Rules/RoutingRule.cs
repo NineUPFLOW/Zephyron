@@ -120,7 +120,7 @@ public sealed class RoutingRule
     private IReadOnlyList<GlobMatcher>? _hostGlobs;
 
     /// <summary>Зоны списка без звёздочек внутри — для поиска по множеству.</summary>
-    private HashSet<string>? _hostZones;
+    private ZoneIndex? _hostZones;
 
     /// <summary>
     /// Готовит правило к использованию и валидирует <see cref="Value"/>.
@@ -225,7 +225,7 @@ public sealed class RoutingRule
                 var host = connection.Hostname;
                 if (host is not null && _hostGlobs is not null)
                 {
-                    if (_hostZones is not null && InZones(_hostZones, host))
+                    if (_hostZones is not null && _hostZones.First(host) >= 0)
                     {
                         reason = $"domain {host} в списке {Value}";
                         return true;
@@ -341,7 +341,7 @@ public sealed class RoutingRule
         _hostGlobs = compiled.Globs;
     }
 
-    private sealed record CompiledList(HashSet<string> Zones, IReadOnlyList<GlobMatcher> Globs);
+    private sealed record CompiledList(ZoneIndex Zones, IReadOnlyList<GlobMatcher> Globs);
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyList<string>, CompiledList> CompiledLists = new();
 
@@ -373,22 +373,7 @@ public sealed class RoutingRule
                 globs.Add(GlobMatcher.Compile(trimmed.StartsWith("*.", StringComparison.Ordinal) ? trimmed : "*." + trimmed));
         }
 
-        return new CompiledList(zones, globs);
-    }
-
-    /// <summary>Само имя или любой его хвост после точки — в множестве зон.</summary>
-    private static bool InZones(HashSet<string> zones, string host)
-    {
-        if (zones.Contains(host))
-            return true;
-
-        for (int dot = host.IndexOf('.'); dot >= 0; dot = host.IndexOf('.', dot + 1))
-        {
-            if (zones.Contains(host[(dot + 1)..]))
-                return true;
-        }
-
-        return false;
+        return new CompiledList(new ZoneIndex(zones), globs);
     }
 
     public override string ToString() => $"#{Ordinal} {Match.ToString().ToLowerInvariant()}:{Value} -> {Mode.ToString().ToLowerInvariant()}";

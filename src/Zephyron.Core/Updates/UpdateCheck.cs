@@ -263,7 +263,7 @@ public static class UpdateCheck
             {
                 var name = asset.TryGetProperty("name", out var n) ? n.GetString() : null;
 
-                if (name is null || !name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                if (!string.Equals(name, $"Zephyron-{tag.TrimStart('v', 'V')}.zip", StringComparison.OrdinalIgnoreCase))
                     continue;
 
                 url = asset.TryGetProperty("browser_download_url", out var u) ? u.GetString() ?? string.Empty : string.Empty;

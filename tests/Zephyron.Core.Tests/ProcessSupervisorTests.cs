@@ -94,6 +94,16 @@ public sealed class ProcessSupervisorTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task AlreadyCancelledDoesNotStartOrWriteState()
+    {
+        var options = Options();
+        var service = new FakeService();
+        await new ProcessSupervisor([service], options).RunAsync(new CancellationToken(true));
+        Assert.False(File.Exists(options.StatePath));
+        Assert.Null(service.Current);
+    }
+
     private SupervisorOptions Options(int maxRestarts = 5, int degraded = 3) => new()
     {
         CheckInterval = TimeSpan.FromMilliseconds(80),

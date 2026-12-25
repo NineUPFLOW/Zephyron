@@ -20,11 +20,37 @@ namespace Zephyron.Core.Rules;
 /// </remarks>
 public sealed class ZoneIndex
 {
-    private readonly Dictionary<string, int> _first = new(StringComparer.OrdinalIgnoreCase);
+    private readonly int[] _heads;
+    private readonly Entry[] _entries;
+    private readonly record struct Entry(string Name, int Rule, int Next);
+
+    private int Bucket(ReadOnlySpan<char> name) =>
+        (int)((uint)string.GetHashCode(name, StringComparison.OrdinalIgnoreCase) % (uint)_heads.Length);
+
+    internal ZoneIndex(IReadOnlyCollection<string> names)
+        : this(names.Select(name => new KeyValuePair<string, int>(name, 0)), names.Count) { }
+
+    private ZoneIndex(IEnumerable<KeyValuePair<string, int>> entries, int count)
+    {
+        _heads = new int[Math.Max(1, count)];
+        _entries = new Entry[count];
+        int i = 0;
+        foreach (var (name, rule) in entries)
+        {
+            var bucket = Bucket(name);
+            _entries[i] = new(name, rule, _heads[bucket]);
+            _heads[bucket] = ++i;
+        }
+    }
+
+    private ZoneIndex(Dictionary<string, int> entries) : this(entries, entries.Count) { }
 
     /// <param name="zonesByRule">Зоны каждого правила — в порядке вычисления.</param>
-    public ZoneIndex(IEnumerable<IEnumerable<string>> zonesByRule)
+    public ZoneIndex(IEnumerable<IEnumerable<string>> zonesByRule) : this(Collect(zonesByRule)) { }
+
+    private static Dictionary<string, int> Collect(IEnumerable<IEnumerable<string>> zonesByRule)
     {
+        var first = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         int rule = 0;
 
         foreach (var zones in zonesByRule)
@@ -34,28 +60,39 @@ public sealed class ZoneIndex
                 var zone = entry.TrimStart('*', '.');
 
                 if (zone.Length > 0)
-                    _first.TryAdd(zone, rule);
+                    first.TryAdd(zone, rule);
             }
 
             rule++;
         }
+        return first;
     }
 
     /// <summary>Номер первого правила, покрывающего имя; <c>-1</c> — ни одного.</summary>
     public int First(string name)
     {
-        int best = Find(name);
-
-        for (int dot = name.IndexOf('.'); dot >= 0; dot = name.IndexOf('.', dot + 1))
+        var suffix = name.AsSpan();
+        int best = int.MaxValue;
+        while (!suffix.IsEmpty)
         {
-            int at = Find(name[(dot + 1)..]);
+            for (int link = _heads[Bucket(suffix)]; link != 0;)
+            {
+                ref readonly var entry = ref _entries[link - 1];
+                if (suffix.Equals(entry.Name, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (entry.Rule == 0)
+                        return 0;
+                    best = Math.Min(best, entry.Rule);
+                    break;
+                }
+                link = entry.Next;
+            }
 
-            if (at >= 0 && (best < 0 || at < best))
-                best = at;
+            var dot = suffix.IndexOf('.');
+            if (dot < 0)
+                break;
+            suffix = suffix[(dot + 1)..];
         }
-
-        return best;
+        return best == int.MaxValue ? -1 : best;
     }
-
-    private int Find(string zone) => _first.TryGetValue(zone, out var at) ? at : -1;
 }

@@ -84,7 +84,7 @@ public sealed record DnsUpstream(string Type, string Server, string? Name, strin
     public async Task<bool> AnswersDirectlyAsync(CancellationToken cancellationToken)
     {
         // dnscrypt-proxy на петле: через адаптер до него не достать, живые серверы он выбирает сам.
-        if (System.Net.IPAddress.TryParse(Server, out var address) && System.Net.IPAddress.IsLoopback(address))
+        if (System.Net.IPAddress.TryParse(Server, out var address) && System.Net.IPAddress.IsLoopback(address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address))
             return true;
 
         var nic = DnsSurvey.PhysicalInterface();

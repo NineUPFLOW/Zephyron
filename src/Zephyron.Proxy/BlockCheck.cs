@@ -1860,7 +1860,14 @@ public static class BlockCheck
         "проверка безопасности", "проверка браузера", "вы не робот", "я не робот",
     ];
 
-    internal static bool IsHome(IPAddress address) => address.GetAddressBytes() is [10, ..] or [192, 168, ..] or [172, >= 16 and <= 31, ..];
+    internal static bool IsHome(IPAddress address)
+    {
+        if (address.IsIPv4MappedToIPv6)
+            address = address.MapToIPv4();
+
+        return address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork
+            && address.GetAddressBytes() is [10, ..] or [192, 168, ..] or [172, >= 16 and <= 31, ..];
+    }
 
     private static ProbeOutcome Failed(string? detail) => new()
     {

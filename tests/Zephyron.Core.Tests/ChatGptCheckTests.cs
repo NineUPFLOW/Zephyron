@@ -12,10 +12,17 @@ public class ChatGptCheckTests
     [Fact]
     public void MainPageDoesNotOverrideFailedStreaming()
     {
-        Assert.Equal(ChatAccess.Full, new ChatResult([Ok]).Access);
+        var complete = new ChatResult([Ok, Ok with { Host = "ws.chatgpt.com" },
+            Ok with { Host = "auth.openai.com", WebSocket = null },
+            Ok with { Host = "cdn.oaistatic.com", WebSocket = null, Http = 404 },
+            Ok with { Host = "ab.chatgpt.com", WebSocket = null }]);
+        Assert.Equal(ChatAccess.Full, complete.Access);
+        Assert.Equal(ChatAccess.Partial, new ChatResult([Ok]).Access);
+        Assert.Equal(ChatAccess.Partial, new ChatResult([Ok, Ok, Ok, Ok, Ok]).Access);
+        Assert.True(ChatGptCheck.Applies("WWW.ChatGPT.com."));
         Assert.Equal(DoctorLevel.Warn, new ChatResult([Ok with { WebSocket = false }]).Section().Lines.Single().Level);
         Assert.Equal(DoctorLevel.Bad, new ChatResult([]).Section().Lines.Single().Level);
-        Assert.Equal(DoctorLevel.Ok, new ChatResult([Ok]).Section().Lines.Single().Level);
+        Assert.Equal(DoctorLevel.Ok, complete.Section().Lines.Single().Level);
         Assert.Equal(ChatAccess.Partial, new ChatResult([Ok, Ok with { WebSocket = false }]).Access);
         Assert.Equal(ChatAccess.Partial, new ChatResult([Ok with { Http = 403 }]).Access);
         Assert.Equal(ChatAccess.Partial, new ChatResult([Ok with { Detail = "challenge" }]).Access);

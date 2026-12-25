@@ -639,17 +639,7 @@ public sealed class SingBoxService : SupervisedService
     /// <summary>Резолвер движка из конфига — для проверки прямого пути; читается раз на запуск.</summary>
     private DnsUpstream? _directDns;
 
-    /// <summary>Годится ли прямой путь к резолверу — по последним проверкам (<see cref="MeasureDirectDnsAsync"/>).</summary>
-    private bool _directDnsOk = true;
-
-    /// <summary>Удачных проверок прямого пути подряд — для возврата из туннеля.</summary>
-    private int _directDnsAnswers;
-
-    /// <summary>Отвечает ли тот же резолвер по TCP, пока DoH напрямую лежит (<see cref="MeasureDirectDnsAsync"/>).</summary>
-    private bool _directTcpOk;
-
-    /// <summary>Отвечает ли запасной резолвер, пока выбранный лежит (<see cref="MeasureDirectDnsAsync"/>).</summary>
-    private bool _spareOk;
+    private DnsObservation _dnsSample = new();
 
     /// <summary>Какой режим Clash API стоит в движке; <c>null</c> — не ставили, в конфиге режим по умолчанию.</summary>
     private string? _dnsMode;
@@ -658,7 +648,7 @@ public sealed class SingBoxService : SupervisedService
     private bool _dnsDownNoted;
 
     /// <summary>Выбранный резолвер не отвечает ни по DoH, ни по TCP, запасной тоже — остаётся туннель.</summary>
-    private bool DnsNeedsTunnel => !_directDnsOk && !_directTcpOk && !_spareOk;
+    private bool DnsNeedsTunnel => !_dnsSample.Direct && !_dnsSample.Tcp && !_dnsSample.Spare;
 
     /// <summary>
     /// Следит ли надзор за резолвером: при «авто» — всегда, при «напрямую» —
@@ -688,30 +678,22 @@ public sealed class SingBoxService : SupervisedService
     /// объявлен мёртвым ни за что (23–24.10, Wi-Fi после пробуждения).
     /// </para>
     /// </remarks>
-    private async Task MeasureDirectDnsAsync(CancellationToken cancellationToken)
+    private async Task<bool> MeasureDirectDnsAsync(CancellationToken cancellationToken)
     {
-        if (!PhysicalNetwork.Up())
-            return;
+        var start = PhysicalNetwork.Interface();
+        if (start is null)
+        {
+            _dnsSample.Invalidate();
+            return false;
+        }
 
         _directDns ??= DnsUpstream.FromConfig(_configPath);
+        var direct = _directDns is null || await _directDns.AnswersDirectlyAsync(cancellationToken);
+        var tcp = !direct && _directDns is not null && await _directDns.AnswersByTcpAsync(cancellationToken);
+        var backup = !direct && !tcp && _directDns?.Spare is { } spare && await spare.AnswersDirectlyAsync(cancellationToken);
 
-        bool answers = _directDns is null || await _directDns.AnswersDirectlyAsync(cancellationToken);
-
-        if (!answers)
-        {
-            _directDnsAnswers = 0;
-            _directDnsOk = false;
-            _directTcpOk = _directDns is not null && await _directDns.AnswersByTcpAsync(cancellationToken);
-            _spareOk = !_directTcpOk && _directDns?.Spare is { } spare && await spare.AnswersDirectlyAsync(cancellationToken);
-            return;
-        }
-
-        if (!_directDnsOk && ++_directDnsAnswers >= 2)
-        {
-            _directDnsOk = true;
-            _directTcpOk = false;
-            _spareOk = false;
-        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return _dnsSample.Record(start, PhysicalNetwork.Interface(), direct, tcp, backup);
     }
 
     /// <summary>
@@ -723,7 +705,11 @@ public sealed class SingBoxService : SupervisedService
     {
         if (_dnsCheckCounter++ % _trafficCheckEvery == 0)
         {
-            await MeasureDirectDnsAsync(cancellationToken);
+            if (!await MeasureDirectDnsAsync(cancellationToken))
+            {
+                _dnsCheckCounter = 0;
+                return;
+            }
 
             // Туннель спрашиваем, только когда не выручили ни TCP, ни запасной:
             // его проверка — запрос через сервер подписки.
@@ -767,7 +753,10 @@ public sealed class SingBoxService : SupervisedService
     /// <param name="tunnelOk">Туннель пропускает трафик: в него можно увести DNS при «авто».</param>
     private async Task ApplyDnsPathAsync(bool tunnelOk, CancellationToken cancellationToken)
     {
-        var step = DnsLadder.Choose(_directDnsOk, _directTcpOk, _spareOk, _dnsViaAuto && tunnelOk);
+        if (!_dnsSample.CanApply)
+            return;
+
+        var step = DnsLadder.Choose(_dnsSample.Direct, _dnsSample.Tcp, _dnsSample.Spare, _dnsViaAuto && tunnelOk);
         bool viaTunnel = step == DnsLadder.Step.Tunnel;
 
         var mode = step switch
@@ -1117,6 +1106,8 @@ public sealed class SingBoxService : SupervisedService
     /// </remarks>
     public override void OnResume()
     {
+        _dnsSample.Invalidate();
+        _dnsCheckCounter = 0;
         _checkCounter = 0;
         _exitMisses = 0;
         _lastTrafficOk = true;
@@ -1151,14 +1142,12 @@ public sealed class SingBoxService : SupervisedService
         _dnsViaTunnel = null;
         _dnsCheckCounter = 0;
         _directDns = null;
-        _directDnsOk = true;
-        _directDnsAnswers = 0;
+        _dnsSample = new();
 
         // Режим DNS новый движок берёт из конфига — по умолчанию. До 25.10 прежний
         // помнился: после перезапуска надзор считал «по TCP» поставленным и не
         // ставил его в движок, который снова спрашивал молчащий DoH.
-        _directTcpOk = false;
-        _spareOk = false;
+
         _dnsMode = null;
         _dnsLastOk = false;
         _dnsDownNoted = false;
@@ -1441,11 +1430,8 @@ public sealed class SingBoxService : SupervisedService
 
         await ApplyBypassAsync(_lastTrafficOk, cancellationToken);
 
-        if (DnsWatched)
-        {
-            await MeasureDirectDnsAsync(cancellationToken);
+        if (DnsWatched && await MeasureDirectDnsAsync(cancellationToken))
             await ApplyDnsPathAsync(_lastTrafficOk && !_bypass.Engaged, cancellationToken);
-        }
 
         if (_lastTrafficOk)
             return ServiceCheck.Healthy;

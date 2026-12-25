@@ -115,10 +115,13 @@ public static class HostsFile
     }
 
     /// <summary>Заглушка ли это: адрес, которым имя закрывают, а не уводят.</summary>
-    public static bool IsBlocking(IPAddress address) =>
-        IPAddress.IsLoopback(address)
-        || address.Equals(IPAddress.Any)
-        || address.Equals(IPAddress.IPv6Any);
+    public static bool IsBlocking(IPAddress address)
+    {
+        if (address.IsIPv4MappedToIPv6)
+            address = address.MapToIPv4();
+
+        return IPAddress.IsLoopback(address) || address.Equals(IPAddress.Any) || address.Equals(IPAddress.IPv6Any);
+    }
 
     public static string ToCidr(IPAddress address) =>
         $"{address}/{(address.AddressFamily == AddressFamily.InterNetworkV6 ? 128 : 32)}";

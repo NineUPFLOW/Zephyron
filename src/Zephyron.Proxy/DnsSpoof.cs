@@ -129,6 +129,9 @@ public static class DnsSpoof
     /// </remarks>
     public static bool IsSinkhole(IPAddress address)
     {
+        if (address.IsIPv4MappedToIPv6)
+            address = address.MapToIPv4();
+
         if (address.AddressFamily == AddressFamily.InterNetworkV6)
         {
             return IPAddress.IPv6Any.Equals(address)

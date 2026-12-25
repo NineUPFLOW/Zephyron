@@ -634,7 +634,7 @@ public static class Doctor
         IEnumerable<(string Name, string Description, IReadOnlyList<System.Net.IPAddress> Dns)> adapters)
     {
         // Свой туннель в счёт не идёт: его DNS — наш же.
-        var first = adapters.FirstOrDefault(a => a.Dns.Any(d => !System.Net.IPAddress.IsLoopback(d))
+        var first = adapters.FirstOrDefault(a => a.Dns.Any(d => !Zephyron.Proxy.HostsFile.IsBlocking(d))
             && !new[] { "sing-tun", "wintun", "zephyron" }.Any(m => a.Description.Contains(m, StringComparison.OrdinalIgnoreCase)));
 
         if (first.Name is null
