@@ -1,0 +1,115 @@
+using System.Net;
+using System.Net.Security;
+using System.Net.Sockets;
+using System.Net.WebSockets;
+using System.Text;
+
+namespace Zephyron.Supervisor;
+
+public enum ChatAccess { Full, Partial, Unavailable }
+
+public sealed record ChatProbe(string Host, bool Dns, bool Tls, int? Http, bool? WebSocket, string Detail)
+{
+    // Корневой URL статического хоста не представляет файл, а WebSocket
+    // проверяется отдельным Upgrade. Ответ 404 на GET / там допустим.
+    public bool Passed => Dns && Tls && Detail.Length == 0
+        && (Http is >= 200 and < 400 || Http == 404 && Host is "cdn.oaistatic.com" or "ws.chatgpt.com")
+        && (Host is "chatgpt.com" or "ws.chatgpt.com" ? WebSocket == true : WebSocket != false);
+    public override string ToString() =>
+        $"{Host} · DNS {(Dns ? "OK" : "ошибка")} · TLS {(Tls ? "OK" : "не подтверждён")} · HTTP {Http?.ToString() ?? "—"}"
+        + (WebSocket is bool ws ? $" · WebSocket {(ws ? "101" : "не подтверждён")}" : "")
+        + (Detail.Length == 0 ? "" : $" · {Detail}");
+}
+
+public sealed record ChatResult(IReadOnlyList<ChatProbe> Probes)
+{
+    public ChatAccess Access => Probes.FirstOrDefault(p => p.Host == "chatgpt.com") is not { Tls: true } main
+        || main.Http is null or >= 500 ? ChatAccess.Unavailable
+        : Probes.All(p => p.Passed) ? ChatAccess.Full : ChatAccess.Partial;
+    public string Label => Access switch
+    {
+        ChatAccess.Full => "сетевые проверки пройдены",
+        ChatAccess.Partial => "доступ подтверждён частично",
+        _ => "недоступен",
+    };
+    public DoctorSection Section() => new("ChatGPT",
+        [new DoctorCheck(ToString(), Access switch
+        {
+            ChatAccess.Full => DoctorLevel.Ok,
+            ChatAccess.Partial => DoctorLevel.Warn,
+            _ => DoctorLevel.Bad,
+        })]);
+
+    public override string ToString() => $"ChatGPT — {Label}. Без авторизации, отправка сообщений не проверялась.\n"
+        + string.Join("\n", Probes);
+}
+
+public static class ChatGptCheck
+{
+    public static bool Applies(string host) => host.TrimEnd('.').Equals("chatgpt.com", StringComparison.OrdinalIgnoreCase);
+    public static async Task<ChatResult> RunAsync(CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var probes = await Task.WhenAll(
+            Probe("chatgpt.com", true, token),
+            Probe("ws.chatgpt.com", true, token),
+            Probe("auth.openai.com", false, token),
+            Probe("cdn.oaistatic.com", false, token),
+            Probe("ab.chatgpt.com", false, token)).ConfigureAwait(false);
+        return new(probes);
+    }
+
+    private static async Task<ChatProbe> Probe(string host, bool ws, CancellationToken token)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
+        limit.CancelAfter(TimeSpan.FromSeconds(10));
+        var ct = limit.Token;
+        bool dns = false, tls = false, tcpConnected = false;
+        int? status = null;
+        bool? upgrade = ws ? false : null;
+        string detail = "";
+        try
+        {
+            var addresses = await Dns.GetHostAddressesAsync(host, ct).ConfigureAwait(false);
+            if (addresses.Length == 0) throw new SocketException((int)SocketError.HostNotFound);
+            dns = true;
+            using var tcp = new TcpClient();
+            await tcp.ConnectAsync(addresses, 443, ct).ConfigureAwait(false);
+            tcpConnected = true;
+            using var stream = new SslStream(tcp.GetStream());
+            await stream.AuthenticateAsClientAsync(new SslClientAuthenticationOptions { TargetHost = host }, ct).ConfigureAwait(false);
+            tls = true;
+            await stream.WriteAsync(Encoding.ASCII.GetBytes($"GET / HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\nUser-Agent: Zephyron-Diagnostics\r\n\r\n"), ct).ConfigureAwait(false);
+            var buffer = new byte[8192];
+            int count = 0;
+            while (count < buffer.Length)
+            {
+                int n = await stream.ReadAsync(buffer.AsMemory(count), ct).ConfigureAwait(false);
+                if (n == 0) break;
+                count += n;
+                if (buffer.AsSpan(0, count).IndexOf("\r\n\r\n"u8) >= 0) break;
+            }
+            var headers = Encoding.ASCII.GetString(buffer, 0, count);
+            if (headers.StartsWith("HTTP/", StringComparison.Ordinal) && int.TryParse(headers.Split(' ').ElementAtOrDefault(1), out int code))
+                status = code;
+            if (headers.Contains("cf-mitigated: challenge", StringComparison.OrdinalIgnoreCase))
+                detail = "требуется проверка браузером";
+            if (ws)
+            {
+                using var socket = new ClientWebSocket();
+                socket.Options.Proxy = null;
+                socket.Options.SetRequestHeader("Origin", "https://chatgpt.com");
+                await socket.ConnectAsync(new Uri($"wss://{host}/"), ct).ConfigureAwait(false);
+                upgrade = socket.State == WebSocketState.Open;
+            }
+        }
+        catch (OperationCanceledException) when (!token.IsCancellationRequested) { detail = "таймаут"; }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            detail = ex is WebSocketException ? "WebSocket отклонён, возможна авторизация"
+                : dns && !tcpConnected ? "TCP не подключён" : ex.GetType().Name;
+        }
+        token.ThrowIfCancellationRequested();
+        return new(host, dns, tls, status, upgrade, detail);
+    }
+}

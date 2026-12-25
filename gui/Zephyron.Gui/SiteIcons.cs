@@ -34,7 +34,7 @@ namespace Zephyron.Gui;
 /// </remarks>
 public static class SiteIcons
 {
-    private static readonly Dictionary<string, BitmapImage?> Loaded = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly BoundedCache<BitmapImage?> Loaded = new(512);
 
     private static string Folder => Path.Combine("runtime", "icons");
 
@@ -319,6 +319,7 @@ public static class SiteIcons
         {
             var image = new BitmapImage();
             image.BeginInit();
+            image.DecodePixelWidth = 48;
             image.CacheOption = BitmapCacheOption.OnLoad;
             image.StreamSource = new MemoryStream(bytes);
             image.EndInit();

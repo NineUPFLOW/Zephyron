@@ -263,9 +263,13 @@ public partial class MoreView : UserControl
 
     private async void ShowAutostart()
     {
+        AutostartCheck.IsEnabled = false;
         try
         {
-            AutostartCheck.IsChecked = await Task.Run(() => AutostartTask.IsInstalled(AutostartTask.DefaultTaskName));
+            var state = await Task.Run(() => Autostart.Check());
+            AutostartCheck.IsEnabled = true;
+            AutostartCheck.IsChecked = state.Enabled;
+            if (!string.IsNullOrEmpty(state.Message)) Say(state.Message);
         }
         catch (Exception ex)
         {
@@ -289,7 +293,10 @@ public partial class MoreView : UserControl
             if (!ok)
                 Say((want ? "Автозапуск не создался: " : "Автозапуск не убрался: ") + output);
 
-            AutostartCheck.IsChecked = await Task.Run(() => AutostartTask.IsInstalled(AutostartTask.DefaultTaskName));
+            var state = await Task.Run(() => Autostart.Check());
+            AutostartCheck.IsEnabled = true;
+            AutostartCheck.IsChecked = state.Enabled;
+            if (!string.IsNullOrEmpty(state.Message)) Say(state.Message);
         }
         catch (Exception ex)
         {

@@ -321,7 +321,7 @@ public sealed class QaSignalTests
     {
         try
         {
-            var (window, seen) = CycleAll(3);
+            var (window, seen) = CycleAll(10);
 
             try
             {

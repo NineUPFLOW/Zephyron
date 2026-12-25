@@ -409,6 +409,7 @@ public partial class VpnView : UserControl
             _settingsStamp = SettingsStamp();
             _exitTimer.Start();
             await load;
+            if (!IsLoaded) return;
 
             // Быстрый замер до самих серверов (TCP, 3 с) — цифры в списке сразу, как в других клиентах.
             _ = TcpSweepAsync();
@@ -524,12 +525,13 @@ public partial class VpnView : UserControl
         if (_asking)
             return;
 
+        int revision = VpnConnection.Shared.Revision;
         _asking = true;
         (string? server, bool automatic) answer;
 
         try
         {
-            answer = await TunnelStatus.CurrentExitAsync(CancellationToken.None);
+            answer = await VpnConnection.Shared.ReadAsync();
         }
         finally
         {
@@ -538,7 +540,7 @@ public partial class VpnView : UserControl
 
         var (server, automatic) = answer;
 
-        if (!IsLoaded)
+        if (!IsLoaded || revision != VpnConnection.Shared.Revision)
             return;
 
         bool moved = _live.Server != server || !_live.Running;
@@ -668,9 +670,9 @@ public partial class VpnView : UserControl
 
         if (tag is null)
         {
-            CurrentName.Text = choosing || !running ? "Выберите сервер" : "Выход без названия";
+            CurrentName.Text = running ? VpnConnection.Display(live, VpnConnection.Shared.Changing) : "Выберите сервер";
 
-            if (running && !choosing)
+            if (running && !choosing && !VpnConnection.Shared.Changing)
                 sub.Add("движок не назвал выход");
 
             ShowFlag(string.Empty);
@@ -678,7 +680,8 @@ public partial class VpnView : UserControl
         else
         {
             var (country, name) = CountryTag.Split(tag);
-            CurrentName.Text = tag == "direct" ? "Мимо VPN"
+            CurrentName.Text = VpnConnection.Shared.Changing ? "Переключение…"
+                : tag == "direct" ? "Мимо VPN"
                 : tag == Warp.MasqueTag ? "Cloudflare WARP" : name.Length > 0 ? name : tag;
 
             if (tag == Warp.MasqueTag)
@@ -3293,10 +3296,12 @@ public partial class VpnView : UserControl
             // от того, как пройдёт перерисовка. Стояло последним, и любая
             // её заминка съедала уведомление целиком: настройка менялась
             // молча, а человек узнавал об этом в следующий раз.
+            CurrentName.Text = "Переключение…";
             bool live = await TrySwitchLive(tag);
+            await ShowExitAsync();
 
             if (!live)
-                this.Offer($"Теперь используется {tag}");
+                this.Offer($"Выбран сервер «{tag}»");
 
             Reshow();
 

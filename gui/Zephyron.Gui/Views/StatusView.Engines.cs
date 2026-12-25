@@ -46,7 +46,7 @@ public partial class StatusView
 
             var size = Zephyron.Subscriptions.SubscriptionUsage.Size;
             StatCpu.Text = "ЦП " + EngineLoad.Cores(engines);
-            StatMem.Text = "Память " + (engines.Count > 0 ? size(engines.Sum(e => e.Memory)) : "—");
+            StatMem.Text = "Память движков " + (engines.Count > 0 ? size(engines.Sum(e => e.Memory)) : "—");
 
             var now = DateTimeOffset.Now;
 

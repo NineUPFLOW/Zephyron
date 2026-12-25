@@ -591,6 +591,7 @@ public static class SupportReport
         var sites = KeySites.Concat(own).DistinctBy(s => s.Host, StringComparer.OrdinalIgnoreCase).ToArray();
 
         using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var chat = ChatGptCheck.RunAsync(cancel.Token);
         var probes = sites.Select(s => BlockCheck.CheckAsync(s.Host, s.Service, cancel.Token)).ToArray();
 
         try
@@ -611,6 +612,12 @@ public static class SupportReport
 
         for (int i = 0; i < sites.Length; i++)
         {
+            if (ChatGptCheck.Applies(sites[i].Host))
+            {
+                try { text.AppendLine(chat.GetAwaiter().GetResult().ToString()); }
+                catch (OperationCanceledException) { text.AppendLine("ChatGPT — проверка не завершена"); }
+                text.AppendLine("Проба основного домена отдельно от сервиса:");
+            }
             text.AppendLine(probes[i].IsCompletedSuccessfully
                 ? $"{DomainInput.Display(sites[i].Host),-28} {sites[i].Service,-24} {probes[i].Result.Describe(),-32} TLS {probes[i].Result.DescribeTls(),-8} данные {probes[i].Result.DescribeData()}"
                 : $"{DomainInput.Display(sites[i].Host),-28} {sites[i].Service,-24} проба не завершилась: {probes[i].Exception?.GetBaseException().Message ?? "время вышло"}");

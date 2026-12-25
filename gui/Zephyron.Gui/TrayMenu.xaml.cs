@@ -254,11 +254,11 @@ public partial class TrayMenu : Window
 
     /// <summary>
     /// Через какой сервер идёт туннель и за сколько он отвечает — у самого движка.
-    /// Не чаще раза в десять секунд и только у открытого меню.
+    /// Не чаще раза в две секунды и только у открытого меню.
     /// </summary>
     private async Task ReadExitAsync()
     {
-        if (_exitBusy || DateTime.UtcNow - _exitAt < TimeSpan.FromSeconds(10))
+        if (_exitBusy || DateTime.UtcNow - _exitAt < TimeSpan.FromSeconds(2))
             return;
 
         _exitBusy = true;
@@ -266,6 +266,7 @@ public partial class TrayMenu : Window
 
         try
         {
+            int revision = VpnConnection.Shared.Revision;
             var (tag, ping) = await Task.Run(async () =>
             {
                 var settings = AppSettings.Load(AppSettings.DefaultPath);
@@ -273,7 +274,7 @@ public partial class TrayMenu : Window
                 if (!settings.Engines.Tunnel)
                     return ((string?)null, (TimeSpan?)null);
 
-                var (server, _) = await Zephyron.Proxy.TunnelStatus.CurrentExitAsync(CancellationToken.None);
+                var (server, _) = await VpnConnection.Shared.ReadAsync();
 
                 if (server is null || server.StartsWith("auto", StringComparison.OrdinalIgnoreCase)
                     || server.Equals("direct", StringComparison.OrdinalIgnoreCase))
@@ -284,10 +285,16 @@ public partial class TrayMenu : Window
                 return (server, await api.MeasureAsync(server, Zephyron.Core.Ping.UrlOf(settings), TimeSpan.FromSeconds(3), CancellationToken.None));
             });
 
+            if (revision != VpnConnection.Shared.Revision) return;
             _exitTag = tag;
-
-            if (tag is null)
+            if (tag is null || tag == "direct" || tag.StartsWith("auto", StringComparison.OrdinalIgnoreCase))
+            {
+                ExitName.Text = VpnConnection.Display(tag, VpnConnection.Shared.Changing);
+                ExitName.ToolTip = null;
+                ExitFlag.Visibility = Visibility.Collapsed;
+                ExitPing.Text = "—";
                 return;
+            }
 
             var (country, name) = Zephyron.Subscriptions.CountryTag.Split(tag);
             var flag = country.Length == 2 ? FlagImages.For(country) : null;
@@ -301,7 +308,11 @@ public partial class TrayMenu : Window
         }
         catch (Exception)
         {
-            // Плашка — справка: не вышло, остаётся прежнее.
+            _exitTag = null;
+            ExitName.Text = "Нет данных";
+            ExitName.ToolTip = null;
+            ExitFlag.Visibility = Visibility.Collapsed;
+            ExitPing.Text = "—";
         }
         finally
         {

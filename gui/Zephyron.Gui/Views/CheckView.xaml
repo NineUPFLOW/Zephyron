@@ -126,7 +126,7 @@
                                         <!-- Починка из строки — автоподбор на это имя, VPN последним (OnFixRow). -->
                                         <Button Grid.Column="3" Style="{StaticResource SmallButton}" Content="{Binding Action}" Click="OnFixRow"
                                                 VerticalAlignment="Center" Visibility="{Binding FixShown}" IsEnabled="{Binding FixIdle}"
-                                                AutomationProperties.Name="{Binding Host, StringFormat=Починить {0}}" />
+                                                AutomationProperties.Name="{Binding Host, StringFormat=Исправить {0}}" />
                                     </Grid>
                                 </Border>
                             </DataTemplate>

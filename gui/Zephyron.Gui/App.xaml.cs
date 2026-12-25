@@ -222,6 +222,7 @@ public partial class App : Application
         // в том числе в трее после автозапуска.
         EngineControl.SyncTelegramProxy();
 
+        _ = Task.Run(() => Autostart.Check(repair: true));
         _tray = new TrayIcon();
         UiStallWatch.Start(Dispatcher);
 

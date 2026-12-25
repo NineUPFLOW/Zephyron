@@ -156,11 +156,14 @@ public partial class StatusView : UserControl
         {
             UpdateNotice.Changed -= OnUpdateChanged;
             Themes.Swapped -= OnThemeSwapped;
+            _exitEpoch++;
             _refresh.Stop();
             _clock.Stop();
 
             // «Обзор» ушёл с экрана — слою и знаку больше нечего показывать от него.
             FieldPulse(null);
+            Events.ItemsSource = null;
+            _host = null;
         };
     }
 
@@ -621,6 +624,8 @@ public partial class StatusView : UserControl
     private DateTimeOffset _pingAt;
     private (string From, string Type, string? Address)? _exitInfo;
     private bool _readingExit;
+    private int _exitEpoch;
+    private bool _tunnelUp;
 
     /// <summary>
     /// Спрашивает у движка, через какой сервер идёт трафик, и замеряет его задержку — для карточки VPN.
@@ -632,8 +637,10 @@ public partial class StatusView : UserControl
     /// </remarks>
     private async Task ReadExitAsync(AppSettings settings, bool tunnel)
     {
+        _tunnelUp = tunnel;
         if (!tunnel)
         {
+            _exitEpoch++;
             _exit = null;
             _pingMs = null;
             _exitInfo = null;
@@ -648,12 +655,14 @@ public partial class StatusView : UserControl
 
         try
         {
+            int epoch = _exitEpoch;
+            int revision = VpnConnection.Shared.Revision;
             string? previous = _exit;
             bool measure = DateTimeOffset.Now - _pingAt >= PingEvery;
 
             var (server, ping, info) = await Task.Run(async () =>
             {
-                var (tag, _) = await TunnelStatus.CurrentExitAsync(CancellationToken.None);
+                var (tag, _) = await VpnConnection.Shared.ReadAsync();
                 double? ms = null;
 
                 if (tag is not null && !IsGroup(tag) && (measure || tag != previous))
@@ -666,10 +675,16 @@ public partial class StatusView : UserControl
             });
 
             // Раздел могли закрыть, пока шёл запрос, — писать в него уже нельзя.
-            if (!IsLoaded)
+            if (!IsLoaded || epoch != _exitEpoch || revision != VpnConnection.Shared.Revision)
                 return;
 
-            if (server is not null)
+            if (server is null)
+            {
+                _exit = null;
+                _exitInfo = null;
+                _pingMs = null;
+            }
+            else
             {
                 _exit = server;
                 _exitInfo = info;
@@ -685,7 +700,11 @@ public partial class StatusView : UserControl
         }
         catch (Exception)
         {
-            // Фоновое чтение: не вышло — прежние строки остаются до следующего тика.
+            if (!IsLoaded) return;
+            _exit = null;
+            _exitInfo = null;
+            _pingMs = null;
+            ShowExit(settings);
         }
         finally
         {
@@ -723,8 +742,8 @@ public partial class StatusView : UserControl
 
         VpnFrom.Text = bypass ? "серверы не отвечают" : _exitInfo?.From ?? (settings.WarpEnabled ? "WARP" : "—");
         VpnType.Text = _exitInfo?.Type ?? "—";
-        // «Выход» — настоящий адрес сервера: имя уже в «Сервере», подписка — в «Откуда» (владелец 09.12).
-        VpnExit.Text = bypass ? "мимо VPN" : _exitInfo?.Address ?? (_exit is { } live && !IsGroup(live) ? TunnelStatus.NameOf(live) : "—");
+        VpnExit.Text = _tunnelUp ? VpnConnection.Display(_exit, VpnConnection.Shared.Changing) : "Отключён";
+        VpnExit.ToolTip = _exitInfo?.Address;
         VpnExit.SetResourceReference(TextBlock.ForegroundProperty, bypass ? "Warn" : "Text");
         VpnPing.Text = _pingMs is { } ms ? $"{ms:0} мс" : "—";
 
@@ -761,27 +780,26 @@ public partial class StatusView : UserControl
         }
     }
 
-    /// <summary>Настоящий адрес сервера: тот, что стоит в конфиге движка, а имя — разрешённое.</summary>
+    /// <summary>Адрес из конфигурации без повторного DNS-запроса, который может вернуть адрес туннеля.</summary>
     private static string? AddressOf(AppSettings settings, string tag)
     {
         try
         {
-            using var config = System.Text.Json.JsonDocument.Parse(File.ReadAllText(settings.ProxyConfigPath));
+            using var stream = File.OpenRead(settings.ProxyConfigPath);
+            using var config = System.Text.Json.JsonDocument.Parse(stream);
 
             foreach (var outbound in config.RootElement.GetProperty("outbounds").EnumerateArray())
             {
                 if (outbound.TryGetProperty("tag", out var t) && t.GetString() == tag
                     && outbound.TryGetProperty("server", out var server) && server.GetString() is { Length: > 0 } host)
                 {
-                    return System.Net.IPAddress.TryParse(host, out _)
-                        ? host
-                        : System.Net.Dns.GetHostAddresses(host).FirstOrDefault(a => a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)?.ToString() ?? host;
+                    return host;
                 }
             }
         }
         catch (Exception)
         {
-            // Нет конфига или имя не разрешилось — «—», а не выдуманное.
+            // Нет конфигурации — пропускаем адрес в подсказке.
         }
 
         return null;
@@ -808,7 +826,28 @@ public partial class StatusView : UserControl
         return null;
     }
 
-    private static (string From, string Type, string? Address)? Describe(AppSettings settings, string tag)
+    private static readonly object MetadataLock = new();
+    private static (string Tag, string Path, DateTime Config, DateTime Book, long Until,
+        (string From, string Type, string? Address) Info)? _metadata;
+
+    internal static (string From, string Type, string? Address)? Describe(AppSettings settings, string tag)
+    {
+        // Один снимок, без хранения паролей, подписок и полного дерева конфигурации.
+        var path = Path.GetFullPath(settings.ProxyConfigPath);
+        var config = File.GetLastWriteTimeUtc(path);
+        var book = File.GetLastWriteTimeUtc(SubscriptionBook.DefaultPath);
+        lock (MetadataLock)
+        {
+            if (_metadata is { } m && m.Tag == tag && m.Path == path && m.Config == config
+                && m.Book == book && Environment.TickCount64 < m.Until) return m.Info;
+        }
+        var result = DescribeUncached(settings, tag);
+        if (result is { } info)
+            lock (MetadataLock) _metadata = (tag, path, config, book, Environment.TickCount64 + 30000, info);
+        return result;
+    }
+
+    private static (string From, string Type, string? Address)? DescribeUncached(AppSettings settings, string tag)
     {
         try
         {
@@ -1168,11 +1207,12 @@ public partial class StatusView : UserControl
         {
             var settings = AppSettings.Load(AppSettings.DefaultPath);
 
-            if (settings.PreferredServer == tag)
+            if (VpnConnection.Shared.Changing || settings.PreferredServer == tag && _exit == tag)
                 return;
 
             (settings with { PreferredServer = tag }).Save(AppSettings.DefaultPath);
             ServerDrop.Content = ShortName(tag, SubscriptionNames());
+            if (EngineControl.IsRunning) VpnExit.Text = "Переключение…";
 
             // Движки идут — сервер меняется без перезапуска; нет — применится при запуске.
             if (EngineControl.IsRunning && !await EngineControl.SwitchExitAsync(tag))

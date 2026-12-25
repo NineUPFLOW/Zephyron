@@ -26,6 +26,9 @@ namespace Zephyron.Zapret;
 /// </remarks>
 public static class DirectAddresses
 {
+    // Ответы fake DNS привязаны к текущему процессу туннеля, это не адреса назначения.
+    private static readonly Core.Connections.WatchContext Synthetic =
+        new(["198.18.0.0/15", "fc00::/18"], []);
     public static string DefaultPath => Path.Combine("runtime", "desync-direct.txt");
 
     public const string Placeholder = "203.0.113.254";
@@ -110,7 +113,7 @@ public static class DirectAddresses
 
         return lookups.Where(t => t.IsCompletedSuccessfully)
             .SelectMany(t => t.Result)
-            .Where(a => !System.Net.IPAddress.IsLoopback(a) && !a.Equals(System.Net.IPAddress.Any))
+            .Where(a => !Synthetic.IsFake(a) && !System.Net.IPAddress.IsLoopback(a) && !a.Equals(System.Net.IPAddress.Any))
             .Select(a => a.ToString())
             .Distinct()
             .ToList();

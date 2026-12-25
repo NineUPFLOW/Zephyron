@@ -82,22 +82,8 @@ public static class TunnelEndpoints
         var lookups = hosts
             .Select(host => IPAddress.TryParse(host, out var address)
                 ? Task.FromResult(new[] { address })
-                : Dns.GetHostAddressesAsync(host))
+                : ResolveServerAsync(host))
             .ToList();
-
-        // Не дождавшиеся поиски бросаем — их поздние ошибки надо прочесть,
-        // а поздний ответ запомнить для следующего запуска.
-        for (int i = 0; i < lookups.Count; i++)
-        {
-            var host = hosts[i];
-            _ = lookups[i].ContinueWith(t =>
-            {
-                _ = t.Exception;
-
-                if (t.IsCompletedSuccessfully)
-                    Remember(cachePath, host, t.Result);
-            }, TaskContinuationOptions.ExecuteSynchronously);
-        }
 
         bool allKnown = hosts.All(h => IPAddress.TryParse(h, out _) || cache.ContainsKey(h));
 
@@ -110,6 +96,7 @@ public static class TunnelEndpoints
             // Не разрешилось — этот сервер десинк по-прежнему видит, и только.
         }
 
+        var late = new List<(string Host, Task<IPAddress[]> Lookup)>();
         var found = new List<IPAddress>();
         var now = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
 
@@ -118,6 +105,7 @@ public static class TunnelEndpoints
             var lookup = lookups[i];
             var host = hosts[i];
 
+            if (!lookup.IsCompleted) late.Add((host, lookup));
             if (lookup.IsCompletedSuccessfully)
             {
                 found.AddRange(lookup.Result);
@@ -126,8 +114,9 @@ public static class TunnelEndpoints
             else if (!lookup.IsFaulted && cache.TryGetValue(host, out var known))
             {
                 // Не успело — адрес прошлого раза; ответ «нет такого имени» прошлым адресом не подменяется.
-                found.AddRange(known.Select(IPAddress.Parse));
-                now[host] = known;
+                var saved = known.Select(IPAddress.Parse).Where(a => !TunnelHealth.IsFakeIp(a)).ToArray();
+                found.AddRange(saved);
+                now[host] = saved.Select(a => a.ToString()).ToArray();
             }
             else
             {
@@ -138,6 +127,15 @@ public static class TunnelEndpoints
 
         SaveCache(cachePath, now);
 
+        // Завершённые ответы уже записаны. Вторая фоновая запись для каждого
+        // из них затирала соседей и продолжалась даже после возврата Read.
+        foreach (var (host, lookup) in late)
+            _ = lookup.ContinueWith(t =>
+            {
+                _ = t.Exception;
+                if (t.IsCompletedSuccessfully) Remember(cachePath, host, t.Result);
+            }, TaskContinuationOptions.ExecuteSynchronously);
+
         var result = found;
 
         return result
@@ -146,6 +144,13 @@ public static class TunnelEndpoints
             .Where(a => !IPAddress.IsLoopback(a) && !a.Equals(IPAddress.Any) && !a.Equals(IPAddress.IPv6Any))
             .Distinct()
             .ToList();
+    }
+
+    private static async Task<IPAddress[]> ResolveServerAsync(string host)
+    {
+        var addresses = await Dns.GetHostAddressesAsync(host).ConfigureAwait(false);
+        // Литералы из конфигурации не меняем. Подставные ответы DNS не кэшируем.
+        return addresses.Where(a => !TunnelHealth.IsFakeIp(a.IsIPv4MappedToIPv6 ? a.MapToIPv4() : a)).ToArray();
     }
 
     private static Dictionary<string, string[]> LoadCache(string path)
@@ -182,9 +187,13 @@ public static class TunnelEndpoints
 
     private static void Remember(string path, string host, IPAddress[] addresses)
     {
-        var cache = LoadCache(path);
-        cache[host] = addresses.Select(a => a.ToString()).ToArray();
-        SaveCache(path, cache);
+        lock (CacheLock)
+        {
+            var cache = LoadCache(path);
+            if (!cache.ContainsKey(host)) return;
+            cache[host] = addresses.Select(a => a.ToString()).ToArray();
+            SaveCache(path, cache);
+        }
     }
 
     /// <summary>

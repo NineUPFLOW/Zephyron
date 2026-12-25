@@ -166,6 +166,7 @@ public partial class DnsView : UserControl
         {
             _work?.Cancel();
             _cryptWork?.Cancel();
+            Resolvers.ItemsSource = CryptModes.ItemsSource = TunnelList.ItemsSource = null;
         };
     }
 

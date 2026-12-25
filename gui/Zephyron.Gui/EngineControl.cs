@@ -156,7 +156,7 @@ internal static class EngineControl
     {
         try
         {
-            bool ok = await LiveExit.SwitchAsync(tag);
+            bool ok = await VpnConnection.Shared.SwitchAsync(() => LiveExit.SwitchAsync(tag));
             Journal.Write("движки", ok ? $"сервер сменён на ходу: {tag ?? "авто"}" : $"живая смена на «{tag ?? "авто"}» невозможна");
             return ok;
         }

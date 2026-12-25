@@ -51,7 +51,7 @@
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" Visibility="{DynamicResource AdvVisible}">
                                     <TextBlock x:Name="StatCpu" Style="{StaticResource StatText}" Margin="0,0,26,0" ToolTip="Нагрузка на процессор" />
-                                    <TextBlock x:Name="StatMem" Style="{StaticResource StatText}" ToolTip="Память программы и движков" />
+                                    <TextBlock x:Name="StatMem" Style="{StaticResource StatText}" ToolTip="Рабочая память движков без окна и супервизора" />
                                 </StackPanel>
                             </StackPanel>
                         </StackPanel>
@@ -80,7 +80,7 @@
                                 <TextBlock x:Name="VpnHead" Text="VPN" Foreground="{DynamicResource Accent}" />
                             </HeaderedContentControl.Header>
                             <StackPanel>
-                                <HeaderedContentControl Style="{StaticResource Row}" Header="Сервер">
+                                <HeaderedContentControl Style="{StaticResource Row}" Header="Выбран">
                                     <Button x:Name="ServerDrop" Style="{StaticResource Drop}" Click="OnServerMenu" Content="—"
                                             ToolTip="Выбрать сервер" />
                                 </HeaderedContentControl>
@@ -93,8 +93,8 @@
                                 <HeaderedContentControl Style="{StaticResource Row}" Header="Тип" Visibility="{DynamicResource AdvVisible}">
                                     <TextBlock x:Name="VpnType" Text="—" />
                                 </HeaderedContentControl>
-                                <HeaderedContentControl Style="{StaticResource Row}" Header="Выход">
-                                    <TextBlock x:Name="VpnExit" Text="—" />
+                                <HeaderedContentControl Style="{StaticResource Row}" Header="Сейчас">
+                                    <TextBlock x:Name="VpnExit" Text="—" TextTrimming="CharacterEllipsis" MaxWidth="190" />
                                 </HeaderedContentControl>
                             </StackPanel>
                         </HeaderedContentControl>
@@ -147,7 +147,7 @@
                         <HeaderedContentControl x:Name="EventsCard" Grid.Column="2" Grid.Row="2" Style="{StaticResource CardBox}" MinHeight="214"
                                                 VerticalAlignment="Stretch" Header="Последние события">
                             <Grid>
-                                <ItemsControl x:Name="Events" Focusable="False" Grid.IsSharedSizeScope="True">
+                                <local:DisplayRows x:Name="Events" AutomationProperties.Name="Последние события" Focusable="False" Grid.IsSharedSizeScope="True">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <Grid Height="26">
@@ -161,7 +161,7 @@
                                             </Grid>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
-                                </ItemsControl>
+                                </local:DisplayRows>
                                 <TextBlock x:Name="EventsEmpty" Style="{StaticResource Caption}" FontSize="13" Text="Событий пока нет." Visibility="Collapsed" />
                             </Grid>
                         </HeaderedContentControl>

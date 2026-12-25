@@ -18,7 +18,8 @@ namespace Zephyron.Gui;
 internal static class ProcessIcons
 {
     private static readonly ConcurrentDictionary<string, Task<ImageSource?>> Found = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly ConcurrentDictionary<string, DateTime> Missed = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly BoundedCache<DateTime> Missed = new(512);
+    private static readonly BoundedCache<ImageSource> Ready = new(256);
     private static readonly TimeSpan Retry = TimeSpan.FromSeconds(30);
 
     private static readonly object Gate = new();
@@ -30,6 +31,8 @@ internal static class ProcessIcons
     {
         if (string.IsNullOrWhiteSpace(process) || process == "?")
             return Task.FromResult<ImageSource?>(null);
+
+        if (Ready.TryGetValue(process, out var cached)) return Task.FromResult<ImageSource?>(cached);
 
         if (Missed.TryGetValue(process, out var at) && DateTime.UtcNow - at < Retry)
             return Task.FromResult<ImageSource?>(null);
@@ -44,15 +47,18 @@ internal static class ProcessIcons
         var task = Found.GetOrAdd(process, name => Task.Run<ImageSource?>(() =>
             PathOf(name) is { } path ? ProgramIcons.Of(path) : null));
 
-        var icon = await task;
-
-        if (icon is null)
+        try
         {
-            Missed[process] = DateTime.UtcNow;
+            var icon = await task;
+            if (icon is null) Missed[process] = DateTime.UtcNow;
+            else Ready[process] = icon;
+            return icon;
+        }
+        finally
+        {
             ((ICollection<KeyValuePair<string, Task<ImageSource?>>>)Found).Remove(new(process, task));
         }
 
-        return icon;
     }
 
     private static string? PathOf(string process)

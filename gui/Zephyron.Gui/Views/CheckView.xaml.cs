@@ -50,7 +50,7 @@ public sealed record CheckRow(
     /// </remarks>
     bool Actionable,
 
-    /// <summary>Кнопка «Починить» (SiteFixer) — у строк, по которым есть что делать.</summary>
+    /// <summary>Кнопка «Исправить» (SiteFixer) — у строк, по которым есть что делать.</summary>
     Visibility FixShown = Visibility.Collapsed,
 
     /// <summary>Чем кончилась починка из этой строки; пусто — не чинили.</summary>
@@ -82,7 +82,7 @@ public sealed record CheckRow(
     public string Plain { get; init; } = string.Empty;
 
     /// <summary>Подпись кнопки починки.</summary>
-    public string Action { get; init; } = "Починить";
+    public string Action => "Исправить";
 }
 
 /// <summary>Раздел итога под таблицей.</summary>
@@ -244,7 +244,7 @@ public partial class CheckView : UserControl
     }
 
     /// <summary>
-    /// «Починить» из строки — автоподбор на это имя (AutoPickWindow), затем перепроверка.
+    /// «Исправить» из строки — автоподбор на это имя (AutoPickWindow), затем перепроверка.
     /// </summary>
     /// <remarks>
     /// Владелец 28.10: «VPN мы экономим». Подбор идёт от дешёвого к дорогому — напрямую,
@@ -279,14 +279,16 @@ public partial class CheckView : UserControl
             bool tunnelled = EngineControl.IsRunning && settings.NeedsProxy && Proxied(engine, row.Host);
 
             var report = await BlockCheck.CheckAsync(row.Host, null, CancellationToken.None, tunnelled);
+            var chat = ChatGptCheck.Applies(row.Host) ? await ChatGptCheck.RunAsync(CancellationToken.None) : null;
             int at = _reports.FindIndex(r => r.Host == row.Host);
 
             if (at >= 0)
                 _reports[at] = report;
 
-            Put(Row(report, tunnelled, DesyncBypass.None) with
+            var updated = WithChat(Row(report, tunnelled, DesyncBypass.None), chat);
+            Put(updated with
             {
-                FixNote = $"После подбора: {report.Describe()}"
+                FixNote = $"После подбора: {updated.Verdict}"
                     + (EngineControl.IsRunning ? string.Empty : " (движки остановлены — видно сеть без десинка)"),
             });
         }
@@ -877,6 +879,8 @@ public partial class CheckView : UserControl
                 + (row.Owner.Length > 0 ? $" [сеть: {row.Owner}]" : string.Empty));
         }
 
+        foreach (var chat in Collected.Where(r => ChatGptCheck.Applies(r.Host))) text.AppendLine(chat.Plain);
+
         if (_markers.Count > 0)
         {
             text.AppendLine();
@@ -1170,7 +1174,7 @@ public partial class CheckView : UserControl
         // подписки — «wiseKeys» без адреса, адрес Apple с чужим сертификатом.
         // Порядок: тот, что в работе сейчас; закреплённый; в «Авто» — быстрейший
         // живой по последнему замеру.
-        var live = await TunnelStatus.CurrentServerAsync(cancellationToken);
+        var live = await VpnConnection.Shared.ServerAsync(cancellationToken);
         var health = ServerHealthCache.Load().Entries;
 
         var server = usable.FirstOrDefault(s => s.Tag == live)
@@ -1217,6 +1221,7 @@ public partial class CheckView : UserControl
 
                 var report = await BlockCheck.CheckAsync(
                     target.Host, target.Service, cancellationToken, tunnelled);
+                var chat = ChatGptCheck.Applies(target.Host) ? await ChatGptCheck.RunAsync(cancellationToken) : null;
 
                 Dispatcher.Invoke(() =>
                 {
@@ -1245,7 +1250,7 @@ public partial class CheckView : UserControl
 
                     _reports.Add(report);
 
-                    Collected.Add(Row(report, tunnelled, HostsFile.BypassFor(bypassed, target.Host, holes)));
+                    Collected.Add(WithChat(Row(report, tunnelled, HostsFile.BypassFor(bypassed, target.Host, holes)), chat));
                     Step("Проверено", Collected.Count + _markers.Count, targets.Count);
                 });
             }
@@ -1274,6 +1279,19 @@ public partial class CheckView : UserControl
             RemotePort = 443,
             Hostname = host,
         }).Mode == RoutingMode.Proxy;
+
+    private CheckRow WithChat(CheckRow row, ChatResult? chat)
+    {
+        if (chat is null) return row;
+        if (chat.Access == ChatAccess.Full) return row with { Plain = row.Plain + "\n" + chat };
+        bool bad = chat.Access == ChatAccess.Unavailable || row.Level == "bad";
+        return row with
+        {
+            Level = bad ? "bad" : "warn", Label = bad ? "недоступен" : "частично",
+            Verdict = chat.Label, Plain = chat.ToString(), Actionable = true,
+            Color = (Brush)FindResource(bad ? "Danger" : "Warn")
+        };
+    }
 
     private CheckRow Row(TargetReport report, bool tunnelled, DesyncBypass bypass)
     {
@@ -1404,40 +1422,39 @@ public partial class CheckView : UserControl
             Level = key switch { "Success" => "ok", "Danger" => "bad", _ => "warn" },
             Label = plain.Label,
             Plain = plain.Text,
-            Action = plain.Action,
         };
     }
 
     /// <summary>
-    /// Вид блокировки простыми словами: слово на плашке, объяснение и подпись кнопки починки.
+    /// Вид блокировки простыми словами и пояснение для строки результата.
     /// </summary>
     /// <remarks>
     /// Тексты замеров (колонки, причина, пометки про десинк) остаются в строке для опытных;
     /// здесь — то, что нужно понять человеку, и чем лечится.
     /// </remarks>
-    private static (string Label, string Text, string Action) Plain(TargetReport report) => report.Kind switch
+    private static (string Label, string Text) Plain(TargetReport report) => report.Kind switch
     {
-        BlockKind.None => ("открывается", "Открывается.", "Починить"),
+        BlockKind.None => ("открывается", "Открывается."),
         _ when report.PinHelps => ("закрыт провайдером",
             $"Адрес из DNS закрыт, но у сервиса есть рабочие адреса — откроется без VPN: включите пин «{report.PinFix}» "
-            + "(«Маршруты» → «Параметры» → «Пины напрямую») или нажмите «Починить». Не поможет — VPN.", "Починить"),
+            + "(«Маршруты» → «Параметры» → «Пины напрямую») или нажмите «Исправить». Не поможет — VPN."),
         BlockKind.TlsDpi when report.Cut == CutBy.Address =>
-            ("закрыт провайдером", "Провайдер не пускает к этому адресу с любым именем. Поможет VPN.", "Открыть через VPN"),
-        BlockKind.TlsDpi or BlockKind.LongHello => ("закрыт провайдером", "Провайдер режет по имени сайта. Поможет десинк.", "Починить"),
-        BlockKind.Stall => ("обрывается", "Страница начинает грузиться и замирает.", "Починить"),
+            ("закрыт провайдером", "Провайдер не пускает к этому адресу с любым именем. Может помочь VPN."),
+        BlockKind.TlsDpi or BlockKind.LongHello => ("закрыт провайдером", "Провайдер режет по имени сайта. Поможет десинк."),
+        BlockKind.Stall => ("обрывается", "Страница начинает грузиться и замирает."),
         BlockKind.HttpsPort or BlockKind.Full or BlockKind.Sinkhole =>
-            ("закрыт провайдером", "Провайдер не пускает к этому адресу. Поможет VPN.", "Открыть через VPN"),
+            ("закрыт провайдером", "Провайдер не пускает к этому адресу. Может помочь VPN."),
         BlockKind.GeoBlock =>
-            ("сайт отказывает", "Сайт сам не работает в вашей стране — связь в порядке. Поможет VPN.", "Открыть через VPN"),
+            ("сайт отказывает", "Сайт сам не работает в вашей стране — связь в порядке. Может помочь VPN."),
         // Голый 403 страну не называет: у сетей доставки (cdn.discordapp.com) им отвечает сам корень,
         // а файлы отдаются (06.12). «Не работает в вашей стране» тут было неправдой.
         BlockKind.Forbidden =>
-            ("сайт отказывает", "Сайт ответил отказом и причину не назвал — связь в порядке. Откройте его в браузере: отказ и там — поможет VPN.", "Открыть через VPN"),
-        BlockKind.BotWall => ("проверка на робота", "Сайт просит доказать, что вы не робот. Откройте его в браузере.", "Починить"),
-        BlockKind.Dns or BlockKind.BrokenCname => ("неверный адрес", "Адрес сайта подменён или оборван. Поможет другой DNS или запись в hosts.", "Починить"),
-        BlockKind.NoAddress => ("нет адреса", "У этого имени нет адреса.", "Починить"),
-        BlockKind.Handshake => ("с оговоркой", "Наша проверка не прошла, но в браузере сайт, скорее всего, откроется.", "Починить"),
-        _ => (report.Describe(), "Подробности — в режиме «Продвинутый».", "Починить"),
+            ("сайт отказывает", "Сайт ответил отказом и причину не назвал — связь в порядке. Откройте его в браузере: отказ и там — поможет VPN."),
+        BlockKind.BotWall => ("проверка на робота", "Сайт просит доказать, что вы не робот. Откройте его в браузере."),
+        BlockKind.Dns or BlockKind.BrokenCname => ("неверный адрес", "Адрес сайта подменён или оборван. Поможет другой DNS или запись в hosts."),
+        BlockKind.NoAddress => ("нет адреса", "У этого имени нет адреса."),
+        BlockKind.Handshake => ("с оговоркой", "Наша проверка не прошла, но в браузере сайт, скорее всего, откроется."),
+        _ => (report.Describe(), "Подробности — в режиме «Продвинутый»."),
     };
 
     private const string QuicOff =
@@ -1471,6 +1488,7 @@ public partial class CheckView : UserControl
     /// но звала его только консоль.
     /// </remarks>
     private static string Cure(string host) =>
+        ChatGptCheck.Applies(host) ? ". См. отдельные проверки компонентов ChatGPT." :
         _reports.FirstOrDefault(r => r.Host == host) is { } report
             ? $". Лечится: {report.Remedy()}"
             : string.Empty;
@@ -1728,7 +1746,7 @@ public partial class CheckView : UserControl
 
             var pool = await SubscriptionPool.BuildAsync(sources, token);
 
-            var live = await TunnelStatus.CurrentServerAsync(token);
+            var live = await VpnConnection.Shared.ServerAsync(token);
 
             var server = pool.Servers.FirstOrDefault(s => s.IsUsableOutbound && s.Tag == live)
                 ?? pool.Servers.FirstOrDefault(s => s.IsUsableOutbound && s.Tag == settings.PreferredServer)
@@ -1908,7 +1926,7 @@ public partial class CheckView : UserControl
 
         try
         {
-            var server = await TunnelStatus.CurrentServerAsync(cancellationToken);
+            var server = await VpnConnection.Shared.ServerAsync(cancellationToken);
 
             _tunnel = settings.NeedsProxy
                 ? await TunnelStatus.StateAsync(server, cancellationToken)

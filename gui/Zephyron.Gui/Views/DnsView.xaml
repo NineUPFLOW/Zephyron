@@ -99,7 +99,7 @@
                         </StackPanel>
                     </RadioButton>
                     <TextBlock x:Name="TunnelListTitle" Style="{StaticResource Caption}" FontSize="13" Margin="0,12,0,4" Text="Серверы для VPN" />
-                    <ItemsControl x:Name="TunnelList" Focusable="False">
+                    <gui:DisplayRows x:Name="TunnelList" AutomationProperties.Name="Серверы для VPN" Focusable="False">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <Grid Margin="0,4">
@@ -116,13 +116,13 @@
                                 </Grid>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                    </gui:DisplayRows>
                 </StackPanel>
             </HeaderedContentControl>
 
             <HeaderedContentControl x:Name="CryptCard" Style="{StaticResource CardBox}" Header="Шифрованные серверы" Margin="0,0,0,12">
                 <StackPanel>
-                    <ItemsControl x:Name="CryptModes" Focusable="False">
+                    <gui:DisplayRows x:Name="CryptModes" AutomationProperties.Name="Режимы DNSCrypt" Focusable="False">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <Border Style="{StaticResource TableRow}" MinHeight="46">
@@ -144,7 +144,7 @@
                                 </Border>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                    </gui:DisplayRows>
                     <TextBlock x:Name="CryptStatus" Style="{StaticResource Caption}" FontSize="13" TextWrapping="Wrap" Margin="0,8,0,0" />
                     <Button x:Name="CryptMeasure" Style="{StaticResource SmallButton}" Content="Замерить" Click="OnCryptMeasure"
                             HorizontalAlignment="Left" Margin="0,12,0,0" />
@@ -163,7 +163,7 @@
                         </StackPanel>
                     </Border>
 
-                    <ItemsControl x:Name="Resolvers" Focusable="False">
+                    <gui:DisplayRows x:Name="Resolvers" AutomationProperties.Name="Серверы DNS" Focusable="False">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <Border Style="{StaticResource TableRow}" MinHeight="48">
@@ -188,7 +188,7 @@
                                 </Border>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                    </gui:DisplayRows>
 
                     <Button x:Name="MoreButton" Style="{StaticResource LinkButton}" FontSize="13" Click="OnMore" HorizontalAlignment="Left" Margin="0,10,0,0" />
                 </StackPanel>

@@ -30,6 +30,26 @@ public sealed class SubscriptionBookTests : IDisposable
         Directory.SetCurrentDirectory(_root);
     }
 
+    [Fact]
+    public void OverviewReusesMetadataUntilConfigChanges()
+    {
+        const string url = "https://example.org/test";
+        new SubscriptionBook { Entries = [new SubscriptionEntry { Name = "Test", Url = url, InPool = true }] }.Save();
+        Directory.CreateDirectory("runtime/subscriptions");
+        string key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(url)))[..24];
+        File.WriteAllText($"runtime/subscriptions/{key}.txt", "trojan://test@example.org:443#Sample");
+        var settings = new AppSettings { ProxyConfigPath = Path.Combine(_root, "sample.json") };
+        var body = """{"outbounds":[{"tag":"Sample","server":"one.example.org"}]}""";
+        File.WriteAllText(settings.ProxyConfigPath, body);
+        Assert.Equal("one.example.org", Views.StatusView.Describe(settings, "Sample")?.Address);
+        using (var locked = File.Open(settings.ProxyConfigPath, FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.Equal("one.example.org", Views.StatusView.Describe(settings, "Sample")?.Address);
+        File.WriteAllText(settings.ProxyConfigPath, body.Replace("one.", "two."));
+        File.SetLastWriteTimeUtc(settings.ProxyConfigPath, DateTime.UtcNow.AddSeconds(5));
+        Assert.Equal("two.example.org", Views.StatusView.Describe(settings, "Sample")?.Address);
+        Assert.Null(Views.StatusView.Describe(settings, "Missing"));
+    }
+
     public void Dispose()
     {
         Directory.SetCurrentDirectory(_was);

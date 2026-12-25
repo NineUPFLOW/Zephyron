@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.IO;
 using System.Windows.Media.Imaging;
 
@@ -14,7 +13,7 @@ namespace Zephyron.Gui;
 /// </remarks>
 internal static class ProgramIcons
 {
-    private static readonly ConcurrentDictionary<string, BitmapImage?> Cache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly BoundedCache<BitmapImage?> Cache = new(256);
 
     /// <summary>Значок файла; <c>null</c> — файла нет или значок не достаётся.</summary>
     public static BitmapImage? Of(string path) => Cache.GetOrAdd(path, Load);

@@ -119,22 +119,32 @@ public partial class DoctorView : UserControl
 
     private void OnRun(object sender, RoutedEventArgs e)
     {
-        Run();
+        Run(includeChat: true);
     }
 
     /// <remarks>
     /// Проверки — в фоне (все вместе 0,4 с): раздел открывается сразу, итог приходит следом.
     /// Раздел ждёт итог по слабой ссылке: ушли из него раньше — проверки не держат его в памяти.
     /// </remarks>
-    private void Run()
+    private void Run(bool includeChat = false)
     {
         RunButton.IsEnabled = false;
         SumTitle.Text = "Проверяю…";
+        SumGlyph.Text = "…";
+        SumNote.Text = includeChat ? "Проверяю настройки и связь с ChatGPT…" : "";
+        SumBadge.SetResourceReference(Border.BackgroundProperty, "WarnSoft");
+        SumGlyph.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
 
         var dispatcher = Dispatcher;
         var weak = new WeakReference<DoctorView>(this);
 
-        Task.Run(() => Doctor.Run(AppSettings.Load(AppSettings.DefaultPath)))
+        Task.Run(async () =>
+        {
+            var results = Doctor.Run(AppSettings.Load(AppSettings.DefaultPath));
+            if (!includeChat) return results;
+            var chat = await ChatGptCheck.RunAsync(CancellationToken.None).ConfigureAwait(false);
+            return (IReadOnlyList<DoctorSection>)[.. results, chat.Section()];
+        })
             .ContinueWith(work => dispatcher.InvokeAsync(() =>
             {
                 if (weak.TryGetTarget(out var view))
@@ -177,10 +187,11 @@ public partial class DoctorView : UserControl
 
         bool fine = bad == 0 && warn == 0;
 
-        SumTitle.Text = fine ? "Всё в порядке" : bad > 0 ? "Есть неисправности" : "Есть замечания";
+        SumTitle.Text = fine ? "Проверки пройдены" : bad > 0 ? "Есть неисправности" : "Есть замечания";
         SumGlyph.Text = fine ? "✓" : "!";
         SumNote.Text = fine
-            ? $"Проверок: {all.Count}, проблем нет"
+            ? $"Проверок: {all.Count}. " + (sections.Any(s => s.Title == "ChatGPT")
+                ? "Сетевые пробы без авторизации." : "Проверена конфигурация. Доступность сайтов проверяется отдельно.")
             : $"Проверок: {all.Count}, ошибок: {bad}, предупреждений: {warn}";
 
         SumBadge.SetResourceReference(Border.BackgroundProperty, bad > 0 ? "DangerSoft" : fine ? "OkSoft" : "WarnSoft");
