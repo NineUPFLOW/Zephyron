@@ -29,6 +29,15 @@ public sealed class ZoneIndexTests
     }
 
     [Fact]
+    public void LongPrefixStillReachesShortestZone()
+    {
+        var index = new ZoneIndex(new[] { new[] { "org", "abc.example" } });
+        Assert.Equal(0, index.First("long.subdomain.EXAMPLE.org"));
+        Assert.Equal(-1, index.First("io"));
+        Assert.Equal(-1, new ZoneIndex(Array.Empty<string[]>()).First("example.org"));
+    }
+
+    [Fact]
     public void RepeatedMixedCaseQueriesAllocateNoSuffixStrings()
     {
         var index = new ZoneIndex(new[] { new[] { "other.test" }, new[] { "*.Example.test" } });

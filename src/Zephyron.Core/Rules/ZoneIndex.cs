@@ -21,6 +21,8 @@ namespace Zephyron.Core.Rules;
 public sealed class ZoneIndex
 {
     private readonly int[] _heads;
+    private readonly int _shortest = int.MaxValue;
+    private readonly int _longest;
     private readonly Entry[] _entries;
     private readonly record struct Entry(string Name, int Rule, int Next);
 
@@ -32,11 +34,13 @@ public sealed class ZoneIndex
 
     private ZoneIndex(IEnumerable<KeyValuePair<string, int>> entries, int count)
     {
-        _heads = new int[Math.Max(1, count)];
+        _heads = new int[Math.Max(1, count * 2)];
         _entries = new Entry[count];
         int i = 0;
         foreach (var (name, rule) in entries)
         {
+            _shortest = Math.Min(_shortest, name.Length);
+            _longest = Math.Max(_longest, name.Length);
             var bucket = Bucket(name);
             _entries[i] = new(name, rule, _heads[bucket]);
             _heads[bucket] = ++i;
@@ -73,9 +77,9 @@ public sealed class ZoneIndex
     {
         var suffix = name.AsSpan();
         int best = int.MaxValue;
-        while (!suffix.IsEmpty)
+        while (!suffix.IsEmpty && suffix.Length >= _shortest)
         {
-            for (int link = _heads[Bucket(suffix)]; link != 0;)
+            for (int link = suffix.Length <= _longest ? _heads[Bucket(suffix)] : 0; link != 0;)
             {
                 ref readonly var entry = ref _entries[link - 1];
                 if (suffix.Equals(entry.Name, StringComparison.OrdinalIgnoreCase))
