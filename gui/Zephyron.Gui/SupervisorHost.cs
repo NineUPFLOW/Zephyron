@@ -295,6 +295,7 @@ internal static class SupervisorHost
             var supervisor = new ProcessSupervisor(services, new SupervisorOptions
             {
                 StatePath = statePath,
+                WatchConnection = true,
             })
             {
                 // Вывод уже уходит в тот же журнал — второй раз писать ту же строку незачем

@@ -1106,7 +1106,7 @@ public sealed class SingBoxService : SupervisedService
     /// </remarks>
     public override void OnResume()
     {
-        _dnsSample.Invalidate();
+        _dnsSample.Recover(Environment.TickCount64);
         _dnsCheckCounter = 0;
         _checkCounter = 0;
         _exitMisses = 0;
@@ -1430,8 +1430,13 @@ public sealed class SingBoxService : SupervisedService
 
         await ApplyBypassAsync(_lastTrafficOk, cancellationToken);
 
-        if (DnsWatched && await MeasureDirectDnsAsync(cancellationToken))
-            await ApplyDnsPathAsync(_lastTrafficOk && !_bypass.Engaged, cancellationToken);
+        if (DnsWatched)
+        {
+            if (await MeasureDirectDnsAsync(cancellationToken))
+                await ApplyDnsPathAsync(_lastTrafficOk && !_bypass.Engaged, cancellationToken);
+            else
+                _checkCounter = 0;
+        }
 
         if (_lastTrafficOk)
             return ServiceCheck.Healthy;

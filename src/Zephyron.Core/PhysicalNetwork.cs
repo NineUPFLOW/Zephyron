@@ -40,7 +40,23 @@ public static class PhysicalNetwork
     /// <summary>
     /// Индекс физического адаптера с маршрутом по умолчанию; <c>null</c> — не нашли.
     /// </summary>
-    public static int? Interface()
+    public static int? Interface() => Current()?.Index;
+
+    public static string? ConnectionKey() => Key(Current());
+
+    internal static string? Key(Candidate? nic)
+    {
+        if (nic is null)
+            return null;
+
+        static string V4(IEnumerable<IPAddress> values) => string.Join(",", values
+            .Where(a => a.AddressFamily == AddressFamily.InterNetwork)
+            .Select(a => a.ToString()).Order(StringComparer.Ordinal));
+
+        return $"{nic.Index}/{V4(nic.Gateways)}/{V4(nic.Addresses)}";
+    }
+
+    private static Candidate? Current()
     {
         var candidates = new List<Candidate>();
 
@@ -74,7 +90,7 @@ public static class PhysicalNetwork
             return null;
         }
 
-        return Pick(candidates);
+        return SelectAdapter(candidates);
     }
 
     /// <summary>Включённый адаптер-кандидат: индекс IPv4, шлюзы и свои адреса.</summary>
@@ -84,7 +100,9 @@ public static class PhysicalNetwork
     /// Первый адаптер со шлюзом IPv4, кроме виртуальных локалок; их — только
     /// если другого нет.
     /// </summary>
-    internal static int? Pick(IReadOnlyList<Candidate> candidates)
+    internal static int? Pick(IReadOnlyList<Candidate> candidates) => SelectAdapter(candidates)?.Index;
+
+    private static Candidate? SelectAdapter(IReadOnlyList<Candidate> candidates)
     {
         static bool HasGateway(Candidate nic) => nic.Gateways.Any(g =>
             g.AddressFamily == AddressFamily.InterNetwork && !g.Equals(IPAddress.Any));
@@ -95,7 +113,7 @@ public static class PhysicalNetwork
 
         var withGateway = candidates.Where(HasGateway).ToList();
 
-        return (withGateway.FirstOrDefault(nic => !VirtualLan(nic)) ?? withGateway.FirstOrDefault())?.Index;
+        return withGateway.FirstOrDefault(nic => !VirtualLan(nic)) ?? withGateway.FirstOrDefault();
     }
 
     /// <summary>Подключена ли машина к сети.</summary>

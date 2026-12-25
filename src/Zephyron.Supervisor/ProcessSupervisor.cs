@@ -47,6 +47,8 @@ public sealed class SupervisorOptions
     /// </remarks>
     public int DegradedChecksBeforeRestart { get; init; } = 3;
 
+    public bool WatchConnection { get; init; }
+
     public string StatePath { get; init; } = SupervisorState.DefaultPath;
 
     public string LogPath { get; init; } = Path.Combine("runtime", "supervisor.log");
@@ -179,6 +181,10 @@ public sealed class ProcessSupervisor
                 SaveState();
             }
 
+            using var lifecycle = _options.WatchConnection
+                ? new ConnectionLifecycle(Zephyron.Core.PhysicalNetwork.ConnectionKey()) : null;
+            lifecycle?.Listen();
+
             while (!cancellationToken.IsCancellationRequested)
             {
                 // Меряется только пауза: долгая проверка службы сном не считается.
@@ -188,12 +194,19 @@ public sealed class ProcessSupervisor
                 // TickCount64 идёт и во сне, таймер Task.Delay — нет: разрыв выдаёт сон.
                 var now = Environment.TickCount64;
 
-                if (AfterSleep(previous, now, _options.CheckInterval))
-                {
-                    Log($"возобновление после сна ({(now - previous) / 1000} с)");
+                if (lifecycle?.Sleeping == true)
+                    continue;
 
+                cancellationToken.ThrowIfCancellationRequested();
+                bool changed = lifecycle?.Changed(Zephyron.Core.PhysicalNetwork.ConnectionKey()) == true;
+                if (changed || AfterSleep(previous, now, _options.CheckInterval))
+                {
+                    Log("возобновление проверок после сна или смены сети");
                     foreach (var service in _services)
+                    {
+                        _degradedStreak[service.Name] = 0;
                         service.OnResume();
+                    }
                 }
 
                 cancellationToken.ThrowIfCancellationRequested();
