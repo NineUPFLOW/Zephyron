@@ -14,6 +14,24 @@ public sealed class UpdateSafetyTests : IDisposable
     }
 
     [Fact]
+    public void NextAttemptDoesNotOverwriteAnOpenScript()
+    {
+        var plan = new UpdatePlan { StagedAt = _root, Files = 1, Kept = [] };
+        var first = UpdateInstaller.WriteApplyScript(plan, _root, "Zephyron.exe");
+        try
+        {
+            using var held = File.OpenRead(first);
+            var second = UpdateInstaller.WriteApplyScript(plan, _root, "Zephyron.exe");
+            Assert.NotEqual(first, second);
+            File.Delete(second);
+        }
+        finally
+        {
+            File.Delete(first);
+        }
+    }
+
+    [Fact]
     public void Lists_are_never_removed_as_stale() =>
         Assert.False(StaleFiles.IsRemovable(Path.Combine("config", "lists", "foo.txt")));
 

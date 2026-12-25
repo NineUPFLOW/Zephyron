@@ -540,7 +540,8 @@ public static class UpdateInstaller
     /// </param>
     public static string WriteApplyScript(UpdatePlan plan, string installedAt, string? relaunch = null)
     {
-        var script = Path.Combine(Path.GetFullPath(StagingDirectory), "apply.cmd");
+        var directory = Directory.CreateDirectory(StagingDirectory);
+        var script = Path.Combine(directory.FullName, $"apply-{Guid.NewGuid():N}.cmd");
 
         // Имя берётся у себя, а не зашито в код. Здесь стояло zephyron.exe,
         // и после перехода на окно обновление возвращало бы человека к файлу,

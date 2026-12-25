@@ -9,6 +9,31 @@ public class ChatGptCheckTests
 {
     private static readonly ChatProbe Ok = new("chatgpt.com", true, true, 200, true, "");
 
+    private sealed class Fragmented(byte[] bytes) : MemoryStream(bytes)
+    {
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken token = default) =>
+            base.ReadAsync(buffer[..Math.Min(buffer.Length, 257)], token);
+    }
+
+    [Fact]
+    public async Task LargeHeadersEndAcrossReadsAndExcludeBody()
+    {
+        var prefix = "HTTP/1.1 200 OK\r\nX-Large: ";
+        var headers = prefix + new string('x', 257 * 50 - prefix.Length - 2) + "\r\n\r\n";
+        using var source = new Fragmented(System.Text.Encoding.ASCII.GetBytes(headers + "body"));
+        Assert.Equal(headers, await ChatGptCheck.ReadHeadersAsync(source, default));
+    }
+
+    [Theory]
+    [InlineData(12)]
+    [InlineData(65537)]
+    public async Task NoTerminatorCannotPass(int size)
+    {
+        using var source = new MemoryStream(new byte[size]);
+        Assert.Null(await ChatGptCheck.ReadHeadersAsync(source, default));
+        Assert.True(source.Position <= 65536);
+    }
+
     [Fact]
     public void MainPageDoesNotOverrideFailedStreaming()
     {

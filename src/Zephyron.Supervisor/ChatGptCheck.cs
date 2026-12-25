@@ -65,6 +65,34 @@ public static class ChatGptCheck
         return new(await Task.WhenAll(Endpoints.Select(e => Probe(e.Host, e.Upgrade, token))).ConfigureAwait(false));
     }
 
+    internal static async Task<string?> ReadHeadersAsync(Stream source, CancellationToken token)
+    {
+        const int max = 64 * 1024;
+        var buffer = System.Buffers.ArrayPool<byte>.Shared.Rent(max);
+        try
+        {
+            int used = 0;
+            while (used < max)
+            {
+                int read = await source.ReadAsync(buffer.AsMemory(used, max - used), token).ConfigureAwait(false);
+                if (read == 0)
+                    break;
+
+                // Разделитель может начаться в конце предыдущего блока.
+                int start = Math.Max(0, used - 3);
+                used += read;
+                int end = buffer.AsSpan(start, used - start).IndexOf("\r\n\r\n"u8);
+                if (end >= 0)
+                    return Encoding.ASCII.GetString(buffer, 0, start + end + 4);
+            }
+            return null;
+        }
+        finally
+        {
+            System.Buffers.ArrayPool<byte>.Shared.Return(buffer, clearArray: true);
+        }
+    }
+
     private static async Task<ChatProbe> Probe(string host, bool ws, CancellationToken token)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -86,17 +114,8 @@ public static class ChatGptCheck
             await stream.AuthenticateAsClientAsync(new SslClientAuthenticationOptions { TargetHost = host }, ct).ConfigureAwait(false);
             tls = true;
             await stream.WriteAsync(Encoding.ASCII.GetBytes($"GET / HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\nUser-Agent: Zephyron-Diagnostics\r\n\r\n"), ct).ConfigureAwait(false);
-            var buffer = new byte[8192];
-            int count = 0;
-            while (count < buffer.Length)
-            {
-                int n = await stream.ReadAsync(buffer.AsMemory(count), ct).ConfigureAwait(false);
-                if (n == 0) break;
-                count += n;
-                if (buffer.AsSpan(0, count).IndexOf("\r\n\r\n"u8) >= 0) break;
-            }
-            var headers = Encoding.ASCII.GetString(buffer, 0, count);
-            if (!headers.Contains("\r\n\r\n", StringComparison.Ordinal))
+            var headers = await ReadHeadersAsync(stream, ct).ConfigureAwait(false);
+            if (headers is null)
                 return new(host, dns, tls, null, upgrade, "неполный ответ HTTP");
             if (headers.StartsWith("HTTP/", StringComparison.Ordinal) && int.TryParse(headers.Split(' ').ElementAtOrDefault(1), out int code))
                 status = code;
