@@ -553,7 +553,10 @@ public partial class WarpTests
         Assert.Equal(WarpExitVerdict.Match, WarpTrace.Judge(ee, "EE"));
         Assert.Equal(WarpExitVerdict.Match, WarpTrace.Judge(ee, null));
         Assert.Equal(WarpExitVerdict.Mismatch, WarpTrace.Judge(ee, "DE"));
-        Assert.Equal(WarpExitVerdict.Down, WarpTrace.Judge(plain, "EE"));
+        Assert.Equal(WarpExitVerdict.Outside, WarpTrace.Judge(plain, "EE"));
+        Assert.Equal(WarpExitVerdict.UnknownCountry, WarpTrace.Judge(WarpTrace.Parse("warp=on"), "EE"));
+        Assert.Equal(WarpExitVerdict.Down, WarpTrace.Judge(WarpTrace.Parse("warp=on\nwarp=off"), null));
+        Assert.Equal(WarpExitVerdict.Down, WarpTrace.Judge(WarpTrace.Parse("loc=EE"), "EE"));
         Assert.Equal(WarpExitVerdict.Down, WarpTrace.Judge(null, null));
     }
 

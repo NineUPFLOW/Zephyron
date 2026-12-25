@@ -6,12 +6,15 @@ namespace Zephyron.Proxy;
 /// <param name="Country">Страна выхода, двумя буквами (<c>loc</c>); <c>null</c> — не назвал.</param>
 /// <param name="WarpOn">Соединение пришло через WARP (<c>warp=on</c>).</param>
 /// <param name="Colo">Дата-центр Cloudflare (<c>colo</c>: ARN, DME…); <c>null</c> — не назвал.</param>
-public sealed record WarpExit(string? Country, bool WarpOn, string? Colo = null);
+public sealed record WarpExit(string? Country, bool WarpOn, string? Colo = null)
+{
+    public bool ExplicitlyOff { get; init; }
+}
 
 /// <summary>Итог сверки выхода с ожидаемой страной.</summary>
 public enum WarpExitVerdict
 {
-    /// <summary>Туннель не поднялся: ответа нет или трафик идёт мимо WARP.</summary>
+    /// <summary>Нет подтверждения выхода.</summary>
     Down,
 
     /// <summary>Выход в ожидаемой стране либо ожидать было нечего.</summary>
@@ -19,6 +22,8 @@ public enum WarpExitVerdict
 
     /// <summary>WARP работает, но страна другая.</summary>
     Mismatch,
+    Outside,
+    UnknownCountry,
 }
 
 /// <summary>
@@ -44,6 +49,7 @@ public static class WarpTrace
 
             return Parse(await http.GetStringAsync("https://www.cloudflare.com/cdn-cgi/trace", cancellationToken));
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException)
         {
             // Не ответил — туннель ещё поднимается или лёг; решает вызывающий.
@@ -54,15 +60,20 @@ public static class WarpTrace
     public static WarpExit Parse(string text)
     {
         var (_, country, colo) = SpeedTest.ParseTrace(text);
-        bool warp = text.Split('\n', StringSplitOptions.TrimEntries).Contains("warp=on", StringComparer.Ordinal);
-
-        return new WarpExit(country?.ToUpperInvariant(), warp, colo?.ToUpperInvariant());
+        var states = text.Split('\n', StringSplitOptions.TrimEntries)
+            .Where(line => line.StartsWith("warp=", StringComparison.Ordinal)).ToArray();
+        return new WarpExit(country?.ToUpperInvariant(), states is ["warp=on"], colo?.ToUpperInvariant())
+        {
+            ExplicitlyOff = states is ["warp=off"],
+        };
     }
 
     /// <param name="seen">Что вернула проверка; <c>null</c> — ответа не было.</param>
     /// <param name="expected">Страна выбранного сервера; пусто — страну не загадывали.</param>
     public static WarpExitVerdict Judge(WarpExit? seen, string? expected) =>
-        seen is not { WarpOn: true } ? WarpExitVerdict.Down
+        seen is { ExplicitlyOff: true } ? WarpExitVerdict.Outside
+        : seen is not { WarpOn: true } ? WarpExitVerdict.Down
+        : !string.IsNullOrEmpty(expected) && string.IsNullOrEmpty(seen.Country) ? WarpExitVerdict.UnknownCountry
         : string.IsNullOrEmpty(expected) || string.Equals(seen.Country, expected, StringComparison.OrdinalIgnoreCase)
             ? WarpExitVerdict.Match
             : WarpExitVerdict.Mismatch;

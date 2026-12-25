@@ -29,6 +29,7 @@ internal static class WarpWatch
     /// <summary>Промахов подряд на одном способе до смены.</summary>
     internal const int Misses = 3;
 
+    private static DateTimeOffset _sessionStart;
     private static bool _started;
     private static bool _switched;
     private static DateTimeOffset _lastSwitch = DateTimeOffset.MinValue;
@@ -40,6 +41,7 @@ internal static class WarpWatch
             return;
 
         _started = true;
+        _sessionStart = DateTimeOffset.UtcNow;
         _ = Task.Run(RunAsync);
     }
 
@@ -64,12 +66,12 @@ internal static class WarpWatch
     {
         var settings = AppSettings.Load(AppSettings.DefaultPath);
 
-        if (!EngineControl.IsRunning || !settings.WarpEnabled || !settings.NeedsProxy || Warp.FileServer() is not null)
+        if (App.Exiting || !EngineControl.IsRunning || settings.ExitCheckSeconds <= 0 || !settings.WarpEnabled || !settings.NeedsProxy || Warp.FileServer() is not null)
             return;
 
         var health = ServerHealthCache.Load().Find(Warp.MasqueTag);
 
-        if (health is null)
+        if (health is null || health.CheckedAt <= _sessionStart)
             return;
 
         if (health.Success)
@@ -81,10 +83,13 @@ internal static class WarpWatch
             return;
         }
 
-        if (!Due(health, DateTimeOffset.Now, _lastSwitch, Switches) || !PhysicalNetwork.Up())
+        if (!Due(health, DateTimeOffset.UtcNow, _lastSwitch, Switches, _sessionStart, settings.ExitCheckSeconds) || !PhysicalNetwork.Up())
             return;
 
         int next = (Warp.ReadWay() + 1) % Warp.Ways.Count;
+        if (App.Exiting || !EngineControl.IsRunning)
+            return;
+
         Warp.WriteWay(next);
 
         _lastSwitch = DateTimeOffset.Now;
@@ -107,7 +112,8 @@ internal static class WarpWatch
     /// Пора ли менять способ: <see cref="Misses"/> промахов подряд, и все — после прошлой смены
     /// (проверка после неё и столько же промахов позади), пауза <see cref="Gap"/> и не больше круга за полчаса.
     /// </summary>
-    internal static bool Due(ServerHealth health, DateTimeOffset now, DateTimeOffset lastSwitch, Queue<DateTimeOffset> switches)
+    internal static bool Due(ServerHealth health, DateTimeOffset now, DateTimeOffset lastSwitch, Queue<DateTimeOffset> switches,
+        DateTimeOffset sessionStart = default, int intervalSeconds = 30)
     {
         while (switches.Count > 0 && now - switches.Peek() > Window)
             switches.Dequeue();
@@ -116,7 +122,20 @@ internal static class WarpWatch
             return false;
 
         // Промахи, накопленные прежним способом, новому не в счёт.
-        var recent = health.RecentAt.Count >= Misses ? health.RecentAt[^Misses] : health.CheckedAt;
-        return recent > lastSwitch;
+        if (intervalSeconds <= 0 || health.RecentAt.Count < Misses || health.Recent.Count < Misses
+            || health.RecentAt[^1] != health.CheckedAt || health.CheckedAt > now)
+            return false;
+
+        var freshness = TimeSpan.FromSeconds(Math.Max(180, 2L * intervalSeconds + 60));
+        var later = now;
+        for (int i = 1; i <= Misses; i++)
+        {
+            var at = health.RecentAt[^i];
+            if (health.Recent[^i] || at <= sessionStart || at <= lastSwitch
+                || (i > 1 && at >= later) || later - at > freshness)
+                return false;
+            later = at;
+        }
+        return true;
     }
 }

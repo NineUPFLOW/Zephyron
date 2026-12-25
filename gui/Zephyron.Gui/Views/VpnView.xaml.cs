@@ -2091,6 +2091,9 @@ public partial class VpnView : UserControl
                 seen = await Task.Run(() => WarpTrace.ReadAsync(token), token);
                 verdict = WarpTrace.Judge(seen, expected);
 
+                if (verdict == WarpExitVerdict.Outside)
+                    WarpExitLine.Text = "Проверочный запрос прошёл вне WARP. Перепроверяю…";
+
                 if (verdict == WarpExitVerdict.Match)
                     break;
 
@@ -2117,6 +2120,8 @@ public partial class VpnView : UserControl
                     ? $"WARP работает, выход: {CountryName(code2)}{Colo(seen)}." + (settings.WarpCountryTag is null ? string.Empty
                         : " Страну сервера по названию определить не удалось, поэтому сверять нечего.")
                     : "WARP работает.",
+            WarpExitVerdict.Outside => "Проверочный запрос прошёл вне WARP. Проверьте подключение и маршруты.",
+            WarpExitVerdict.UnknownCountry => "WARP отвечает, но подтвердить страну выхода не удалось.",
             WarpExitVerdict.Mismatch =>
                 $"Выбрана другая страна, но Cloudflare видит {CountryName(seen!.Country ?? "?")}. "
                 + "Если вы только что сменили страну, перезапустите движки." + retry,

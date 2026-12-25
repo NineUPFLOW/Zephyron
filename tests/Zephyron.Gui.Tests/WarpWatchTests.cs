@@ -20,6 +20,19 @@ public sealed class WarpWatchTests
     };
 
     [Fact]
+    public void StaleOrIncompleteHistoryCannotRestartTheTunnel()
+    {
+        var h = Misses(3, TimeSpan.FromSeconds(30));
+        Assert.False(WarpWatch.Due(h, Now.AddHours(1), default, new()));
+        Assert.False(WarpWatch.Due(h, Now, default, new(), Now.AddSeconds(-45)));
+        Assert.False(WarpWatch.Due(h, Now, default, new(), intervalSeconds: 0));
+        Assert.False(WarpWatch.Due(h with { RecentAt = [Now] }, Now, default, new()));
+        Assert.False(WarpWatch.Due(h with { RecentAt = [Now, Now, Now] }, Now, default, new()));
+        Assert.False(WarpWatch.Due(h with { Recent = [false, true, false] }, Now, default, new()));
+        Assert.True(WarpWatch.Due(Misses(3, TimeSpan.FromMinutes(5)), Now, default, new(), intervalSeconds: 300));
+    }
+
+    [Fact]
     public void Three_misses_in_a_row_switch() =>
         Assert.True(WarpWatch.Due(Misses(3, TimeSpan.FromSeconds(30)), Now, DateTimeOffset.MinValue, new Queue<DateTimeOffset>()));
 

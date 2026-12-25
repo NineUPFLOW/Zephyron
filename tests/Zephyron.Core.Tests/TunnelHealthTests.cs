@@ -21,6 +21,9 @@ public class TunnelHealthTests
     /// whatsapp.com: имя заведено в туннель.
     /// </remarks>
     [Theory]
+    [InlineData("::ffff:198.18.0.5", true)]
+    [InlineData("::ffff:198.19.255.255", true)]
+    [InlineData("::ffff:198.20.0.1", false)]
     [InlineData("198.18.0.5", true)]
     [InlineData("198.18.0.2", true)]
     [InlineData("198.19.255.255", true)]

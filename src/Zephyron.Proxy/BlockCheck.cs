@@ -1735,7 +1735,28 @@ public static class BlockCheck
     /// Рукопожатия не нужно: ответ на неизвестную версию приходит до всякой
     /// криптографии, а провайдер, режущий QUIC, режет и его.
     /// </remarks>
-    internal static async Task<bool> QuicAnswersAsync(IPAddress address, CancellationToken cancellationToken)
+    internal static Task<bool> QuicAnswersAsync(IPAddress address, CancellationToken cancellationToken) =>
+        CheckQuicEndpointAsync(new IPEndPoint(address, 443), cancellationToken);
+
+    internal static bool MatchesNegotiation(ReadOnlySpan<byte> reply, ReadOnlySpan<byte> request)
+    {
+        // В ответе идентификаторы меняются местами. Затем идёт непустой список версий.
+        if (request.Length < 23 || reply.Length < 27 || (reply.Length - 23) % 4 != 0
+            || (reply[0] & 0x80) == 0 || System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(reply[1..5]) != 0
+            || !reply[5..14].SequenceEqual(request[14..23])
+            || !reply[14..23].SequenceEqual(request[5..14]))
+            return false;
+
+        for (int i = 23; i < reply.Length; i += 4)
+        {
+            var version = reply.Slice(i, 4);
+            if (version.SequenceEqual(request[1..5]) || System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(version) == 0)
+                return false;
+        }
+        return true;
+    }
+
+    internal static async Task<bool> CheckQuicEndpointAsync(IPEndPoint endpoint, CancellationToken cancellationToken)
     {
         // Длинный заголовок, версия 0x?a?a?a?a — зарезервирована под проверку согласования.
         var packet = new byte[1200];
@@ -1746,19 +1767,24 @@ public static class BlockCheck
         packet[14] = 8;
         System.Security.Cryptography.RandomNumberGenerator.Fill(packet.AsSpan(15, 8));
 
-        using var udp = new UdpClient(AddressFamily.InterNetwork);
+        using var udp = new UdpClient(endpoint.AddressFamily);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(Timeout);
 
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
+            udp.Connect(endpoint);
             for (int attempt = 0; attempt < 2; attempt++)
-                await udp.SendAsync(packet, new IPEndPoint(address, 443), timeout.Token);
+                await udp.SendAsync(packet.AsMemory(), timeout.Token);
 
-            var reply = await udp.ReceiveAsync(timeout.Token);
-
-            // Согласование версий: длинный заголовок и версия 0.
-            return reply.Buffer is [_, 0, 0, 0, 0, ..] && (reply.Buffer[0] & 0x80) != 0;
+            while (true)
+            {
+                timeout.Token.ThrowIfCancellationRequested();
+                var reply = await udp.ReceiveAsync(timeout.Token);
+                if (MatchesNegotiation(reply.Buffer, packet))
+                    return true;
+            }
         }
         catch (Exception ex) when (ex is OperationCanceledException or SocketException)
         {
