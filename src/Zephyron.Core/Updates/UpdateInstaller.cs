@@ -471,6 +471,33 @@ public static class UpdateInstaller
 
         try
         {
+            slow.CancelAfter(TimeSpan.FromMinutes(10));
+            void Received(int bytes)
+            {
+                lock (done)
+                {
+                    long count = Interlocked.Add(ref done.Bytes, bytes);
+                    progress?.Report((double)count / release.ArchiveSize);
+                }
+            }
+
+            if (release.ArchiveSize >= 8 * 1024 * 1024 && release.ArchiveSha256 is { Length: 64 })
+            {
+                try
+                {
+                    if (await ArchiveTransfer.TryRangesAsync(http, release.ArchiveUrl, destination,
+                        release.ArchiveSize, Received, slow.Token))
+                        return true;
+                }
+                catch (HttpRequestException) when (!slow.IsCancellationRequested)
+                {
+                    // Промежуточный сервер может не принимать запросы частей.
+                }
+                slow.Token.ThrowIfCancellationRequested();
+                Interlocked.Exchange(ref done.Bytes, 0);
+                progress?.Report(0);
+            }
+
             using var response = await http.GetAsync(
                 release.ArchiveUrl,
                 HttpCompletionOption.ResponseHeadersRead,
@@ -505,6 +532,10 @@ public static class UpdateInstaller
             && giveUpIfSlow && slow.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {
             return false;
+        }
+        catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new TimeoutException("Время загрузки обновления истекло.", ex);
         }
     }
 
