@@ -36,6 +36,30 @@ public sealed class RouteConflictTests : IDisposable
         return engine;
     }
 
+    [Theory]
+    [InlineData(RoutingMode.Proxy, "A", "B", true)]
+    [InlineData(RoutingMode.Proxy, null, "AUTO", false)]
+    [InlineData(RoutingMode.Desync, "recipe-1", "recipe-2", true)]
+    [InlineData(RoutingMode.Desync, "same", "SAME", false)]
+    [InlineData(RoutingMode.Direct, "A", "B", false)]
+    public void SameModeCanStillHideAnotherDestination(RoutingMode mode, string? a, string? b, bool different)
+    {
+        RoutingRule Domain(string host, string? destination) => new()
+        {
+            Match = MatchKind.Domain, Value = host, Mode = mode,
+            Server = destination, Recipe = destination,
+        };
+        var rules = new RuleSet
+        {
+            DefaultMode = RoutingMode.Direct,
+            Rules = [Domain("example.org", a), Domain("video.example.org", b)],
+        };
+        var conflicts = RouteConflicts.Find(rules);
+        Assert.Equal(different, conflicts.Count != 0);
+        if (different)
+            Assert.True(Assert.Single(conflicts).Entirely);
+    }
+
     [Fact]
     public void AListRuleShadowsTheDomainRulesItCovers()
     {

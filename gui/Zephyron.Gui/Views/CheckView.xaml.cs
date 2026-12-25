@@ -1548,9 +1548,10 @@ public partial class CheckView : UserControl
                     "Правила спорят об одних и тех же именах",
                     string.Join("\n", conflicts.Take(8).Select(c =>
                         $"{c.Loser.Value} → {Describe(c.Loser.Mode)} перекрыто "
-                        + $"{c.Winner.Value} → {Describe(c.Winner.Mode)}, например {c.Example}"))
+                        + $"{c.Winner.Value} → {Describe(c.Winner.Mode)} ({c.Difference}). "
+                        + $"{(c.Entirely ? "Полностью" : "Частично")}, например {c.Example}"))
                     + "\n\nПобеждает правило, до которого очередь доходит раньше. "
-                    + "Перекрытое не применяется вовсе, хотя в файле есть.",
+                    + "Для остальных имён частично перекрытое правило продолжает действовать.",
                     (Brush)FindResource("Warn")));
             }
         }

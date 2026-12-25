@@ -18,6 +18,24 @@ public sealed class EngineInputsTests : IDisposable
     private string Rules => Path.Combine(_dir, "rules.user.yaml");
 
     [Fact]
+    public void PendingSectionsArePrivateAndReversible()
+    {
+        var file = Path.Combine(_dir, "fingerprint");
+        File.WriteAllText(Settings, """{"DnsServer":"private-value","Theme":"dark","WarpEnabled":true}""");
+        EngineInputs.Record(file, Settings, Rules);
+        Assert.DoesNotContain("private-value", File.ReadAllText(file));
+        Assert.Equal(EngineInputs.Current(Settings, Rules), File.ReadLines(file).First());
+        File.WriteAllText(Settings, """{"DnsServer":"other","Theme":"light"}""");
+        File.WriteAllText(Rules, "rules: []");
+        Assert.Equal("Маршруты, DNS, WARP", EngineInputs.PendingSummary(file, Settings, Rules));
+        File.Delete(Rules);
+        File.WriteAllText(Settings, """{"DnsServer":"private-value","Theme":"light","WarpEnabled":true}""");
+        Assert.Empty(EngineInputs.PendingSummary(file, Settings, Rules));
+        File.WriteAllText(file, "old-format");
+        Assert.Empty(EngineInputs.PendingSummary(file, Settings, Rules));
+    }
+
+    [Fact]
     public void OnlyEngineInputsCount()
     {
         File.WriteAllText(Settings, "{\"DnsServer\":\"1.1.1.1\",\"Theme\":\"dark\"}");

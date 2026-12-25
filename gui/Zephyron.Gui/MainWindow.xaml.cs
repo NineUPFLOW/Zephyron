@@ -931,6 +931,7 @@ public partial class MainWindow : Window
         }
 
         bool pending = _restartPending && on && mode != FieldMode.Starting;
+        RestartButton.ToolTip = pending ? _pendingSummary : null;
         RestartButton.Content = pending ? "Перезапустить: есть изменения" : "Перезапустить обход";
 
         AppSettings settings;
@@ -1102,7 +1103,9 @@ public partial class MainWindow : Window
         if (!EngineInputs.Differs())
             return;
 
-        ToastTitle.Text = $"{what}. Изменения вступят в силу после перезапуска обхода";
+        var sections = EngineInputs.PendingSummary();
+        _pendingSummary = sections.Length == 0 ? null : $"Ждут перезапуска — {sections}";
+        ToastTitle.Text = _pendingSummary ?? $"{what}. Изменения вступят в силу после перезапуска обхода";
 
         ToastAct.IsEnabled = true;
         ToastAct.Visibility = Visibility.Visible;
@@ -1125,6 +1128,7 @@ public partial class MainWindow : Window
 
     /// <summary>Движки ещё работают по старой настройке: слово в полосе — «Ждёт перезапуска».</summary>
     private bool _restartPending;
+    private string? _pendingSummary;
 
     /// <summary>Отсчёт до ухода тоста идёт (его останавливает «Перезапускаю…» и наведённая мышь).</summary>
     private bool _toastArmed;

@@ -48,12 +48,33 @@ internal static class EngineInputs
     /// <summary>Отпечаток нынешних маршрутов и настроек.</summary>
     public static string Current(string? settingsPath = null, string? rulesPath = null)
     {
+        return Capture(settingsPath, rulesPath, null);
+    }
+
+    private static string Section(string key) => key switch
+    {
+        "Mode" or "TunnelEnabled" or "DesyncEnabled" => "Режим",
+        "PresetName" or "GameFilter" => "Пресет",
+        _ when key.Contains("Dns", StringComparison.OrdinalIgnoreCase) => "DNS",
+        _ when key.StartsWith("Warp", StringComparison.OrdinalIgnoreCase) => "WARP",
+        _ when key.StartsWith("Telegram", StringComparison.OrdinalIgnoreCase) => "Telegram",
+        _ when key.StartsWith("Tunnel", StringComparison.OrdinalIgnoreCase) || key.StartsWith("Vpn", StringComparison.OrdinalIgnoreCase) => "VPN",
+        _ => "Другие настройки",
+    };
+
+    private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+
+    private static string Capture(string? settingsPath, string? rulesPath, Dictionary<string, string>? sections)
+    {
+        var groups = new Dictionary<string, StringBuilder>();
         var text = new StringBuilder();
         var rules = rulesPath ?? UserRulesFile.DefaultPath;
 
         if (File.Exists(rules))
             text.Append(File.ReadAllText(rules));
 
+        if (sections is not null)
+            sections["Маршруты"] = Hash(text.ToString());
         text.Append('\n');
 
         var settings = settingsPath ?? AppSettings.DefaultPath;
@@ -62,22 +83,37 @@ internal static class EngineInputs
         {
             foreach (var (key, value) in json.OrderBy(p => p.Key, StringComparer.Ordinal))
             {
-                if (!NotEngine.Contains(key))
-                    text.Append(key).Append('=').Append(value?.ToJsonString()).Append('\n');
+                if (NotEngine.Contains(key))
+                    continue;
+
+                var line = key + "=" + value?.ToJsonString() + "\n";
+                text.Append(line);
+                if (sections is not null)
+                {
+                    var group = Section(key);
+                    if (!groups.TryGetValue(group, out var fields))
+                        groups[group] = fields = new StringBuilder();
+                    fields.Append(line);
+                }
             }
         }
 
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())));
+        if (sections is not null)
+            foreach (var group in groups)
+                sections[group.Key] = Hash(group.Value.ToString());
+        return Hash(text.ToString());
     }
 
     /// <summary>Записывает отпечаток, по которому движки сейчас поднимаются.</summary>
-    public static void Record(string? path = null)
+    public static void Record(string? path = null, string? settingsPath = null, string? rulesPath = null)
     {
         try
         {
             var target = path ?? DefaultPath;
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(target))!);
-            AtomicFile.WriteAllText(target, Current());
+            var sections = new Dictionary<string, string>();
+            var fingerprint = Capture(settingsPath, rulesPath, sections);
+            AtomicFile.WriteAllText(target, fingerprint + "\n" + System.Text.Json.JsonSerializer.Serialize(sections));
         }
         catch (Exception)
         {
@@ -94,11 +130,32 @@ internal static class EngineInputs
         try
         {
             var target = path ?? DefaultPath;
-            return !File.Exists(target) || File.ReadAllText(target).Trim() != Current();
+            return !File.Exists(target) || File.ReadLines(target).FirstOrDefault()?.Trim() != Current();
         }
         catch (Exception)
         {
             return true;
+        }
+    }
+
+    internal static string PendingSummary(string? path = null, string? settingsPath = null, string? rulesPath = null)
+    {
+        try
+        {
+            var line = File.ReadLines(path ?? DefaultPath).Skip(1).FirstOrDefault();
+            if (line is null)
+                return "";
+            var saved = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(line);
+            if (saved is null)
+                return "";
+            var current = new Dictionary<string, string>();
+            Capture(settingsPath, rulesPath, current);
+            string[] names = ["Режим", "Пресет", "Маршруты", "DNS", "WARP", "VPN", "Telegram", "Другие настройки"];
+            return string.Join(", ", names.Where(key => current.GetValueOrDefault(key) != saved.GetValueOrDefault(key)));
+        }
+        catch (Exception)
+        {
+            return "";
         }
     }
 }

@@ -462,7 +462,7 @@ public static class Doctor
                 ? Ok("Правила друг друга не перекрывают.")
                 : Warn($"Правил, перекрытых другими: {conflicts.Count}. Побеждает то, "
                     + $"до которого очередь доходит раньше; например {conflicts[0].Loser.Value} "
-                    + $"перекрыто {conflicts[0].Winner.Value}."));
+                    + $"перекрыто {conflicts[0].Winner.Value} ({conflicts[0].Difference})."));
         }
         catch (Exception ex)
         {
