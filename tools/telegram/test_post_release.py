@@ -54,6 +54,7 @@ class PostingTests(unittest.TestCase):
 """
         text = post.compose(body, "v2.0.6", "")
         self.assertIn("Только новый пункт", text)
+        self.assertIn("Второй новый пункт", text)
         self.assertNotIn("Старый пункт", text)
 
     @patch.dict(os.environ, {"RELEASE_TAG": "v2.0.6", "RELEASE_BODY": "Тест"}, clear=True)
@@ -64,3 +65,4 @@ class PostingTests(unittest.TestCase):
             post.main()
             self.assertIn("2.0.6", stdout.getvalue())
         transport.assert_not_called()
+
