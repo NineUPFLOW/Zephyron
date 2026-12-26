@@ -532,53 +532,57 @@ public static class RecipeTrial
 
         await tls.WriteAsync(request, cancellationToken);
 
-        var buffer = new byte[16 * 1024];
-        var head = new MemoryStream();
-        int total = 0;
-        string ending = "дочитали до порога";
+        return await ReadFlowAsync(tls, host, cancellationToken);
+    }
 
-        while (total < Enough)
+    internal static async Task<Flow> ReadFlowAsync(Stream source, string host, CancellationToken cancellationToken)
+    {
+        var buffer = System.Buffers.ArrayPool<byte>.Shared.Rent(Proxy.HttpPrefix.Limit);
+        try
         {
             using var quiet = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             quiet.CancelAfter(Silence);
+            var (total, header) = await Proxy.HttpPrefix.ReadAsync(source, buffer, quiet.Token);
+            if (header == 0)
+                return Flow.Nothing("неполные заголовки HTTP");
 
-            int read;
+            var headers = System.Text.Encoding.ASCII.GetString(buffer, 0, header);
+            long? length = Proxy.HttpPrefix.BodySize(headers);
+            using var preview = new MemoryStream();
+            int received = total - header;
+            preview.Write(buffer, header, Math.Min(received, 8192));
+            int target = host is "cdn.discordapp.com" or "media.discordapp.net"
+                || host.EndsWith(".googlevideo.com", StringComparison.OrdinalIgnoreCase) ? 36 * 1024 : Enough;
+            var parsed = Parse(headers, total, "получены заголовки");
+            if (parsed.Status is null or 204 or 304 || parsed.Status is >= 300 and < 400)
+                return parsed;
 
-            try
+            while (received < target && (length is null || received < length))
             {
-                read = await tls.ReadAsync(buffer, quiet.Token);
-            }
-            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-            {
-                // Тишина при живом соединении — то самое, что ищем.
-                return Flow.Nothing(total == 0 ? "тишина" : $"оборвалось на {total} Б");
-            }
-            catch (Exception ex)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-
-                return Flow.Nothing(total == 0
-                    ? Short(ex)
-                    : $"оборвалось на {total} Б: {Short(ex)}");
+                quiet.CancelAfter(Silence);
+                int read = await source.ReadAsync(buffer.AsMemory(0, 16384), quiet.Token);
+                if (read == 0)
+                {
+                    if (length is not null && received < length)
+                        return Flow.Nothing($"поток оборвался на {received} из {length} Б");
+                    break;
+                }
+                received += read;
+                if (preview.Length < 8192)
+                    preview.Write(buffer, 0, Math.Min(read, 8192 - (int)preview.Length));
             }
 
-            if (read == 0)
-            {
-                ending = "сервер закрыл соединение";
-                break;
-            }
-
-            // Заголовок копим до первой пустой строки: код и Location лежат
-            // в нём, а тело нам неинтересно — мы не браузер.
-            // Байтами, а разбираем разом в UTF-8: по началу тела узнаётся заглушка,
-            // она бывает по-русски, а буква на стыке двух чтений иначе разломилась бы.
-            if (head.Length < 4096)
-                head.Write(buffer, 0, read);
-
-            total += read;
+            return Parse(headers + System.Text.Encoding.UTF8.GetString(preview.GetBuffer(), 0, (int)preview.Length),
+                received + header, received >= target ? "дочитали до порога" : "ответ получен");
         }
-
-        return Parse(System.Text.Encoding.UTF8.GetString(head.GetBuffer(), 0, (int)head.Length), total, ending);
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return Flow.Nothing("поток замер");
+        }
+        finally
+        {
+            System.Buffers.ArrayPool<byte>.Shared.Return(buffer, clearArray: true);
+        }
     }
 
     /// <summary>
@@ -615,6 +619,8 @@ public static class RecipeTrial
 
         foreach (var line in head.Split('\n'))
         {
+            if (line.Trim().Length == 0)
+                break;
             if (line.StartsWith("Location:", StringComparison.OrdinalIgnoreCase))
             {
                 where = line["Location:".Length..].Trim();

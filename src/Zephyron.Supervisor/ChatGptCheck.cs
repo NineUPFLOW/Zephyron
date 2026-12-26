@@ -71,21 +71,8 @@ public static class ChatGptCheck
         var buffer = System.Buffers.ArrayPool<byte>.Shared.Rent(max);
         try
         {
-            int used = 0;
-            while (used < max)
-            {
-                int read = await source.ReadAsync(buffer.AsMemory(used, max - used), token).ConfigureAwait(false);
-                if (read == 0)
-                    break;
-
-                // Разделитель может начаться в конце предыдущего блока.
-                int start = Math.Max(0, used - 3);
-                used += read;
-                int end = buffer.AsSpan(start, used - start).IndexOf("\r\n\r\n"u8);
-                if (end >= 0)
-                    return Encoding.ASCII.GetString(buffer, 0, start + end + 4);
-            }
-            return null;
+            var (_, header) = await Proxy.HttpPrefix.ReadAsync(source, buffer, token).ConfigureAwait(false);
+            return header == 0 ? null : Encoding.ASCII.GetString(buffer, 0, header);
         }
         finally
         {

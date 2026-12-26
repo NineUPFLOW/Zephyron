@@ -2437,7 +2437,7 @@ public static class BlockCheck
 
             await ssl.WriteAsync(request, cancellationToken);
 
-            var buffer = new byte[16 * 1024];
+            var buffer = new byte[HttpPrefix.Limit];
             int? status = null;
             long? promised = null;
             bool challenged = false;
@@ -2470,7 +2470,14 @@ public static class BlockCheck
 
                 try
                 {
-                    read = await ssl.ReadAsync(buffer, silence.Token);
+                    if (total == 0)
+                    {
+                        (read, header) = await HttpPrefix.ReadAsync(ssl, buffer, silence.Token);
+                        if (header == 0)
+                            return Failed("Неполные заголовки HTTP");
+                    }
+                    else
+                        read = await ssl.ReadAsync(buffer.AsMemory(0, 16384), silence.Token);
                 }
                 catch (Exception ex) when (KeyUpdateGlitch(ex, total))
                 {
@@ -2506,11 +2513,11 @@ public static class BlockCheck
                 // Код ответа и обещанный объём берутся из первой порции:
                 // заголовки приходят первыми, и дочитывать ради них
                 // страницу незачем.
-                if (status is null)
+                if (total == 0)
                 {
-                    status = ParseStatus(buffer, read);
+                    status = ParseStatus(buffer, header);
                     promised = ParseContentLength(buffer, read);
-                    header = HeaderLength(buffer, read);
+                    if (status is null) return Failed("Неизвестный ответ HTTP");
                     challenged = IsBotChallenge(buffer, read);
 
                     // Отказ по стране бывает и переадресацией: claude.ai по
@@ -2534,7 +2541,7 @@ public static class BlockCheck
 
                 if (kept is not null)
                 {
-                    if (total <= Signatures.FreezeTo)
+                    if (total <= Math.Max(Signatures.FreezeTo, header))
                         kept.Write(buffer, 0, read);
                     else
                         kept = null;
