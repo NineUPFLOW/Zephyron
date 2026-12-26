@@ -51,6 +51,7 @@ class PostingTests(unittest.TestCase):
 ### Исправлено:
 
 - **Только новый пункт.**
+- **Второй новый пункт.**
 """
         text = post.compose(body, "v2.0.6", "")
         self.assertIn("Только новый пункт", text)
