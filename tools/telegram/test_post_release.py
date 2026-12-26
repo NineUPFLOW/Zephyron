@@ -41,6 +41,21 @@ class PostingTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             post.send("test", "https://example.org/download")
 
+    def test_only_requested_release_section_is_used(self):
+        body = """## Старое
+
+**Старый пункт.**
+
+## 2.0.6
+
+### Исправлено:
+
+- **Только новый пункт.**
+"""
+        text = post.compose(body, "v2.0.6", "")
+        self.assertIn("Только новый пункт", text)
+        self.assertNotIn("Старый пункт", text)
+
     @patch.dict(os.environ, {"RELEASE_TAG": "v2.0.6", "RELEASE_BODY": "Тест"}, clear=True)
     @patch("sys.argv", ["post_release.py", "--dry-run"])
     @patch("urllib.request.urlopen")

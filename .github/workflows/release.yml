@@ -254,7 +254,7 @@ jobs:
           ZIP_SHA="$(sha256sum "Zephyron-$VERSION.zip" | cut -d' ' -f1)"
           EXE_SHA="$(sha256sum stage/Zephyron/Zephyron.exe | cut -d' ' -f1)"
           SDK="$(dotnet --version)"
-          cp docs/release-notes.md notes.md
+          python3 tools/telegram/release_notes.py "$VERSION" docs/release-notes.md notes.md
           sed -e "s/{ZIP}/$ZIP_SHA/" -e "s/{EXE}/$EXE_SHA/" \
               -e "s/{SDK}/$SDK/" -e "s/{VERSION}/$VERSION/" \
               docs/release-notes.footer.md >> notes.md

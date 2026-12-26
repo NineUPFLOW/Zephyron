@@ -32,6 +32,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from release_notes import select_section
+
 # Предел Bot API на одно сообщение, в символах.
 LIMIT = 4096
 
@@ -83,6 +85,7 @@ def item_text(block: str) -> str | None:
     обрывалось на полуслове (владелец, 25.10) — тогда первое предложение целиком.
     Абзац без жирного начала — пояснение, в пост не идёт.
     """
+    block = re.sub(r"^\s*[-*+]\s+", "", block)
     lead = re.match(r"\*\*(.+?)\*\*\s*(.*)", block, re.S)
 
     if not lead:
@@ -166,7 +169,8 @@ def compose(body: str, tag: str, url: str) -> str:
     список — по нажатию: пост короткий, и ничего не теряется. Ссылка на выпуск —
     кнопкой под постом (send), а не строкой в тексте.
     """
-    version = tag.lstrip("v")
+    version = tag.lstrip("vV")
+    body = select_section(body, tag)
     lists = convert(body)
 
     counts = []
