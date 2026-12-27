@@ -463,6 +463,9 @@ public static class Doctor
                 : Warn($"Правил, перекрытых другими: {conflicts.Count}. Побеждает то, "
                     + $"до которого очередь доходит раньше; например {conflicts[0].Loser.Value} "
                     + $"перекрыто {conflicts[0].Winner.Value} ({conflicts[0].Difference})."));
+
+            if (conflicts.Count > 0 && !engine.RuleSet.Rules.SequenceEqual(RouteConflicts.RecommendedOrder(engine.RuleSet)))
+                lines.Add(Warn("Есть безопасный порядок правил, который оставляет узкие маршруты рабочими."));
         }
         catch (Exception ex)
         {

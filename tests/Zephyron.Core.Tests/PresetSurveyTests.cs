@@ -8,6 +8,14 @@ namespace Zephyron.Core.Tests;
 public sealed class PresetSurveyTests
 {
     [Fact]
+    public void Builtin_targets_cover_video_cdn_and_voice_edges()
+    {
+        Assert.Contains(PresetSurvey.Builtin, t => t.Host == "manifest.googlevideo.com");
+        Assert.Contains(PresetSurvey.Builtin, t => t.Host == "voice.discord.gg");
+        Assert.Contains(PresetSurvey.Builtin, t => t.Host == "media.discordapp.net");
+    }
+
+    [Fact]
     public void Own_sites_join_once_and_skip_services_already_checked()
     {
         var targets = PresetSurvey.Targets(["www.youtube.com", "music.youtube.com", "rr3.googlevideo.com", "rutracker.org",

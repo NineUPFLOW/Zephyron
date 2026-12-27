@@ -186,6 +186,16 @@ public sealed class DeadServerTests
         Assert.Empty(cache.Dead(3));
     }
 
+    [Fact]
+    public void Stale_measurements_are_forgotten_before_selection()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"нет-{Guid.NewGuid():N}.json");
+        File.WriteAllText(path, "[{\"Tag\":\"старый\",\"Success\":false,\"CheckedAt\":\"2020-01-01T00:00:00+00:00\",\"Failures\":3,\"Recent\":[false],\"RecentAt\":[\"2020-01-01T00:00:00+00:00\"]}]");
+
+        Assert.Equal(1, ServerHealthCache.ForgetStale(TimeSpan.FromHours(1), path));
+        Assert.Empty(ServerHealthCache.Load(path).Entries);
+    }
+
     private static ServerHealth Health(string tag, bool success) => new()
     {
         Tag = tag,

@@ -441,9 +441,32 @@ public static class UpdateInstaller
         bool giveUpIfSlow,
         CancellationToken cancellationToken)
     {
+        try
+        {
+            return await DownloadCoreAsync(release, destination, progress, proxy, giveUpIfSlow, cancellationToken);
+        }
+        catch (HttpRequestException) when (!cancellationToken.IsCancellationRequested
+            && !string.IsNullOrWhiteSpace(release.ArchiveMirrorUrl)
+            && !string.Equals(release.ArchiveMirrorUrl, release.ArchiveUrl, StringComparison.OrdinalIgnoreCase))
+        {
+            // API-ссылка ведёт на тот же asset и сохраняет обязательную проверку SHA-256.
+            return await DownloadCoreAsync(release with { ArchiveUrl = release.ArchiveMirrorUrl! },
+                destination, progress, proxy, giveUpIfSlow: false, cancellationToken);
+        }
+    }
+
+    private static async Task<bool> DownloadCoreAsync(
+        ReleaseInfo release,
+        string destination,
+        IProgress<double>? progress,
+        System.Net.IWebProxy? proxy,
+        bool giveUpIfSlow,
+        CancellationToken cancellationToken)
+    {
         using var handler = proxy is null ? new HttpClientHandler() : new HttpClientHandler { Proxy = proxy, UseProxy = true };
         using var http = new HttpClient(handler) { Timeout = TimeSpan.FromMinutes(10) };
         http.DefaultRequestHeaders.Add("User-Agent", "Zephyron");
+        http.DefaultRequestHeaders.Add("Accept", "application/octet-stream");
 
         // Сторож скорости — таймером, а не в цикле чтения: на заморозке
         // чтение не возвращается вовсе, и судить в цикле было бы некому.

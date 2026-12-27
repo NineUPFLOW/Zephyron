@@ -109,7 +109,14 @@ internal static class VideoNodeWatch
     }
 
     /// <summary>Сколько ждать после запуска движков, прежде чем судить узлы.</summary>
-    private static readonly TimeSpan WarmUp = TimeSpan.FromSeconds(90);
+    /// <remarks>
+    /// Сам <see cref="HangTracker"/> уже требует тридцать секунд живого
+    /// наблюдения. Дополнительные девяносто секунд оставляли первые
+    /// зависания видео без автоматического восстановления на две минуты,
+    /// хотя к этому моменту уже можно отличить запуск движка от молчащего
+    /// узла. Оставляем один такой прогрев.
+    /// </remarks>
+    private static readonly TimeSpan WarmUp = TimeSpan.FromSeconds(30);
 
     private static int? _judgedSupervisor;
     private static bool _released;

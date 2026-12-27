@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -1358,6 +1359,35 @@ public partial class MainWindow : Window
 
     private async void OnPower(object sender, RoutedEventArgs e) => await TogglePowerAsync("кнопка в боковом меню");
 
+    private static TranslateTransform? PowerSpecularTransform(ToggleButton button) =>
+        button.Template.FindName("SpecularMove", button) as TranslateTransform;
+
+    private void OnPowerMouseMove(object sender, MouseEventArgs e)
+    {
+        if (sender is not ToggleButton button || button.ActualWidth <= 0 || button.ActualHeight <= 0)
+            return;
+
+        var move = PowerSpecularTransform(button);
+        if (move is null)
+            return;
+
+        var point = e.GetPosition(button);
+        move.BeginAnimation(TranslateTransform.XProperty, null);
+        move.BeginAnimation(TranslateTransform.YProperty, null);
+        move.X = Math.Clamp(point.X - button.ActualWidth / 2, -button.ActualWidth / 2, button.ActualWidth / 2);
+        move.Y = Math.Clamp(point.Y - button.ActualHeight / 2, -button.ActualHeight / 2, button.ActualHeight / 2);
+    }
+
+    private void OnPowerMouseLeave(object sender, MouseEventArgs e)
+    {
+        if (sender is not ToggleButton button || PowerSpecularTransform(button) is not { } move)
+            return;
+
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        move.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(180)) { EasingFunction = ease });
+        move.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(180)) { EasingFunction = ease });
+    }
+
     /// <summary>Включить обход или выключить: та же логика, что в трее, и Ctrl+Enter.</summary>
     private async Task TogglePowerAsync(string who)
     {
@@ -1366,7 +1396,15 @@ public partial class MainWindow : Window
 
         bool stopping = EffectiveMode() != FieldMode.Off || EngineControl.IsRunning;
         PowerBusy(stopping ? "Выключаю…" : "Запускаю…");
-        PowerButton.IsChecked = stopping;
+        // Пока операция идёт, намерение уже принято. Показываем включённое
+        // состояние и для запуска, иначе подпись «Запускаю…» соседствует с
+        // видом выключенной кнопки.
+        PowerButton.IsChecked = true;
+
+        // Сборка списков и конфигурации может занять несколько секунд. Отдаём
+        // первый кадр WPF до этой работы, чтобы обводка и подпись появлялись
+        // сразу после щелчка, а не только после завершения подготовки.
+        await Dispatcher.Yield(DispatcherPriority.Render);
 
         try
         {

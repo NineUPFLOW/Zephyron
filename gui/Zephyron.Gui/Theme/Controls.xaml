@@ -2235,39 +2235,56 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
-                    <Grid SnapsToDevicePixels="True" Background="Transparent">
-                        <Border x:Name="Shape" Background="{DynamicResource Chip}" BorderBrush="{DynamicResource Divider}"
-                                BorderThickness="{StaticResource Stroke}" CornerRadius="{StaticResource RXL}" />
-                        <Border x:Name="Orbit" CornerRadius="{StaticResource RXL}" BorderThickness="1.5" Opacity="0.9"
-                                IsHitTestVisible="False" Visibility="Collapsed">
-                            <Border.BorderBrush>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                    <LinearGradientBrush.RelativeTransform>
-                                        <RotateTransform x:Name="Spin" CenterX="0.5" CenterY="0.5" Angle="0" />
-                                    </LinearGradientBrush.RelativeTransform>
-                                    <GradientStop Color="#007DB4FF" Offset="0" />
-                                    <GradientStop Color="#007DB4FF" Offset="0.6" />
-                                    <GradientStop Color="#FF7DB4FF" Offset="0.95" />
-                                    <GradientStop Color="#007DB4FF" Offset="1" />
-                                </LinearGradientBrush>
-                            </Border.BorderBrush>
-                        </Border>
-                        <StackPanel x:Name="Body" Orientation="Horizontal" VerticalAlignment="Center" Margin="20,0,0,0">
-                            <Path x:Name="Icon" Width="20" Height="20" Stretch="Uniform" Margin="0,0,10,0" VerticalAlignment="Center"
-                                  Data="{TemplateBinding local:Slots.Icon}" Fill="{TemplateBinding Foreground}" />
-                            <ContentPresenter x:Name="Label" VerticalAlignment="Center" RecognizesAccessKey="True">
-                                <ContentPresenter.Resources>
-                                    <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-                                        <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
-                                        <Setter Property="FontSize" Value="{Binding FontSize, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
-                                    </Style>
-                                </ContentPresenter.Resources>
-                            </ContentPresenter>
-                        </StackPanel>
-                    </Grid>
+                    <Border x:Name="ButtonClip" Background="Transparent" CornerRadius="{StaticResource RXL}" ClipToBounds="True">
+                        <Grid SnapsToDevicePixels="True" Background="Transparent">
+                            <Border x:Name="Shape" Background="{DynamicResource Chip}" BorderBrush="{DynamicResource Divider}"
+                                    BorderThickness="{StaticResource Stroke}" CornerRadius="{StaticResource RXL}" />
+                            <Border x:Name="Orbit" CornerRadius="{StaticResource RXL}" BorderThickness="1.5" Opacity="0.9"
+                                    IsHitTestVisible="False" Visibility="Collapsed">
+                                <Border.BorderBrush>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                        <LinearGradientBrush.RelativeTransform>
+                                            <RotateTransform x:Name="Spin" CenterX="0.5" CenterY="0.5" Angle="0" />
+                                        </LinearGradientBrush.RelativeTransform>
+                                        <GradientStop Color="#007DB4FF" Offset="0" />
+                                        <GradientStop Color="#007DB4FF" Offset="0.6" />
+                                        <GradientStop Color="#FF7DB4FF" Offset="0.95" />
+                                        <GradientStop Color="#007DB4FF" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Border.BorderBrush>
+                            </Border>
+                            <!-- Мягкий блик следует за курсором и остаётся внутри скруглённой кнопки. -->
+                            <Border x:Name="Specular" Width="120" Height="120" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                    CornerRadius="60" Opacity="0" IsHitTestVisible="False">
+                                <Border.RenderTransform>
+                                    <TranslateTransform x:Name="SpecularMove" />
+                                </Border.RenderTransform>
+                                <Border.Background>
+                                    <RadialGradientBrush Center="0.5,0.5" GradientOrigin="0.5,0.5" RadiusX="0.5" RadiusY="0.5">
+                                        <GradientStop Color="#70FFFFFF" Offset="0" />
+                                        <GradientStop Color="#24B9E6FF" Offset="0.38" />
+                                        <GradientStop Color="#00B9E6FF" Offset="1" />
+                                    </RadialGradientBrush>
+                                </Border.Background>
+                            </Border>
+                            <StackPanel x:Name="Body" Orientation="Horizontal" VerticalAlignment="Center" Margin="20,0,0,0">
+                                <Path x:Name="Icon" Width="20" Height="20" Stretch="Uniform" Margin="0,0,10,0" VerticalAlignment="Center"
+                                      Data="{TemplateBinding local:Slots.Icon}" Fill="{TemplateBinding Foreground}" />
+                                <ContentPresenter x:Name="Label" VerticalAlignment="Center" RecognizesAccessKey="True">
+                                    <ContentPresenter.Resources>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                            <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
+                                            <Setter Property="FontSize" Value="{Binding FontSize, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
+                                        </Style>
+                                    </ContentPresenter.Resources>
+                                </ContentPresenter>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Shape" Property="BorderBrush" Value="{DynamicResource LineStrong}" />
+                            <Setter TargetName="Specular" Property="Opacity" Value="0.28" />
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Shape" Property="Background" Value="{DynamicResource PowerFill}" />
@@ -2302,6 +2319,7 @@
                         <!-- Занятая кнопка не бледнеет: «Перезапускаю…» должно читаться, а не теряться. -->
                         <Trigger Property="Tag" Value="busy">
                             <Setter Property="Opacity" Value="1" />
+                            <Setter TargetName="Specular" Property="Opacity" Value="0.46" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

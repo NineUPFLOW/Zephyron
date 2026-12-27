@@ -386,6 +386,16 @@ public sealed class ServerHealthCache
         return forgotten;
     }
 
+    /// <summary>Удаляет замеры старше допустимого срока перед автоподбором.</summary>
+    /// <remarks>Старый неудачный замер не должен исключать рабочий сервер после смены сети.</remarks>
+    public static int ForgetStale(TimeSpan maxAge, string? path = null)
+    {
+        if (maxAge <= TimeSpan.Zero)
+            throw new ArgumentOutOfRangeException(nameof(maxAge));
+
+        return Prune(DateTimeOffset.Now - maxAge, path);
+    }
+
     /// <summary>
     /// Забывает названные серверы целиком — «Очистить память замеров» у одной подписки.
     /// </summary>

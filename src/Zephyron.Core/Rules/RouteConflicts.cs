@@ -50,6 +50,30 @@ public sealed record RouteConflict
 /// </remarks>
 public static class RouteConflicts
 {
+    /// <summary>
+    /// Возвращает порядок с более узкими правилами перед перекрывающими их.
+    /// Исходный набор не меняется, одинаковый порядок сохраняется.
+    /// </summary>
+    public static IReadOnlyList<RoutingRule> RecommendedOrder(RuleSet ruleSet)
+    {
+        var result = ruleSet.Rules.ToList();
+
+        foreach (var conflict in Find(ruleSet))
+        {
+            int winner = result.IndexOf(conflict.Winner);
+            int loser = result.IndexOf(conflict.Loser);
+
+            if (winner < 0 || loser < 0 || loser < winner)
+                continue;
+
+            result.RemoveAt(loser);
+            winner = result.IndexOf(conflict.Winner);
+            result.Insert(winner, conflict.Loser);
+        }
+
+        return result;
+    }
+
     public static IReadOnlyList<RouteConflict> Find(RuleSet ruleSet)
     {
         // Порядок здесь тот же, в котором правила и вычисляются: RuleEngine.Build

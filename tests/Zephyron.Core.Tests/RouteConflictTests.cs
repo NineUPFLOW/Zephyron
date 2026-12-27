@@ -136,6 +136,26 @@ public sealed class RouteConflictTests : IDisposable
     }
 
     [Fact]
+    public void RecommendedOrder_moves_the_winner_before_the_loser()
+    {
+        var engine = Load("""
+            rules:
+              - match: domain
+                value: "*.example.com"
+                mode: proxy
+              - match: domain
+                value: "cdn.example.com"
+                mode: direct
+            default:
+              mode: desync
+            """);
+
+        var ordered = RouteConflicts.RecommendedOrder(engine.RuleSet);
+        Assert.Equal("cdn.example.com", ordered[0].Value);
+        Assert.Equal("*.example.com", ordered[1].Value);
+    }
+
+    [Fact]
     public void AddressRulesDoNotArgueWithNameRules()
     {
         // Они отвечают на разные вопросы и срабатывают при разных сведениях

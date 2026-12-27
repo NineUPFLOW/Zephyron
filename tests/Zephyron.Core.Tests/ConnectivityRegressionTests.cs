@@ -43,6 +43,16 @@ public sealed class ConnectivityRegressionTests
     }
 
     [Fact]
+    public void ArchiveKeepsAnApiFallbackForTheSameAsset()
+    {
+        var release = Assert.Single(UpdateCheck.FromReleases("""
+            [{"tag_name":"v2.0.6","assets":[
+              {"name":"Zephyron-2.0.6.zip","browser_download_url":"download","url":"api","size":12}]}]
+            """));
+        Assert.Equal("api", release.ArchiveMirrorUrl);
+    }
+
+    [Fact]
     public void ExtraZipDoesNotBecomeAnUpdate()
     {
         var release = Assert.Single(UpdateCheck.FromReleases("""

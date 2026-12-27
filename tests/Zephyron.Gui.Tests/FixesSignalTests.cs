@@ -106,6 +106,33 @@ public sealed class FixesSignalTests
         }
     });
 
+    [Fact]
+    public void Power_button_shows_committed_state_while_starting() => Sta.Run(() =>
+    {
+        var window = new MainWindow { ShowActivated = false };
+        var button = (System.Windows.Controls.Primitives.ToggleButton)window.FindName("PowerButton");
+        var busy = typeof(MainWindow).GetMethod("PowerBusy", BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+        try
+        {
+            busy.Invoke(window, ["Запускаю…"]);
+            button.IsChecked = true;
+
+            Assert.Equal("busy", button.Tag);
+            Assert.Equal("Запускаю…", button.Content);
+            Assert.True(button.IsChecked);
+            Assert.False(button.IsEnabled);
+
+            busy.Invoke(window, [null]);
+            Assert.Null(button.Tag);
+            Assert.True(button.IsEnabled);
+        }
+        finally
+        {
+            Close(window);
+        }
+    });
+
     // 2б: уход «Главной» снимает навязанный режим, хотя в Unloaded окна у неё уже нет.
     [Fact]
     public void Leaving_home_releases_the_forced_mode() => Sta.Run(() =>

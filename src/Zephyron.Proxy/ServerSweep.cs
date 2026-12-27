@@ -26,6 +26,8 @@ namespace Zephyron.Proxy;
 /// </remarks>
 public static class ServerSweep
 {
+    /// <summary>После этого срока старый результат не влияет на автоподбор.</summary>
+    public static readonly TimeSpan StaleAfter = TimeSpan.FromHours(12);
     /// <summary>Проверок одного входа разом — у замера руками движка.</summary>
     /// <remarks>
     /// Было по одному; владелец 07.10: «на двух он стабильно работал, просто
@@ -60,6 +62,10 @@ public static class ServerSweep
         string selectorGroup = "auto")
     {
         settings ??= new AppSettings();
+
+        // Сеть и доступность узлов меняются. Забываем старые результаты до нового замера,
+        // чтобы вчерашний отказ не исключал сервер сегодня.
+        ServerHealthCache.ForgetStale(StaleAfter);
 
         var url = Ping.UrlOf(settings);
 

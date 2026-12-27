@@ -366,14 +366,9 @@ public static class SiteFixer
         {
             HostsEditor.Unpin(names, path);
 
-            // Чужие строки (Zapret GUI и прочие) — по номерам: наш блок их не держит.
-            var foreign = HostsEditor.Parse(path)
-                .Where(e => e.Enabled)
-                .SelectMany(e => e.Names.Where(names.Contains).Select(n => (e.Line, n)))
-                .ToList();
-
-            if (foreign.Count > 0)
-                HostsEditor.RemoveNames(foreign, path);
+            // Чужие строки чистятся отдельной безопасной транзакцией. Наш блок
+            // защищён, несвязанные имена остаются, перед изменением делается backup.
+            HostsEditor.CleanupForeign(names, path);
 
             if (path is null)
                 HostsEditor.FlushDns();

@@ -12,6 +12,10 @@ public sealed record ReleaseInfo
     /// <summary>Ссылка на архив.</summary>
     public required string ArchiveUrl { get; init; }
 
+    /// <summary>Резервная ссылка на тот же asset через API GitHub.</summary>
+    /// <remarks>Это тот же архив и тот же digest, только другой HTTP-маршрут.</remarks>
+    public string? ArchiveMirrorUrl { get; init; }
+
     public long ArchiveSize { get; init; }
 
     /// <summary>SHA-256 архива по GitHub (поле <c>digest</c> файла), строчными; нет — null.</summary>
@@ -254,6 +258,7 @@ public static class UpdateCheck
             return null;
 
         string url = string.Empty;
+        string? mirror = null;
         long size = 0;
         string? sha256 = null;
 
@@ -267,6 +272,7 @@ public static class UpdateCheck
                     continue;
 
                 url = asset.TryGetProperty("browser_download_url", out var u) ? u.GetString() ?? string.Empty : string.Empty;
+                mirror = asset.TryGetProperty("url", out var api) ? api.GetString() : null;
                 size = asset.TryGetProperty("size", out var s) ? s.GetInt64() : 0;
                 sha256 = Sha256(asset.TryGetProperty("digest", out var d) && d.ValueKind == JsonValueKind.String ? d.GetString() : null);
                 break;
@@ -278,6 +284,7 @@ public static class UpdateCheck
             Version = tag.TrimStart('v', 'V'),
             Tag = tag,
             ArchiveUrl = url,
+            ArchiveMirrorUrl = mirror,
             ArchiveSize = size,
             ArchiveSha256 = sha256,
             Notes = root.TryGetProperty("body", out var b) ? b.GetString() : null,

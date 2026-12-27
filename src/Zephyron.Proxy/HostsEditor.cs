@@ -319,6 +319,52 @@ public static class HostsEditor
     }
 
     /// <summary>
+    /// Убирает только подтверждённые конфликтующие имена из чужих строк hosts.
+    /// Наш блок не затрагивается, копия делается один раз перед всей операцией.
+    /// </summary>
+    public static (string? Backup, int Removed) CleanupForeign(
+        IReadOnlyCollection<string> names, string? path = null)
+    {
+        using var hostsLock = HostsLock.Take();
+
+        var target = path ?? HostsFile.DefaultPath;
+        if (!File.Exists(target) || names.Count == 0)
+            return (null, 0);
+
+        var content = HostsText.ReadLines(target).ToList();
+        var (start, end) = FindBlock(content);
+        var protectedLines = start >= 0
+            ? Enumerable.Range(start, end - start + 1).ToHashSet()
+            : new HashSet<int>();
+        var wanted = names.Select(n => n.TrimStart('*', '.'))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var entries = Parse(target).Where(e => e.Enabled && !protectedLines.Contains(e.Line)).ToList();
+        var backup = Backup(target);
+        int removed = 0;
+
+        foreach (var group in entries.GroupBy(e => e.Line).OrderByDescending(g => g.Key))
+        {
+            var entry = group.First();
+            var left = entry.Names.Where(n => !wanted.Contains(n)).ToList();
+            removed += entry.Names.Count - left.Count;
+            if (left.Count == entry.Names.Count)
+                continue;
+
+            if (left.Count == 0)
+                content.RemoveAt(entry.Line);
+            else
+                content[entry.Line] = Format(entry.Enabled, entry.Address, left, entry.Note);
+        }
+
+        if (removed > 0)
+            Write(target, content);
+        else
+            backup = null;
+
+        return (backup, removed);
+    }
+
+    /// <summary>
     /// Проверяет, отвечают ли адреса, к которым прибиты имена.
     /// </summary>
     /// <remarks>

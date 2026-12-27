@@ -369,6 +369,11 @@ public partial class VpnView : UserControl
     /// <summary>Открыть добавление подписки при ближайшем показе вкладки.</summary>
     internal static bool OpenAddOnShow { get; set; }
 
+    // Все фоновые пробы принадлежат показу вкладки. После ухода страницы
+    // отменяем их, чтобы DispatcherTimer и незавершённый TCP-замер не держали
+    // VpnView в памяти до следующего открытия окна.
+    private CancellationTokenSource _viewLifetime = new();
+
     public VpnView()
     {
         InitializeComponent();
@@ -395,6 +400,27 @@ public partial class VpnView : UserControl
 
         Loaded += async (_, _) =>
         {
+            if (_viewLifetime.IsCancellationRequested)
+            {
+                _viewLifetime.Dispose();
+                _viewLifetime = new CancellationTokenSource();
+            }
+
+            // Не начинаем сетевые задачи в тот же кадр, в котором вкладка
+            // может быть закрыта. Это убирает удержание страницы при быстром
+            // листании и даёт WPF сначала показать её каркас.
+            try
+            {
+                await Task.Delay(50, _viewLifetime.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+
+            if (!IsLoaded)
+                return;
+
             // Фокус — на вкладку, иначе Ctrl+V («Из буфера») не дошёл бы до неё:
             // после перехода из меню фокус остаётся на пункте меню.
             Focus();
@@ -412,7 +438,7 @@ public partial class VpnView : UserControl
             if (!IsLoaded) return;
 
             // Быстрый замер до самих серверов (TCP, 3 с) — цифры в списке сразу, как в других клиентах.
-            _ = TcpSweepAsync();
+            _ = TcpSweepAsync(_viewLifetime.Token);
 
             // «VPN» без подписок на «Обзоре»: пришли добавить (StatusView.OnExit).
             if (OpenAddOnShow)
@@ -422,35 +448,30 @@ public partial class VpnView : UserControl
             }
         };
 
-        Unloaded += (_, _) =>
-        {
-            _work?.Cancel();
-            _reading?.Cancel();
-            _exitTimer.Stop();
-            _reshowTimer?.Stop();
-        };
+        Unloaded += (_, _) => StopBackgroundWork();
 
-        _exitTimer.Tick += async (_, _) =>
-        {
-            // Ушедший раздел гасит свой таймер: включённый таймер держал бы его навсегда.
-            if (!IsLoaded)
-            {
-                _exitTimer.Stop();
-                return;
-            }
+        _exitTimer.Tick += OnExitTimer;
+    }
 
-            // Режим, путь или локальный прокси сменили в трее или на другой вкладке.
-            var stamp = SettingsStamp();
-            if (stamp != _settingsStamp)
-            {
-                _settingsStamp = stamp;
-                Reshow();
-            }
+    /// <summary>Останавливает всё, что может удерживать вкладку после ухода из окна.</summary>
+    private void StopBackgroundWork()
+    {
+        _viewLifetime.Cancel();
+        _work?.Cancel();
+        _reading?.Cancel();
+        _warpWatch?.Cancel();
+        _exitTimer.Stop();
+        _exitTimer.Tick -= OnExitTimer;
+        _reshowTimer?.Stop();
+        if (_reshowTimer is not null)
+            _reshowTimer.Tick -= OnReshowTimer;
+    }
 
-            await ShowExitAsync();
-            await ProbeExitAsync();
-            await RefreshMeasuresAsync();
-        };
+    protected override void OnVisualParentChanged(DependencyObject? oldParent)
+    {
+        base.OnVisualParentChanged(oldParent);
+        if (VisualParent is null)
+            StopBackgroundWork();
     }
 
     /// <summary>
@@ -465,6 +486,27 @@ public partial class VpnView : UserControl
     private readonly System.Windows.Threading.DispatcherTimer _exitTimer = new() { Interval = TimeSpan.FromSeconds(3) };
 
     private DateTime _settingsStamp;
+
+    private async void OnExitTimer(object? sender, EventArgs e)
+    {
+        // Ушедший раздел гасит свой таймер: включённый таймер держал бы его навсегда.
+        if (!IsLoaded)
+        {
+            _exitTimer.Stop();
+            return;
+        }
+
+        var stamp = SettingsStamp();
+        if (stamp != _settingsStamp)
+        {
+            _settingsStamp = stamp;
+            Reshow();
+        }
+
+        await ShowExitAsync();
+        await ProbeExitAsync();
+        await RefreshMeasuresAsync();
+    }
 
     /// <summary>Кладёт элемент с полки в правый слот шапки карточки.</summary>
     private static void Shelve(DependencyObject card, FrameworkElement slot)
@@ -1291,7 +1333,7 @@ public partial class VpnView : UserControl
     /// <summary>Задержка до самого сервера (TCP) по тегу — быстрый замер при открытии и по «Замерить все».</summary>
     private readonly Dictionary<string, double?> _tcp = new(StringComparer.Ordinal);
 
-    private async Task TcpSweepAsync()
+    private async Task TcpSweepAsync(CancellationToken cancellationToken)
     {
         try
         {
@@ -1304,7 +1346,7 @@ public partial class VpnView : UserControl
             if (servers.Count == 0)
                 return;
 
-            var found = await TcpPing.MeasureManyAsync(servers, TimeSpan.FromSeconds(3), CancellationToken.None);
+            var found = await TcpPing.MeasureManyAsync(servers, TimeSpan.FromSeconds(3), cancellationToken);
 
             foreach (var (tag, ms) in found)
                 _tcp[tag] = ms;
@@ -1427,7 +1469,7 @@ public partial class VpnView : UserControl
         Reshow();
 
         if (!_pingVpn && _tcp.Count == 0)
-            _ = TcpSweepAsync();
+            _ = TcpSweepAsync(_viewLifetime.Token);
     }
 
     private static void Save(Func<AppSettings, AppSettings> change)
@@ -3004,7 +3046,7 @@ public partial class VpnView : UserControl
         }
 
         if (onlyTag is null)
-            _ = TcpSweepAsync();
+            _ = TcpSweepAsync(_viewLifetime.Token);
 
         var singBox = FindSingBox();
 

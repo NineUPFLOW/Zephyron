@@ -264,7 +264,8 @@
                                 <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
                             <ToggleButton x:Name="PowerButton" Style="{StaticResource PowerButton}" Content="Включить обход"
-                                          Click="OnPower" AutomationProperties.Name="Обход" ToolTip="Включить или выключить обход · Ctrl+Enter" />
+                                          Click="OnPower" MouseMove="OnPowerMouseMove" MouseLeave="OnPowerMouseLeave"
+                                          AutomationProperties.Name="Обход" ToolTip="Включить или выключить обход · Ctrl+Enter" />
                             <Button x:Name="PowerMoreButton" Grid.Column="2" Style="{StaticResource PowerMore}" Click="OnPowerMore"
                                     AutomationProperties.Name="Режим работы" ToolTip="Режим работы и перезапуск" />
                         </Grid>

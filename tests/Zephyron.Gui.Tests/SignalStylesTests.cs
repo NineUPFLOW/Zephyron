@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using Xunit;
 
@@ -60,6 +61,7 @@ public sealed class SignalStylesTests
             panel.Children.Add(new ProgressBar { IsIndeterminate = true, Width = 160 });
             panel.Children.Add(new ProgressBar { Value = 40, Width = 160 });
             panel.Children.Add(new TextBox { Text = "x" });
+            panel.Children.Add(new ToggleButton { Style = (Style)Application.Current.FindResource("PowerButton"), Content = "Включить обход" });
             panel.Children.Add(new ContentControl { Style = (Style)Application.Current.FindResource("EmptyState") });
             panel.Children.Add(new ContentControl { Style = (Style)Application.Current.FindResource("BusyState") });
             panel.Children.Add(new ContentControl { Style = (Style)Application.Current.FindResource("ErrorState") });
