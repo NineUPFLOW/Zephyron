@@ -71,7 +71,6 @@
 
             <ContentControl Style="{StaticResource PageHead}" gui:PageHead.Title="Диагностика">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="RunButton" Style="{StaticResource SmallButton}" Content="Повторить + ChatGPT" ToolTip="Повторить диагностику и проверить соединения с ChatGPT без авторизации" Click="OnRun" Margin="0,0,12,0" />
                     <Button x:Name="ReportButton" Style="{StaticResource SmallPrimary}" Content="Создать отчёт" Click="OnReport"
                             ToolTip="Журналы, настройки, свои маршруты и последняя проверка блокировок одним архивом — его прикладывают к сообщению о неполадке. Ссылки подписок, ключи серверов и имя учётной записи Windows вычищаются." />
                 </StackPanel>

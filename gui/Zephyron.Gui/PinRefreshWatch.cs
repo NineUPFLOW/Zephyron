@@ -65,7 +65,7 @@ internal static class PinRefreshWatch
             Journal.Write("пин", $"молчащий запасной адрес убран, первый живой остался ({how}): " + string.Join("; ", result.Pruned));
 
         if (result.Dead.Count > 0)
-            Journal.Write("пин", $"не открывается через пин — адрес не отвечает, живой замены нет ({how}): {string.Join(", ", result.Dead.Take(8))}"
+            Journal.Write("пин", $"Закреплённый адрес не отвечает, живой замены нет ({how}): {string.Join(", ", result.Dead.Take(8))}"
                 + (result.Dead.Count > 8 ? $" и ещё {result.Dead.Count - 8}" : string.Empty)
                 + ". Пин оставлен как есть; поменять его — «Файл hosts».");
 
@@ -107,7 +107,7 @@ internal static class PinRefreshWatch
             parts.Add($"Убраны молчащие запасные адреса: {string.Join("; ", result.Pruned)}.");
 
         if (result.Dead.Count > 0)
-            parts.Add($"Не открываются через пин (адрес не отвечает, живой замены нет, пин оставлен): {string.Join(", ", result.Dead.Take(6))}"
+            parts.Add($"Закреплённый адрес не отвечает, живой замены нет. Записи оставлены без изменений: {string.Join(", ", result.Dead.Take(6))}"
                 + (result.Dead.Count > 6 ? $" и ещё {result.Dead.Count - 6}." : "."));
 
         if (result.Silent.Count > 0)

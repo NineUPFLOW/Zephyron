@@ -117,18 +117,12 @@ public partial class DoctorView : UserControl
             Journal.Refresh();
     }
 
-    private void OnRun(object sender, RoutedEventArgs e)
-    {
-        Run(includeChat: true);
-    }
-
     /// <remarks>
     /// Проверки — в фоне (все вместе 0,4 с): раздел открывается сразу, итог приходит следом.
     /// Раздел ждёт итог по слабой ссылке: ушли из него раньше — проверки не держат его в памяти.
     /// </remarks>
     private void Run(bool includeChat = false)
     {
-        RunButton.IsEnabled = false;
         SumTitle.Text = "Проверяю…";
         SumGlyph.Text = "…";
         SumNote.Text = includeChat ? "Проверяю настройки и связь с ChatGPT…" : "";
@@ -165,7 +159,6 @@ public partial class DoctorView : UserControl
         }
         finally
         {
-            RunButton.IsEnabled = true;
         }
     }
 
