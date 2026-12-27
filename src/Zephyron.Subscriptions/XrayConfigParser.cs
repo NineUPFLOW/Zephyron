@@ -163,8 +163,7 @@ public static class XrayConfigParser
 
         // vless и vmess держат узлы в vnext, trojan и shadowsocks — в servers.
         // Различие историческое и смысла не несёт.
-        if (settings.TryGetProperty("vnext", out var vnext) && vnext.ValueKind == JsonValueKind.Array
-            && vnext.EnumerateArray().FirstOrDefault() is { ValueKind: JsonValueKind.Object } node)
+        if (settings.TryGetProperty("vnext", out var vnext) && FirstObject(vnext) is { } node)
         {
             host = Text(node, "address");
             port = Port(node);
@@ -177,8 +176,7 @@ public static class XrayConfigParser
                 encryption = Empty(Text(user, "encryption"));
             }
         }
-        else if (settings.TryGetProperty("servers", out var list) && list.ValueKind == JsonValueKind.Array
-            && list.EnumerateArray().FirstOrDefault() is { ValueKind: JsonValueKind.Object } entry)
+        else if (settings.TryGetProperty("servers", out var list) && FirstObject(list) is { } entry)
         {
             host = Text(entry, "address");
             port = Port(entry);
@@ -268,6 +266,19 @@ public static class XrayConfigParser
         };
 
         return true;
+    }
+
+    private static JsonElement? FirstObject(JsonElement value)
+    {
+        if (value.ValueKind == JsonValueKind.Object)
+            return value;
+
+        if (value.ValueKind == JsonValueKind.Array)
+            foreach (var item in value.EnumerateArray())
+                if (item.ValueKind == JsonValueKind.Object)
+                    return item;
+
+        return null;
     }
 
     /// <summary>

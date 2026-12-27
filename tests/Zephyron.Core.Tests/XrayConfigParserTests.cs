@@ -95,6 +95,18 @@ public class XrayConfigParserTests
     }
 
     [Fact]
+    public void SingleObjectVnextFromSubscriptionIsAccepted()
+    {
+        var body = Config.Replace("\"vnext\": [\n                  {", "\"vnext\": {\n                  ")
+            .Replace("\n                  }\n                ]", "\n                  }");
+
+        var (servers, errors) = SubscriptionParser.ParseBody(body);
+
+        Assert.Empty(errors);
+        Assert.Equal("example.com", Assert.Single(servers).Host);
+    }
+
+    [Fact]
     public void ConfigWithoutServersSaysSoPlainly()
     {
         var (servers, errors) = SubscriptionParser.ParseBody(
