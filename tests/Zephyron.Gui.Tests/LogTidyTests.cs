@@ -47,6 +47,13 @@ public sealed class LogTidyTests
     public void EventsReadAsPeopleSpeak(string line, string expected) =>
         Assert.Equal(expected, RecentEvents.Human(line));
 
+    [Fact]
+    public void Hosts_events_use_user_facing_words()
+    {
+        Assert.Equal("Файл hosts: сайт не открылся по закреплённому адресу — адрес не отвечает",
+            RecentEvents.Human("пин: не открывается через пин — адрес не отвечает"));
+    }
+
     [Theory]
     [InlineData("2026-12-02", "14:05:01", "14:05")]
     [InlineData("2026-12-01", "14:05:01", "вчера 14:05")]

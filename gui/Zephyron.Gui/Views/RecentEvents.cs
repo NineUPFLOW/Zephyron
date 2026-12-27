@@ -94,6 +94,17 @@ internal static class RecentEvents
         }
 
         text = Pid.Replace(text, string.Empty);
+
+        // Внутреннее слово «пин» понятно разработчику, но в ленте пользователю
+        // нужен смысл действия. Сохраняем техническую формулировку только в полном журнале.
+        if (text.StartsWith("пин:", StringComparison.OrdinalIgnoreCase))
+            text = "Файл hosts:" + text[4..];
+
+        text = text.Replace("не открывается через пин", "сайт не открылся по закреплённому адресу",
+                StringComparison.OrdinalIgnoreCase)
+            .Replace("пин не отвечает", "закреплённый адрес не отвечает", StringComparison.OrdinalIgnoreCase)
+            .Replace("пин работает", "закреплённый адрес работает", StringComparison.OrdinalIgnoreCase);
+
         return text.Length > 0 ? char.ToUpperInvariant(text[0]) + text[1..] : text;
     }
 
