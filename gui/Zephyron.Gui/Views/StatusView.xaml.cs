@@ -679,9 +679,7 @@ public partial class StatusView : UserControl
                     }
                     else
                     {
-                        ms = ServerHealthCache.Load().Find(tag) is { Success: true, LatencyMs: { } cached }
-                            ? cached
-                            : null;
+                        ms = DirectPingCache.Load().Find(tag, TimeSpan.FromMinutes(10))?.LatencyMs;
                     }
                 }
 

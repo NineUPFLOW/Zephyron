@@ -349,6 +349,7 @@ public sealed class SubRow : System.ComponentModel.INotifyPropertyChanged
 public partial class VpnView : UserControl
 {
     private readonly ServerHealthCache _health = ServerHealthCache.Load();
+    private readonly DirectPingCache _directPing = DirectPingCache.Load();
 
     private SubscriptionBook _book = new();
     private List<SubRow> _rows = [];
@@ -1351,6 +1352,9 @@ public partial class VpnView : UserControl
             foreach (var (tag, ms) in found)
                 _tcp[tag] = ms;
 
+            _directPing.Set(found);
+            _directPing.Save();
+
             if (IsLoaded)
                 Reshow();
         }
@@ -1372,8 +1376,10 @@ public partial class VpnView : UserControl
         // Выбран TCP — только время до сервера, как в v2rayN (владелец 06.12).
         if (!_pingVpn)
         {
-            return _tcp.ContainsKey(tag)
-                ? tcp is { } ms
+            var shared = tcp ?? _directPing.Find(tag, TimeSpan.FromMinutes(10))?.LatencyMs;
+            var knownDirect = _tcp.ContainsKey(tag) || _directPing.Find(tag, TimeSpan.FromMinutes(10)) is not null;
+            return knownDirect
+                ? shared is { } ms
                     ? ($"{ms:0} мс", (Brush)FindResource(ms > 200 ? "Warn" : "Ok"),
                         "Время до сервера (TCP), как в v2rayN. Работает ли через сервер VPN, этот замер не говорит — для этого «Через VPN».", true)
                     : ("—", faint, "Не ответил на TCP. У Hysteria2, TUIC и WireGuard TCP нет — их меряет «Через VPN».", false)
@@ -1848,11 +1854,13 @@ public partial class VpnView : UserControl
     private void ShowWarp(AppSettings settings)
     {
         bool on = TunnelPaths.Of(settings) == TunnelPath.Warp;
-        bool hasVpn = _book.Entries.Count + (_book.Keys.Count > 0 ? 1 : 0) > 0;
+        bool hasVpn = settings.HasSubscriptionExit;
         var file = Warp.FileName();
 
-        var exitServer = Warp.Exits()[0];
-        WarpMs.Text = Seen(exitServer.Tag) is { Success: true, LatencyMs: { } ms } ? $"{ms:0} мс" : "—";
+        var exitServer = Warp.Exits().FirstOrDefault();
+        WarpMs.Text = exitServer is not null && Seen(exitServer.Tag) is { Success: true, LatencyMs: { } ms }
+            ? $"{ms:0} мс"
+            : "—";
         WarpSource.Text = file is null ? "встроенный" : $"свой файл «{file}»";
         WarpFileRemove.Visibility = file is null ? Visibility.Collapsed : Visibility.Visible;
 
