@@ -114,8 +114,11 @@ internal static class RecentEvents
     internal static bool Everyday(string text) =>
         // Остановленную мешающую программу человек должен увидеть и в простом режиме, даже если это Zapret.
         text.StartsWith("остановлена мешающая программа", StringComparison.Ordinal)
+        || text.StartsWith("обход включён", StringComparison.OrdinalIgnoreCase)
+        || text.StartsWith("обход выключен", StringComparison.OrdinalIgnoreCase)
         || !DoctorLine.Internals().IsMatch(text)
         && !text.StartsWith("окно:", StringComparison.Ordinal)
+        && !text.StartsWith("движки:", StringComparison.OrdinalIgnoreCase)
         && !text.Contains("супервизор", StringComparison.OrdinalIgnoreCase)
         && !text.Contains("подготовка", StringComparison.OrdinalIgnoreCase)
         && !text.Contains("службы", StringComparison.OrdinalIgnoreCase);

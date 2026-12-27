@@ -69,7 +69,7 @@ public sealed class QaSignalTests
                 Pump();
 
                 // Контроль: при включённом движении всё бежит, иначе тест ничего не доказывает.
-                Assert.Equal(3, RunningClocks(lanes));
+                Assert.Equal(2, RunningClocks(lanes));
                 Assert.False(Motion.GetStill(bar));
 
                 Motion.Use(new AppSettings { Animations = false, Effects = EffectsProfile.Full });
@@ -90,7 +90,7 @@ public sealed class QaSignalTests
                 Motion.Use(new AppSettings { Animations = true, Effects = EffectsProfile.Full });
                 Pump();
                 Pump();
-                Assert.Equal(3, RunningClocks(lanes));
+                Assert.Equal(2, RunningClocks(lanes));
             }
             finally
             {

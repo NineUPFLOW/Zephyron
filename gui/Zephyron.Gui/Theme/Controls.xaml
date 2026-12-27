@@ -2287,7 +2287,7 @@
                                 <BeginStoryboard x:Name="OrbitRun">
                                     <Storyboard>
                                         <DoubleAnimation Storyboard.TargetName="Spin" Storyboard.TargetProperty="Angle"
-                                                         From="0" To="360" Duration="0:0:1.4" RepeatBehavior="Forever" />
+                                                         From="0" To="360" BeginTime="0" Duration="0:0:0.9" RepeatBehavior="Forever" />
                                     </Storyboard>
                                 </BeginStoryboard>
                             </MultiTrigger.EnterActions>

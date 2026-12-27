@@ -326,9 +326,9 @@ public sealed class SubscriptionPoolTests
         }
     }
 
-    /// <summary>Запас старше недели — панель ждут, как прежде (до недели запуск идёт из запаса, 18.11).</summary>
+    /// <summary>Даже старый запас не задерживает запуск: панель обновляется после подъёма движков.</summary>
     [Fact]
-    public async Task An_old_reserve_still_waits_for_the_panel()
+    public async Task An_old_reserve_is_deferred_so_start_does_not_wait_for_the_panel()
     {
         var folder = Path.Combine(Path.GetTempPath(), "zy-pool-" + Guid.NewGuid().ToString("N"));
 
@@ -340,8 +340,8 @@ public sealed class SubscriptionPoolTests
 
             var part = Assert.Single((await SubscriptionPool.BuildAsync([dead], CancellationToken.None, folder, deferPanels: true)).Parts);
 
-            Assert.False(part.Deferred);
-            Assert.True(part.FromReserve);
+            Assert.True(part.Deferred);
+            Assert.False(part.FromReserve);
         }
         finally
         {

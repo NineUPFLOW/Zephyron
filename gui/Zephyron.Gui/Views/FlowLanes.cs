@@ -13,8 +13,8 @@ namespace Zephyron.Gui.Views;
 public enum HomeState { Off, Starting, Running, Degraded, Failed }
 
 /// <summary>
-/// «Состояние» на «Обзоре»: знак обхода с крупной подписью слева и три пути справа —
-/// «десинк», «напрямую», «туннель», у каждого свой огонёк.
+/// «Состояние» на «Обзоре»: знак обхода с крупной подписью слева и два движка справа —
+/// «десинк» и «туннель», у каждого свой огонёк.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -59,7 +59,6 @@ public sealed class FlowLanes : Grid
     }
 
     private readonly Lane _desync = new("Десинк", "desync", "Настройки десинка");
-    private readonly Lane _direct = new("Напрямую", "routes", "Маршруты: что идёт напрямую");
     private readonly Lane _tunnel = new("Туннель", "vpn", "Настройки VPN");
 
     private readonly Ellipse _orb = new() { Width = Orb, Height = Orb };
@@ -176,11 +175,6 @@ public sealed class FlowLanes : Grid
     {
         _state = state;
 
-        // «Напрямую» открыт, пока обход жив; у сбоя и выключенного — как у выключенного.
-        // «Напрямую» идёт, пока обход включён, — и при сбое одного движка: напрямую трафик никто не ведёт,
-        // и «выключен» рядом с работающим туннелем было неправдой (отчёт 06.12).
-        _direct.State = state is HomeState.Running or HomeState.Degraded or HomeState.Failed ? HomeState.Running
-            : state == HomeState.Starting ? HomeState.Starting : HomeState.Off;
         _desync.State = desync;
         _tunnel.State = tunnel;
 
@@ -188,7 +182,7 @@ public sealed class FlowLanes : Grid
         Animate();
     }
 
-    private IEnumerable<Lane> Lanes() => [_desync, _direct, _tunnel];
+    private IEnumerable<Lane> Lanes() => [_desync, _tunnel];
 
     private static FrameworkElement Centered(FrameworkElement element)
     {

@@ -34,7 +34,7 @@
                             </Grid>
 
                             <views:FlowLanes x:Name="Lanes" Margin="20,4,20,6"
-                                             AutomationProperties.Name="Пути трафика: десинк, напрямую, туннель" />
+                                             AutomationProperties.Name="Движки обхода: десинк, туннель" />
 
                             <StackPanel Orientation="Horizontal" Margin="20,12,20,22">
                                 <StackPanel x:Name="SpanDown" Orientation="Horizontal" Margin="0,0,26,0" Visibility="Collapsed">

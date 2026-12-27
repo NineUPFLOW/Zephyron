@@ -175,12 +175,12 @@ public static class SubscriptionPool
     /// перечитывания без живых выходов.
     /// </para>
     /// <para>
-    /// 18.11 — неделя вместо суток: запас от позавчера заставлял запуск ждать молчащую
-    /// панель 12 с и всё равно брать тот же запас. Устаревший список заменится сам:
-    /// панель спрашивается сразу после запуска, и новые серверы встают перезапуском.
+    /// Запуск больше не ждёт панель из-за возраста запаса. Даже старый список
+    /// используется как временный, а обновление панели идёт после подъёма
+    /// движков и предложит перезапуск только если серверы изменились.
     /// </para>
     /// </remarks>
-    public static readonly TimeSpan StartFromReserveFor = TimeSpan.FromDays(7);
+    public static readonly TimeSpan StartFromReserveFor = Timeout.InfiniteTimeSpan;
 
     /// <summary>Подписка из запаса без панели — для запуска; <c>null</c> — запас не годится, читать как обычно.</summary>
     internal static PoolPart? Deferred(PoolSource source, string folder, DateTimeOffset now)
@@ -191,7 +191,7 @@ public static class SubscriptionPool
         var age = now - kept.At;
 
         // Свежий читается без сети и так, и спрашивать его потом незачем.
-        if (age < FreshFor || age >= StartFromReserveFor)
+        if (age < FreshFor || (StartFromReserveFor != Timeout.InfiniteTimeSpan && age >= StartFromReserveFor))
             return null;
 
         return new PoolPart(source, kept.Info.Servers, false, kept.At, null, kept.Info, Deferred: true);

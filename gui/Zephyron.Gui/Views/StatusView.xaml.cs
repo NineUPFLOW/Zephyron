@@ -35,7 +35,9 @@ public partial class StatusView : UserControl
     private static readonly TimeSpan CalmInterval = TimeSpan.FromSeconds(2);
 
     /// <summary>Период опроса во время запуска: счётчик секунд должен успевать за движками.</summary>
-    private static readonly TimeSpan StartingInterval = TimeSpan.FromSeconds(1);
+    // Быстрый первый кадр после нажатия «Включить/Выключить»: секундный тик
+    // оставлял старую подпись и анимацию до следующего опроса.
+    private static readonly TimeSpan StartingInterval = TimeSpan.FromMilliseconds(250);
 
     /// <summary>
     /// Сколько показывать запуск, прежде чем показать состояние как есть. С запасом больше суммы
@@ -730,7 +732,10 @@ public partial class StatusView : UserControl
 
         _eventsSeen = seen;
 
-        var rows = RecentEvents.Read(5, App.Advanced);
+        // Карточка «Последние события» предназначена для обычного пользователя.
+        // Технические строки остаются во вкладке «Диагностика» и не зависят от
+        // переключателя продвинутого режима.
+        var rows = RecentEvents.Read(5, advanced: false);
         Events.ItemsSource = rows;
         EventsEmpty.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
