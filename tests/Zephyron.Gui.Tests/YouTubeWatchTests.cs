@@ -92,6 +92,14 @@ public sealed class YouTubeWatchTests
         Assert.Null(YouTubeWatch.NextWs(YouTubeWs.Modes[^1].Key));
     }
 
+    [Theory]
+    [InlineData("ws-fake", 1, true)]
+    [InlineData("ws-disorder", 2, true)]
+    [InlineData(null, 2, false)]
+    [InlineData("ws-fake", 0, false)]
+    public void Confirmed_video_stall_disables_only_an_enabled_ws(string? mode, int refusedNodes, bool expected) =>
+        Assert.Equal(expected, YouTubeWatch.ShouldDisableWsAfterVideoStall(mode, refusedNodes));
+
     [Fact]
     public void A_longer_round_allows_more_switches()
     {

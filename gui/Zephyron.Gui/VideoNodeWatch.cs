@@ -208,12 +208,18 @@ internal static class VideoNodeWatch
                     hung.Add(node);
 
                 if (hung.Count > 0 && VideoNodeGuard.RefuseHung(hung) is { Count: > 0 } refusedHung)
+                {
                     Journal.Write("видео YouTube", $"узлы молчат на запросы плеера — отключены на {VideoNodeGuard.HangHold.TotalMinutes:0} мин, плеер возьмёт другие: {string.Join(", ", refusedHung)}");
+                    await YouTubeWatch.DisableWsAfterVideoStallAsync(refusedHung.Count).ConfigureAwait(false);
+                }
 
                 var round = await VideoNodeGuard.RunAsync(Known, CancellationToken.None).ConfigureAwait(false);
 
                 if (round.Refused.Count > 0)
+                {
                     Journal.Write("видео YouTube", $"узлы не ожили и под малым окном — отключены, плеер возьмёт другие: {string.Join(", ", round.Refused)}");
+                    await YouTubeWatch.DisableWsAfterVideoStallAsync(round.Refused.Count).ConfigureAwait(false);
+                }
 
                 if (round.Restored.Count > 0)
                     Journal.Write("видео YouTube", $"узлы снова отвечают или отказ устарел — возвращены: {string.Join(", ", round.Restored)}");

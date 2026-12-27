@@ -38,6 +38,7 @@ internal static class YouTubeWatch
     private static int _streak;
     private static bool _switched;
     private static DateTime _lastSwitch = DateTime.MinValue;
+    private static DateTime _lastWsFallback = DateTime.MinValue;
     private static readonly Queue<DateTime> Switches = new();
 
     public static void Start()
@@ -271,6 +272,33 @@ internal static class YouTubeWatch
         }
 
         return at + 1 < YouTubeWs.Modes.Count ? YouTubeWs.Modes[at + 1].Key : null;
+    }
+
+    /// <summary>Откатывает глобальный YouTube WS, если сторож подтвердил зависание видеосегментов.</summary>
+    internal static bool ShouldDisableWsAfterVideoStall(string? current, int refusedNodes) =>
+        refusedNodes > 0 && !string.IsNullOrWhiteSpace(current);
+
+    /// <summary>
+    /// Малое окно помогает рукопожатию, но может остановить выдачу старых записей и Live.
+    /// После подтверждённого зависания узла возвращаем обычное окно и переподнимаем движки.
+    /// </summary>
+    internal static async Task DisableWsAfterVideoStallAsync(int refusedNodes)
+    {
+        if (DateTime.UtcNow - _lastWsFallback < Gap)
+            return;
+
+        var settings = AppSettings.Load(AppSettings.DefaultPath);
+
+        if (settings.LoadFailed || !ShouldDisableWsAfterVideoStall(settings.YouTubeWs, refusedNodes)
+            || !EngineControl.IsRunning)
+            return;
+
+        var mode = YouTubeWs.Find(settings.YouTubeWs)?.Title ?? settings.YouTubeWs!;
+        (settings with { YouTubeWs = null }).Save(AppSettings.DefaultPath);
+        _lastWsFallback = DateTime.UtcNow;
+
+        Journal.Write("видео YouTube", $"видеосегменты зависают на узлах ({refusedNodes}) — отключаю YouTube WS «{mode}», возвращаю обычную скорость");
+        await RestartAsync("YouTube: восстановление скорости видео").ConfigureAwait(false);
     }
 
     /// <summary>Включает следующую ступень YouTube WS — видно и выключается на «Десинке».</summary>
