@@ -2274,7 +2274,7 @@ public partial class VpnView : UserControl
     private void OnAddToggle(object sender, RoutedEventArgs e) => OpenAdd(pasteOnOpen: false);
 
     /// <summary>Свой файл WARP: выбор .conf, проверка, и WARP сразу берёт его.</summary>
-    private void OnWarpFile(object sender, RoutedEventArgs e)
+    private async void OnWarpFile(object sender, RoutedEventArgs e)
     {
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
@@ -2299,9 +2299,18 @@ public partial class VpnView : UserControl
             ShowWarp(next);
             ShowPick(next);
             Reshow();
-            Status.Text = $"Туннель идёт через WARP, через ваш файл «{System.IO.Path.GetFileName(dialog.FileName)}». "
-                + "Вступит в силу после перезапуска движков.";
+            Status.Text = $"Туннель идёт через WARP, через ваш файл «{System.IO.Path.GetFileName(dialog.FileName)}».";
             this.Offer("Загружен файл WARP");
+
+            if (EngineControl.IsRunning)
+            {
+                Status.Text += " Перезапускаю движки…";
+                await ApplyPathAsync(TunnelPath.Warp);
+            }
+            else
+            {
+                Status.Text += " Вступит в силу при запуске обхода.";
+            }
         }
         catch (Exception ex)
         {
@@ -2309,7 +2318,7 @@ public partial class VpnView : UserControl
         }
     }
 
-    private void OnWarpFileRemove(object sender, RoutedEventArgs e)
+    private async void OnWarpFileRemove(object sender, RoutedEventArgs e)
     {
         try
         {
@@ -2318,8 +2327,18 @@ public partial class VpnView : UserControl
             var settings = AppSettings.Load(AppSettings.DefaultPath);
             ShowWarp(settings);
             ShowPick(settings);
-            Status.Text = "Свой файл WARP убран: WARP снова встроенный. Вступит в силу после перезапуска движков.";
+            Status.Text = "Свой файл WARP убран: WARP снова встроенный.";
             this.Offer("WARP снова встроенный");
+
+            if (EngineControl.IsRunning)
+            {
+                Status.Text += " Перезапускаю движки…";
+                await ApplyPathAsync(TunnelPaths.Of(settings));
+            }
+            else
+            {
+                Status.Text += " Вступит в силу при запуске обхода.";
+            }
         }
         catch (Exception ex)
         {
