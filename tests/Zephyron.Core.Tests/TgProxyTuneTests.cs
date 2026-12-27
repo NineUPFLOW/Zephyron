@@ -75,6 +75,17 @@ public sealed class TgProxyTuneTests
     }
 
     [Fact]
+    public void Partial_dns_result_is_merged_with_edge_retry_without_duplicates()
+    {
+        var merged = TgProxyTune.Merge(
+            [new TgBridge("a.co.uk", 240), new TgBridge("b.co.uk", 200)],
+            [new TgBridge("b.co.uk", 180), new TgBridge("c.co.uk", 210)]);
+
+        Assert.Equal(["b.co.uk", "c.co.uk", "a.co.uk"], merged.Select(b => b.Domain));
+        Assert.Equal(180, merged[0].Ms);
+    }
+
+    [Fact]
     public void Result_survives_a_round_trip()
     {
         var now = DateTimeOffset.Now;
