@@ -322,7 +322,7 @@ public partial class StatusView : UserControl
         ShowState(settings, state, running, seen.SingBoxUp, seen.Coming);
         ShowCards(settings, running || seen.Coming);
 
-        bool tunnelUp = running && state!.Services.Any(s => s.Name == "sing-box");
+        bool tunnelUp = running && state!.Services.Any(s => s.Name == "sing-box" && s.Health == ServiceHealth.Healthy);
         _ = ReadExitAsync(settings, tunnelUp);
         _ = ReadMetersAsync(state, running, tunnelUp);
     }
@@ -341,13 +341,12 @@ public partial class StatusView : UserControl
         if (_startingSince is not null && ShowStarting(settings, state, running, coming))
             return;
 
-        _runningSince = running ? state!.StartedAt : null;
-
         if (running)
             AfterWizard = false;
 
         if (!running)
         {
+            _runningSince = null;
             SetState(HomeState.Off, HomeState.Off, HomeState.Off);
             return;
         }
@@ -364,6 +363,10 @@ public partial class StatusView : UserControl
         // Три состояния, а не два: движок, которому не удалась глубокая проверка, ещё несёт трафик,
         // а умерший не несёт ничего.
         bool broken = services.Any(s => s.Health is ServiceHealth.Dead or ServiceHealth.Faulted);
+
+        // Таймер показывает реальную работу обхода, а не только живой процесс супервизора.
+        // Пока обязательный движок запускается или деградировал, остаётся «Запуск»/«частично».
+        _runningSince = healthy ? state!.StartedAt : null;
 
         SetState(
             healthy ? HomeState.Running : broken ? HomeState.Failed : HomeState.Degraded,
@@ -669,8 +672,17 @@ public partial class StatusView : UserControl
 
                 if (tag is not null && !IsGroup(tag) && (measure || tag != previous))
                 {
-                    using var api = new ClashApi();
-                    ms = (await api.MeasureAsync(tag, Ping.UrlOf(settings), TimeSpan.FromSeconds(3), CancellationToken.None))?.TotalMilliseconds;
+                    if (settings.PingThroughVpn)
+                    {
+                        using var api = new ClashApi();
+                        ms = (await api.MeasureAsync(tag, Ping.UrlOf(settings), TimeSpan.FromSeconds(3), CancellationToken.None))?.TotalMilliseconds;
+                    }
+                    else
+                    {
+                        ms = ServerHealthCache.Load().Find(tag) is { Success: true, LatencyMs: { } cached }
+                            ? cached
+                            : null;
+                    }
                 }
 
                 return (tag, ms, tag is null || IsGroup(tag) ? null : Describe(settings, tag));

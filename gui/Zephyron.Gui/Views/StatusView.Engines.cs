@@ -18,7 +18,7 @@ public partial class StatusView
 
     private async Task ReadMetersAsync(SupervisorState? state, bool running, bool tunnel)
     {
-        if (!running)
+        if (!running || !tunnel)
         {
             _lastTotals = null;
             StatCpu.Text = StatMem.Text = string.Empty;
@@ -50,7 +50,8 @@ public partial class StatusView
 
             var now = DateTimeOffset.Now;
 
-            if (totals is { } t && _lastTotals is { } last && t.Up >= last.Up && t.Down >= last.Down && now > last.At)
+            if (totals is { } t && _lastTotals is { } last && t.Up >= last.Up && t.Down >= last.Down && now > last.At
+                && (t.Up > last.Up || t.Down > last.Down))
             {
                 double seconds = (now - last.At).TotalSeconds;
                 StatDown.Text = Mbit(t.Down - last.Down, seconds);
@@ -58,6 +59,10 @@ public partial class StatusView
                 SpanDown.Visibility = SpanUp.Visibility = Visibility.Visible;
             }
             else if (totals is null)
+            {
+                SpanDown.Visibility = SpanUp.Visibility = Visibility.Collapsed;
+            }
+            else if (_lastTotals is { })
             {
                 SpanDown.Visibility = SpanUp.Visibility = Visibility.Collapsed;
             }
