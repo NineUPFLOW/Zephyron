@@ -125,6 +125,17 @@ public partial class LogView : UserControl
 
         foreach (var line in lines)
         {
+            // Стеки исключений — внутренний материал для отчёта, а в окне
+            // журнала превращаются в стену строк «at ...». Оставляем первую
+            // строку ошибки и скрываем продолжение.
+            var trimmed = line.TrimStart();
+            if (trimmed.StartsWith("at ", StringComparison.Ordinal)
+                || trimmed.StartsWith("--- End of stack trace", StringComparison.Ordinal))
+            {
+                hidden++;
+                continue;
+            }
+
             if (NoiseWords.Any(word => line.Contains(word, StringComparison.OrdinalIgnoreCase)))
             {
                 hidden++;

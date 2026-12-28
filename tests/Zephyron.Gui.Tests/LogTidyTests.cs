@@ -23,6 +23,24 @@ public sealed class LogTidyTests
         Assert.Equal(2, hidden);
     }
 
+    [Fact]
+    public void StackTraceContinuationIsHiddenFromJournal()
+    {
+        var (lines, hidden) = LogView.Tidy(
+        [
+            "12.12 16:57:22 System.IO.FileNotFoundException: файл не найден",
+            "   at System.Windows.Controls.ToolTip.OnOpened(Object sender, RoutedEventArgs e)",
+            "   at System.Windows.Threading.Dispatcher.PushFrameImpl(DispatcherFrame frame)",
+            "--- End of stack trace from previous location ---",
+            "12.12 16:57:23 INFO окно: журнал открыт",
+        ]);
+
+        Assert.Equal(2, lines.Count);
+        Assert.Contains("FileNotFoundException", lines[0]);
+        Assert.Equal("12.12 16:57:23 INFO окно: журнал открыт", lines[1]);
+        Assert.Equal(3, hidden);
+    }
+
     [Theory]
     [InlineData("+0300 2026-12-02 00:09:00 ERROR connection: x", "02.12 00:09:00 ERROR connection: x")]
     [InlineData("2026-12-01 22:47:58 tg-ws-proxy: запуск", "01.12 22:47:58 tg-ws-proxy: запуск")]
