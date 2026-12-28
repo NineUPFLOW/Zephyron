@@ -152,6 +152,16 @@ public partial class PresetSurveyWindow : Window
         Status.Text = Estimate();
     }
 
+    private void OnScopeChanged(object sender, RoutedEventArgs e)
+    {
+        bool onlyYouTube = YouTubeOnlyCheck.IsChecked == true;
+        MineCheck.IsEnabled = !onlyYouTube && _phase != Phase.Running;
+        if (onlyYouTube)
+            MineCheck.IsChecked = false;
+
+        Status.Text = Estimate();
+    }
+
     // ---------------------------------------------------------------- прогон
 
     private void OnRun(object sender, RoutedEventArgs e)
@@ -200,8 +210,9 @@ public partial class PresetSurveyWindow : Window
 
         try
         {
-            bool withMine = MineCheck.IsChecked == true;
-            var targets = await Task.Run(() => DesyncTargets(settings, paths.Root, withMine), token);
+            bool onlyYouTube = YouTubeOnlyCheck.IsChecked == true;
+            bool withMine = !onlyYouTube && MineCheck.IsChecked == true;
+            var targets = await Task.Run(() => DesyncTargets(settings, paths.Root, withMine, onlyYouTube), token);
             bool cut = CutCheck.IsChecked == true;
 
             // Имена — пока движки ещё работают: dnscrypt-proxy живёт только с ними.
@@ -322,7 +333,7 @@ public partial class PresetSurveyWindow : Window
     /// Адреса подбора — только то, что у человека идёт десинком: идущее через VPN или напрямую
     /// пресет не касается (владелец 11.12).
     /// </summary>
-    private static IReadOnlyList<PickTarget> DesyncTargets(AppSettings settings, string root, bool withMine)
+    private static IReadOnlyList<PickTarget> DesyncTargets(AppSettings settings, string root, bool withMine, bool onlyYouTube)
     {
         var engine = RuleSetLoader.LoadFor(settings);
         bool Desync(string host) => ServiceRouting.ModeFor(host, engine) == RoutingMode.Desync;
@@ -350,8 +361,14 @@ public partial class PresetSurveyWindow : Window
 
         // Процент должен отражать реальный видеопоток, а не ответ redirector,
         // который может быть зелёным при зависшем видео.
-        return PresetSurvey.WithVideoNodes(targets, RecentNodes.FromDnsCache(), Desync);
+        return FilterYouTubeOnly(PresetSurvey.WithVideoNodes(targets, RecentNodes.FromDnsCache(), Desync), onlyYouTube);
     }
+
+    /// <summary>Сужает замер до YouTube, включая реальные узлы googlevideo.</summary>
+    internal static IReadOnlyList<PickTarget> FilterYouTubeOnly(IEnumerable<PickTarget> targets, bool onlyYouTube) =>
+        onlyYouTube
+            ? targets.Where(t => t.Group.Equals("YouTube", StringComparison.OrdinalIgnoreCase)).ToList()
+            : targets.ToList();
 
     private static string Remaining(TimeSpan spent, int done, int total)
     {
@@ -460,7 +477,8 @@ public partial class PresetSurveyWindow : Window
         RunButton.IsEnabled = true;
         RunButton.Content = running ? "Остановить" : phase == Phase.Done ? "Проверить снова" : "Начать проверку";
         RunButton.Style = (Style)FindResource(running || phase == Phase.Done ? "Ghost" : "Primary");
-        SetOurs.IsEnabled = SetAll.IsEnabled = CutCheck.IsEnabled = MineCheck.IsEnabled = !running;
+        SetOurs.IsEnabled = SetAll.IsEnabled = CutCheck.IsEnabled = YouTubeOnlyCheck.IsEnabled = !running;
+        MineCheck.IsEnabled = !running && YouTubeOnlyCheck.IsChecked != true;
 
         if (running)
         {

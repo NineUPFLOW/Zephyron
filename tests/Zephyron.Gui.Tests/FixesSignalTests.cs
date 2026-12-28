@@ -151,6 +151,23 @@ public sealed class FixesSignalTests
         Assert.DoesNotContain("перекрыты другими правилами", text);
     }
 
+    [Fact]
+    public void Preset_survey_can_be_limited_to_YouTube()
+    {
+        var targets = new[]
+        {
+            new PickTarget("YouTube", "www.youtube.com"),
+            new PickTarget("YouTube", "rr1---sn-video.googlevideo.com", "видеопоток YouTube"),
+            new PickTarget("Discord", "discord.com"),
+        };
+
+        var only = PresetSurveyWindow.FilterYouTubeOnly(targets, onlyYouTube: true);
+
+        Assert.Equal(2, only.Count);
+        Assert.All(only, target => Assert.Equal("YouTube", target.Group));
+        Assert.Equal(3, PresetSurveyWindow.FilterYouTubeOnly(targets, onlyYouTube: false).Count);
+    }
+
     // 2б: уход «Главной» снимает навязанный режим, хотя в Unloaded окна у неё уже нет.
     [Fact]
     public void Leaving_home_releases_the_forced_mode() => Sta.Run(() =>

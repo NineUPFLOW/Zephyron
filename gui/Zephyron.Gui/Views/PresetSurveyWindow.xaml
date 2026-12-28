@@ -46,6 +46,9 @@
                 <CheckBox x:Name="MineCheck" IsChecked="True" Margin="16,0,0,0" VerticalAlignment="Center"
                           Content="Сайты из «Маршрутов»"
                           ToolTip="Ещё до четырёх сайтов из ваших «Маршрутов» — только тех, что идут через десинк." />
+                <CheckBox x:Name="YouTubeOnlyCheck" Margin="16,0,0,0" VerticalAlignment="Center"
+                          Content="Только YouTube" Click="OnScopeChanged"
+                          ToolTip="Проверять и выбирать пресет только по YouTube и его видеопотоку." />
             </StackPanel>
 
             <Border Grid.Column="2" Style="{StaticResource Card}" Padding="10,5" VerticalAlignment="Center"
