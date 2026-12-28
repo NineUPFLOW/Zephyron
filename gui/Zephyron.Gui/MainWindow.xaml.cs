@@ -1349,6 +1349,7 @@ public partial class MainWindow : Window
         _powerBusy = doing is not null;
         PowerButton.IsEnabled = doing is null;
         PowerButton.Tag = doing is null ? null : "busy";
+        PowerBusyAnimation(PowerButton, doing is not null);
 
         if (doing is not null)
         {
@@ -1361,6 +1362,49 @@ public partial class MainWindow : Window
 
     private static TranslateTransform? PowerSpecularTransform(ToggleButton button) =>
         button.Template.FindName("SpecularMove", button) as TranslateTransform;
+
+    /// <summary>Visible transition feedback that remains available when decorative motion is disabled.</summary>
+    private static void PowerBusyAnimation(ToggleButton button, bool active)
+    {
+        if (button.Template.FindName("Specular", button) is not Border specular
+            || PowerSpecularTransform(button) is not { } move)
+            return;
+
+        var spin = button.Template.FindName("Spin", button) as RotateTransform;
+        specular.BeginAnimation(UIElement.OpacityProperty, null);
+        move.BeginAnimation(TranslateTransform.XProperty, null);
+        move.BeginAnimation(TranslateTransform.YProperty, null);
+        spin?.BeginAnimation(RotateTransform.AngleProperty, null);
+
+        if (!active)
+        {
+            specular.Opacity = 0;
+            move.X = 0;
+            move.Y = 0;
+            return;
+        }
+
+        specular.Opacity = 0;
+        var shine = new DoubleAnimationUsingKeyFrames
+        {
+            Duration = TimeSpan.FromMilliseconds(900),
+            RepeatBehavior = RepeatBehavior.Forever,
+        };
+        shine.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+        shine.KeyFrames.Add(new EasingDoubleKeyFrame(0.52, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(320))));
+        shine.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(900))));
+        specular.BeginAnimation(UIElement.OpacityProperty, shine);
+
+        move.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(-180, 180,
+            TimeSpan.FromMilliseconds(900))
+        {
+            RepeatBehavior = RepeatBehavior.Forever,
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut },
+        });
+
+        spin?.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(0, 360,
+            TimeSpan.FromMilliseconds(1200)) { RepeatBehavior = RepeatBehavior.Forever });
+    }
 
     private void OnPowerMouseMove(object sender, MouseEventArgs e)
     {

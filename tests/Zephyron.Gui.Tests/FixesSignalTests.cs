@@ -112,6 +112,8 @@ public sealed class FixesSignalTests
         var window = new MainWindow { ShowActivated = false };
         var button = (System.Windows.Controls.Primitives.ToggleButton)window.FindName("PowerButton");
         var busy = typeof(MainWindow).GetMethod("PowerBusy", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        window.ApplyTemplate();
+        button.ApplyTemplate();
 
         try
         {
@@ -122,10 +124,14 @@ public sealed class FixesSignalTests
             Assert.Equal("Запускаю…", button.Content);
             Assert.True(button.IsChecked);
             Assert.False(button.IsEnabled);
+            var specular = button.Template.FindName("Specular", button) as System.Windows.Controls.Border;
+            Assert.NotNull(specular);
+            Assert.True(specular!.HasAnimatedProperties);
 
             busy.Invoke(window, [null]);
             Assert.Null(button.Tag);
             Assert.True(button.IsEnabled);
+            Assert.False(specular.HasAnimatedProperties);
         }
         finally
         {
