@@ -199,12 +199,6 @@ public sealed class FixesSignalTests
         }
     });
 
-    [Fact]
-    public void Diagnostics_starts_the_ChatGPT_probe_on_open()
-    {
-        Assert.True(DoctorView.StartsChatProbeOnLoad);
-    }
-
     // 3
     [Fact]
     public void Failed_hint_names_the_dead_engines_and_does_not_soften() => Sta.Run(() =>

@@ -82,18 +82,13 @@ public sealed record ComponentRow(string Name, string State, string Kind)
 /// </remarks>
 public partial class DoctorView : UserControl
 {
-    /// <summary>Открытие диагностики сразу включает проверку критических узлов ChatGPT.</summary>
-    internal const bool StartsChatProbeOnLoad = true;
-
     public DoctorView()
     {
         InitializeComponent();
 
         Loaded += (_, _) =>
         {
-            // Диагностика должна показывать состояние критических узлов ChatGPT
-            // сама, а не только после проверки адреса на соседней странице.
-            Run(includeChat: StartsChatProbeOnLoad);
+            Run();
         };
     }
 
