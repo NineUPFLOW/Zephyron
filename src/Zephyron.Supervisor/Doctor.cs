@@ -460,9 +460,7 @@ public static class Doctor
 
             lines.Add(conflicts.Count == 0
                 ? Ok("Правила друг друга не перекрывают.")
-                : Warn($"Правил, перекрытых другими: {conflicts.Count}. Побеждает то, "
-                    + $"до которого очередь доходит раньше; например {conflicts[0].Loser.Value} "
-                    + $"перекрыто {conflicts[0].Winner.Value} ({conflicts[0].Difference})."));
+                : Warn(DescribeRuleConflicts(conflicts)));
 
             if (conflicts.Count > 0 && !engine.RuleSet.Rules.SequenceEqual(RouteConflicts.RecommendedOrder(engine.RuleSet)))
                 lines.Add(Warn("Есть безопасный порядок правил, который оставляет узкие маршруты рабочими."));
@@ -489,6 +487,20 @@ public static class Doctor
         }
 
         return lines;
+    }
+
+    /// <summary>Объясняет пересечение маршрутов человеческим языком.</summary>
+    internal static string DescribeRuleConflicts(IReadOnlyList<RouteConflict> conflicts)
+    {
+        if (conflicts.Count == 0)
+            return "Правила друг друга не перекрывают.";
+
+        var first = conflicts[0];
+        var scope = first.Entirely ? "целиком" : $"частично ({first.Names} имён)";
+        return $"Найдены пересечения маршрутов: {conflicts.Count}. "
+            + $"Раньше срабатывает правило «{first.Winner.Value}» — оно перекрывает "
+            + $"{scope} правило «{first.Loser.Value}» ({first.Difference}), "
+            + $"например имя {first.Example}.";
     }
 
     private static IReadOnlyList<DoctorCheck> Proxy(AppSettings settings)

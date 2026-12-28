@@ -1,4 +1,5 @@
 using Zephyron.Core.Rules;
+using Zephyron.Supervisor;
 using Zephyron.Zapret;
 using Xunit;
 
@@ -89,6 +90,30 @@ public sealed class RouteConflictTests : IDisposable
         Assert.All(conflicts, c => Assert.True(c.Entirely));
         Assert.Contains(conflicts, c => c.Loser.Value == "*.chatgpt.com");
         Assert.Contains(conflicts, c => c.Loser.Value == "*.openai.com");
+    }
+
+    [Fact]
+    public void Conflict_diagnostic_explains_the_winning_rule()
+    {
+        Write("chatgpt.txt", "chatgpt.com", "openai.com");
+        var engine = Load("""
+            rules:
+              - match: hostlist
+                value: "config/lists/chatgpt.txt"
+                mode: direct
+              - match: domain
+                value: "*.chatgpt.com"
+                mode: proxy
+            default:
+              mode: desync
+            """);
+
+        var message = Doctor.DescribeRuleConflicts(RouteConflicts.Find(engine.RuleSet));
+
+        Assert.Contains("Найдены пересечения маршрутов", message);
+        Assert.Contains("config/lists/chatgpt.txt", message);
+        Assert.Contains("целиком", message);
+        Assert.Contains("chatgpt.com", message);
     }
 
     [Fact]
