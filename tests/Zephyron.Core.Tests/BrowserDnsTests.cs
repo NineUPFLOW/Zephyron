@@ -14,6 +14,36 @@ namespace Zephyron.Core.Tests;
 public sealed class BrowserDnsTests
 {
     [Fact]
+    public void Scan_finds_secure_DNS_in_Zen_and_Helium_profiles()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"zephyron-browser-dns-{Guid.NewGuid():N}");
+        var local = Path.Combine(root, "local");
+        var roaming = Path.Combine(root, "roaming");
+
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(local, @"imput\Helium\User Data"));
+            File.WriteAllText(Path.Combine(local, @"imput\Helium\User Data", "Local State"),
+                "{\"dns_over_https\":{\"mode\":\"secure\",\"templates\":\"https://dns.example/query\"}}");
+
+            var profile = Path.Combine(roaming, @"zen\Profiles\default");
+            Directory.CreateDirectory(profile);
+            File.WriteAllText(Path.Combine(profile, "prefs.js"),
+                "user_pref(\"network.trr.mode\", 3); user_pref(\"network.trr.uri\", \"https://dns.example/query\");");
+
+            var found = BrowserDns.Scan(local, roaming, _ => null);
+
+            Assert.Contains(found, item => item.Browser == "Helium");
+            Assert.Contains(found, item => item.Browser == "Zen");
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public void Chromium_secure_mode_is_found_with_its_provider()
     {
         var state = """{"dns_over_https":{"mode":"secure","templates":"https://dns.example/dns-query"}}""";

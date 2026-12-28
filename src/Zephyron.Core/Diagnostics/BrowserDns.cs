@@ -34,31 +34,45 @@ public sealed record BrowserDnsBypass(string Browser, string? Provider, string S
 /// </remarks>
 public static class BrowserDns
 {
-    private static readonly (string Name, string Folder, string PolicyKey)[] Chromium =
+    private static readonly (string Name, string[] Folders, string PolicyKey)[] Chromium =
     [
-        ("Chrome", @"Google\Chrome\User Data", @"SOFTWARE\Policies\Google\Chrome"),
-        ("Edge", @"Microsoft\Edge\User Data", @"SOFTWARE\Policies\Microsoft\Edge"),
-        ("Яндекс Браузер", @"Yandex\YandexBrowser\User Data", @"SOFTWARE\Policies\YandexBrowser"),
-        ("Brave", @"BraveSoftware\Brave-Browser\User Data", @"SOFTWARE\Policies\BraveSoftware\Brave"),
-        ("Vivaldi", @"Vivaldi\User Data", @"SOFTWARE\Policies\Vivaldi"),
-        ("Opera", @"Opera Software\Opera Stable", @"SOFTWARE\Policies\Opera Software\Opera"),
-        ("Helium", @"imput\Helium\User Data", @"SOFTWARE\Policies\Helium"),
+        ("Chrome", [@"Google\Chrome\User Data"], @"SOFTWARE\Policies\Google\Chrome"),
+        ("Edge", [@"Microsoft\Edge\User Data"], @"SOFTWARE\Policies\Microsoft\Edge"),
+        ("Яндекс Браузер", [@"Yandex\YandexBrowser\User Data"], @"SOFTWARE\Policies\YandexBrowser"),
+        ("Brave", [@"BraveSoftware\Brave-Browser\User Data"], @"SOFTWARE\Policies\BraveSoftware\Brave"),
+        ("Vivaldi", [@"Vivaldi\User Data"], @"SOFTWARE\Policies\Vivaldi"),
+        ("Opera", [@"Opera Software\Opera Stable", @"Opera Software\Opera GX Stable"], @"SOFTWARE\Policies\Opera Software\Opera"),
+        ("Helium", [@"imput\Helium\User Data", @"Helium\User Data"], @"SOFTWARE\Policies\imput\Helium"),
+        ("Chromium", [@"Chromium\User Data"], @"SOFTWARE\Policies\Chromium"),
+        ("Thorium", [@"Thorium\User Data"], @"SOFTWARE\Policies\Thorium"),
+    ];
+
+    private static readonly (string Name, string ProfilesFolder)[] Gecko =
+    [
+        ("Firefox", @"Mozilla\Firefox\Profiles"),
+        ("Zen", @"zen\Profiles"),
+        ("Waterfox", @"Waterfox\Profiles"),
+        ("LibreWolf", @"librewolf\Profiles"),
+        ("Floorp", @"Floorp\Profiles"),
     ];
 
     /// <summary>Браузеры, у которых сейчас включён свой DNS.</summary>
-    public static IReadOnlyList<BrowserDnsBypass> Scan()
+    public static IReadOnlyList<BrowserDnsBypass> Scan() => Scan(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        FromPolicy);
+
+    /// <summary>Тестируемый сканер с подменяемыми папками и политиками.</summary>
+    internal static IReadOnlyList<BrowserDnsBypass> Scan(
+        string local,
+        string roaming,
+        Func<string, (string Mode, string? Template)?> readPolicy)
     {
         var found = new List<BrowserDnsBypass>();
-        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        var roaming = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
 
-        foreach (var (name, folder, policy) in Chromium)
+        foreach (var (name, folders, policy) in Chromium)
         {
-            // Opera держит Local State в Roaming, остальные — в Local.
-            var state = new[] { Path.Combine(local, folder, "Local State"), Path.Combine(roaming, folder, "Local State") }
-                .FirstOrDefault(File.Exists);
-
-            if (FromPolicy(policy) is { } forced)
+            if (readPolicy(policy) is { } forced)
             {
                 if (forced.Mode == "secure")
                     found.Add(new(name, forced.Template, "включено политикой организации — выключает администратор"));
@@ -66,19 +80,33 @@ public static class BrowserDns
                 continue;
             }
 
+            // Opera и Opera GX держат профиль в Roaming, остальные — в Local.
+            string? state = null;
+            foreach (var folder in folders)
+            {
+                state = new[] { Path.Combine(local, folder, "Local State"), Path.Combine(roaming, folder, "Local State") }
+                    .FirstOrDefault(File.Exists);
+                if (state is not null)
+                    break;
+            }
+
             if (state is not null && ChromiumSecure(SafeRead(state)) is { } template)
                 found.Add(new(name, template, "Настройки → Конфиденциальность и безопасность → Использовать безопасный DNS"));
         }
 
-        var profiles = Path.Combine(roaming, @"Mozilla\Firefox\Profiles");
-
-        if (Directory.Exists(profiles))
+        foreach (var (name, profilesFolder) in Gecko)
         {
-            foreach (var prefs in Directory.EnumerateFiles(profiles, "prefs.js", SearchOption.AllDirectories))
+            var profiles = Path.Combine(roaming, profilesFolder);
+            if (!Directory.Exists(profiles))
+                continue;
+
+            // prefs.js лежит в корне профиля. Не обходим кэш и расширения.
+            foreach (var dir in Directory.EnumerateDirectories(profiles))
             {
-                if (FirefoxTrr(SafeRead(prefs)) is { } trr)
+                var prefs = Path.Combine(dir, "prefs.js");
+                if (File.Exists(prefs) && FirefoxTrr(SafeRead(prefs)) is { } trr)
                 {
-                    found.Add(new("Firefox", trr, "Настройки → Приватность и защита → DNS через HTTPS"));
+                    found.Add(new(name, trr, "Настройки → Приватность и защита → DNS через HTTPS"));
                     break;
                 }
             }
