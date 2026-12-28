@@ -109,6 +109,7 @@ public sealed class FixesSignalTests
     [Fact]
     public void Power_button_shows_committed_state_while_starting() => Sta.Run(() =>
     {
+        Motion.Use(new AppSettings { Animations = false, Effects = EffectsProfile.Lite });
         var window = new MainWindow { ShowActivated = false };
         var button = (System.Windows.Controls.Primitives.ToggleButton)window.FindName("PowerButton");
         var busy = typeof(MainWindow).GetMethod("PowerBusy", BindingFlags.Instance | BindingFlags.NonPublic)!;
@@ -136,6 +137,7 @@ public sealed class FixesSignalTests
         finally
         {
             Close(window);
+            Motion.Use(new AppSettings());
         }
     });
 
