@@ -39,6 +39,7 @@ public class ChatGptCheckTests
     {
         var complete = new ChatResult([Ok, Ok with { Host = "ws.chatgpt.com" },
             Ok with { Host = "auth.openai.com", WebSocket = null },
+            Ok with { Host = "api.openai.com", Http = 401, WebSocket = null },
             Ok with { Host = "cdn.oaistatic.com", WebSocket = null, Http = 404 },
             Ok with { Host = "ab.chatgpt.com", WebSocket = null }]);
         Assert.Equal(ChatAccess.Full, complete.Access);
@@ -56,6 +57,8 @@ public class ChatGptCheckTests
         Assert.Equal(ChatAccess.Unavailable, new ChatResult([Ok with { Http = 503 }]).Access);
         Assert.Equal(ChatAccess.Partial, new ChatResult([Ok with { WebSocket = null }]).Access);
         Assert.True((Ok with { Host = "cdn.oaistatic.com", Http = 404, WebSocket = null }).Passed);
+        Assert.True((Ok with { Host = "api.openai.com", Http = 401, WebSocket = null }).Passed);
+        Assert.False((Ok with { Host = "api.openai.com", Http = 403, WebSocket = null }).Passed);
         Assert.False((Ok with { Host = "ws.chatgpt.com", Http = 404, WebSocket = false }).Passed);
         Assert.True(ChatGptCheck.Applies("ChatGPT.com."));
         Assert.False(ChatGptCheck.Applies("notchatgpt.com"));

@@ -12,9 +12,13 @@ public sealed record ChatProbe(string Host, bool Dns, bool Tls, int? Http, bool?
 {
     // Корневой URL статического хоста не представляет файл, а WebSocket
     // проверяется отдельным Upgrade. Ответ 404 на GET / там допустим.
-    public bool Passed => Dns && Tls && Detail.Length == 0
-        && (Http is >= 200 and < 400 || Http == 404 && Host is "cdn.oaistatic.com" or "ws.chatgpt.com")
+    public bool Passed => Dns && Tls && Detail.Length == 0 && HttpAccepted
         && (Host is "chatgpt.com" or "ws.chatgpt.com" ? WebSocket == true : WebSocket != false);
+
+    /// <summary>Статус транспорта. API без ключа закономерно отвечает 401.</summary>
+    private bool HttpAccepted => Http is >= 200 and < 400
+        || Host == "api.openai.com" && Http == 401
+        || Http == 404 && Host is "cdn.oaistatic.com" or "ws.chatgpt.com";
     public override string ToString() =>
         $"{Host} · DNS {(Dns ? "OK" : "ошибка")} · TLS {(Tls ? "OK" : "не подтверждён")} · HTTP {Http?.ToString() ?? "—"}"
         + (WebSocket is bool ws ? $" · WebSocket {(ws ? "101" : "не подтверждён")}" : "")
@@ -46,10 +50,10 @@ public sealed record ChatResult(IReadOnlyList<ChatProbe> Probes)
 
 public static class ChatGptCheck
 {
-    private static readonly (string Host, bool Upgrade)[] Endpoints =
+    private static readonly (string Host, bool Upgrade, string Path)[] Endpoints =
     [
-        ("chatgpt.com", true), ("ws.chatgpt.com", true), ("auth.openai.com", false),
-        ("cdn.oaistatic.com", false), ("ab.chatgpt.com", false),
+        ("chatgpt.com", true, "/"), ("ws.chatgpt.com", true, "/"), ("auth.openai.com", false, "/"),
+        ("api.openai.com", false, "/v1/models"), ("cdn.oaistatic.com", false, "/"), ("ab.chatgpt.com", false, "/"),
     ];
 
     internal static bool Complete(IReadOnlyList<ChatProbe> probes) =>
@@ -62,7 +66,7 @@ public static class ChatGptCheck
     public static async Task<ChatResult> RunAsync(CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        return new(await Task.WhenAll(Endpoints.Select(e => Probe(e.Host, e.Upgrade, token))).ConfigureAwait(false));
+        return new(await Task.WhenAll(Endpoints.Select(e => Probe(e.Host, e.Upgrade, e.Path, token))).ConfigureAwait(false));
     }
 
     internal static async Task<string?> ReadHeadersAsync(Stream source, CancellationToken token)
@@ -80,7 +84,7 @@ public static class ChatGptCheck
         }
     }
 
-    private static async Task<ChatProbe> Probe(string host, bool ws, CancellationToken token)
+    private static async Task<ChatProbe> Probe(string host, bool ws, string path, CancellationToken token)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
         limit.CancelAfter(TimeSpan.FromSeconds(10));
@@ -100,7 +104,7 @@ public static class ChatGptCheck
             using var stream = new SslStream(tcp.GetStream());
             await stream.AuthenticateAsClientAsync(new SslClientAuthenticationOptions { TargetHost = host }, ct).ConfigureAwait(false);
             tls = true;
-            await stream.WriteAsync(Encoding.ASCII.GetBytes($"GET / HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\nUser-Agent: Zephyron-Diagnostics\r\n\r\n"), ct).ConfigureAwait(false);
+            await stream.WriteAsync(Encoding.ASCII.GetBytes($"GET {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\nUser-Agent: Zephyron-Diagnostics\r\n\r\n"), ct).ConfigureAwait(false);
             var headers = await ReadHeadersAsync(stream, ct).ConfigureAwait(false);
             if (headers is null)
                 return new(host, dns, tls, null, upgrade, "неполный ответ HTTP");
