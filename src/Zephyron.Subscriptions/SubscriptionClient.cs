@@ -1,4 +1,5 @@
 using System.Net;
+using System.IO.Compression;
 using System.Text;
 
 namespace Zephyron.Subscriptions;
@@ -62,7 +63,10 @@ public sealed class SubscriptionClient : IDisposable
         _memory = memoryPath ?? AgentMemory.DefaultPath;
 
         _ownsClient = http is null;
-        _http = http ?? new HttpClient { Timeout = DefaultTimeout };
+        _http = http ?? new HttpClient(new SocketsHttpHandler
+        {
+            AutomaticDecompression = DecompressionMethods.All,
+        }) { Timeout = DefaultTimeout };
 
         // Имя — на каждый запрос, а не в заголовки клиента: при отказе
         // спрашиваем ещё раз под другим.
@@ -263,7 +267,8 @@ public sealed class SubscriptionClient : IDisposable
             throw new InvalidDataException("ответ подписки слишком большой");
 
         string body;
-        await using (var stream = await response.Content.ReadAsStreamAsync(cancellationToken))
+        await using (var raw = await response.Content.ReadAsStreamAsync(cancellationToken))
+        await using (var stream = DecodeContent(raw, response.Content.Headers.ContentEncoding))
         {
             using var buffer = new MemoryStream();
             var chunk = new byte[81920];
@@ -300,6 +305,30 @@ public sealed class SubscriptionClient : IDisposable
             Header(response, "profile-title"),
             Header(response, "profile-update-interval"),
             name => Header(response, name));
+    }
+
+    /// <summary>
+    /// Декодирует сжатие даже для переданного извне HttpClient. Свой клиент
+    /// делает это сам, а проверка заголовка здесь защищает панели, которые
+    /// используют gzip/br вместе с нестандартным обработчиком.
+    /// </summary>
+    private static Stream DecodeContent(Stream source, IEnumerable<string> encodings)
+    {
+        Stream current = source;
+
+        foreach (var encoding in encodings.Reverse())
+        {
+            current = encoding.Trim().ToLowerInvariant() switch
+            {
+                "gzip" => new GZipStream(current, CompressionMode.Decompress),
+                "deflate" => new DeflateStream(current, CompressionMode.Decompress),
+                "br" => new BrotliStream(current, CompressionMode.Decompress),
+                "identity" or "" => current,
+                _ => current,
+            };
+        }
+
+        return current;
     }
 
     /// <summary>
@@ -411,6 +440,7 @@ public sealed class SubscriptionClient : IDisposable
         var client = new HttpClient(new SocketsHttpHandler
         {
             UseProxy = false,
+            AutomaticDecompression = DecompressionMethods.All,
             ConnectCallback = async (context, cancellationToken) =>
             {
                 // Подставной адрес движка (198.18.0.0/15) мимо туннеля никуда не ведёт.
