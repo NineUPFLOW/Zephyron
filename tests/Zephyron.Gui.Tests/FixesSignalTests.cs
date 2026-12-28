@@ -139,6 +139,18 @@ public sealed class FixesSignalTests
         }
     });
 
+    [Fact]
+    public void AutoPick_write_summary_keeps_the_real_refusal_reason()
+    {
+        var text = AutoPickWindow.WriteOutcomeSummary(1,
+            ["часть выключена в «Маршрутах» — не трогаю", "перекрыто правилом config/lists/youtube.txt"]);
+
+        Assert.Contains("не записано 2", text);
+        Assert.Contains("часть выключена", text);
+        Assert.Contains("перекрыто правилом", text);
+        Assert.DoesNotContain("перекрыты другими правилами", text);
+    }
+
     // 2б: уход «Главной» снимает навязанный режим, хотя в Unloaded окна у неё уже нет.
     [Fact]
     public void Leaving_home_releases_the_forced_mode() => Sta.Run(() =>

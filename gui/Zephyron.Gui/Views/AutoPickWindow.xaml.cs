@@ -8,6 +8,7 @@ using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Zephyron.Core;
+using Zephyron.Core.Diagnostics;
 using Zephyron.Core.Rules;
 using Zephyron.Proxy;
 using Zephyron.Supervisor;
@@ -1009,7 +1010,19 @@ public partial class AutoPickWindow : Window
                 targets = await Task.Run(() =>
                 {
                     if (only is not null)
-                        return (List<AutoPickTarget>)[SiteTarget(only, root)];
+                    {
+                        var selected = SiteTarget(only, root);
+                        var result = new List<AutoPickTarget> { selected };
+
+                        if (selected.Label.StartsWith("YouTube", StringComparison.OrdinalIgnoreCase))
+                        {
+                            result.AddRange(RecentNodes.VideoNodes(RecentNodes.FromDnsCache())
+                                .Select(node => new AutoPickTarget(
+                                    node, "YouTube · Видеопоток", "config/lists/googlevideo.txt")));
+                        }
+
+                        return result;
+                    }
 
                     var routes = RoutesOf();
 
@@ -1019,7 +1032,13 @@ public partial class AutoPickWindow : Window
                             && !System.Net.IPAddress.TryParse(v.Split('/')[0], out _))
                         .Select(v => SiteTarget(v, root)).ToList() ?? [];
 
-                    return CheckView.Targets(root, null, false)
+                    // Для YouTube нужен настоящий rr*---sn-*.googlevideo.com из DNS-кэша.
+                    // redirector и голая зона googlevideo отвечают, но не являются видеопотоком
+                    // и давали зелёный подбор при зависшем видео.
+                    var recentNames = RecentNodes.FromDnsCache();
+
+                    return CheckView.Targets(root, null, false,
+                            recentNodes: true, videoNodesOnly: true, recentNames: recentNames)
                         .Where(t => onlyLists is null || routes.Map.TryGetValue(t.Service, out var mine) && onlyLists.Contains(mine.List))
                         .Where(t => !routes.Skipped.Contains(t.Service))
                         .Select(t => routes.Map.TryGetValue(t.Service, out var part)
@@ -1030,6 +1049,12 @@ public partial class AutoPickWindow : Window
                         .DistinctBy(t => SiteFixer.RuleValue(AutoPickRow.Normalize(t.Host)))
                         .ToList();
                 }, token);
+
+                if (targets.Any(t => t.Label.StartsWith("YouTube", StringComparison.OrdinalIgnoreCase))
+                    && !targets.Any(t => t.Label.Contains("Видеопоток", StringComparison.OrdinalIgnoreCase)))
+                {
+                    _warnings.Add("Видеопоток YouTube не измерен: в DNS-кэше нет настоящего узла rr*.googlevideo.com. Откройте ролик и повторите подбор.");
+                }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -1401,7 +1426,10 @@ public partial class AutoPickWindow : Window
         bool journaled = AttachJournal(started);
 
         int written = _items.Count(i => i.Row?.Written == true);
-        int refused = _items.Count(i => i.Row?.Written == false);
+        var refusedNotes = _items
+            .Where(i => i.Row?.Written == false)
+            .Select(i => i.Row?.Note)
+            .ToList();
 
         SetPhase(Phase.Written);
         RefreshAll();
@@ -1414,10 +1442,8 @@ public partial class AutoPickWindow : Window
         }
         else
         {
-            Say($"Записано {written} изменений"
-                + (refused > 0 ? $", не записано {refused} (перекрыты другими правилами)" : "")
-                + ". Откат — кнопкой «Вернуть» у строки или «Вернуть всё».",
-                refused > 0 ? "Warn" : "Success");
+            Say(WriteOutcomeSummary(written, refusedNotes),
+                refusedNotes.Count > 0 ? "Warn" : "Success");
         }
 
         if (written > 0)
@@ -1434,6 +1460,22 @@ public partial class AutoPickWindow : Window
                 (Owner as MainWindow)?.OfferRestart("Маршруты записаны автоподбором");
             }
         }
+    }
+
+    /// <summary>Честкое сообщение о записи: причины отказа не сводятся к перекрытию.</summary>
+    internal static string WriteOutcomeSummary(int written, IReadOnlyList<string?> refusedNotes)
+    {
+        var reasons = refusedNotes
+            .Select(note => string.IsNullOrWhiteSpace(note) ? "причина не указана" : note.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(3)
+            .ToList();
+
+        var refused = refusedNotes.Count == 0
+            ? string.Empty
+            : $", не записано {refusedNotes.Count}: {string.Join("; ", reasons)}";
+
+        return $"Записано {written} изменений{refused}. Откат — кнопкой «Вернуть» у строки или «Вернуть всё».";
     }
 
     /// <summary>Находит в журнале только что записанный прогон и вяжет записи со строками.</summary>

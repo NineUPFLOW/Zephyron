@@ -5,6 +5,7 @@ using System.Net.Sockets;
 using System.Security.Authentication;
 using System.Text;
 using Zephyron.Core;
+using Zephyron.Core.Diagnostics;
 using Zephyron.Zapret;
 
 namespace Zephyron.Supervisor;
@@ -201,6 +202,44 @@ public static class PresetSurvey
             .Select(h => new PickTarget(MineGroup, h));
 
         return [.. Builtin.Where(t => desync is null || desync(t.Host)), .. extra];
+    }
+
+    /// <summary>
+    /// Подменяет служебные адреса YouTube настоящими узлами видеопотока,
+    /// если они недавно были видны в кэше DNS Windows.
+    /// </summary>
+    /// <remarks>
+    /// <c>redirector.googlevideo.com</c> и <c>manifest.googlevideo.com</c>
+    /// отвечают как фронтенды и не доказывают, что браузер получит сегменты.
+    /// При пустом кэше сохраняем прежний запасной адрес, чтобы подбор не стал
+    /// зависеть от того, открывал ли человек ролик до первого запуска.
+    /// </remarks>
+    public static IReadOnlyList<PickTarget> WithVideoNodes(
+        IEnumerable<PickTarget> targets,
+        IEnumerable<string> recentNames,
+        Func<string, bool>? include = null)
+    {
+        var result = targets.ToList();
+        var nodes = RecentNodes.VideoNodes(recentNames, count: 3)
+            .Where(n => include is null || include(n))
+            .ToList();
+
+        if (nodes.Count == 0)
+            return result;
+
+        int at = result.FindIndex(t => t.Group == "YouTube"
+            && (t.Host.Equals("redirector.googlevideo.com", StringComparison.OrdinalIgnoreCase)
+                || t.Host.Equals("manifest.googlevideo.com", StringComparison.OrdinalIgnoreCase)));
+
+        result.RemoveAll(t => t.Group == "YouTube"
+            && (t.Host.Equals("redirector.googlevideo.com", StringComparison.OrdinalIgnoreCase)
+                || t.Host.Equals("manifest.googlevideo.com", StringComparison.OrdinalIgnoreCase)));
+
+        if (at < 0)
+            at = result.Count;
+
+        result.InsertRange(at, nodes.Select(n => new PickTarget("YouTube", n, "видеопоток YouTube")));
+        return result;
     }
 
     /// <summary>Зона второго уровня: «cdn.discordapp.com» → «discordapp.com».</summary>

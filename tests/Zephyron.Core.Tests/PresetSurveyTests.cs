@@ -16,6 +16,21 @@ public sealed class PresetSurveyTests
     }
 
     [Fact]
+    public void Recent_video_nodes_replace_redirector_targets()
+    {
+        var targets = PresetSurvey.WithVideoNodes(
+            [new PickTarget("YouTube", "www.youtube.com"),
+             new PickTarget("YouTube", "redirector.googlevideo.com", "видео-сервер (googlevideo)"),
+             new PickTarget("YouTube", "manifest.googlevideo.com", "манифест видео")],
+            ["redirector.googlevideo.com", "rr2---sn-abc-12.googlevideo.com" ]);
+
+        Assert.Contains(targets, t => t.Host == "rr2---sn-abc-12.googlevideo.com" && t.Title == "видеопоток YouTube");
+        Assert.DoesNotContain(targets, t => t.Host == "redirector.googlevideo.com");
+        Assert.DoesNotContain(targets, t => t.Host == "manifest.googlevideo.com");
+        Assert.Contains(targets, t => t.Host == "www.youtube.com");
+    }
+
+    [Fact]
     public void Own_sites_join_once_and_skip_services_already_checked()
     {
         var targets = PresetSurvey.Targets(["www.youtube.com", "music.youtube.com", "rr3.googlevideo.com", "rutracker.org",

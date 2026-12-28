@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Zephyron.Core;
+using Zephyron.Core.Diagnostics;
 using Zephyron.Core.Rules;
 using Zephyron.Core.Services;
 using Zephyron.Supervisor;
@@ -343,7 +344,13 @@ public partial class PresetSurveyWindow : Window
         // (так и сказано в заметках к WS) — видео с WS проверяется только в плеере.
         bool ws = Zephyron.Zapret.YouTubeWs.Find(settings.YouTubeWs) is not null;
 
-        return PresetSurvey.Targets(mine, Desync).Where(t => !ws || t.Host != "redirector.googlevideo.com").ToList();
+        var targets = PresetSurvey.Targets(mine, Desync)
+            .Where(t => !ws || t.Host != "redirector.googlevideo.com")
+            .ToList();
+
+        // Процент должен отражать реальный видеопоток, а не ответ redirector,
+        // который может быть зелёным при зависшем видео.
+        return PresetSurvey.WithVideoNodes(targets, RecentNodes.FromDnsCache(), Desync);
     }
 
     private static string Remaining(TimeSpan spent, int done, int total)

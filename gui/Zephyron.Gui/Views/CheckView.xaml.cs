@@ -1030,7 +1030,9 @@ public partial class CheckView : UserControl
         string? zapretRoot,
         CheckTarget? target,
         bool deep,
-        bool recentNodes = false)
+        bool recentNodes = false,
+        bool videoNodesOnly = false,
+        IReadOnlyList<string>? recentNames = null)
     {
         // Своё имя проверяется как есть: справочник о нём ничего не знает,
         // раскладывать его по частям не на что, а спросили именно про него.
@@ -1058,7 +1060,9 @@ public partial class CheckView : UserControl
         // Без узлов, которые сторож видео сам закрыл в hosts (0.0.0.0): это не поломка, а
         // наш отказ от молчащего кэша провайдера — 16.11 такой узел стоял в проверке «проблемой».
         var refused = VideoNodeGuard.Load();
-        var recent = recentNodes ? RecentNodes.FromDnsCache().Where(n => !refused.ContainsKey(n)).ToList() : [];
+        var recent = recentNodes
+            ? (recentNames ?? RecentNodes.FromDnsCache()).Where(n => !refused.ContainsKey(n)).ToList()
+            : [];
         var zones = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var service in ServiceCatalog.All)
@@ -1078,7 +1082,7 @@ public partial class CheckView : UserControl
                 int taken = 0;
 
                 // Видеопоток YouTube: настоящие узлы вместо redirector (он показывает фронтенд).
-                // Нет узлов в кэше — идёт обычный список.
+                // Подбор маршрутов не имеет права засчитывать redirector как видео.
                 if (recent.Count > 0 && part.List.EndsWith("googlevideo.txt", StringComparison.OrdinalIgnoreCase))
                 {
                     foreach (var node in RecentNodes.VideoNodes(recent, perPart))
@@ -1093,6 +1097,9 @@ public partial class CheckView : UserControl
                     if (taken > 0)
                         continue;
                 }
+
+                if (videoNodesOnly && part.List.EndsWith("googlevideo.txt", StringComparison.OrdinalIgnoreCase))
+                    continue;
 
                 foreach (var domain in HostListReader.Read(part.List, zapretRoot, out _))
                 {
