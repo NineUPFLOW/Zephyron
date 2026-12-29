@@ -2418,6 +2418,10 @@ public partial class RoutesView : UserControl
     /// <summary>Выключатель автопополнения в шапке папки программы.</summary>
     private void OnAutoFill(object sender, RoutedEventArgs e)
     {
+        // Переключатель находится внутри кнопки шапки папки. Без остановки
+        // всплытия щелчок одновременно раскрывает или сворачивает папку.
+        e.Handled = true;
+
         if (sender is not System.Windows.Controls.Primitives.ToggleButton { Tag: string program } toggle)
             return;
 
