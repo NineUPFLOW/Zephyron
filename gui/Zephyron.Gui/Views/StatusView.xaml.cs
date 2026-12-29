@@ -78,7 +78,6 @@ public partial class StatusView : UserControl
     private MainWindow? _host;
 
     private bool? _oneColumn;
-
     private void OnCardsSize(object sender, SizeChangedEventArgs e)
     {
         bool one = e.NewSize.Width < 640;
@@ -282,7 +281,7 @@ public partial class StatusView : UserControl
                 if (!IsLoaded)
                     break;
 
-                Show(seen);
+                await ShowAsync(seen);
             }
             while (_updateAgain);
         }
@@ -297,7 +296,7 @@ public partial class StatusView : UserControl
         }
     }
 
-    private void Show(Seen seen)
+    private async Task ShowAsync(Seen seen)
     {
         if (seen.Settings is not { } settings)
         {
@@ -320,7 +319,19 @@ public partial class StatusView : UserControl
         }
 
         ShowState(settings, state, running, seen.SingBoxUp, seen.Coming);
+
+        // Дать WPF отрисовать первый кадр состояния до заполнения карточек.
+        // Иначе стартовый ответ опроса и перестройка всей страницы шли одной
+        // очередью и занимали поток окна сотни миллисекунд.
+        await Dispatcher.Yield(DispatcherPriority.Background);
+        if (!IsLoaded)
+            return;
+
         ShowCards(settings, running || seen.Coming);
+
+        await Dispatcher.Yield(DispatcherPriority.Background);
+        if (!IsLoaded)
+            return;
 
         bool tunnelUp = running && state!.Services.Any(s => s.Name == "sing-box" && s.Health == ServiceHealth.Healthy);
         _ = ReadExitAsync(settings, tunnelUp);
@@ -785,13 +796,48 @@ public partial class StatusView : UserControl
     /// <summary>Имена подписок — для <see cref="ShortName"/>; не прочиталось — без них.</summary>
     private static IReadOnlyList<string> SubscriptionNames()
     {
+        DateTime written;
+
+        try { written = File.GetLastWriteTimeUtc(SubscriptionBook.DefaultPath); }
+        catch (Exception) { written = default; }
+
+        lock (SubscriptionNamesGate)
+        {
+            if (_subscriptionNamesLoaded && _subscriptionNamesWritten == written)
+                return _subscriptionNamesCache;
+
+            if (Interlocked.Exchange(ref _subscriptionNamesLoading, 1) == 0)
+                _ = Task.Run(() => LoadSubscriptionNames(written));
+
+            return _subscriptionNamesCache;
+        }
+    }
+
+    private static readonly object SubscriptionNamesGate = new();
+    private static IReadOnlyList<string> _subscriptionNamesCache = [];
+    private static DateTime _subscriptionNamesWritten;
+    private static bool _subscriptionNamesLoaded;
+    private static int _subscriptionNamesLoading;
+
+    private static void LoadSubscriptionNames(DateTime written)
+    {
+        IReadOnlyList<string> names;
+
         try
         {
-            return [.. SubscriptionBook.Load().Entries.Select(e => e.Name)];
+            names = [.. SubscriptionBook.Load().Entries.Select(e => e.Name)];
         }
         catch (Exception)
         {
-            return [];
+            names = [];
+        }
+
+        lock (SubscriptionNamesGate)
+        {
+            _subscriptionNamesCache = names;
+            _subscriptionNamesWritten = written;
+            _subscriptionNamesLoaded = true;
+            Volatile.Write(ref _subscriptionNamesLoading, 0);
         }
     }
 

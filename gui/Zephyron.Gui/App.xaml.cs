@@ -224,7 +224,6 @@ public partial class App : Application
 
         _ = Task.Run(() => Autostart.Check(repair: true));
         _tray = new TrayIcon();
-        UiStallWatch.Start(Dispatcher);
 
         // Правый щелчок по тексту — «Копировать», во всех вкладках сразу.
         TextCopy.Register();

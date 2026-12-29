@@ -49,8 +49,14 @@ public partial class MainWindow : Window
 
         Themes.Swapped += ShowPlacedArt;
         Closed += (_, _) => Themes.Swapped -= ShowPlacedArt;
-        Root.SizeChanged += (_, _) => ShowPlacedArt();
-        Loaded += (_, _) => ShowPlacedArt();
+        // Разметка окна вызывает несколько SizeChanged подряд. Не строим кисти
+        // на каждом из них в первом кадре, а объединяем вызовы после первичной
+        // отрисовки. Это убирает стартовый stall и сохраняет обновление темы.
+        Root.SizeChanged += (_, _) => QueuePlacedArt();
+        Loaded += (_, _) => QueuePlacedArt();
+        Loaded += (_, _) => Dispatcher.BeginInvoke(
+            DispatcherPriority.ContextIdle,
+            new Action(() => UiStallWatch.Start(Dispatcher)));
 
         VersionLabel.Text = Version();
         FootVersion.Text = "Zephyron v" + Version();
@@ -141,8 +147,10 @@ public partial class MainWindow : Window
 
         // Живой фон темы играет, только пока окно видно: в трее и свёрнутым
         // он перерисовывал бы окно впустую.
-        IsVisibleChanged += (_, _) => BackdropVideo.Update();
-        StateChanged += (_, _) => BackdropVideo.Update();
+        // Запуск MediaPlayer не должен конкурировать с первым кадром окна.
+        // Обновление фона объединяется и уходит после первичной отрисовки.
+        IsVisibleChanged += (_, _) => QueueBackdropUpdate();
+        StateChanged += (_, _) => QueueBackdropUpdate();
 
         // Свернули или скрыли — таймер состояния не читает файл (ShowTopDot).
         IsVisibleChanged += (_, _) => ShowTopDot();
@@ -858,16 +866,68 @@ public partial class MainWindow : Window
             var place = new Rect(left, top, width, height);
 
             PlacedGround.Fill = TryFindResource(HomePlacement.GroundKey) as Brush;
-            PlacedArt.Fill = new ImageBrush(image) { Stretch = Stretch.Fill, ViewportUnits = BrushMappingMode.Absolute, Viewport = place };
-            PlacedArt.OpacityMask = HomePlacement.Feather(place);
+
+            if (!ReferenceEquals(_placedArtImage, image) || _placedArtBrush is null || _placedArtRect != place)
+            {
+                _placedArtImage = image;
+                _placedArtRect = place;
+                _placedArtBrush = new ImageBrush(image)
+                {
+                    Stretch = Stretch.Fill,
+                    ViewportUnits = BrushMappingMode.Absolute,
+                    Viewport = place,
+                };
+                _placedArtMask = HomePlacement.Feather(place);
+            }
+
+            PlacedArt.Fill = _placedArtBrush;
+            PlacedArt.OpacityMask = _placedArtMask;
             PlacedGround.Visibility = PlacedArt.Visibility = Visibility.Visible;
         }
         else
         {
+            _placedArtImage = null;
+            _placedArtBrush = null;
+            _placedArtMask = null;
+            _placedArtRect = Rect.Empty;
             PlacedGround.Visibility = PlacedArt.Visibility = Visibility.Collapsed;
             PlacedGround.Fill = PlacedArt.Fill = null;
             PlacedArt.OpacityMask = null;
         }
+    }
+
+    private bool _placedArtQueued;
+    private System.Windows.Media.Imaging.BitmapSource? _placedArtImage;
+    private ImageBrush? _placedArtBrush;
+    private Brush? _placedArtMask;
+    private Rect _placedArtRect;
+
+    private void QueuePlacedArt()
+    {
+        if (_placedArtQueued || Dispatcher.HasShutdownStarted)
+            return;
+
+        _placedArtQueued = true;
+        Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, new Action(() =>
+        {
+            _placedArtQueued = false;
+            ShowPlacedArt();
+        }));
+    }
+
+    private bool _backdropUpdateQueued;
+
+    private void QueueBackdropUpdate()
+    {
+        if (_backdropUpdateQueued || Dispatcher.HasShutdownStarted)
+            return;
+
+        _backdropUpdateQueued = true;
+        Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, new Action(() =>
+        {
+            _backdropUpdateQueued = false;
+            BackdropVideo.Update();
+        }));
     }
 
     /// <summary>Режим слоя и знака по ключу цвета состояния (ShowTopDot).</summary>
