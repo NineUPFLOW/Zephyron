@@ -351,6 +351,10 @@ public partial class AutoPickWindow : Window
     private bool _stoppedEngines;
     private bool _checked;
     private bool _leaving;
+    private bool _applyOnFinish;
+
+    /// <summary>Были ли реально записаны изменения этим окном.</summary>
+    public bool ChangesWritten { get; private set; }
     private readonly HashSet<string> _addressed = new(StringComparer.Ordinal);
     private int _stage;
 
@@ -939,6 +943,7 @@ public partial class AutoPickWindow : Window
     public void PickOnOpen(string host) =>
         Loaded += (_, _) =>
         {
+            _applyOnFinish = true;
             SiteBox.Text = host;
             OnPickSite(SiteButton, new RoutedEventArgs());
         };
@@ -1152,7 +1157,7 @@ public partial class AutoPickWindow : Window
             var stages = new Progress<string>(OnStage);
             var report = await Task.Run(() => AutoPick.RunAsync(targets, servers, progress, token, allowExit, fallback, stages), token);
 
-            Finish(report);
+            await FinishAsync(report);
         }
         catch (OperationCanceledException)
         {
@@ -1190,7 +1195,7 @@ public partial class AutoPickWindow : Window
         }
     }
 
-    private void Finish(AutoPickReport report)
+    private async Task FinishAsync(AutoPickReport report)
     {
         _report = report;
 
@@ -1225,6 +1230,9 @@ public partial class AutoPickWindow : Window
 
         Say(text,_warnings.Count > 0 || report.Notes.Count > 0 ? "Warn" : "Success");
         FocusFirst(WriteButton);
+
+        if (_applyOnFinish && _items.Any(i => i.Selectable))
+            await WriteAsync();
     }
 
     /// <summary>
@@ -1426,6 +1434,7 @@ public partial class AutoPickWindow : Window
         bool journaled = AttachJournal(started);
 
         int written = _items.Count(i => i.Row?.Written == true);
+        ChangesWritten = written > 0;
         var refusedNotes = _items
             .Where(i => i.Row?.Written == false)
             .Select(i => i.Row?.Note)

@@ -54,7 +54,10 @@ internal static class RecentEvents
                 var rest = match.Groups["rest"].Value;
 
                 // Замеры задержек окна — для журнала, не для Обзора: в продвинутом режиме они забивали ленту.
-                if (rest.StartsWith("окно:", StringComparison.Ordinal) || (!advanced && !Everyday(rest)))
+                // Старые сборки писали тот же профайлер как «Профиль: ...».
+                if (rest.StartsWith("окно:", StringComparison.Ordinal)
+                    || rest.StartsWith("Профиль:", StringComparison.OrdinalIgnoreCase)
+                    || (!advanced && !Everyday(rest)))
                     continue;
 
                 rows.Add(new EventLine(When(match.Groups["date"].Value, match.Groups["time"].Value), Human(rest), LogView.IsTrouble(line) ? "Warn" : "Text"));
@@ -129,6 +132,7 @@ internal static class RecentEvents
         || text.StartsWith("обход выключен", StringComparison.OrdinalIgnoreCase)
         || !DoctorLine.Internals().IsMatch(text)
         && !text.StartsWith("окно:", StringComparison.Ordinal)
+        && !text.StartsWith("Профиль:", StringComparison.OrdinalIgnoreCase)
         && !text.StartsWith("движки:", StringComparison.OrdinalIgnoreCase)
         && !text.Contains("супервизор", StringComparison.OrdinalIgnoreCase)
         && !text.Contains("подготовка", StringComparison.OrdinalIgnoreCase)

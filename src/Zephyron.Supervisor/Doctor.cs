@@ -816,6 +816,14 @@ public static class Doctor
     {
         try
         {
+            // Во время передачи надзора старый процесс уже остановлен, а новый
+            // ещё не успел записать все службы в снимок. В это короткое окно
+            // сравнение PID даёт ложную красную диагностику, хотя запуск идёт
+            // штатно. После стабилизации проверка снова строгая.
+            bool settling = state is { } snapshot
+                && snapshot.IsSupervisorAlive()
+                && snapshot.UpdatedAt >= DateTimeOffset.Now.AddSeconds(-15);
+
             var ours = state?.Services
                 .Select(s => s.ProcessId)
                 .Where(id => id is not null)
@@ -827,6 +835,9 @@ public static class Doctor
                 .Where(p => !ours.Contains(p.Id))
                 .Select(p => $"{p.ProcessName} (PID {p.Id})")
                 .ToList();
+
+            if (settling && strays.Count > 0)
+                return [Warn("Движки запускаются — проверка владельцев процессов завершится через несколько секунд.")];
 
             if (strays.Count == 0)
             {

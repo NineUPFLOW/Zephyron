@@ -72,6 +72,10 @@ public sealed class LogTidyTests
             RecentEvents.Human("пин: не открывается через пин — адрес не отвечает"));
     }
 
+    [Fact]
+    public void Legacy_profile_timings_are_not_everyday_events() =>
+        Assert.False(RecentEvents.Everyday("Профиль: Обзор: Show end, 683 мс"));
+
     [Theory]
     [InlineData("2026-12-02", "14:05:01", "14:05")]
     [InlineData("2026-12-01", "14:05:01", "вчера 14:05")]

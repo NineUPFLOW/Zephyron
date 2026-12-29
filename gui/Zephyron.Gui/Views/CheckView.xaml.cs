@@ -272,6 +272,15 @@ public partial class CheckView : UserControl
             picker.PickOnOpen(row.Host);
             picker.ShowDialogDimmed();
 
+            // Закрытие окна без записи не является исправлением. Раньше
+            // строка всё равно перепроверялась и показывала «после подбора»,
+            // хотя маршрут оставался прежним.
+            if (!picker.ChangesWritten)
+            {
+                Put(row with { FixNote = "Подбор не записал подтверждённый маршрут — настройки не менялись." });
+                return;
+            }
+
             Put(row with { FixNote = "Перепроверяю после подбора…", FixIdle = false });
 
             var settings = AppSettings.Load(AppSettings.DefaultPath);

@@ -769,16 +769,29 @@ public partial class PinWindow : Window
             block.TitleBrush = pick.Chosen is null ? (Brush)FindResource("Danger") : block.Lines[0].Brush;
         }
 
-        foreach (var pick in picks)
-        {
-            Journal.Write("пин", pick.Chosen is { } chosen
-                ? $"{pick.Host}: {chosen.Candidate.Address} ({chosen.Candidate.Label}, {chosen.Detail}); "
-                  + $"отвергнуто {pick.Rejected.Count}"
-                : $"{pick.Host}: адрес не подобран, проверено {pick.Rejected.Count} — {PinPicker.Rejections(pick)}"
-                  + (Engines() is { } engines ? $"; движки {engines}" : string.Empty));
-        }
+        Journal.Write("пин", JournalSummary(picks, Engines()));
 
         _autoReport = PinPicker.Summarize(picks, _target.Zones.FirstOrDefault()?.TrimStart('*', '.'));
+    }
+
+    /// <summary>Одна понятная запись вместо строки на каждое имя и кандидата.</summary>
+    internal static string JournalSummary(IReadOnlyList<PinPick> picks, string? engines)
+    {
+        int chosen = picks.Count(p => p.Chosen is not null);
+        int missing = picks.Count - chosen;
+        var text = $"Проверка пинов: имён {picks.Count}, подобрано {chosen}, без рабочего адреса {missing}.";
+
+        if (missing > 0)
+        {
+            var names = picks.Where(p => p.Chosen is null).Select(p => p.Host).Take(3).ToList();
+            text += " Не подобраны: " + string.Join(", ", names)
+                + (missing > names.Count ? $" и ещё {missing - names.Count}" : string.Empty) + ".";
+        }
+
+        if (engines is { } state)
+            text += $" Движки {state}.";
+
+        return text;
     }
 
     /// <summary>Подняты ли движки — для журнала; <c>null</c> — не прочиталось.</summary>
