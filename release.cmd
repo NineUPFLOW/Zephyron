@@ -123,7 +123,7 @@ rem and holds every Russian word; the line below only substitutes numbers.
 set "NOTES=%ROOT%dist\notes.md"
 copy /y "%ROOT%docs\release-notes.md" "%NOTES%" >nul
 
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$f=[IO.File]::ReadAllText('%ROOT%docs\release-notes.footer.md',[Text.Encoding]::UTF8); $f=$f.Replace('{ZIP}',(Get-FileHash '%ZIP%' -Algorithm SHA256).Hash).Replace('{EXE}',(Get-FileHash '%ROOT%dist\Zephyron\Zephyron.exe' -Algorithm SHA256).Hash).Replace('{SDK}',(& 'C:\Program Files\dotnet\dotnet.exe' --version)).Replace('{VERSION}','%VERSION%'); [IO.File]::AppendAllText('%NOTES%',$f,(New-Object Text.UTF8Encoding($false)))"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$f=[IO.File]::ReadAllText('%ROOT%docs\release-notes.footer.md',[Text.Encoding]::UTF8); $zip=(certutil -hashfile '%ZIP%' SHA256 | Select-Object -Index 1).Trim(); $exe=(certutil -hashfile '%ROOT%dist\Zephyron\Zephyron.exe' SHA256 | Select-Object -Index 1).Trim(); $f=$f.Replace('{ZIP}',$zip).Replace('{EXE}',$exe).Replace('{SDK}',(& 'C:\Program Files\dotnet\dotnet.exe' --version)).Replace('{VERSION}','%VERSION%'); [IO.File]::AppendAllText('%NOTES%',$f,(New-Object Text.UTF8Encoding($false)))"
 
 if not exist "%NOTES%" (
     echo Could not prepare the notes.
