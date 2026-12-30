@@ -69,6 +69,15 @@ public static class BrowserSetup
         return issues.Distinct().ToList();
     }
 
+    /// <summary>Сколько браузеров и профилей нашлось: 0 — нечего проверять, а не «всё хорошо».</summary>
+    /// <remarks>
+    /// Пустой <see cref="Scan"/> значил сразу два разных дела: «всё настроено» и «браузера
+    /// не нашли». Отчёт 30.12 показывал «[ок] браузеры настроены», а YouTube в браузере
+    /// не открывался — советовать было нечего, и это выглядело как проверенный факт.
+    /// </remarks>
+    public static int Found() =>
+        Chromium.Count(b => LocalState(b.Folder) is not null) + FirefoxProfiles().Count();
+
     /// <summary>Браузеры, которые нужно поправить и у которых сейчас открыто окно.</summary>
     public static IReadOnlyList<string> OpenToFix() =>
         Targets().Where(t => HasWindow(t.Process)).Select(t => t.Name).Distinct().ToList();

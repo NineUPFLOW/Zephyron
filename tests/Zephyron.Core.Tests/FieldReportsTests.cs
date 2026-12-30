@@ -76,6 +76,28 @@ public sealed class FieldReportsTests : IDisposable
     }
 
     [Fact]
+    public void Dead_bridges_are_counted_too_not_only_503()
+    {
+        var now = DateTimeOffset.Parse("2026-12-30T13:53:00Z");
+        string[] lines =
+        [
+            "2026-12-30T13:51:49.545704Z  WARN tg_ws_proxy_rs::ws_client: CF WS DC1 timed out on kws1.havegreatday.co.uk",
+            "2026-12-30T13:45:44.734982Z  WARN tg_ws_proxy_rs::ws_client: CF WS DC2 failed on kws2.nothingthere.co.uk: TCP connect: недоступен (os error 10065)",
+            "2026-12-30T13:45:44.734983Z  WARN tg_ws_proxy_rs::proxy: [127.0.0.1:63929] DC2 CF proxy failed (all configured domains)",
+            "2026-12-30T13:45:45.000000Z  INFO tg_ws_proxy_rs::proxy: [127.0.0.1:63929] DC2 WS session closed by client: 139.0B",
+            "2026-12-30T15:00:00.000000Z  WARN tg_ws_proxy_rs::ws_client: CF WS DC2 failed on kws2.nothingthere.co.uk: timed out",
+        ];
+
+        var log = Path.Combine(_dir, "dead.log");
+        File.WriteAllLines(log, lines);
+
+        // Три отказа в окне (таймаут, недоступный мост, «ни один домен»), 503 — ни одного.
+        Assert.Equal(3, TgWsProxyHealth.RecentBridgeFailures(TimeSpan.FromMinutes(10), log, now));
+        Assert.Equal(0, TgWsProxyHealth.RecentCf503(TimeSpan.FromMinutes(10), log, now));
+        Assert.Equal(0, TgWsProxyHealth.RecentBridgeFailures(TimeSpan.FromMinutes(10), Path.Combine(_dir, "none.log"), now));
+    }
+
+    [Fact]
     public void Archive_hash_is_read_from_the_release_footer()
     {
         var sha = new string('a', 63) + "B";

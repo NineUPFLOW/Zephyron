@@ -681,15 +681,27 @@ public static class Doctor
             + (better ?? "резолвер, который на вкладке DNS отмечен чистым") + ".")];
     }
 
-    /// <summary>≥10 ответов 503 от общих доменов Cloudflare за 10 минут — они перегружены.</summary>
+    /// <summary>≥10 ответов 503 за 10 минут — домены Cloudflare перегружены; ≥15 отказов — мосты не отвечают.</summary>
     private static IReadOnlyList<DoctorCheck> TelegramOverload()
     {
-        int n = TgWsProxyHealth.RecentCf503(TimeSpan.FromMinutes(10));
+        int overloaded = TgWsProxyHealth.RecentCf503(TimeSpan.FromMinutes(10));
 
-        return n < 10
-            ? []
-            : [Warn($"Общие домены Cloudflare перегружены: {n} ответов 503 за 10 минут. "
+        if (overloaded >= 10)
+        {
+            return [Warn($"Общие домены Cloudflare перегружены: {overloaded} ответов 503 за 10 минут. "
                 + "Telegram может подвисать — поднимите собственный воркер Cloudflare на вкладке «TG Proxy».",
+                "Открыть TG Proxy", OpenTgProxyPage)];
+        }
+
+        // Отчёт 30.12: прокси жив и «Healthy», а мосты не отвечают вовсе — таймауты и
+        // недоступные адреса. Пятьсот три тут ни при чём, и «Диагностика» молчала.
+        int dead = TgWsProxyHealth.RecentBridgeFailures(TimeSpan.FromMinutes(10));
+
+        return dead < 15
+            ? []
+            : [Warn($"Мосты Telegram не отвечают: {dead} отказов за 10 минут (таймауты и недоступные домены). "
+                + "Нажмите «Подобрать мосты» на вкладке «TG Proxy»: прокси держит список, снятый до сбоя, "
+                + "и до перезапуска ищет в нём же.",
                 "Открыть TG Proxy", OpenTgProxyPage)];
     }
 
@@ -739,8 +751,12 @@ public static class Doctor
         try
         {
             var issues = BrowserSetup.Scan();
+            int found = BrowserSetup.Found();
 
-            if (issues.Count == 0)
+            if (found == 0)
+                lines.Add(Ok("Браузеров не нашли — проверять нечего: ни Chrome, ни Edge, ни Яндекс Браузера, ни Opera, ни Firefox у этого пользователя нет. "
+                    + "Если браузер всё же есть, он установлен переносным или другим каналом (Beta, Dev), и настройки его не читаются."));
+            else if (issues.Count == 0)
                 lines.Add(Ok("Браузеры настроены так, что обходу ничего не мешает: свой DNS и QUIC выключены, TLS 1.3 включён."));
 
             // Одна кнопка на все строки: правка идёт по всем закрытым браузерам разом.
