@@ -112,6 +112,29 @@ public sealed class PresetSurveyTests
     }
 
     [Fact]
+    public void Without_addresses_nothing_is_measured_and_summary_says_so()
+    {
+        var target = new PickTarget("YouTube", "www.youtube.com");
+        var skipped = PickCheck.Skipped("имя не нашлось");
+        var result = new PickResult("A", [new PickRow(target, skipped, skipped, skipped, skipped)]);
+
+        Assert.False(result.Measured);
+        Assert.Equal(0, result.Counted);
+        Assert.Equal("нечего измерять: адреса не нашлись", PresetSurvey.Summary(result));
+
+        // Так выглядит настоящий прогон: адресов нет у всех, каждый адрес — провал, а Common()
+        // переводит провал, случившийся у всех, в «вне счёта». Без Measured карточка показала бы
+        // «0 %, всё открылось · ответ 0,00 с» (отчёт 30.12).
+        var failed = new PickCheck(PickMark.Fail, TimeSpan.Zero, "имя не нашлось");
+        var common = PresetSurvey.Common([
+            new PickResult("A", [new PickRow(target, failed, failed, failed, failed)]),
+            new PickResult("B", [new PickRow(target, failed, failed, failed, failed)])]);
+
+        Assert.All(common, r => Assert.False(r.Measured));
+        Assert.Equal("нечего измерять: адреса не нашлись", PresetSurvey.Summary(common[0]));
+    }
+
+    [Fact]
     public void Dns_answer_is_read_with_compressed_names()
     {
         var query = Zephyron.Proxy.DnsWire.Query("discord.com", Zephyron.Proxy.DnsWire.TypeA);

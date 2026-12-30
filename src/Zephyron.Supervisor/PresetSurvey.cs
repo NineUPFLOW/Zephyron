@@ -85,6 +85,14 @@ public sealed record PickResult(string Preset, IReadOnlyList<PickRow> Rows, stri
     /// <summary>Сколько проверок шло в счёт.</summary>
     public int Counted => Rows.SelectMany(r => r.Checks).Count(c => c.Mark != PickMark.Skip);
 
+    /// <summary>Было ли что измерять: хоть одна проверка пошла в счёт.</summary>
+    /// <remarks>
+    /// Адресов нет вовсе (DNS промолчал) — проверок не было ни одной, и <see cref="Share"/>
+    /// честно равен нулю. Показывать этот ноль как «0 %» и «всё открылось» нельзя:
+    /// отчёт 30.12 — 81 пресет «0 %» за 38 с при мёртвом DNS.
+    /// </remarks>
+    public bool Measured => Counted > 0;
+
     /// <summary>Сколько из них открылось (медленно — тоже).</summary>
     public int Passed => Rows.SelectMany(r => r.Checks).Count(c => c.Mark is PickMark.Ok or PickMark.Slow);
 
@@ -646,6 +654,11 @@ public static class PresetSurvey
     {
         if (result.Error is { } error)
             return error;
+
+        // Ни одного адреса не нашлось — измерять было нечего, и «всё открылось»
+        // тут было бы ложью (см. PickResult.Measured).
+        if (!result.Measured)
+            return "нечего измерять: адреса не нашлись";
 
         var cuts = result.Rows.Where(r => r.Cut.Mark == PickMark.Fail && r.Cut.Note is { } note
             && (note.StartsWith("обрыв", StringComparison.Ordinal) || note.StartsWith("оборвалось", StringComparison.Ordinal)

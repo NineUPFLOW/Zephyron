@@ -107,8 +107,31 @@ public static class ChosenDns
             return first is null ? new DnsLookup(host, null) : new DnsLookup(host, first, Stub: IsStub(first));
         }));
 
-        if (note is null && found.Length > 0 && found.All(f => f.Address is null))
-            note = $"{Describe(settings)} не ответил ни на одно имя";
+        if (found.Length > 0 && found.All(f => f.Address is null))
+        {
+            // Выбранный резолвер промолчал по всем именам — это не «сайтов нет», а мёртвый
+            // путь: шифрованный запрос по адресу 8.8.4.4 у части операторов закрыт, и подбор
+            // пресета остаётся без единого адреса (отчёт 30.12: 81 пресет «0 %» за 38 с).
+            // Спрашиваем Windows: пресеты всё равно сравниваются на одних и тех же адресах,
+            // а без адресов не сравнивается ничего.
+            var spare = await Task.WhenAll(hosts.Select(async host =>
+            {
+                var addresses = await SystemAsync(host, cancellationToken);
+                var first = addresses.FirstOrDefault();
+
+                return first is null ? null : new DnsLookup(host, first, Stub: IsStub(first));
+            }));
+
+            if (spare.Any(s => s is not null))
+            {
+                found = [.. found.Select((f, i) => spare[i] ?? f)];
+                note = $"{Describe(settings)} не ответил — имена дала Windows";
+            }
+            else if (note is null)
+            {
+                note = $"{Describe(settings)} не ответил ни на одно имя";
+            }
+        }
 
         return (found, note);
     }

@@ -91,6 +91,9 @@ public partial class PresetSurveyWindow : Window
     private (bool Ok, long Ms)? _ping;
     private string? _log;
 
+    /// <summary>Почему проверка не началась вовсе (адресов нет); переживает <see cref="ShowVerdict"/>.</summary>
+    private string? _blockNote;
+
     /// <summary>Пресет, который человек поставил из окна; <c>null</c> — не ставил.</summary>
     public string? Applied { get; private set; }
 
@@ -201,6 +204,7 @@ public partial class PresetSurveyWindow : Window
         _running.Clear();
         _best = null;
         _shown = null;
+        _blockNote = null;
         SetPhase(Phase.Running);
 
         var settings = AppSettings.Load(AppSettings.DefaultPath);
@@ -226,6 +230,18 @@ public partial class PresetSurveyWindow : Window
             var addressed = targets
                 .Select(t => (Target: t, Address: _dns.FirstOrDefault(d => d.Host == t.Host) is { Address: { } a, Stub: false } ? a : (IPAddress?)null))
                 .ToList();
+
+            // Адресов нет вовсе — измерять нечего. Раньше подбор всё равно гасил движки
+            // и прогонял все 81 пресет впустую: отчёт 30.12 — 38 секунд и «0 %» у каждого.
+            if (addressed.All(a => a.Address is null))
+            {
+                _blockNote = $"Ни одно имя не разрешилось через {DnsName.Text}"
+                    + (_dnsNote is null ? string.Empty : $" ({_dnsNote})")
+                    + ". Проверять нечем: выберите другой DNS на вкладке «DNS» и повторите.";
+                Status.Text = "Адреса не нашлись — проверять нечем.";
+                SetPhase(Phase.Idle);
+                return;
+            }
 
             if (EnginesAlive())
             {
@@ -520,15 +536,22 @@ public partial class PresetSurveyWindow : Window
             double all = Math.Max(1, checks.Count);
             double share = result.Share;
 
+            // Ноль процентов при пустом списке проверок — это «нечего измерять», а не
+            // «не открылось ничто»: так и пишем, иначе карточка врёт (см. PickResult.Measured).
+            bool measured = result.Error is null && result.Measured;
+            var scoreBrush = result.Error is not null ? "Danger"
+                : !measured ? "Muted"
+                : share < 0.75 ? "Danger" : share < 0.95 ? "Warn" : "Success";
+
             return new PickCard
             {
                 Name = name,
                 Best = best,
                 Current = current,
-                Score = result.Error is not null ? "ошибка" : $"{share * 100:0} %",
-                ScoreBrush = Res(result.Error is not null || share < 0.75 ? "Danger" : share < 0.95 ? "Warn" : "Success"),
+                Score = result.Error is not null ? "ошибка" : measured ? $"{share * 100:0} %" : "—",
+                ScoreBrush = Res(scoreBrush),
                 Summary = PresetSurvey.Summary(result),
-                ScoreTip = result.Error is null
+                ScoreTip = measured
                     ? $"Открылось {result.Passed} проверок из {result.Counted}. TLS 1.3 и обрыв весят больше HTTP и TLS 1.2: ими ходят браузеры."
                     : null,
                 Edge = best ? Res("Success") : string.Equals(name, _shown, StringComparison.OrdinalIgnoreCase) ? Res("Accent") : null,
@@ -663,7 +686,13 @@ public partial class PresetSurveyWindow : Window
 
         if (_best is null || !scored.TryGetValue(_best, out var best))
         {
-            Verdict.Text = _results.Count == 0 ? string.Empty : "Ни один пресет не запустился — подробности у пресетов слева.";
+            // «Ни один пресет не запустился» — только про сбой запуска. Когда запускались
+            // все, а измерять было нечего (адресов нет), так писать нельзя.
+            Verdict.Text = _blockNote
+                ?? (_results.Count == 0 ? string.Empty
+                    : scored.Values.Any(r => r.Error is not null)
+                        ? "Ни один пресет не запустился — подробности у пресетов слева."
+                        : "Измерять было нечего: адреса не нашлись — проверьте DNS на вкладке «DNS» и повторите.");
             return;
         }
 
