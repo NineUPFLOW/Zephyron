@@ -16,7 +16,7 @@ public partial class StatusView
     private bool _readingMeters;
     private (long Up, long Down, DateTimeOffset At)? _lastTotals;
 
-    private async Task ReadMetersAsync(SupervisorState? state, bool running, bool tunnel)
+    private async Task ReadMetersAsync(SupervisorState? state, bool running, bool tunnel, CancellationToken cancellationToken)
     {
         if (!running || !tunnel)
         {
@@ -37,11 +37,11 @@ public partial class StatusView
             var (engines, totals) = await Task.Run(async () =>
             {
                 var used = Load.Sample(state);
-                (long Up, long Down)? moved = tunnel ? await TunnelStatus.TotalsAsync(CancellationToken.None) : null;
+                (long Up, long Down)? moved = tunnel ? await TunnelStatus.TotalsAsync(cancellationToken) : null;
                 return (used, moved);
-            });
+            }, cancellationToken);
 
-            if (!IsLoaded)
+            if (!IsLoaded || cancellationToken.IsCancellationRequested)
                 return;
 
             var size = Zephyron.Subscriptions.SubscriptionUsage.Size;
@@ -68,6 +68,9 @@ public partial class StatusView
             }
 
             _lastTotals = totals is { } c ? (c.Up, c.Down, now) : null;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
         }
         catch (Exception)
         {

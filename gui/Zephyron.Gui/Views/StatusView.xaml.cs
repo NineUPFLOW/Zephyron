@@ -77,6 +77,11 @@ public partial class StatusView : UserControl
     /// <summary>Окно, в котором раздел показан (с Loaded): им гасится слой при уходе.</summary>
     private MainWindow? _host;
 
+    // Exit and tunnel counters can wait on localhost for several seconds. A
+    // closed window must cancel those waits instead of being retained by their
+    // async state machines until the network timeout expires.
+    private CancellationTokenSource _viewLifetime = new();
+
     private bool? _oneColumn;
     private void OnCardsSize(object sender, SizeChangedEventArgs e)
     {
@@ -127,6 +132,12 @@ public partial class StatusView : UserControl
 
         Loaded += (_, _) =>
         {
+            if (_viewLifetime.IsCancellationRequested)
+            {
+                _viewLifetime.Dispose();
+                _viewLifetime = new CancellationTokenSource();
+            }
+
             // В Unloaded раздел уже вне дерева и Window.GetWindow — null, поэтому окно запоминается здесь.
             _host = Window.GetWindow(this) as MainWindow;
 
@@ -155,17 +166,25 @@ public partial class StatusView : UserControl
 
         Unloaded += (_, _) =>
         {
-            UpdateNotice.Changed -= OnUpdateChanged;
-            Themes.Swapped -= OnThemeSwapped;
-            _exitEpoch++;
-            _refresh.Stop();
-            _clock.Stop();
-
-            // «Обзор» ушёл с экрана — слою и знаку больше нечего показывать от него.
-            FieldPulse(null);
-            Events.ItemsSource = null;
-            _host = null;
+            ReleaseForClose();
         };
+    }
+
+    /// <summary>Останавливает страницу перед закрытием окна, когда WPF ещё не прислал Unloaded.</summary>
+    internal void ReleaseForClose()
+    {
+        Updates.ReleaseForClose();
+        UpdateNotice.Changed -= OnUpdateChanged;
+        Themes.Swapped -= OnThemeSwapped;
+        _exitEpoch++;
+        _refresh.Stop();
+        _clock.Stop();
+        _viewLifetime.Cancel();
+
+        // «Обзор» ушёл с экрана — слою и знаку больше нечего показывать от него.
+        FieldPulse(null);
+        Events.ItemsSource = null;
+        _host = null;
     }
 
     private ToggleButton VpnPower = null!;
@@ -334,8 +353,9 @@ public partial class StatusView : UserControl
             return;
 
         bool tunnelUp = running && state!.Services.Any(s => s.Name == "sing-box" && s.Health == ServiceHealth.Healthy);
-        _ = ReadExitAsync(settings, tunnelUp);
-        _ = ReadMetersAsync(state, running, tunnelUp);
+        var token = _viewLifetime.Token;
+        _ = ReadExitAsync(settings, tunnelUp, token);
+        _ = ReadMetersAsync(state, running, tunnelUp, token);
     }
 
     // ---- Состояние обхода -----------------------------------------------------------------------
@@ -651,7 +671,7 @@ public partial class StatusView : UserControl
     /// ответ держится до нового, чтобы строки не мигали на каждом тике. Замер — раз в
     /// <see cref="PingEvery"/> и при смене сервера.
     /// </remarks>
-    private async Task ReadExitAsync(AppSettings settings, bool tunnel)
+    private async Task ReadExitAsync(AppSettings settings, bool tunnel, CancellationToken cancellationToken)
     {
         _tunnelUp = tunnel;
         if (!tunnel)
@@ -678,7 +698,7 @@ public partial class StatusView : UserControl
 
             var (server, ping, info) = await Task.Run(async () =>
             {
-                var (tag, _) = await VpnConnection.Shared.ReadAsync();
+                var (tag, _) = await VpnConnection.Shared.ReadAsync(cancellationToken);
                 double? ms = null;
 
                 if (tag is not null && !IsGroup(tag) && (measure || tag != previous))
@@ -686,7 +706,7 @@ public partial class StatusView : UserControl
                     if (settings.PingThroughVpn)
                     {
                         using var api = new ClashApi();
-                        ms = (await api.MeasureAsync(tag, Ping.UrlOf(settings), TimeSpan.FromSeconds(3), CancellationToken.None))?.TotalMilliseconds;
+                        ms = (await api.MeasureAsync(tag, Ping.UrlOf(settings), TimeSpan.FromSeconds(3), cancellationToken))?.TotalMilliseconds;
                     }
                     else
                     {
@@ -695,7 +715,7 @@ public partial class StatusView : UserControl
                 }
 
                 return (tag, ms, tag is null || IsGroup(tag) ? null : Describe(settings, tag));
-            });
+            }, cancellationToken);
 
             // Раздел могли закрыть, пока шёл запрос, — писать в него уже нельзя.
             if (!IsLoaded || epoch != _exitEpoch || revision != VpnConnection.Shared.Revision)
@@ -720,6 +740,9 @@ public partial class StatusView : UserControl
             }
 
             ShowExit(settings);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
         }
         catch (Exception)
         {

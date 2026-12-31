@@ -144,6 +144,14 @@ public partial class UpdatePanel : UserControl
 
     /// <summary>Закачка идёт — на всю программу, а не на карточку.</summary>
     private static bool _installing;
+    private UpdateProgressWindow? _progressWindow;
+
+    /// <summary>Отменяет закачку перед закрытием главного окна.</summary>
+    internal void ReleaseForClose()
+    {
+        try { _progressWindow?.Close(); } catch (Exception) { }
+        _progressWindow = null;
+    }
 
     /// <summary>
     /// Скачивает обновление и передаёт подмену внешнему сценарию.
@@ -226,7 +234,7 @@ public partial class UpdatePanel : UserControl
             if (UpdateInstaller.BackUpSettings(UpdateCheck.Current) is { } copy)
                 Journal.Write("обновление", "копия настроек перед обновлением: " + copy);
 
-            var shown = window = new UpdateProgressWindow(_release.Version, _release.ArchiveSize) { Owner = owner };
+            var shown = window = _progressWindow = new UpdateProgressWindow(_release.Version, _release.ArchiveSize) { Owner = owner };
             owner?.SetScrim(true);
             scrimmed = owner;
             shown.Show();
@@ -326,6 +334,8 @@ public partial class UpdatePanel : UserControl
         }
         finally
         {
+            if (ReferenceEquals(_progressWindow, window))
+                _progressWindow = null;
             scrimmed?.SetScrim(false);
         }
     }

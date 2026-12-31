@@ -25,6 +25,13 @@ public sealed class TgProxyTuneTests
     }
 
     [Fact]
+    public void Fallback_bridge_list_is_nonempty_when_sources_are_unavailable()
+    {
+        Assert.NotEmpty(TgProxyTune.FallbackDomains);
+        Assert.All(TgProxyTune.FallbackDomains, domain => Assert.Contains('.', domain));
+    }
+
+    [Fact]
     public void Tuning_decides_direct_path_and_puts_live_domains_first()
     {
         var manual = new TgWsProxyRoutes(DirectMain: false, DirectOther: true, Worker: "w.workers.dev");

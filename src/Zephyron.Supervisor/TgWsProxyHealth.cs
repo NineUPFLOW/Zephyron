@@ -18,6 +18,9 @@ public static partial class TgWsProxyHealth
     [GeneratedRegex(@"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z)\s+WARN\s+\S+\s+CF WS .*HTTP 503")]
     private static partial Regex Cf503Line();
 
+    [GeneratedRegex(@"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z)\s+WARN\s+\S+\s+.*CF proxy failed \(all configured domains\)")]
+    private static partial Regex AllConfiguredLine();
+
     [GeneratedRegex(@"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z)")]
     private static partial Regex Stamp();
 
@@ -28,6 +31,27 @@ public static partial class TgWsProxyHealth
     /// <summary>Отказов путей к Telegram за окно: таймауты, обрывы и недоступные мосты, не только 503.</summary>
     public static int RecentBridgeFailures(TimeSpan window, string? logPath = null, DateTimeOffset? now = null) =>
         Recent(window, logPath, now, IsBridgeFailure);
+
+    /// <summary>Сколько раз прокси исчерпал весь настроенный список мостов.</summary>
+    public static int RecentAllConfigured(TimeSpan window, string? logPath = null, DateTimeOffset? now = null)
+    {
+        var path = logPath ?? Path.Combine("runtime", "tg-ws-proxy.log");
+
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            const int tail = 512 * 1024;
+            if (stream.Length > tail)
+                stream.Seek(-tail, SeekOrigin.End);
+
+            using var reader = new StreamReader(stream);
+            return CountAllConfigured(reader.ReadToEnd().Split('\n'), window, now ?? DateTimeOffset.UtcNow);
+        }
+        catch (Exception)
+        {
+            return 0;
+        }
+    }
 
     /// <summary>
     /// Строка журнала — отказ пути к Telegram: домен Cloudflare не ответил, оборвался или
@@ -81,6 +105,24 @@ public static partial class TgWsProxyHealth
 
             var m = Stamp().Match(line);
 
+            if (m.Success && DateTimeOffset.TryParse(m.Groups[1].Value, CultureInfo.InvariantCulture,
+                    DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var at)
+                && now - at <= window && at <= now.AddMinutes(1))
+            {
+                n++;
+            }
+        }
+
+        return n;
+    }
+
+    internal static int CountAllConfigured(IEnumerable<string> lines, TimeSpan window, DateTimeOffset now)
+    {
+        int n = 0;
+
+        foreach (var line in lines)
+        {
+            var m = AllConfiguredLine().Match(line);
             if (m.Success && DateTimeOffset.TryParse(m.Groups[1].Value, CultureInfo.InvariantCulture,
                     DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var at)
                 && now - at <= window && at <= now.AddMinutes(1))

@@ -54,9 +54,10 @@ public partial class MainWindow : Window
         // отрисовки. Это убирает стартовый stall и сохраняет обновление темы.
         Root.SizeChanged += (_, _) => QueuePlacedArt();
         Loaded += (_, _) => QueuePlacedArt();
-        Loaded += (_, _) => Dispatcher.BeginInvoke(
+        var windowDispatcher = Dispatcher;
+        Loaded += (_, _) => windowDispatcher.BeginInvoke(
             DispatcherPriority.ContextIdle,
-            new Action(() => UiStallWatch.Start(Dispatcher)));
+            new Action(() => UiStallWatch.Start(windowDispatcher)));
 
         VersionLabel.Text = Version();
         FootVersion.Text = "Zephyron v" + Version();
@@ -136,10 +137,57 @@ public partial class MainWindow : Window
 
         Closed += (_, _) =>
         {
+            _closed = true;
             UpdateNotice.Changed -= _onUpdate;
 
             if (ReferenceEquals(Glass.Root, Root))
                 Glass.Root = null;
+
+            Glass.Release(Root);
+
+            // WPF keeps the first shown window in Application.MainWindow even
+            // after it was closed.  The tray creates a fresh window later, so
+            // retaining the closed one only wastes memory and breaks the
+            // close/open lifecycle.
+            var application = Application.Current;
+            if (application is not null)
+            {
+                var closed = new WeakReference<MainWindow>(this);
+
+                void ClearMainWindow()
+                {
+                    if (!closed.TryGetTarget(out var window))
+                        return;
+
+                    if (ReferenceEquals(application.MainWindow, window))
+                        application.MainWindow = null;
+                }
+
+                if (application.Dispatcher.CheckAccess())
+                    ClearMainWindow();
+                else
+                    application.Dispatcher.Invoke(DispatcherPriority.Send, ClearMainWindow);
+            }
+
+            // Break page-to-window chains before the closed visual tree is
+            // handed back to WPF. Pages cancel their work on Unloaded, but a
+            // queued callback or a static visual helper can otherwise retain
+            // the whole shell until the dispatcher is torn down.
+            UpdateProgressWindow.CancelAll();
+            foreach (var child in OwnedWindows.Cast<Window>().ToArray())
+            {
+                try { child.Close(); } catch (Exception) { }
+            }
+
+            Section.Content = null;
+            RoutesHost.Content = null;
+            OnboardingHost.Content = null;
+            foreach (var status in _kept.Values.OfType<StatusView>())
+                status.ReleaseForClose();
+            _kept.Clear();
+            BackdropLayer.Fill = null;
+            PlacedGround.Fill = PlacedArt.Fill = null;
+
         };
 
         // Запуск в трей: окно появится позже — тогда и предложим.
@@ -195,6 +243,9 @@ public partial class MainWindow : Window
 
     /// <summary>Проверка обновления и прогрев «Маршрутов» уже запускались в этом процессе.</summary>
     private static bool _startedOnce;
+
+    // Queued update callbacks must not resurrect a closed tray window.
+    private bool _closed;
 
     /// <summary>
     /// Сколько окно, спрятанное в трей, ждёт, прежде чем закрыться по-настоящему.
@@ -357,7 +408,7 @@ public partial class MainWindow : Window
     /// </remarks>
     private void OfferUpdateOnce()
     {
-        if (_updateOffered || !IsVisible || WindowState == WindowState.Minimized)
+        if (_closed || _updateOffered || !IsVisible || WindowState == WindowState.Minimized)
             return;
 
         var release = UpdateNotice.Available;
@@ -374,20 +425,32 @@ public partial class MainWindow : Window
         {
             Journal.Write("обновление", $"автообновление: ставлю {release!.Version}");
             Open("status");
+            var weak = new WeakReference<MainWindow>(this);
             Dispatcher.BeginInvoke(new Action(() =>
-                (Section.Content as StatusView)?.Updates.Install(askFirst: false)),
+            {
+                if (weak.TryGetTarget(out var window) && !window._closed && window.IsVisible)
+                    (window.Section.Content as StatusView)?.Updates.Install(askFirst: false);
+            }),
                 DispatcherPriority.Loaded);
             return;
         }
 
         // Следующим ходом очереди: из IsVisibleChanged модальное окно
         // поднимать рано — главное ещё не дорисовано.
-        Dispatcher.BeginInvoke(new Action(() => ShowUpdateWindow(release!)), DispatcherPriority.ApplicationIdle);
+        var owner = new WeakReference<MainWindow>(this);
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (owner.TryGetTarget(out var window) && !window._closed && window.IsVisible)
+                window.ShowUpdateWindow(release!);
+        }), DispatcherPriority.ApplicationIdle);
     }
 
     /// <summary>Окно «Доступно обновление» и то, что человек в нём выбрал.</summary>
     public void ShowUpdateWindow(ReleaseInfo release)
     {
+        if (_closed || !IsVisible)
+            return;
+
         var window = new UpdateWindow(release) { Owner = this };
         window.ShowDialogDimmed();
 
@@ -412,8 +475,12 @@ public partial class MainWindow : Window
                 // закачки и ошибки, и путь установки один.
                 Open("status");
                 var chosen = window.Chosen ?? release;
+                var owner = new WeakReference<MainWindow>(this);
                 Dispatcher.BeginInvoke(new Action(() =>
-                    (Section.Content as StatusView)?.Updates.Install(chosen, askFirst: false)),
+                {
+                    if (owner.TryGetTarget(out var main) && !main._closed && main.IsVisible)
+                        (main.Section.Content as StatusView)?.Updates.Install(chosen, askFirst: false);
+                }),
                     DispatcherPriority.Loaded);
                 break;
         }
@@ -543,6 +610,12 @@ public partial class MainWindow : Window
 
             return;
         }
+
+        // Cancel network work before WPF starts closing owned windows. This
+        // avoids a queued update-progress callback retaining the shell.
+        UpdateProgressWindow.CancelAll();
+        foreach (var status in _kept.Values.OfType<StatusView>())
+            status.ReleaseForClose();
 
         base.OnClosing(e);
     }
@@ -908,10 +981,14 @@ public partial class MainWindow : Window
             return;
 
         _placedArtQueued = true;
+        var weak = new WeakReference<MainWindow>(this);
         Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, new Action(() =>
         {
-            _placedArtQueued = false;
-            ShowPlacedArt();
+            if (weak.TryGetTarget(out var window))
+            {
+                window._placedArtQueued = false;
+                window.ShowPlacedArt();
+            }
         }));
     }
 
@@ -923,10 +1000,14 @@ public partial class MainWindow : Window
             return;
 
         _backdropUpdateQueued = true;
+        var weak = new WeakReference<MainWindow>(this);
         Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, new Action(() =>
         {
-            _backdropUpdateQueued = false;
-            BackdropVideo.Update();
+            if (weak.TryGetTarget(out var window))
+            {
+                window._backdropUpdateQueued = false;
+                BackdropVideo.Update();
+            }
         }));
     }
 
@@ -1093,13 +1174,20 @@ public partial class MainWindow : Window
     internal void RefreshNav() => ShowState();
 
     /// <summary>Пересчитывает число маршрутов для пункта меню (вне потока окна).</summary>
-    public async void RefreshRouteCount()
+    public void RefreshRouteCount() => _ = RefreshRouteCountAsync(new WeakReference<MainWindow>(this));
+
+    private static async Task RefreshRouteCountAsync(WeakReference<MainWindow> weak)
     {
         try
         {
-            _routeCount = await Task.Run(() =>
+            var count = await Task.Run(() =>
                 Zephyron.Core.Services.ServiceCatalog.All.Count + UserRulesFile.Load().Entries.Count(e => e.Enabled));
-            ShowState();
+
+            if (weak.TryGetTarget(out var window) && window.IsLoaded)
+            {
+                window._routeCount = count;
+                window.ShowState();
+            }
         }
         catch (Exception)
         {
@@ -1221,7 +1309,9 @@ public partial class MainWindow : Window
     /// уведомление показано, и когда нет (после мастера первого запуска):
     /// иначе следующий запуск той же версии принял бы её за новую.
     /// </remarks>
-    private async void ShowWhatsNewIfDue()
+    private void ShowWhatsNewIfDue() => ShowWhatsNewIfDueAsync(new WeakReference<MainWindow>(this));
+
+    private static async void ShowWhatsNewIfDueAsync(WeakReference<MainWindow> weak)
     {
         try
         {
@@ -1229,8 +1319,8 @@ public partial class MainWindow : Window
             await Task.Delay(TimeSpan.FromSeconds(1.5));
 
             // Окно спрятано в трее (автозапуск) — диалог не всплывает сам: покажется при следующем открытии.
-            if (IsVisible)
-                WhatsNewWindow.ShowIfDue(this);
+            if (weak.TryGetTarget(out var window) && window.IsVisible)
+                WhatsNewWindow.ShowIfDue(window);
         }
         catch (Exception)
         {

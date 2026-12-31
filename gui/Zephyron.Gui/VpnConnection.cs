@@ -17,7 +17,9 @@ internal sealed class VpnConnection(Func<Task<(string? Server, bool Automatic)>>
     internal int Revision { get { lock (_gate) return _revision; } }
     internal bool Changing { get { lock (_gate) return _changing; } }
 
-    internal async Task<(string? Server, bool Automatic)> ReadAsync()
+    internal Task<(string? Server, bool Automatic)> ReadAsync() => ReadAsync(CancellationToken.None);
+
+    internal async Task<(string? Server, bool Automatic)> ReadAsync(CancellationToken cancellationToken)
     {
         Task<(string? Server, bool Automatic)> request;
         lock (_gate)
@@ -30,7 +32,7 @@ internal sealed class VpnConnection(Func<Task<(string? Server, bool Automatic)>>
             }
             request = _pending;
         }
-        var result = await request.ConfigureAwait(false);
+        var result = await request.WaitAsync(cancellationToken).ConfigureAwait(false);
         lock (_gate) return request == _pending ? result : (null, false);
     }
 

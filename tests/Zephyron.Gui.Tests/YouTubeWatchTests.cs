@@ -93,8 +93,10 @@ public sealed class YouTubeWatchTests
     }
 
     [Theory]
-    [InlineData("ws-fake", 1, true)]
-    [InlineData("ws-disorder", 2, true)]
+    [InlineData("ws-fake", 1, false)]
+    [InlineData("ws-fake", 2, false)]
+    [InlineData("ws-fake", 3, true)]
+    [InlineData("ws-disorder", 2, false)]
     [InlineData(null, 2, false)]
     [InlineData("ws-fake", 0, false)]
     public void Confirmed_video_stall_disables_only_an_enabled_ws(string? mode, int refusedNodes, bool expected) =>

@@ -54,6 +54,27 @@ public static class Glass
         Changed?.Invoke();
     }
 
+    /// <summary>Отцепляет стеклянные карточки перед окончательным закрытием окна.</summary>
+    /// <remarks>
+    /// Обычно <c>Unloaded</c> делает это сам. При закрытии окна WPF может
+    /// разрушить HWND раньше, чем разослать всем дочерним элементам
+    /// <c>Unloaded</c>, а статическое событие <see cref="Changed"/> тогда
+    /// оставляет кисть и карточку в памяти до следующего процесса.
+    /// </remarks>
+    public static void Release(DependencyObject root)
+    {
+        ReleaseChild(root);
+
+        static void ReleaseChild(DependencyObject parent)
+        {
+            if (GetIsOn(parent))
+                SetIsOn(parent, false);
+
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+                ReleaseChild(VisualTreeHelper.GetChild(parent, i));
+        }
+    }
+
     private static void OnIsOnChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         if (d is not Border border)

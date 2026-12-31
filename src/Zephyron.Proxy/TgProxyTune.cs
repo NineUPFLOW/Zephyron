@@ -73,6 +73,20 @@ public static class TgProxyTune
         "https://cdn.jsdelivr.net/gh/Flowseal/tg-ws-proxy@main/.github/cfproxy-domains.txt",
     ];
 
+    /// <summary>
+    /// Минимальный запасной набор мостов, когда оба источника списка не разрешаются
+    /// или временно недоступны. Прокси содержит тот же резервный набор, поэтому
+    /// автоподбор должен проверять его, а не считать список пустым.
+    /// </summary>
+    internal static readonly string[] FallbackDomains =
+    [
+        "havegreatday.co.uk",
+        "pyatdesyatdva.co.uk",
+        "sadnews.co.uk",
+        "nothingthere.co.uk",
+        "stopblocking.co.uk",
+    ];
+
     private static readonly TimeSpan ProbeTimeout = TimeSpan.FromSeconds(4);
 
     private static readonly SemaphoreSlim Gate = new(1, 1);
@@ -322,7 +336,8 @@ public static class TgProxyTune
             }
         }
 
-        return Load()?.Bridges.Select(b => b.Domain).ToList() ?? [];
+        var saved = Load()?.Bridges.Select(b => b.Domain).Where(d => d.Contains('.')).ToList();
+        return saved is { Count: > 0 } ? saved : FallbackDomains;
     }
 
     /// <summary>Строки списка — в домены, без пустых, заметок и повторов.</summary>

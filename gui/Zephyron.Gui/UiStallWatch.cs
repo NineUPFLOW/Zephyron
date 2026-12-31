@@ -40,7 +40,11 @@ internal static class UiStallWatch
         if (_thread is not null)
             return;
 
-        _thread = new Thread(() => Watch(dispatcher))
+        // The watcher outlives the window, but it must not keep a test or a
+        // closed tray window's Dispatcher alive through its background thread.
+        var weak = new WeakReference<Dispatcher>(dispatcher);
+
+        _thread = new Thread(() => Watch(weak))
         {
             IsBackground = true,
             Name = "Контроль зависаний окна",
@@ -49,13 +53,13 @@ internal static class UiStallWatch
         _thread.Start();
     }
 
-    private static void Watch(Dispatcher dispatcher)
+    private static void Watch(WeakReference<Dispatcher> weak)
     {
         using var answered = new ManualResetEventSlim();
 
         using var self = Process.GetCurrentProcess();
 
-        while (!dispatcher.HasShutdownStarted)
+        while (weak.TryGetTarget(out var dispatcher) && !dispatcher.HasShutdownStarted)
         {
             Thread.Sleep(Period);
 

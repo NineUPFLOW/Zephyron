@@ -10,6 +10,8 @@ namespace Zephyron.Gui.Views;
 /// </summary>
 public partial class UpdateProgressWindow : Window
 {
+    private static readonly object AllGate = new();
+    private static readonly List<WeakReference<UpdateProgressWindow>> All = [];
     private readonly long _size;
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly CancellationTokenSource _cancel = new();
@@ -27,7 +29,29 @@ public partial class UpdateProgressWindow : Window
         Head.Text = $"Скачиваю версию {version.TrimStart('v', 'V')}";
         Report(0);
         SetStep(0);
-        Closing += (_, _) => _cancel.Cancel();
+        lock (AllGate)
+            All.Add(new WeakReference<UpdateProgressWindow>(this));
+
+        Closing += (_, _) =>
+        {
+            _cancel.Cancel();
+            lock (AllGate)
+                All.RemoveAll(r => !r.TryGetTarget(out var window) || ReferenceEquals(window, this));
+        };
+    }
+
+    /// <summary>Прерывает закачки, когда главное окно закрывается из трея.</summary>
+    internal static void CancelAll()
+    {
+        WeakReference<UpdateProgressWindow>[] windows;
+        lock (AllGate)
+            windows = All.ToArray();
+
+        foreach (var weak in windows)
+            if (weak.TryGetTarget(out var window))
+            {
+                try { window.Close(); } catch (Exception) { }
+            }
     }
 
     /// <summary>Доля скачанного, 0…1.</summary>

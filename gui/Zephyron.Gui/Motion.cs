@@ -356,6 +356,7 @@ public static class Motion
             if (x >= 1)
             {
                 CompositionTarget.Rendering -= Frame;
+                page.Unloaded -= Stop;
                 page.ClearValue(UIElement.OpacityProperty);
                 page.RenderTransform = Transform.Identity;
                 return;
@@ -373,7 +374,19 @@ public static class Motion
             CompositionTarget.Rendering += Frame;
         }
 
+        // A page can leave the window before the 180 ms transition completes.
+        // CompositionTarget is static, so an unfinished handler would retain
+        // the page and its closed MainWindow. Stop both the pending Loaded
+        // hook and the rendering callback when the page is detached.
+        void Stop(object? sender, RoutedEventArgs e)
+        {
+            page.Loaded -= Start;
+            page.Unloaded -= Stop;
+            CompositionTarget.Rendering -= Frame;
+        }
+
         page.Loaded += Start;
+        page.Unloaded += Stop;
     }
     /// <summary>Угасает и прячется; без анимации — сразу.</summary>
     public static void Leave(FrameworkElement element, Action? after = null)

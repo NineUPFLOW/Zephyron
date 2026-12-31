@@ -509,6 +509,9 @@ public static class Doctor
 
         if (!settings.NeedsProxy)
         {
+            if (WarpModeMismatch(settings) is { } mismatch)
+                lines.Add(mismatch);
+
             lines.Add(Ok($"Режим «{settings.DescribeMode()}»: туннель не нужен."));
             return lines;
         }
@@ -536,6 +539,13 @@ public static class Doctor
 
         return lines;
     }
+
+    /// <summary>WARP включён в настройках, но выбран режим без туннеля.</summary>
+    internal static DoctorCheck? WarpModeMismatch(AppSettings settings) =>
+        settings.WarpEnabled && !settings.NeedsProxy
+            ? Warn("WARP включён в настройках, но выбран режим без туннеля — сейчас WARP не используется. "
+                + "Включите «Туннель» в режиме работы, если нужен выход через WARP.")
+            : null;
 
     private static IReadOnlyList<DoctorCheck> Names(AppSettings settings)
     {
@@ -685,6 +695,14 @@ public static class Doctor
     private static IReadOnlyList<DoctorCheck> TelegramOverload()
     {
         int overloaded = TgWsProxyHealth.RecentCf503(TimeSpan.FromMinutes(10));
+        int exhausted = TgWsProxyHealth.RecentAllConfigured(TimeSpan.FromMinutes(10));
+
+        if (exhausted >= 2)
+        {
+            return [Warn($"Прокси Telegram исчерпал все мосты Cloudflare: {exhausted} раз за 10 минут. "
+                + "Нажмите «Подобрать мосты» на вкладке TG Proxy. Если это повторяется, задайте свой рабочий мост.",
+                "Открыть TG Proxy", OpenTgProxyPage)];
+        }
 
         if (overloaded >= 10)
         {

@@ -276,7 +276,11 @@ internal static class YouTubeWatch
 
     /// <summary>Откатывает глобальный YouTube WS, если сторож подтвердил зависание видеосегментов.</summary>
     internal static bool ShouldDisableWsAfterVideoStall(string? current, int refusedNodes) =>
-        refusedNodes > 0 && !string.IsNullOrWhiteSpace(current);
+        // Один-два узла могут быть устаревшими или уже помеченными защитой видео.
+        // В этом случае она сама уберёт адрес, а глобальное отключение WS рвёт
+        // рабочий способ на всей сети. Отключаем его только после подтверждения
+        // массового отказа нескольких узлов.
+        refusedNodes >= 3 && !string.IsNullOrWhiteSpace(current);
 
     /// <summary>
     /// Малое окно помогает рукопожатию, но может остановить выдачу старых записей и Live.

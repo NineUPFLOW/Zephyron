@@ -98,6 +98,35 @@ public sealed class FieldReportsTests : IDisposable
     }
 
     [Fact]
+    public void All_configured_bridge_failures_are_counted_in_window()
+    {
+        var now = new DateTimeOffset(2026, 12, 30, 13, 52, 50, TimeSpan.Zero);
+        var lines = new[]
+        {
+            "2026-12-30T13:51:49.000000Z WARN tg_ws_proxy_rs::proxy: DC2 CF proxy failed (all configured domains)",
+            "2026-12-30T13:45:00.000000Z WARN tg_ws_proxy_rs::proxy: DC4 CF proxy failed (all configured domains)",
+            "2026-12-30T13:30:00.000000Z WARN tg_ws_proxy_rs::proxy: DC2 CF proxy failed (all configured domains)",
+        };
+
+        Assert.Equal(2, TgWsProxyHealth.CountAllConfigured(lines, TimeSpan.FromMinutes(10), now));
+    }
+
+    [Fact]
+    public void Doctor_explains_when_warp_is_enabled_but_mode_has_no_tunnel()
+    {
+        var check = Doctor.WarpModeMismatch(new AppSettings
+        {
+            WarpEnabled = true,
+            DesyncEnabled = true,
+            TunnelEnabled = false,
+        });
+
+        Assert.NotNull(check);
+        Assert.Equal(DoctorLevel.Warn, check!.Level);
+        Assert.Contains("режим без туннеля", check.Text);
+    }
+
+    [Fact]
     public void Archive_hash_is_read_from_the_release_footer()
     {
         var sha = new string('a', 63) + "B";
