@@ -8,33 +8,63 @@
 
 - [О проекте](https://nineupflow.github.io/Zephyron/О-проекте.md): что такое Zephyron, из чего состоит сборка и на чем она держится
 - [Компоненты сборки и лицензии](https://nineupflow.github.io/Zephyron/Компоненты-сборки.md): движки и библиотеки в архиве — откуда, зачем и на каких условиях
-- [Система дизайна](https://nineupflow.github.io/Zephyron/Дизайн-система.md): слои оформления, токены и темы — что можно менять, не сломав чужую тему
+- [Устройство программы](https://nineupflow.github.io/Zephyron/Устройство-программы.md): модули, супервизор и известные ограничения — что происходит внутри
+- [Дорожная карта и релизы](https://nineupflow.github.io/Zephyron/Дорожная-карта-и-релизы.md): как обновляется программа, что уже выпущено и что в планах
+- [Состояние QA](https://nineupflow.github.io/Zephyron/QA-состояние.md): живое тестирование — что проверено, какие баги найдены
+- [Идеи](https://nineupflow.github.io/Zephyron/Идеи.md): куда проект может расти — с честной оценкой цены и риска
 
 ## ⬇ Начало работы
 
 - [Установка](https://nineupflow.github.io/Zephyron/Установка.md): скачать, распаковать, запустить — и чего не делать с папкой программы
-- [Первый запуск](https://nineupflow.github.io/Zephyron/Первый-запуск.md): разделы окна, первое знакомство и настройка браузера под обход
+- [Первый запуск](https://nineupflow.github.io/Zephyron/Первый-запуск.md): разделы окна, первое знакомство и порядок без него
+- [Настройка браузера](https://nineupflow.github.io/Zephyron/Настройка-браузера.md): QUIC, безопасный DNS и сброс соединений — что мешает обходу в самом браузере
+- [Подписки и ключи](https://nineupflow.github.io/Zephyron/Подписки-и-ключи.md): какие протоколы читаются, как добавить подписку и где хранятся ключи
+- [Антивирусы и SmartScreen](https://nineupflow.github.io/Zephyron/Антивирусы-и-SmartScreen.md): почему срабатывают антивирусы и как добавить исключения
+- [Обновление программы](https://nineupflow.github.io/Zephyron/Обновление-программы.md): окно обновления, бета-канал, возврат и то, что сохраняется
 
-## 🔀 Движки
+## 🔀 Движки и режимы
 
 - [Десинк (Zapret 2 / winws2)](https://nineupflow.github.io/Zephyron/Десинк.md): пресеты Zephyron, рецепты для отдельных имен и обход узлов видео YouTube
 - [Пресеты](https://nineupflow.github.io/Zephyron/Пресеты.md): 82 пресета сборки — семейства Default, ALL TCP & UDP, игровые и как выбрать свой
-- [Туннель (sing-box)](https://nineupflow.github.io/Zephyron/Туннель.md): подписки и ключи, бесплатный WARP и совместимость десинка с туннелем
+- [Adaptive и смена рецептов](https://nineupflow.github.io/Zephyron/Adaptive-и-смена-рецептов.md): как программа сама замечает резку YouTube и меняет способ обхода
+- [Туннель (sing-box)](https://nineupflow.github.io/Zephyron/Туннель.md): подписки, бесплатный WARP и совместимость десинка с туннелем
 - [Движок sing-box](https://nineupflow.github.io/Zephyron/sing-box-движок.md): почему движок один, особенности конфига и проверка без запуска
 - [WARP](https://nineupflow.github.io/Zephyron/WARP.md): история бесплатного выхода Cloudflare — почему WireGuard убрали и как работает MASQUE
-- [Совместимость](https://nineupflow.github.io/Zephyron/Совместимость.md): замеры десинка под поднятым TUN — что работает, что зависит от рецепта
 - [Telegram без VPN](https://nineupflow.github.io/Zephyron/Telegram-без-VPN.md): локальный прокси для Telegram Desktop через веб-адреса самого Telegram
-- [DNS и hosts](https://nineupflow.github.io/Zephyron/DNS.md): путь DNS, шифрованные резолверы и пины в файле hosts
+- [Совместимость](https://nineupflow.github.io/Zephyron/Совместимость.md): замеры десинка под поднятым TUN — что работает, что зависит от рецепта
 
-## 🧭 Управление и разбор
+## 🧭 Правила и маршруты
 
-- [Режимы и маршруты](https://nineupflow.github.io/Zephyron/Режимы-и-маршруты.md): Десинк, Гибрид и Туннель, правила, сервисы и программы
+- [Режимы и маршруты](https://nineupflow.github.io/Zephyron/Режимы-и-маршруты.md): Десинк, Гибрид и Туннель — куда пойдет каждый сервис
+- [Правила и сервисы](https://nineupflow.github.io/Zephyron/Правила-и-сервисы.md): синтаксис `rules.yaml`, списки hostlist и рецепты для отдельных имен
+- [Программы](https://nineupflow.github.io/Zephyron/Программы.md): направить программу целиком — списки доменов и адресов, которые пополняются сами
+- [Серверы и пинг](https://nineupflow.github.io/Zephyron/Серверы-и-пинг.md): замер TCP и «через VPN», сортировка и быстрая смена сервера
 - [Конфигурация и списки](https://nineupflow.github.io/Zephyron/Конфигурация.md): каталог config — адреса, правила, каталоги, пины и DNS
-- [Диагностика](https://nineupflow.github.io/Zephyron/Диагностика.md): проверка блокировок, наблюдение, отчет и инструмент разбора zy
-- [Состояние QA](https://nineupflow.github.io/Zephyron/QA-состояние.md): живое тестирование — что проверено, какие баги найдены
-- [Дорожная карта и релизы](https://nineupflow.github.io/Zephyron/Дорожная-карта-и-релизы.md): как обновляется программа, что уже выпущено и что в планах
-- [Идеи](https://nineupflow.github.io/Zephyron/Идеи.md): куда проект может расти — с честной оценкой цены и риска
+
+## 🛡 DNS и адреса
+
+- [DNS и hosts](https://nineupflow.github.io/Zephyron/DNS.md): путь DNS, шифрованные резолверы и пины в файле hosts
+- [Пин в hosts](https://nineupflow.github.io/Zephyron/Пин-в-hosts.md): когда подстановка адреса лечит, а когда ломает — и как проверить
+- [Что мешает перехвату](https://nineupflow.github.io/Zephyron/Что-мешает-перехвату.md): DoH браузера, чужие записи hosts и IPv6 — кто обходит пины
+- [Свои адреса и списки](https://nineupflow.github.io/Zephyron/Свои-адреса-и-списки.md): `addresses.yaml` и папка `config\lists` — как вести их без потерь при обновлении
+- [YouTube: узлы видео](https://nineupflow.github.io/Zephyron/YouTube-узлы-видео.md): малое окно приема и сторож узлов `googlevideo.com`
+
+## 🩺 Диагностика и разбор
+
+- [Диагностика](https://nineupflow.github.io/Zephyron/Диагностика.md): проверки по группам, отчет и журнал — красное чините первым
+- [Проверка блокировок](https://nineupflow.github.io/Zephyron/Проверка-блокировок.md): почему не работает и как именно не работает — разбор вердиктов
+- [Наблюдение](https://nineupflow.github.io/Zephyron/Наблюдение.md): соединения по мере появления и правило, примененное к каждому
+- [Инструмент разбора zy](https://nineupflow.github.io/Zephyron/Инструмент-разбора-zy.md): команды `zy status`, `zy doctor`, `zy where` и другие
+
+## 🎨 Оформление и сборка
+
+- [Система дизайна](https://nineupflow.github.io/Zephyron/Дизайн-система.md): слои оформления, токены и темы — что можно менять, не сломав чужую тему
+- [Темы](https://nineupflow.github.io/Zephyron/Темы.md): 14 тем из коробки, своя тема и движение
+- [Сборка из исходников](https://nineupflow.github.io/Zephyron/Сборка-из-исходников.md): .NET, sing-box extended, Zapret 2 и `build.cmd` / `pack.cmd`
 
 ## 🤝 Проекту
 
 - [Как помочь проекту](https://nineupflow.github.io/Zephyron/Участие-и-безопасность.md): issue по шаблонам, код, приватные сообщения об уязвимостях
+
+## Порядок чтения
+
