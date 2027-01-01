@@ -2,8 +2,6 @@
 title: Вики Zephyron
 ---
 
-# Вики Zephyron
-
 Zephyron — сортировщик трафика для Windows: для каждого сайта, сервиса или программы он выбирает путь — десинк (Zapret / winws2), VPN (sing-box) или напрямую. Вики объясняет, как это устроено и что делать, если что-то не работает
 
 [Скачать Zephyron](https://github.com/NineUPFLOW/Zephyron/releases/latest) · [GitHub](https://github.com/NineUPFLOW/Zephyron) · [Telegram @zephyron0](https://t.me/zephyron0)

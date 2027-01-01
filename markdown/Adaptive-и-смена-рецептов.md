@@ -1,3 +1,7 @@
+---
+title: Adaptive и смена рецептов
+---
+
 [← Оглавление](index)
 
 # 🎯 Zephyron Adaptive и смена рецептов

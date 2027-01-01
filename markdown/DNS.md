@@ -1,3 +1,7 @@
+---
+title: DNS
+---
+
 [← Оглавление](index)
 
 # 🛡 DNS и hosts
