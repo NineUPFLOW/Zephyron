@@ -228,7 +228,7 @@ MIT разрешает распространение в любом виде, в
 [wiki.zapret.moe](https://wiki.zapret.moe/), исходники —
 [git.zapret.moe/zapretdiscordyoutube/zapretgui](https://git.zapret.moe/zapretdiscordyoutube/zapretgui).
 Папка `engines/zapret/` в архиве собрана из нашей копии её файлов —
-[`vendor/zapret-gui`](https://github.com/NineUPFLOW/Zephyron/blob/main/vendor/zapret-gui) в репозитории — плюс наш winws2
+[`vendor/zapret-gui`](https://github.com/NineUPFLOW/Zephyron/blob/zephyron/vendor/zapret-gui) в репозитории — плюс наш winws2
 и наши списки и образцы с приставкой `zy-`; на этих файлах Zephyron стоит
 не меньше, чем на самом winws2. Копия снята с установки Zapret GUI (какой
 версии и когда — в `vendor/zapret-gui/VERSION.txt`) и обновляется только
@@ -344,7 +344,7 @@ KVN эти имена блокирует, мы пускаем напрямую.
 
 **MIT License, Copyright (c) 2016–2026 bol-van, Copyright (c) 2024–2026
 Flowseal** — обе строки стоят в его
-[LICENSE.txt](https://github.com/Flowseal/zapret-discord-youtube/blob/main/LICENSE.txt),
+[LICENSE.txt](https://github.com/Flowseal/zapret-discord-youtube/blob/zephyron/LICENSE.txt),
 и приводятся как есть. Текст целиком — в `engines/zapret/LICENSE-Flowseal.txt`
 (в репозитории — [docs/licenses/flowseal-MIT.txt](licenses/flowseal-MIT.txt)).
 
@@ -383,10 +383,10 @@ Flowseal** — обе строки стоят в его
 ## Сам Zephyron
 
 Всё, что вне `engines/`, написано в рамках этого проекта и распространяется
-под **MIT License** — текст в [LICENSE](https://github.com/NineUPFLOW/Zephyron/blob/main/LICENSE) в корне репозитория.
+под **MIT License** — текст в [LICENSE](https://github.com/NineUPFLOW/Zephyron/blob/zephyron/LICENSE) в корне репозитория.
 
 Уведомление об авторстве исходного кода, с которого начинался проект,
-сохранено в [LICENSE](https://github.com/NineUPFLOW/Zephyron/blob/main/LICENSE), как того требует MIT.
+сохранено в [LICENSE](https://github.com/NineUPFLOW/Zephyron/blob/zephyron/LICENSE), как того требует MIT.
 
 Совместимость с составом сомнений не вызывает: MIT ничему не противоречит,
 а движки остаются на своих условиях и запускаются отдельными процессами.
@@ -489,7 +489,7 @@ Flowseal** — обе строки стоят в его
 
 <!-- https://nineupflow.github.io/Zephyron/QA-состояние -->
 
-[← Оглавление](Home)
+[← Оглавление](index)
 
 # 🧪 Состояние QA: живое тестирование
 
@@ -2784,7 +2784,7 @@ default:
 
 <!-- https://nineupflow.github.io/Zephyron/DNS -->
 
-[← Оглавление](Home)
+[← Оглавление](index)
 
 # 🛡 DNS и hosts
 
@@ -3582,14 +3582,14 @@ pack.cmd
 режим, пресет, оператора. Пустой issue закрыт специально.
 
 **Не присылайте ссылку на подписку**, `config\subscriptions.json` и содержимое
-`runtime\`: там ключи серверов. Подробнее — в https://github.com/NineUPFLOW/Zephyron/blob/main/SECURITY.md.
+`runtime\`: там ключи серверов. Подробнее — в https://github.com/NineUPFLOW/Zephyron/blob/zephyron/SECURITY.md.
 
 Вопросы и идеи — в [обсуждениях](https://github.com/NineUPFLOW/Zephyron/discussions).
 
 ## Прислать тему оформления
 
 Тема — папка с `theme.json`, картинкой фона и, при необходимости, шрифтом.
-Формат описан в https://github.com/NineUPFLOW/Zephyron/blob/main/themes/README.md. Собрать тему можно в самой
+Формат описан в https://github.com/NineUPFLOW/Zephyron/blob/zephyron/themes/README.md. Собрать тему можно в самой
 программе: «Оформление» → «Создать тему». «Выгрузить в файл…» упакует её.
 
 Картинка и шрифт должны быть ваши или с лицензией, которая разрешает
@@ -3598,7 +3598,7 @@ pack.cmd
 
 ## Прислать код
 
-Как собрать проект — в разделе [«Сборка из исходников»](https://github.com/NineUPFLOW/Zephyron/blob/main/README.md).
+Как собрать проект — в разделе [«Сборка из исходников»](https://github.com/NineUPFLOW/Zephyron/blob/zephyron/README.md).
 
 Перед запросом на слияние:
 
@@ -3639,7 +3639,7 @@ issue, напишите `Fixes #N`.
 ## Правила общения
 
 Коротко: уважительно, по делу и без ссылок на подписки. Полный текст —
-в https://github.com/NineUPFLOW/Zephyron/blob/main/CODE_OF_CONDUCT.md.
+в https://github.com/NineUPFLOW/Zephyron/blob/zephyron/CODE_OF_CONDUCT.md.
 
 
 ## Как сообщить
@@ -3688,7 +3688,7 @@ issue, напишите `Fixes #N`.
 пакетов: антивирусы помечают его как `RiskTool` или `PUA`. Без него обход DPI
 невозможен, и то же самое у Zapret и GoodbyeDPI. Число срабатываний для каждой
 версии указано в примечаниях к выпуску, подробности — в
-[docs/THIRD-PARTY.md](https://github.com/NineUPFLOW/Zephyron/blob/main/docs/THIRD-PARTY.md).
+[docs/THIRD-PARTY.md](https://github.com/NineUPFLOW/Zephyron/blob/zephyron/docs/THIRD-PARTY.md).
 
 **Предупреждение SmartScreen.** Программа не подписана сертификатом издателя.
 Это известно.
