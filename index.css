@@ -32,7 +32,7 @@ html[data-wallpaper="on"] .right.sidebar{border-radius:18px 0 0 18px}
   html[data-wallpaper="on"] #quartz-body{padding:24px}
 }
 @media (max-width:800px){
-  html[data-wallpaper="on"] .page{border-radius:14px;padding:1rem 1.1rem;margin:0 .6rem;background-color:rgba(16,16,20,.72)}
+  html[data-wallpaper="on"] .page{border-radius:0;padding:1rem 1.1rem;margin:0;border-left:0;border-right:0;background-color:rgba(16,16,20,.72)}
   html[data-wallpaper="on"] .left.sidebar,
   html[data-wallpaper="on"] .right.sidebar{border-radius:0}
 }
