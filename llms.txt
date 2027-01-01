@@ -1,0 +1,27 @@
+# Zephyron Wiki
+
+> Вики о Zephyron — сортировщике трафика для Windows: десинк (Zapret 2 / winws2), туннель (sing-box), бесплатный WARP, Telegram без VPN и шифрованный DNS.
+> Каждая страница доступна и как чистый Markdown: добавьте `.md` к её URL.
+> Полный корпус одним файлом: https://nineupflow.github.io/Zephyron/llms-full.txt
+
+## 🏠 О проекте
+
+- [О проекте](https://nineupflow.github.io/Zephyron/О-проекте.md): что такое Zephyron, из чего состоит сборка и на чем она держится
+
+## ⬇ Начало работы
+
+- [Установка](https://nineupflow.github.io/Zephyron/Установка.md): скачать, распаковать, запустить — и чего не делать с папкой программы
+- [Первый запуск](https://nineupflow.github.io/Zephyron/Первый-запуск.md): разделы окна, первое знакомство и настройка браузера под обход
+
+## 🔀 Движки
+
+- [Десинк (Zapret 2 / winws2)](https://nineupflow.github.io/Zephyron/Десинк.md): пресеты Zephyron, рецепты для отдельных имен и обход узлов видео YouTube
+- [Туннель (sing-box)](https://nineupflow.github.io/Zephyron/Туннель.md): подписки и ключи, бесплатный WARP и совместимость десинка с туннелем
+- [Telegram без VPN](https://nineupflow.github.io/Zephyron/Telegram-без-VPN.md): локальный прокси для Telegram Desktop через веб-адреса самого Telegram
+- [DNS и hosts](https://nineupflow.github.io/Zephyron/DNS.md): путь DNS, шифрованные резолверы и пины в файле hosts
+
+## 🧭 Управление и разбор
+
+- [Режимы и маршруты](https://nineupflow.github.io/Zephyron/Режимы-и-маршруты.md): Десинк, Гибрид и Туннель, правила, сервисы и программы
+- [Диагностика](https://nineupflow.github.io/Zephyron/Диагностика.md): проверка блокировок, наблюдение, отчет и инструмент разбора zy
+- [Дорожная карта и релизы](https://nineupflow.github.io/Zephyron/Дорожная-карта-и-релизы.md): как обновляется программа, что уже выпущено и что в планах
