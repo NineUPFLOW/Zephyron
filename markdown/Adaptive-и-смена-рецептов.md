@@ -16,10 +16,10 @@ Zephyron Adaptive (с 15.11) — умолчание у всех: Universal V12 L
 
 ## Остальные пресеты Zephyron
 
-- **Zephyron Mix (с 09.12)** — Adaptive, где YouTube открывается парой рецептов Default v5 Zapret GUI (MIT): страницам — fake с приветствием max.ru и multidisorder, видеосерверам — multisplit. Для провайдеров, где на Adaptive YouTube «хромает», а на Default v5 работает (отчет с Башинформсвязи). Смены рецепта нет: у него свои рецепты
+- **Zephyron Mix (с 09.12)** — Adaptive, где YouTube открывается парой рецептов Default v5 Zapret GUI (MIT): страницам — fake с приветствием max.ru и multidisorder, видеосерверам — multisplit. Для провайдеров, где на Adaptive YouTube «хромает», а на Default v5 работает (отчёт с Башинформсвязи). Смены рецепта нет: у него свои рецепты
 - **Zephyron Adaptive V2 (с 11.12)** — Adaptive, где TCP-секции сайтов открываются одним приемом: подделка приветствия Google и разрез с подделками (fake tls_google + fakedsplit, repeats=6, tcp_ts=-600000 — как в секциях general ALT). Подбор пресета 11.12 у владельца: V2 — 95 %, general ALT — 94 %, Adaptive — 88 %; Instagram, Facebook и Twitch открываются без VPN. Собран из Adaptive заменой строк --payload/--lua-desync в 54 TCP-секциях, прочее не тронуто
 - **Zephyron Strict (с 16.11)** — пресет «Ростелеком» Zapret GUI 2.44 (MIT) без изменений, для строгих провайдеров; на проблемном провайдере пользователя открыл YouTube. Смена рецепта YouTube в нем не работает — рецепты автора. Списки signal.txt, matrix.txt и simplex.txt, на которые он ссылается, в Zapret GUI не лежат — они наши
-- **«Zephyron YouTube» (с 1.8.4)** — Zephyron Stable, где узлам видео googlevideo добавлено малое окно приема (рецепт пресета Zapret GUI «Default + YouTube no QUIC + wssize»). Для тех, у кого ролик идет, а потом замирает до перезапуска. QUIC выброшен только к зарубежным узлам видео: кэш провайдера (GGC) местами отвечает лишь по QUIC
+- **«Zephyron YouTube» (с 1.8.4)** — Zephyron Stable, где узлам видео googlevideo добавлено малое окно приема (рецепт пресета Zapret GUI «Default + YouTube no QUIC + wssize»). Для тех, у кого ролик идёт, а потом замирает до перезапуска. QUIC выброшен только к зарубежным узлам видео: кэш провайдера (GGC) местами отвечает лишь по QUIC
 
 ## Пресеты Zapret GUI и сообщества
 
