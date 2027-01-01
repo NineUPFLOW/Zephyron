@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="ru" dir="ltr"><head><title>Дизайн-система</title><meta charset="utf-8"/><link rel="preconnect" href="https://fonts.googleapis.com"/><link rel="preconnect" href="https://fonts.gstatic.com"/><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted Grotesk:wght@400;700&amp;family=Source Sans Pro:ital,wght@0,400;0,600;1,400;1,600&amp;family=IBM Plex Mono:wght@400;600&amp;display=swap"/><link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin="anonymous"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="og:site_name" content="Zephyron Wiki"/><meta property="og:title" content="Дизайн-система"/><meta property="og:type" content="website"/><meta name="twitter:card" content="summary_large_image"/><meta name="twitter:title" content="Дизайн-система"/><meta name="twitter:description" content="← Оглавление 🎨 Система дизайна Документ описывает оформление программы: из чего оно собрано, по каким правилам меняется и что можно трогать, не сломав чужую тему."/><meta property="og:description" content="← Оглавление 🎨 Система дизайна Документ описывает оформление программы: из чего оно собрано, по каким правилам меняется и что можно трогать, не сломав чужую тему."/><meta property="og:image:alt" content="← Оглавление 🎨 Система дизайна Документ описывает оформление программы: из чего оно собрано, по каким правилам меняется и что можно трогать, не сломав чужую тему."/><meta property="og:image" content="https://nineupflow.github.io/Zephyron/static/og-image.png"/><meta property="og:image:url" content="https://nineupflow.github.io/Zephyron/static/og-image.png"/><meta name="twitter:image" content="https://nineupflow.github.io/Zephyron/static/og-image.png"/><meta property="og:image:type" content="image/.png"/><meta property="twitter:domain" content="nineupflow.github.io/Zephyron"/><meta property="og:url" content="https://nineupflow.github.io/Zephyron/Дизайн-система"/><meta property="twitter:url" content="https://nineupflow.github.io/Zephyron/Дизайн-система"/><link rel="icon" href="./static/icon.png"/><meta name="description" content="← Оглавление 🎨 Система дизайна Документ описывает оформление программы: из чего оно собрано, по каким правилам меняется и что можно трогать, не сломав чужую тему."/><meta name="generator" content="Quartz"/><link href="./index.css" rel="stylesheet" type="text/css" data-persist="true"/><style>.expand-button {
+  position: absolute;
+  display: flex;
+  float: right;
+  padding: 0.4rem;
+  margin: 0.3rem;
+  right: 0;
+  color: var(--gray);
+  border-color: var(--dark);
+  background-color: var(--light);
+  border: 1px solid;
+  border-radius: 5px;
+  opacity: 0;
+  transition: 0.2s;
+}
+.expand-button > svg {
+  fill: var(--light);
+  filter: contrast(0.3);
+}
+.expand-button:hover {
+  cursor: pointer;
+  border-color: var(--secondary);
+}
+.expand-button:focus {
+  outline: 0;
+}
+
+pre:hover > .expand-button {
+  opacity: 1;
+  transition: 0.2s;
+}
+
+#mermaid-container {
+  position: fixed;
+  contain: layout;
+  z-index: 999;
+  left: 0;
+  top: 0;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  display: none;
+  backdrop-filter: blur(4px);
+  background: rgba(0, 0, 0, 0.5);
+}
+#mermaid-container.active {
+  display: inline-block;
+}
+#mermaid-container > #mermaid-space {
+  border: 1px solid var(--lightgray);
+  background-color: var(--light);
+  border-radius: 5px;
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  height: 80vh;
+  width: 80vw;
+  overflow: hidden;
+}
+#mermaid-container > #mermaid-space > .mermaid-content {
+  position: relative;
+  transform-origin: 0 0;
+  transition: transform 0.1s ease;
+  overflow: visible;
+  min-height: 200px;
+  min-width: 200px;
+}
+#mermaid-container > #mermaid-space > .mermaid-content pre {
+  margin: 0;
+  border: none;
+}
+#mermaid-container > #mermaid-space > .mermaid-content svg {
+  max-width: none;
+  height: auto;
+}
+#mermaid-container > #mermaid-space > .mermaid-controls {
+  position: absolute;
+  bottom: 20px;
+  right: 20px;
+  display: flex;
+  gap: 8px;
+  padding: 8px;
+  background: var(--light);
+  border: 1px solid var(--lightgray);
+  border-radius: 6px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  z-index: 2;
+}
+#mermaid-container > #mermaid-space > .mermaid-controls .mermaid-control-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--lightgray);
+  background: var(--light);
+  color: var(--dark);
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 16px;
+  font-family: var(--bodyFont);
+  transition: all 0.2s ease;
+}
+#mermaid-container > #mermaid-space > .mermaid-controls .mermaid-control-button:hover {
+  background: var(--lightgray);
+}
+#mermaid-container > #mermaid-space > .mermaid-controls .mermaid-control-button:active {
+  transform: translateY(1px);
+}
+#mermaid-container > #mermaid-space > .mermaid-controls .mermaid-control-button:nth-child(2) {
+  width: auto;
+  padding: 0 12px;
+  font-size: 14px;
+}
+/*# sourceMappingURL=data:application/json;charset=utf-8;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VSb290IjoiL3Jvb3Qvd29ya3NwYWNlL2FhYmUzODI0LTk4NDQtNDhjNC1iMDI4LTMyMmMxNDVkMmU4ZC9xdWFydHovcXVhcnR6L2NvbXBvbmVudHMvc3R5bGVzIiwic291cmNlcyI6WyJtZXJtYWlkLmlubGluZS5zY3NzIl0sIm5hbWVzIjpbXSwibWFwcGluZ3MiOiJBQUFBO0VBQ0U7RUFDQTtFQUNBO0VBQ0E7RUFDQTtFQUNBO0VBQ0E7RUFDQTtFQUNBO0VBQ0E7RUFDQTtFQUNBO0VBQ0E7O0FBRUE7RUFDRTtFQUNBOztBQUdGO0VBQ0U7RUFDQTs7QUFHRjtFQUNFOzs7QUFLRjtFQUNFO0VBQ0E7OztBQUlKO0VBQ0U7RUFDQTtFQUNBO0VBQ0E7RUFDQTtFQUNBO0VBQ0E7RUFDQTtFQUNBO0VBQ0E7RUFDQTs7QUFFQTtFQUNFOztBQUdGO0VBQ0U7RUFDQTtFQUNBO0VBQ0E7RUFDQTtFQUNBO0VBQ0E7RUFDQTtFQUNBO0VBQ0E7O0FBRUE7RUFDRTtFQUNBO0VBQ0E7RUFDQTtFQUNBO0VBQ0E7O0FBRUE7RUFDRTtFQUNBOztBQUdGO0VBQ0U7RUFDQTs7QUFJSjtFQUNFO0VBQ0E7RUFDQTtFQUNBO0VBQ0E7RUFDQTtFQUNBO0VBQ0E7RUFDQTtFQUNBO0VBQ0E7O0FBRUE7RUFDRTtFQUNBO0VBQ0E7RUFDQTtFQUNBO0VBQ0E7RUFDQTtFQUNBO0VBQ0E7RUFDQTtFQUNBO0VBQ0E7RUFDQTtFQUNBOztBQUVBO0VBQ0U7O0FBR0Y7RUFDRTs7QUFJRjtFQUNFO0VBQ0E7RUFDQSIsInNvdXJjZXNDb250ZW50IjpbIi5leHBhbmQtYnV0dG9uIHtcbiAgcG9zaXRpb246IGFic29sdXRlO1xuICBkaXNwbGF5OiBmbGV4O1xuICBmbG9hdDogcmlnaHQ7XG4gIHBhZGRpbmc6IDAuNHJlbTtcbiAgbWFyZ2luOiAwLjNyZW07XG4gIHJpZ2h0OiAwOyAvLyBOT1RFOiByaWdodCB3aWxsIGJlIHNldCBpbiBtZXJtYWlkLmlubGluZS50c1xuICBjb2xvcjogdmFyKC0tZ3JheSk7XG4gIGJvcmRlci1jb2xvcjogdmFyKC0tZGFyayk7XG4gIGJhY2tncm91bmQtY29sb3I6IHZhcigtLWxpZ2h0KTtcbiAgYm9yZGVyOiAxcHggc29saWQ7XG4gIGJvcmRlci1yYWRpdXM6IDVweDtcbiAgb3BhY2l0eTogMDtcbiAgdHJhbnNpdGlvbjogMC4ycztcblxuICAmID4gc3ZnIHtcbiAgICBmaWxsOiB2YXIoLS1saWdodCk7XG4gICAgZmlsdGVyOiBjb250cmFzdCgwLjMpO1xuICB9XG5cbiAgJjpob3ZlciB7XG4gICAgY3Vyc29yOiBwb2ludGVyO1xuICAgIGJvcmRlci1jb2xvcjogdmFyKC0tc2Vjb25kYXJ5KTtcbiAgfVxuXG4gICY6Zm9jdXMge1xuICAgIG91dGxpbmU6IDA7XG4gIH1cbn1cblxucHJlIHtcbiAgJjpob3ZlciA+IC5leHBhbmQtYnV0dG9uIHtcbiAgICBvcGFjaXR5OiAxO1xuICAgIHRyYW5zaXRpb246IDAuMnM7XG4gIH1cbn1cblxuI21lcm1haWQtY29udGFpbmVyIHtcbiAgcG9zaXRpb246IGZpeGVkO1xuICBjb250YWluOiBsYXlvdXQ7XG4gIHotaW5kZXg6IDk5OTtcbiAgbGVmdDogMDtcbiAgdG9wOiAwO1xuICB3aWR0aDogMTAwdnc7XG4gIGhlaWdodDogMTAwdmg7XG4gIG92ZXJmbG93OiBoaWRkZW47XG4gIGRpc3BsYXk6IG5vbmU7XG4gIGJhY2tkcm9wLWZpbHRlcjogYmx1cig0cHgpO1xuICBiYWNrZ3JvdW5kOiByZ2JhKDAsIDAsIDAsIDAuNSk7XG5cbiAgJi5hY3RpdmUge1xuICAgIGRpc3BsYXk6IGlubGluZS1ibG9jaztcbiAgfVxuXG4gICYgPiAjbWVybWFpZC1zcGFjZSB7XG4gICAgYm9yZGVyOiAxcHggc29saWQgdmFyKC0tbGlnaHRncmF5KTtcbiAgICBiYWNrZ3JvdW5kLWNvbG9yOiB2YXIoLS1saWdodCk7XG4gICAgYm9yZGVyLXJhZGl1czogNXB4O1xuICAgIHBvc2l0aW9uOiBmaXhlZDtcbiAgICB0b3A6IDUwJTtcbiAgICBsZWZ0OiA1MCU7XG4gICAgdHJhbnNmb3JtOiB0cmFuc2xhdGUoLTUwJSwgLTUwJSk7XG4gICAgaGVpZ2h0OiA4MHZoO1xuICAgIHdpZHRoOiA4MHZ3O1xuICAgIG92ZXJmbG93OiBoaWRkZW47XG5cbiAgICAmID4gLm1lcm1haWQtY29udGVudCB7XG4gICAgICBwb3NpdGlvbjogcmVsYXRpdmU7XG4gICAgICB0cmFuc2Zvcm0tb3JpZ2luOiAwIDA7XG4gICAgICB0cmFuc2l0aW9uOiB0cmFuc2Zvcm0gMC4xcyBlYXNlO1xuICAgICAgb3ZlcmZsb3c6IHZpc2libGU7XG4gICAgICBtaW4taGVpZ2h0OiAyMDBweDtcbiAgICAgIG1pbi13aWR0aDogMjAwcHg7XG5cbiAgICAgIHByZSB7XG4gICAgICAgIG1hcmdpbjogMDtcbiAgICAgICAgYm9yZGVyOiBub25lO1xuICAgICAgfVxuXG4gICAgICBzdmcge1xuICAgICAgICBtYXgtd2lkdGg6IG5vbmU7XG4gICAgICAgIGhlaWdodDogYXV0bztcbiAgICAgIH1cbiAgICB9XG5cbiAgICAmID4gLm1lcm1haWQtY29udHJvbHMge1xuICAgICAgcG9zaXRpb246IGFic29sdXRlO1xuICAgICAgYm90dG9tOiAyMHB4O1xuICAgICAgcmlnaHQ6IDIwcHg7XG4gICAgICBkaXNwbGF5OiBmbGV4O1xuICAgICAgZ2FwOiA4cHg7XG4gICAgICBwYWRkaW5nOiA4cHg7XG4gICAgICBiYWNrZ3JvdW5kOiB2YXIoLS1saWdodCk7XG4gICAgICBib3JkZXI6IDFweCBzb2xpZCB2YXIoLS1saWdodGdyYXkpO1xuICAgICAgYm9yZGVyLXJhZGl1czogNnB4O1xuICAgICAgYm94LXNoYWRvdzogMCAycHggNHB4IHJnYmEoMCwgMCwgMCwgMC4xKTtcbiAgICAgIHotaW5kZXg6IDI7XG5cbiAgICAgIC5tZXJtYWlkLWNvbnRyb2wtYnV0dG9uIHtcbiAgICAgICAgZGlzcGxheTogZmxleDtcbiAgICAgICAgYWxpZ24taXRlbXM6IGNlbnRlcjtcbiAgICAgICAganVzdGlmeS1jb250ZW50OiBjZW50ZXI7XG4gICAgICAgIHdpZHRoOiAzMnB4O1xuICAgICAgICBoZWlnaHQ6IDMycHg7XG4gICAgICAgIHBhZGRpbmc6IDA7XG4gICAgICAgIGJvcmRlcjogMXB4IHNvbGlkIHZhcigtLWxpZ2h0Z3JheSk7XG4gICAgICAgIGJhY2tncm91bmQ6IHZhcigtLWxpZ2h0KTtcbiAgICAgICAgY29sb3I6IHZhcigtLWRhcmspO1xuICAgICAgICBib3JkZXItcmFkaXVzOiA0cHg7XG4gICAgICAgIGN1cnNvcjogcG9pbnRlcjtcbiAgICAgICAgZm9udC1zaXplOiAxNnB4O1xuICAgICAgICBmb250LWZhbWlseTogdmFyKC0tYm9keUZvbnQpO1xuICAgICAgICB0cmFuc2l0aW9uOiBhbGwgMC4ycyBlYXNlO1xuXG4gICAgICAgICY6aG92ZXIge1xuICAgICAgICAgIGJhY2tncm91bmQ6IHZhcigtLWxpZ2h0Z3JheSk7XG4gICAgICAgIH1cblxuICAgICAgICAmOmFjdGl2ZSB7XG4gICAgICAgICAgdHJhbnNmb3JtOiB0cmFuc2xhdGVZKDFweCk7XG4gICAgICAgIH1cblxuICAgICAgICAvLyBTdHlsZSB0aGUgcmVzZXQgYnV0dG9uIGRpZmZlcmVudGx5XG4gICAgICAgICY6bnRoLWNoaWxkKDIpIHtcbiAgICAgICAgICB3aWR0aDogYXV0bztcbiAgICAgICAgICBwYWRkaW5nOiAwIDEycHg7XG4gICAgICAgICAgZm9udC1zaXplOiAxNHB4O1xuICAgICAgICB9XG4gICAgICB9XG4gICAgfVxuICB9XG59XG4iXX0= */</style><link href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" rel="stylesheet" type="text/css" data-persist="true"/><script src="./prescript.js" type="application/javascript" data-persist="true"></script><script type="application/javascript" data-persist="true">const fetchData = fetch("./static/contentIndex.json").then(data => data.json())</script><link rel="alternate" type="application/rss+xml" title="RSS Feed" href="https://nineupflow.github.io/Zephyron/index.xml"/></head><body data-slug="Дизайн-система"><div id="quartz-root" class="page"><div id="quartz-body"><div class="left sidebar"><h2 class="page-title"><a href=".">Zephyron Wiki</a></h2><div class="spacer mobile-only"></div><div class="flex-component" style="flex-direction: row; flex-wrap: nowrap; gap: 1rem;"><div style="flex-grow: 1; flex-shrink: 1; flex-basis: auto; order: 0; align-self: center; justify-self: center;"><div class="search"><button class="search-button"><svg role="img" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 19.9 19.7"><title>Search</title><g class="search-path" fill="none"><path stroke-linecap="square" d="M18.5 18.3l-5.4-5.4"></path><circle cx="8" cy="8" r="7"></circle></g></svg><p>Поиск</p></button><div class="search-container"><div class="search-space"><input autocomplete="off" class="search-bar" name="search" type="text" aria-label="Найти что-нибудь" placeholder="Найти что-нибудь"/><div class="search-layout" data-preview="true"></div></div></div></div></div><div style="flex-grow: 0; flex-shrink: 1; flex-basis: auto; order: 0; align-self: center; justify-self: center;"><button class="darkmode"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" class="dayIcon" x="0px" y="0px" viewBox="0 0 35 35" style="enable-background:new 0 0 35 35" xml:space="preserve" aria-label="Тёмный режим"><title>Тёмный режим</title><path d="M6,17.5C6,16.672,5.328,16,4.5,16h-3C0.672,16,0,16.672,0,17.5    S0.672,19,1.5,19h3C5.328,19,6,18.328,6,17.5z M7.5,26c-0.414,0-0.789,0.168-1.061,0.439l-2,2C4.168,28.711,4,29.086,4,29.5    C4,30.328,4.671,31,5.5,31c0.414,0,0.789-0.168,1.06-0.44l2-2C8.832,28.289,9,27.914,9,27.5C9,26.672,8.329,26,7.5,26z M17.5,6    C18.329,6,19,5.328,19,4.5v-3C19,0.672,18.329,0,17.5,0S16,0.672,16,1.5v3C16,5.328,16.671,6,17.5,6z M27.5,9    c0.414,0,0.789-0.168,1.06-0.439l2-2C30.832,6.289,31,5.914,31,5.5C31,4.672,30.329,4,29.5,4c-0.414,0-0.789,0.168-1.061,0.44    l-2,2C26.168,6.711,26,7.086,26,7.5C26,8.328,26.671,9,27.5,9z M6.439,8.561C6.711,8.832,7.086,9,7.5,9C8.328,9,9,8.328,9,7.5    c0-0.414-0.168-0.789-0.439-1.061l-2-2C6.289,4.168,5.914,4,5.5,4C4.672,4,4,4.672,4,5.5c0,0.414,0.168,0.789,0.439,1.06    L6.439,8.561z M33.5,16h-3c-0.828,0-1.5,0.672-1.5,1.5s0.672,1.5,1.5,1.5h3c0.828,0,1.5-0.672,1.5-1.5S34.328,16,33.5,16z     M28.561,26.439C28.289,26.168,27.914,26,27.5,26c-0.828,0-1.5,0.672-1.5,1.5c0,0.414,0.168,0.789,0.439,1.06l2,2    C28.711,30.832,29.086,31,29.5,31c0.828,0,1.5-0.672,1.5-1.5c0-0.414-0.168-0.789-0.439-1.061L28.561,26.439z M17.5,29    c-0.829,0-1.5,0.672-1.5,1.5v3c0,0.828,0.671,1.5,1.5,1.5s1.5-0.672,1.5-1.5v-3C19,29.672,18.329,29,17.5,29z M17.5,7    C11.71,7,7,11.71,7,17.5S11.71,28,17.5,28S28,23.29,28,17.5S23.29,7,17.5,7z M17.5,25c-4.136,0-7.5-3.364-7.5-7.5    c0-4.136,3.364-7.5,7.5-7.5c4.136,0,7.5,3.364,7.5,7.5C25,21.636,21.636,25,17.5,25z"></path></svg><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" class="nightIcon" x="0px" y="0px" viewBox="0 0 100 100" style="enable-background:new 0 0 100 100" xml:space="preserve" aria-label="Светлый режим"><title>Светлый режим</title><path d="M96.76,66.458c-0.853-0.852-2.15-1.064-3.23-0.534c-6.063,2.991-12.858,4.571-19.655,4.571  C62.022,70.495,50.88,65.88,42.5,57.5C29.043,44.043,25.658,23.536,34.076,6.47c0.532-1.08,0.318-2.379-0.534-3.23  c-0.851-0.852-2.15-1.064-3.23-0.534c-4.918,2.427-9.375,5.619-13.246,9.491c-9.447,9.447-14.65,22.008-14.65,35.369  c0,13.36,5.203,25.921,14.65,35.368s22.008,14.65,35.368,14.65c13.361,0,25.921-5.203,35.369-14.65  c3.872-3.871,7.064-8.328,9.491-13.246C97.826,68.608,97.611,67.309,96.76,66.458z"></path></svg></button></div><div style="flex-grow: 0; flex-shrink: 1; flex-basis: auto; order: 0; align-self: center; justify-self: center;"><button class="readermode"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" class="readerIcon" fill="currentColor" stroke="currentColor" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round" width="64px" height="64px" viewBox="0 0 24 24" aria-label="Режим чтения"><title>Режим чтения</title><g transform="translate(-1.8, -1.8) scale(1.15, 1.2)"><path d="M8.9891247,2.5 C10.1384702,2.5 11.2209868,2.96705384 12.0049645,3.76669482 C12.7883914,2.96705384 13.8709081,2.5 15.0202536,2.5 L18.7549359,2.5 C19.1691495,2.5 19.5049359,2.83578644 19.5049359,3.25 L19.5046891,4.004 L21.2546891,4.00457396 C21.6343849,4.00457396 21.9481801,4.28672784 21.9978425,4.6528034 L22.0046891,4.75457396 L22.0046891,20.25 C22.0046891,20.6296958 21.7225353,20.943491 21.3564597,20.9931534 L21.2546891,21 L2.75468914,21 C2.37499337,21 2.06119817,20.7178461 2.01153575,20.3517706 L2.00468914,20.25 L2.00468914,4.75457396 C2.00468914,4.37487819 2.28684302,4.061083 2.65291858,4.01142057 L2.75468914,4.00457396 L4.50368914,4.004 L4.50444233,3.25 C4.50444233,2.87030423 4.78659621,2.55650904 5.15267177,2.50684662 L5.25444233,2.5 L8.9891247,2.5 Z M4.50368914,5.504 L3.50468914,5.504 L3.50468914,19.5 L10.9478955,19.4998273 C10.4513189,18.9207296 9.73864328,18.5588115 8.96709342,18.5065584 L8.77307039,18.5 L5.25444233,18.5 C4.87474657,18.5 4.56095137,18.2178461 4.51128895,17.8517706 L4.50444233,17.75 L4.50368914,5.504 Z M19.5049359,17.75 C19.5049359,18.1642136 19.1691495,18.5 18.7549359,18.5 L15.2363079,18.5 C14.3910149,18.5 13.5994408,18.8724714 13.0614828,19.4998273 L20.5046891,19.5 L20.5046891,5.504 L19.5046891,5.504 L19.5049359,17.75 Z M18.0059359,3.999 L15.0202536,4 L14.8259077,4.00692283 C13.9889509,4.06666544 13.2254227,4.50975805 12.7549359,5.212 L12.7549359,17.777 L12.7782651,17.7601316 C13.4923805,17.2719483 14.3447024,17 15.2363079,17 L18.0059359,16.999 L18.0056891,4.798 L18.0033792,4.75457396 L18.0056891,4.71 L18.0059359,3.999 Z M8.9891247,4 L6.00368914,3.999 L6.00599909,4.75457396 L6.00599909,4.75457396 L6.00368914,4.783 L6.00368914,16.999 L8.77307039,17 C9.57551536,17 10.3461406,17.2202781 11.0128313,17.6202194 L11.2536891,17.776 L11.2536891,5.211 C10.8200889,4.56369974 10.1361548,4.13636104 9.37521067,4.02745763 L9.18347055,4.00692283 L8.9891247,4 Z"></path></g></svg></button></div></div><div class="explorer" data-behavior="link" data-collapsed="collapsed" data-savestate="true" data-data-fns="{&quot;order&quot;:[&quot;filter&quot;,&quot;map&quot;,&quot;sort&quot;],&quot;sortFn&quot;:&quot;(a,b)=>!a.isFolder&amp;&amp;!b.isFolder||a.isFolder&amp;&amp;b.isFolder?a.displayName.localeCompare(b.displayName,void 0,{numeric:!0,sensitivity:\&quot;base\&quot;}):!a.isFolder&amp;&amp;b.isFolder?1:-1&quot;,&quot;filterFn&quot;:&quot;node=>node.slugSegment!==\&quot;tags\&quot;&quot;,&quot;mapFn&quot;:&quot;node=>node&quot;}"><button type="button" class="explorer-toggle mobile-explorer hide-until-loaded" data-mobile="true" aria-controls="explorer-14"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-menu"><line x1="4" x2="20" y1="12" y2="12"></line><line x1="4" x2="20" y1="6" y2="6"></line><line x1="4" x2="20" y1="18" y2="18"></line></svg></button><button type="button" class="title-button explorer-toggle desktop-explorer" data-mobile="false" aria-expanded="true"><h2>Проводник</h2><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="5 8 14 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="fold"><polyline points="6 9 12 15 18 9"></polyline></svg></button><div id="explorer-14" class="explorer-content" aria-expanded="false" role="group"><ul class="explorer-ul overflow" id="list-0"><li class="overflow-end"></li></ul></div><template id="template-file"><li><a href="#"></a></li></template><template id="template-folder"><li><div class="folder-container"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="5 8 14 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="folder-icon"><polyline points="6 9 12 15 18 9"></polyline></svg><div><button class="folder-button"><span class="folder-title"></span></button></div></div><div class="folder-outer"><ul class="content"></ul></div></li></template></div></div><div class="center"><div class="page-header"><div class="popover-hint"><nav class="breadcrumb-container" aria-label="breadcrumbs"><div class="breadcrumb-element"><a href="./">Home</a><p> ❯ </p></div><div class="breadcrumb-element"><a href>Дизайн система</a></div></nav><h1 class="article-title">Дизайн-система</h1><p show-comma="true" class="content-meta"><time datetime="2027-01-01T15:20:56.000Z">01 янв. 2027 г.</time><span>время чтения ~12 мин.</span></p><ul class="tags"><li><a href="./tags/1F1F21" class="internal tag-link">1F1F21</a></li><li><a href="./tags/0A7A4F" class="internal tag-link">0A7A4F</a></li><li><a href="./tags/0B6BCB" class="internal tag-link">0B6BCB</a></li><li><a href="./tags/3CCF7A" class="internal tag-link">3CCF7A</a></li></ul></div></div><article class="popover-hint"><p><a href="./Home" class="internal alias" data-slug="Home">← Оглавление</a></p>
+<h1 id="-система-дизайна">🎨 Система дизайна<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#-система-дизайна" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h1>
+<p>Документ описывает оформление программы: из чего оно собрано, по каким
+правилам меняется и что можно трогать, не сломав чужую тему.</p>
+<h2 id="слои">Слои<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#слои" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2>
+<p>Оформление разделено на три слоя, и у каждого своя зона ответственности.</p>
+<ol>
+<li><strong>Токены</strong> — <code>gui/Zephyron.Gui/Theme/Tokens.xaml</code>. Скругления, отступы,
+размеры, толщины. От темы не зависят: это каркас, общий для всех тем.
+Разметка берёт их через <code>StaticResource</code>, потому что значение известно
+на разбор.</li>
+<li><strong>Палитра</strong> — <code>gui/Zephyron.Gui/Theme/Palette.xaml</code> и <code>themes/*/theme.json</code>.
+Четырнадцать цветов и три шрифта. Меняются вместе с темой, поэтому
+разметка берёт их через <code>DynamicResource</code>: подмена словаря перекрашивает
+окно вживую.</li>
+<li><strong>Стили</strong> — <code>gui/Zephyron.Gui/Theme/Controls.xaml</code>. Готовые элементы:
+карточка, кнопки, полоса меню, поля, списки, шапка страницы. Стили
+не знают о теме ничего сверх ключей палитры.</li>
+</ol>
+<p>Правило простое. Художник правит палитру и фон, а токены и стили остаются
+как есть. Поэтому цвета и шрифты уехали в тему, а скругления и отступы — нет:
+попади они в тему, каждая правка разметки ломала бы чужие темы.</p>
+<h3 id="шапка-страницы">Шапка страницы<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#шапка-страницы" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<p>У каждого раздела одна и та же шапка — стиль <code>PageHead</code> в <code>Controls.xaml</code>,
+имя и подпись задаются присоединёнными свойствами <code>PageHead.Title</code>
+и <code>PageHead.Subtitle</code> (<code>gui/Zephyron.Gui/Theme/PageHead.cs</code>), кнопки кладутся
+содержимым:</p>
+<figure data-rehype-pretty-code-figure><pre tabindex="0" data-language="xml" data-theme="github-light github-dark"><code data-language="xml" data-theme="github-light github-dark" style="display:grid;"><span data-line><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">&lt;</span><span style="--shiki-light:#22863A;--shiki-dark:#85E89D;">ContentControl</span><span style="--shiki-light:#6F42C1;--shiki-dark:#B392F0;"> Style</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">=</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;">&quot;{StaticResource PageHead}&quot;</span></span>
+<span data-line><span style="--shiki-light:#6F42C1;--shiki-dark:#B392F0;">                local:PageHead.Title</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">=</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;">&quot;Десинк&quot;</span></span>
+<span data-line><span style="--shiki-light:#6F42C1;--shiki-dark:#B392F0;">                local:PageHead.Subtitle</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">=</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;">&quot;Пресет решает, какой приём применяется к какому сервису.&quot;</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">></span></span>
+<span data-line><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">    &lt;</span><span style="--shiki-light:#22863A;--shiki-dark:#85E89D;">Button</span><span style="--shiki-light:#6F42C1;--shiki-dark:#B392F0;"> Style</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">=</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;">&quot;{StaticResource Ghost}&quot;</span><span style="--shiki-light:#6F42C1;--shiki-dark:#B392F0;"> Content</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">=</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;">&quot;Открыть папку&quot;</span><span style="--shiki-light:#6F42C1;--shiki-dark:#B392F0;"> Click</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">=</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;">&quot;OnOpenFolder&quot;</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> /></span></span>
+<span data-line><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">&lt;/</span><span style="--shiki-light:#22863A;--shiki-dark:#85E89D;">ContentControl</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">></span></span></code></pre></figure>
+<p>С 0.18 шапка — строка, а не карточка: имя раздела (20, SemiBold), под ним
+подпись вторым планом, кнопки раздела справа — прямо на подложке. Прежняя
+карточка с акцентной чертой занимала под сотню точек на каждом разделе
+и ничего не группировала; где вы, видно по выбранному пункту боковой панели.</p>
+<p>Кнопки справа кладутся содержимым и выравниваются по центру строки. Кнопки
+раздела, которым тесно, переносятся в <code>WrapPanel</code> внутри содержимого.</p>
+<h2 id="токены">Токены<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#токены" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2>
+<p>Имя токена говорит о роли, а не о значении. Значение меняется в одном месте,
+и вся программа едет за ним.</p>
+<h3 id="скругления">Скругления<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#скругления" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<p>Объявлены типом <code>CornerRadius</code>, не числом: свойство <code>CornerRadius</code> принимает
+только структуру, и число в нём роняет разбор шаблона — <code>&quot;12&quot; не является допустимым значением для свойства &quot;CornerRadius&quot;</code> (12.10).</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="table-container"><table><thead><tr><th>Токен</th><th>Значение</th><th>Где</th></tr></thead><tbody><tr><td><code>RSm</code></td><td>6</td><td>мелкие метки, флажки, плашки <code>Pill</code></td></tr><tr><td><code>RMd</code></td><td>8</td><td>малые кнопки (30), пункты меню, всплывающие списки</td></tr><tr><td><code>RLg</code></td><td>10</td><td>кнопки и поля (38), сегменты, плитки</td></tr><tr><td><code>RXL</code></td><td>15</td><td>карточки, кнопка обхода, пункты бокового меню</td></tr><tr><td><code>ROpt</code></td><td>12</td><td>вариант выбора (<code>Option</code>, <code>Choice</code>), меню и списки</td></tr></tbody></table></div>
+<p>С 0.18 скругления вдвое мельче — мера Windows 11. Крупные радиусы при
+плотном окне превращали каждую строку в «таблетку».</p>
+<h3 id="размеры-и-толщины">Размеры и толщины<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#размеры-и-толщины" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="table-container"><table><thead><tr><th>Токен</th><th>Значение</th><th>Где</th></tr></thead><tbody><tr><td><code>MarkSize</code></td><td>22</td><td>знак программы в командной полосе</td></tr><tr><td><code>HControl</code></td><td>38</td><td>высота кнопок, полей и списков</td></tr><tr><td><code>HControlSm</code></td><td>30</td><td>малые кнопки, строки таблиц и пункты меню; цель касания не ниже 24</td></tr><tr><td><code>NavHeight</code></td><td>50</td><td>высота заголовка окна</td></tr><tr><td><code>HCardHead</code></td><td>49</td><td>высота шапки карточки (<code>CardBox</code>)</td></tr><tr><td><code>HDialogHead</code></td><td>46</td><td>высота шапки окна-диалога (<code>DialogWindow</code>)</td></tr><tr><td><code>WNavItem</code></td><td>310</td><td>ширина пункта бокового меню (<code>NavItem</code>)</td></tr><tr><td><code>Line</code></td><td>1</td><td>разделители</td></tr><tr><td><code>Stroke</code></td><td>1</td><td>рамки карточек и полей</td></tr><tr><td><code>FocusWidth</code></td><td>2</td><td>рамка фокуса клавиатуры (<code>FocusRing</code>)</td></tr></tbody></table></div>
+<p>Поля карточек заданы толщиной <code>CardPad</code> — 20,16,20,18.</p>
+<h3 id="оболочка-окна">Оболочка окна<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#оболочка-окна" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<p>С 2.0 разделы — в боковом меню слева. Наверху — кнопка обхода
+(«Включить обход» / «Выключить обход», во время запуска «Запускаю…» с бегущей
+обводкой) и рядом стрелка меню «Режим работы». Ниже — пять ежедневных разделов
+(«Обзор», «VPN», «Десинк», «Маршруты», «TG Proxy») с короткой отметкой справа
+(«Вкл», число маршрутов), затем инструменты («Проверка блокировок», «Файл hosts»,
+«Наблюдение», «DNS», «Диагностика») и «Оформление», «Настройки». Внизу —
+«Поддержать», «Telegram», «Нашли баг?» и версия.</p>
+<p><strong>Меню неизменно при любом размере окна</strong> — шириной, порядком и подписями, как
+в макете; подстраивается только содержимое справа. Сжимать меню до значков или
+прятать разделы во всплывающее «Ещё» нельзя: 0.16–0.17 так прятали восемь
+разделов, и открытый оттуда раздел подсвечивал только «Ещё».</p>
+<p>Под разделом — одно неподвижное пятно света цвета акцента у верхнего
+левого угла (<code>Decor</code>, у тем с картинкой его нет). Сетки и виньетки нет.</p>
+<h3 id="знаки-zephyron-сигнал">Знаки Zephyron («Сигнал»)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#знаки-zephyron-сигнал" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<p>Направление «Сигнал» заменило NEXUS (0.18). Фирменное в нём — не украшение,
+а предмет программы: путь трафика ПК <span>→</span> (десинк | напрямую | туннель) <span>→</span> сеть.</p>
+<ul>
+<li><strong>Трассы</strong> на «Обзоре» (<code>Views/FlowLanes.cs</code>): от компьютера к сети три
+пути. Путь светится цветом состояния своего движка, поток бежит со
+скоростью настоящего приёма (логарифм Мбит/с). Остановленный обход —
+трассы неподвижные; движок, который не поднимали, — пунктир.</li>
+<li><strong>Состояние — форма, слово и цвет</strong> (<code>StateMark</code>): кольцо «Выключен»,
+дуга «Запуск», диск «Работает», ромб «Работает частично», треугольник
+«Сбой». Цвет — только третий признак. Те же формы — в полосе (<code>NavStatus</code>),
+на «Обзоре» и в метке значка трея. При «Сбой» пояснение называет упавший
+движок.</li>
+<li><strong>Черта выбора</strong> под командной полосой: одна на всю полосу, переезжает
+от пункта к пункту, цвет <code>Accent</code>, статичное свечение.</li>
+<li><strong>Кромка карточки</strong> (<code>CardRim</code>): вертикальная волосяная рамка цвета текста,
+ярче сверху. Без акцента и диагонали. Карточки без среза углов.</li>
+<li><strong>Свечение</strong> (<code>Theme/Glow.cs</code>): только у главной кнопки (<code>Primary</code>),
+черты выбора и знака «Работает». У тумблеров, полей, сегментов и карточек
+его нет. У каждого элемента свой эффект: общий эффект в стиле с цветом
+темы WPF не может заморозить.</li>
+<li><strong>Градиенты</strong>: <code>AccentGradient</code> — заливка главной кнопки, вертикаль «от
+подписи» (тёмная подпись — верх светлее, светлая — низ темнее), так
+подпись не теряет контраст ни в одной точке. <code>AccentFlow</code> (акцент <span>→</span>
+<code>Accent2</code>) — только пакеты трасс и знак программы, не текст.
+<code>Accent2</code> считается из акцента поворотом тона на +60° с зажимом
+насыщенности и светлоты (читается на любой подложке), в <code>theme.json</code> его нет.</li>
+<li>Заголовки без градиента, подписи блоков — строчными (<code>Eyebrow</code>).</li>
+</ul>
+<p>Палитра по умолчанию — «Сигнал»: нейтральный графит прототипа (#171717, поверхности
+#1C1C1C и <a href="./tags/1F1F21" class="tag-link internal alias" data-slug="tags/1F1F21">1F1F21</a>) и одно холодное синее (#3D91FF) — только для выбранного,
+главного действия и фокуса. Сетевые данные — лавандовый <code>Accent2</code> (#C484F5).
+Приглушённый текст — #949494 (белый ~58 % вместо 50 %: порог 4,5:1 по краям картинки фона); бледный — #868686 вместо 25 % (#575757),
+чтобы мелкий текст проходил 4,5:1 (WCAG AA) и на фоне, и на карточках.
+Зелёный <code>Success</code> (#35E6A0) значит «работает», янтарный — «требует внимания»,
+красный — «сбой». <code>Success</code> в theme.json не задаётся: Themes.Derive ставит
+зелёный, читаемый на подложке темы (на светлой — <a href="./tags/0A7A4F" class="tag-link internal alias" data-slug="tags/0A7A4F">0A7A4F</a>).</p>
+<p>Заливка слота <code>accent-fill</code> светлая (#3D91FF), поэтому подпись на ней — тёмные
+чернила (#04131F, 7,3:1). Тема со своей заливкой и без своей подписи получает
+подпись, подобранную к заливке (ThemeLoader, ColorMath.ReadableOn).
+Светлая тема — «Светлая»: холодный светло-серый, белые карточки, акцент <a href="./tags/0B6BCB" class="tag-link internal alias" data-slug="tags/0B6BCB">0B6BCB</a>.</p>
+<h3 id="обзор">«Обзор»<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#обзор" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<p>Карточки по сетке, растущие по содержимому. Сверху «Состояние»: щит, слово
+состояния («Обход работает», «Запускается…», «Перезапускается…», «Сбой»), какими
+путями идёт трафик, огоньки трёх путей (десинк, напрямую, туннель) и строка
+замеров — приём и отдача, задержка, ЦП и память. Ниже — карточки «VPN» (сервер,
+откуда, задержка, тип, выход), «Десинк» (пресет, Game Filter, перехват) и
+«TG Proxy» с выключателем питания в шапке каждой, и «Последние события» —
+строки общего журнала простыми словами (<code>StatusView.Events.cs</code>).</p>
+<h3 id="движение">Движение<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#движение" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul>
+<li>Всё движение подчиняется <code>Motion.Enabled</code>: выключателю «Анимации»
+и настройке Windows «Показывать анимацию». Бесконечное (поток по трассам, ореол, поле узлов) — только пока окно видно
+и не свёрнуто. <code>Motion.Changed</code> рассылается при смене настроек: бесконечные
+анимации останавливаются сразу, а не при следующем изменении состояния.</li>
+<li>Наведение на кнопку — слой проявляется за 120 мс и гаснет за 220;
+нажатие — мгновенно темнее.</li>
+<li>Тумблер — бегунок едет 140 мс, CubicEase, без перелёта.</li>
+<li>Смена раздела — 180 мс, подъём на 6 точек с проявлением, без масштаба;
+под стеклом темы — только прозрачность.</li>
+<li>Смена состояния обхода — слово состояния проявляется за 200 мс, знаки
+меняются кроссфейдом 160 мс.</li>
+<li>Знак программы проявляется за 400 мс с наездом от 0,92 до 1.</li>
+<li>Тосты — 180 мс на появление, 160 мс на угасание.</li>
+<li>Графики доезжают до новой точки за время до следующего замера.</li>
+<li>Черта выбора — 260 мс, CubicOut; едет <code>RenderTransform</code>, ширина черты
+постоянная.</li>
+<li>Полоса <code>ProgressBar</code> без значения — сегмент бежит по кругу 1400 мс;
+при выключенных анимациях — статичная полоса.</li>
+<li>Анимируются только прозрачность и сдвиги отрисовки, не размеры
+в раскладке (кроме черты на холсте нулевой высоты): у тем со стеклом
+каждая карточка следит за раскладкой окна.</li>
+</ul>
+<h3 id="элементы-управления">Элементы управления<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#элементы-управления" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul>
+<li>Высота кнопок, полей и списков — <code>HControl</code> (32), отступ кнопки 12,6.</li>
+<li>Главная кнопка (<code>Primary</code>) залита <code>accent-fill</code> с подписью <code>on-accent</code> —
+одна на экран. Прочие (<code>Ghost</code>) — едва заметная подложка с рамкой,
+<code>Quiet</code> — без рамки, <code>Destructive</code> — красной рамкой, <code>IconGhost</code> — значок 32x32.</li>
+<li>Рамка полей — <code>FieldLine</code> (3:1 к карточке); фокус — рамка <code>Accent</code> и нижняя
+полоса, без свечения. Выбранный сегмент (<code>Choice</code>), флажок, переключатель,
+пункт списка отмечены не только цветом: точкой, галкой или полосой.</li>
+<li>Неявные стили есть у <code>CheckBox</code>, <code>RadioButton</code>, <code>ListBox</code>, <code>Slider</code>,
+<code>ProgressBar</code>; состояния «пусто», «загрузка», «ошибка» — стили
+<code>EmptyState</code>, <code>BusyState</code>, <code>ErrorState</code>.</li>
+<li>Наведение — полупрозрачный слой цвета текста поверх подложки (7 %,
+нажатие — 13 %), а не подмена цвета: отклик одинаков у кнопки любого цвета.</li>
+<li>Фокус клавиатуры — рамка <code>FocusRing</code> цвета акцента вокруг кнопок,
+списков и пунктов меню; с мыши она не показывается.</li>
+<li>Поле ввода не удваивает <code>Padding</code>: его несёт только строка ввода.</li>
+</ul>
+<h3 id="производные-кисти">Производные кисти<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#производные-кисти" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<p>Из цветов состояния темы считаются полупрозрачные подложки и рамки —
+ими нарисованы кнопки, выбранные сегменты и плашки движков: включённое
+светится своим цветом, а не заливается им. В <code>theme.json</code> их нет — тема
+художника о них знать не обязана.</p>
+<p>Доли разные у тёмной и светлой тем (тёмная / светлая): светлой нужны
+плотнее линии.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="table-container"><table><thead><tr><th>Ключ</th><th>Из чего</th></tr></thead><tbody><tr><td><code>AccentSoft</code>, <code>AccentLine</code></td><td><code>accent</code> при 12 / 10 % и 35 / 35 %</td></tr><tr><td><code>DangerSoft</code>, <code>DangerLine</code></td><td><code>danger</code> при 10 / 8 % и 34 / 40 %</td></tr><tr><td><code>WarnSoft</code>, <code>WarnLine</code></td><td><code>warn</code> при 10 / 8 % и 30 / 40 %</td></tr><tr><td><code>Wash</code>, <code>WashHover</code></td><td><code>text</code> при 2 / 3 % и 6 / 6 % — подложка кнопок и полей</td></tr><tr><td><code>LineStrong</code></td><td><code>text</code> при 18 / 22 % — рамка под мышью</td></tr><tr><td><code>FieldLine</code></td><td><code>muted</code> при 55 / 70 % — рамка полей ввода</td></tr><tr><td><code>Scrim</code></td><td><code>backdrop</code> при 70 % — затемнение под модальным слоем</td></tr><tr><td><code>CardRim</code></td><td>вертикаль <code>text</code> от 15 / 12 % сверху до 5 / 8 % снизу</td></tr><tr><td><code>Divider</code></td><td><code>text</code> при 5 / 9 % — рамка карточки и разделители (<code>--line</code>)</td></tr><tr><td><code>Chip</code></td><td><code>text</code> при 5 / 5 % — плашки, пункт бокового меню выбран</td></tr><tr><td><code>FieldFill</code>, <code>FieldEdge</code></td><td><code>accent</code> при 5 / 6 % и 15 / 25 % — поле ввода (<code>.field</code>)</td></tr><tr><td><code>AccentWash</code>, <code>AccentSeg</code>, <code>AccentEdge</code></td><td><code>accent</code> при 8, 20 и 60 % — выбранный вариант, сегмент, рамка выбранного</td></tr><tr><td><code>PrimaryFill</code>, <code>PrimaryEdge</code></td><td>градиент <code>accent</code> 35 → 18 % слева направо и рамка 40 % — главная кнопка без свечения</td></tr><tr><td><code>PowerFill</code>, <code>PowerEdge</code>, <code>PowerOnEdge</code></td><td>кнопка обхода: градиент <code>accent</code> 25 % → серый 25 %, рамка 15 %, ровная кромка «включено» 35 %</td></tr><tr><td><code>Ok</code>, <code>OkSoft</code>, <code>OkLine</code></td><td><a href="./tags/3CCF7A" class="tag-link internal alias" data-slug="tags/3CCF7A">3CCF7A</a> (на светлой <a href="./tags/0A7A4F" class="tag-link internal alias" data-slug="tags/0A7A4F">0A7A4F</a>) и его подложка и рамка — «в порядке»</td></tr><tr><td><code>CardGlow</code></td><td>один замороженный <code>RadialGradientBrush</code> на тему: от левого верхнего угла, радиусы 1.2 × 1.4, <code>accent</code> 15 % → 0 к 45 %</td></tr></tbody></table></div>
+<h2 id="цвета">Цвета<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#цвета" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2>
+<p>Четырнадцать слотов, и у каждого своя роль. Роль важнее оттенка: тема меняет
+оттенок, а смысл остаётся.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="table-container"><table><thead><tr><th>Слот</th><th>Роль</th></tr></thead><tbody><tr><td><code>backdrop</code></td><td>подложка окна</td></tr><tr><td><code>surface</code></td><td>карточка</td></tr><tr><td><code>raised</code></td><td>поле, приподнятое над карточкой</td></tr><tr><td><code>border</code></td><td>граница</td></tr><tr><td><code>text</code></td><td>основной текст</td></tr><tr><td><code>muted</code></td><td>пояснение</td></tr><tr><td><code>faint</code></td><td>третий план</td></tr><tr><td><code>accent</code></td><td>«выбрано», главное действие, фокус</td></tr><tr><td><code>accent-dim</code></td><td>акцент в покое</td></tr><tr><td><code>danger</code></td><td>«закрыто»</td></tr><tr><td><code>warn</code></td><td>«требует внимания»</td></tr><tr><td><code>accent-fill</code></td><td>заливка главной кнопки</td></tr><tr><td><code>on-accent</code></td><td>подпись на главной кнопке</td></tr><tr><td><code>warn-fill</code></td><td>заливка предупреждения</td></tr></tbody></table></div>
+<p>Цвета состояния значат одно и то же во всём окне и в отчёте: зелёный —
+«работает», красный — «сбой», жёлтый — «требует внимания»; акцент —
+только «выбрано». Тема
+перекрашивает оттенки, а не роли.</p>
+<h2 id="читаемость">Читаемость<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#читаемость" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2>
+<p>Тема, не прошедшая проверку читаемости, не применяется: показать нечитаемое
+окно хуже, чем отказаться и назвать пару. Порог — WCAG 2: 4.5:1 для текста,
+3:1 для крупного и для того, что не читают, а замечают.</p>
+<p>Проверка смотрит на пары «передний план на фоне» из <code>ThemeContrast</code>. Свои
+темы проверены той же проверкой, что и чужие.</p>
+<h2 id="фон-и-живые-обои">Фон и живые обои<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#фон-и-живые-обои" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2>
+<p>Тема может нести фон: картинку или видео. Видео (<code>mp4</code>) играет по кругу —
+это «живые обои». Правила:</p>
+<ul>
+<li>картинка укладывается в окно (<code>cover</code>, <code>contain</code>, <code>tile</code>) и затемняется
+цветом <code>backdrop</code> до читаемости;</li>
+<li>у видео стекла под карточками нет: карточки полупрозрачные прямо поверх
+кадра, иначе размытие отставало бы от движения;</li>
+<li>движущийся фон заставляет окно перерисовываться без остановки, поэтому
+он встаёт на паузу, когда окно скрыто, свёрнуто или анимации выключены.</li>
+</ul>
+<p>Проверка читаемости на картинке идёт по её краям яркости, а у видео — по
+кадру-обложке; чёрные полосы кадра при этом отбрасываются.</p>
+<h2 id="эффекты-и-профили">Эффекты и профили<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#эффекты-и-профили" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2>
+<p>Слой частиц (<code>Theme/ParticleField.cs</code>) — узлы со связями за содержимым окна.
+Он не перехватывает мышь (<code>IsHitTestVisible=false</code>). Курсор — узел со связями
+и отталкиванием; по щелчку — искры. Следа за курсором нет (убран по просьбе владельца). «Импульсы» бегут по трассам по
+реальному режиму обхода: из точки состояния окна и «Запуска» на «Обзоре».
+Скорость пакетов — от реального замера приёма на «Обзоре», без замера —
+фиксированная. В меню трея и диалогах слоя нет.</p>
+<p>Настройка: «Оформление → Движение → «Эффекты»». В <code>config\zephyron.json</code>
+поле <code>&quot;Effects&quot;</code>: <code>&quot;Full&quot;</code>, <code>&quot;Balanced&quot;</code> или <code>&quot;Lite&quot;</code>; поля нет — «Авто».
+Прежнее поле <code>&quot;CursorTrail&quot;</code> в файле настроек больше не читается и ничего не меняет.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="table-container"><table><thead><tr><th>Профиль</th><th>Узлов</th><th>Кадров/с</th><th>Радиус связи</th><th>Искры</th><th>Дыхание знака</th></tr></thead><tbody><tr><td>Полный</td><td>110</td><td>30</td><td>120</td><td>есть</td><td>есть</td></tr><tr><td>Сбалансированный</td><td>50</td><td>20</td><td>100</td><td>есть</td><td>есть</td></tr><tr><td>Лёгкий</td><td>—</td><td>—</td><td>—</td><td>нет</td><td>нет</td></tr></tbody></table></div>
+<p>В «Лёгком» нет слоя частиц и свечения, а дорожка на «Обзоре» неподвижна.</p>
+<p>Правила выбора:</p>
+<ul>
+<li>«Авто» — «Лёгкий» на программной отрисовке (<code>RenderCapability.Tier</code> &lt; 2),
+иначе «Сбалансированный».</li>
+<li>Выключены «Анимации», анимация Windows или высокий контраст — всё как
+«Лёгкий», что бы ни было выбрано.</li>
+<li>Неизвестное значение <code>&quot;Effects&quot;</code> в файле читается как «Авто». Остальные
+настройки не теряются.</li>
+</ul>
+<p>Сон слоя. Цикл идёт, только пока окно видно, не свёрнуто и активно. Через
+8 с без движения мыши узлы замедляются и замирают за 3 с, подписка на кадры
+снимается. Будят движение мыши, щелчок и смена режима. За кадр рисуется
+не больше 150 связей.</p>
+<p>Фон с картинкой приглушён (<code>Dim</code> 0,5), у видео слой частиц выключен. При
+переменной <code>ZEPHYRON_SHOTS</code> слой выключен: снимки должны быть детерминированы.</p>
+<h2 id="свои-темы">Свои темы<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#свои-темы" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2>
+<p>Тема — папка в <code>themes/</code> рядом с программой, в ней <code>theme.json</code>. Формат
+описан в <code>themes/README.md</code>. Тема — данные, а не код: разметка WPF умеет
+исполнять код, и чужой словарь XAML был бы чужой программой внутри нашей.
+Поэтому цвета строками, а пути — только именами файлов внутри папки темы.</p>
+<p>Тема может взять основу: <code>&quot;base&quot;: &quot;dark&quot;</code> или <code>&quot;base&quot;: &quot;light&quot;</code> — и задать
+только то, что отличается.</p>
+<h2 id="что-проверяют-тесты">Что проверяют тесты<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#что-проверяют-тесты" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2>
+<ul>
+<li><code>DesignTokensTests</code> — числа токенов совпадают с этим документом.</li>
+<li><code>ResourceKeyTests</code> — каждая ссылка на кисть и стиль существует.</li>
+<li><code>ThemesTests</code> — тема из файла собирается в словарь с теми же ключами,
+что палитра XAML.</li>
+<li><code>ThemeLoaderTests</code> — файлы тем и XAML-палитры держат одни значения.</li>
+</ul>
+<p>Сценарии, которые проверяют тесты: три режима движения (<code>Motion.Use</code>),
+переключение профилей Full → Lite → Full, сборка и контраст всех 14 встроенных
+тем, освобождение разделов и окна после закрытия, снимки 14 разделов в
+1160×760 и 880×560, светлая тема, 12 диалогов, онбординг, меню трея.</p>
+<h2 id="замеры">Замеры<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#замеры" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2>
+<p>Условия: стенд, сборка Release, машина разработчика, <code>RenderCapability.Tier</code>
+= 2. Это не живое окно: замеры сняты на стенде, а не в запущенной программе.</p>
+<ul>
+<li>Запись кадра слоя на UI-потоке: 0,05–0,07 мс (Полный), 0,015–0,03 мс
+(Сбалансированный).</li>
+<li>Верхняя оценка с программной растеризацией (<code>RenderTargetBitmap</code>) до
+снижения лимита связей с 250 до 150: Полный 4,5–5,9 мс, Сбалансированный
+0,9–1,6 мс.</li>
+<li>Аллокаций за кадр слой не делает. WPF сам выделяет около 130 Б на команду
+отрисовки.</li>
+<li>Бесконечных циклов в простое («Обзор», обход выключен, мышь неподвижна)
+было 1 (дрейф сияния, 20 к/с), стало 0.</li>
+<li>Живые CPU и память окна, длительная работа <strong>не измерялись</strong>: окну нужны
+права администратора.</li>
+</ul>
+<h2 id="ограничения">Ограничения<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#ограничения" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2>
+<ul>
+<li>Не стилизуются <code>MessageBox</code>, файловые диалоги, балуны трея и системная
+рамка окна. Цвет заголовка задаётся через DWM.</li>
+<li>Значок программы (<code>gui\Zephyron.Gui\Assets\app.ico</code>) остался прежним,
+фиолетовым.</li>
+<li>Тесты утечек идут первой коллекцией xUnit («Утечки»). При подключённом
+клиенте UI Automation первый открытый ToolTip или Popup оставляет пиры,
+которые удерживают разделы.</li>
+</ul></article><hr/><div class="page-footer"></div></div><div class="right sidebar"><div class="graph"><h3>Вид графа</h3><div class="graph-outer"><div class="graph-container" data-cfg="{&quot;drag&quot;:true,&quot;zoom&quot;:true,&quot;depth&quot;:1,&quot;scale&quot;:1.4,&quot;repelForce&quot;:12,&quot;centerForce&quot;:0.6,&quot;linkDistance&quot;:90,&quot;fontSize&quot;:0.6,&quot;opacityScale&quot;:1,&quot;showTags&quot;:true,&quot;removeTags&quot;:[],&quot;focusOnHover&quot;:false,&quot;enableRadial&quot;:false,&quot;showNeighbours&quot;:true,&quot;enableDrag&quot;:true,&quot;enableZoom&quot;:true}"></div><button class="global-graph-icon" aria-label="Global Graph"><svg version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px" viewBox="0 0 55 55" fill="currentColor" xml:space="preserve"><path d="M49,0c-3.309,0-6,2.691-6,6c0,1.035,0.263,2.009,0.726,2.86l-9.829,9.829C32.542,17.634,30.846,17,29,17
+                s-3.542,0.634-4.898,1.688l-7.669-7.669C16.785,10.424,17,9.74,17,9c0-2.206-1.794-4-4-4S9,6.794,9,9s1.794,4,4,4
+                c0.74,0,1.424-0.215,2.019-0.567l7.669,7.669C21.634,21.458,21,23.154,21,25s0.634,3.542,1.688,4.897L10.024,42.562
+                C8.958,41.595,7.549,41,6,41c-3.309,0-6,2.691-6,6s2.691,6,6,6s6-2.691,6-6c0-1.035-0.263-2.009-0.726-2.86l12.829-12.829
+                c1.106,0.86,2.44,1.436,3.898,1.619v10.16c-2.833,0.478-5,2.942-5,5.91c0,3.309,2.691,6,6,6s6-2.691,6-6c0-2.967-2.167-5.431-5-5.91
+                v-10.16c1.458-0.183,2.792-0.759,3.898-1.619l7.669,7.669C41.215,39.576,41,40.26,41,41c0,2.206,1.794,4,4,4s4-1.794,4-4
+                s-1.794-4-4-4c-0.74,0-1.424,0.215-2.019,0.567l-7.669-7.669C36.366,28.542,37,26.846,37,25s-0.634-3.542-1.688-4.897l9.665-9.665
+                C46.042,11.405,47.451,12,49,12c3.309,0,6-2.691,6-6S52.309,0,49,0z M11,9c0-1.103,0.897-2,2-2s2,0.897,2,2s-0.897,2-2,2
+                S11,10.103,11,9z M6,51c-2.206,0-4-1.794-4-4s1.794-4,4-4s4,1.794,4,4S8.206,51,6,51z M33,49c0,2.206-1.794,4-4,4s-4-1.794-4-4
+                s1.794-4,4-4S33,46.794,33,49z M29,31c-3.309,0-6-2.691-6-6s2.691-6,6-6s6,2.691,6,6S32.309,31,29,31z M47,41c0,1.103-0.897,2-2,2
+                s-2-0.897-2-2s0.897-2,2-2S47,39.897,47,41z M49,10c-2.206,0-4-1.794-4-4s1.794-4,4-4s4,1.794,4,4S51.206,10,49,10z"></path></svg></button></div><div class="global-graph-outer"><div class="global-graph-container" data-cfg="{&quot;drag&quot;:true,&quot;zoom&quot;:true,&quot;depth&quot;:-1,&quot;scale&quot;:0.9,&quot;repelForce&quot;:8,&quot;centerForce&quot;:0.4,&quot;linkDistance&quot;:140,&quot;fontSize&quot;:0.6,&quot;opacityScale&quot;:1,&quot;showTags&quot;:true,&quot;removeTags&quot;:[],&quot;focusOnHover&quot;:true,&quot;enableRadial&quot;:true,&quot;enableDrag&quot;:true,&quot;enableZoom&quot;:true}"></div></div></div><div class="toc desktop-only"><button type="button" class="toc-header" aria-controls="toc-8" aria-expanded="true"><h3>Оглавление</h3><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="fold"><polyline points="6 9 12 15 18 9"></polyline></svg></button><ul id="list-1" class="toc-content overflow"><li class="depth-0"><a href="#-система-дизайна" data-for="-система-дизайна">🎨 Система дизайна</a></li><li class="depth-1"><a href="#слои" data-for="слои">Слои</a></li><li class="depth-2"><a href="#шапка-страницы" data-for="шапка-страницы">Шапка страницы</a></li><li class="depth-1"><a href="#токены" data-for="токены">Токены</a></li><li class="depth-2"><a href="#скругления" data-for="скругления">Скругления</a></li><li class="depth-2"><a href="#размеры-и-толщины" data-for="размеры-и-толщины">Размеры и толщины</a></li><li class="depth-2"><a href="#оболочка-окна" data-for="оболочка-окна">Оболочка окна</a></li><li class="depth-2"><a href="#знаки-zephyron-сигнал" data-for="знаки-zephyron-сигнал">Знаки Zephyron («Сигнал»)</a></li><li class="depth-2"><a href="#обзор" data-for="обзор">«Обзор»</a></li><li class="depth-2"><a href="#движение" data-for="движение">Движение</a></li><li class="depth-2"><a href="#элементы-управления" data-for="элементы-управления">Элементы управления</a></li><li class="depth-2"><a href="#производные-кисти" data-for="производные-кисти">Производные кисти</a></li><li class="depth-1"><a href="#цвета" data-for="цвета">Цвета</a></li><li class="depth-1"><a href="#читаемость" data-for="читаемость">Читаемость</a></li><li class="depth-1"><a href="#фон-и-живые-обои" data-for="фон-и-живые-обои">Фон и живые обои</a></li><li class="depth-1"><a href="#эффекты-и-профили" data-for="эффекты-и-профили">Эффекты и профили</a></li><li class="depth-1"><a href="#свои-темы" data-for="свои-темы">Свои темы</a></li><li class="depth-1"><a href="#что-проверяют-тесты" data-for="что-проверяют-тесты">Что проверяют тесты</a></li><li class="depth-1"><a href="#замеры" data-for="замеры">Замеры</a></li><li class="depth-1"><a href="#ограничения" data-for="ограничения">Ограничения</a></li><li class="overflow-end"></li></ul></div><div class="backlinks"><h3>Обратные ссылки</h3><ul id="list-2" class="overflow"><li><a href="./" class="internal">index</a></li><li class="overflow-end"></li></ul></div></div><footer class><p>Создано с помощью <a href="https://quartz.jzhao.xyz/">Quartz v4.5.2</a> © 2027</p><ul><li><a href="https://github.com/NineUPFLOW/Zephyron">GitHub</a></li><li><a href="https://github.com/NineUPFLOW/Zephyron/releases">Релизы</a></li><li><a href="https://github.com/NineUPFLOW/Zephyron/issues">Issues</a></li><li><a href="https://t.me/zephyron0">Телеграм-канал</a></li><li><a href="https://web.tribute.tg/d/TBY">Поддержать ❤</a></li><li><a href="https://tips.tips/ru/000487908">tips.tips ❤</a></li></ul></footer></div></div></body><script type="application/javascript" data-persist="true">function n(){let t=this.parentElement;t.classList.toggle("is-collapsed");let e=t.getElementsByClassName("callout-content")[0];if(!e)return;let l=t.classList.contains("is-collapsed");e.style.gridTemplateRows=l?"0fr":"1fr"}function c(){let t=document.getElementsByClassName("callout is-collapsible");for(let e of t){let l=e.getElementsByClassName("callout-title")[0],s=e.getElementsByClassName("callout-content")[0];if(!l||!s)continue;l.addEventListener("click",n),window.addCleanup(()=>l.removeEventListener("click",n));let o=e.classList.contains("is-collapsed");s.style.gridTemplateRows=o?"0fr":"1fr"}}document.addEventListener("nav",c);
+</script><script type="module" data-persist="true">function E(a,e){if(!a)return;function t(o){o.target===this&&(o.preventDefault(),o.stopPropagation(),e())}function n(o){o.key.startsWith("Esc")&&(o.preventDefault(),e())}a?.addEventListener("click",t),window.addCleanup(()=>a?.removeEventListener("click",t)),document.addEventListener("keydown",n),window.addCleanup(()=>document.removeEventListener("keydown",n))}function f(a){for(;a.firstChild;)a.removeChild(a.firstChild)}var m=class{constructor(e,t){this.container=e;this.content=t;this.setupEventListeners(),this.setupNavigationControls(),this.resetTransform()}isDragging=!1;startPan={x:0,y:0};currentPan={x:0,y:0};scale=1;MIN_SCALE=.5;MAX_SCALE=3;cleanups=[];setupEventListeners(){let e=this.onMouseDown.bind(this),t=this.onMouseMove.bind(this),n=this.onMouseUp.bind(this),o=this.onTouchStart.bind(this),r=this.onTouchMove.bind(this),i=this.onTouchEnd.bind(this),s=this.resetTransform.bind(this);this.container.addEventListener("mousedown",e),document.addEventListener("mousemove",t),document.addEventListener("mouseup",n),this.container.addEventListener("touchstart",o,{passive:!1}),document.addEventListener("touchmove",r,{passive:!1}),document.addEventListener("touchend",i),window.addEventListener("resize",s),this.cleanups.push(()=>this.container.removeEventListener("mousedown",e),()=>document.removeEventListener("mousemove",t),()=>document.removeEventListener("mouseup",n),()=>this.container.removeEventListener("touchstart",o),()=>document.removeEventListener("touchmove",r),()=>document.removeEventListener("touchend",i),()=>window.removeEventListener("resize",s))}cleanup(){for(let e of this.cleanups)e()}setupNavigationControls(){let e=document.createElement("div");e.className="mermaid-controls";let t=this.createButton("+",()=>this.zoom(.1)),n=this.createButton("-",()=>this.zoom(-.1)),o=this.createButton("Reset",()=>this.resetTransform());e.appendChild(n),e.appendChild(o),e.appendChild(t),this.container.appendChild(e)}createButton(e,t){let n=document.createElement("button");return n.textContent=e,n.className="mermaid-control-button",n.addEventListener("click",t),window.addCleanup(()=>n.removeEventListener("click",t)),n}onMouseDown(e){e.button===0&&(this.isDragging=!0,this.startPan={x:e.clientX-this.currentPan.x,y:e.clientY-this.currentPan.y},this.container.style.cursor="grabbing")}onMouseMove(e){this.isDragging&&(e.preventDefault(),this.currentPan={x:e.clientX-this.startPan.x,y:e.clientY-this.startPan.y},this.updateTransform())}onMouseUp(){this.isDragging=!1,this.container.style.cursor="grab"}onTouchStart(e){if(e.touches.length!==1)return;this.isDragging=!0;let t=e.touches[0];this.startPan={x:t.clientX-this.currentPan.x,y:t.clientY-this.currentPan.y}}onTouchMove(e){if(!this.isDragging||e.touches.length!==1)return;e.preventDefault();let t=e.touches[0];this.currentPan={x:t.clientX-this.startPan.x,y:t.clientY-this.startPan.y},this.updateTransform()}onTouchEnd(){this.isDragging=!1}zoom(e){let t=Math.min(Math.max(this.scale+e,this.MIN_SCALE),this.MAX_SCALE),n=this.content.getBoundingClientRect(),o=n.width/2,r=n.height/2,i=t-this.scale;this.currentPan.x-=o*i,this.currentPan.y-=r*i,this.scale=t,this.updateTransform()}updateTransform(){this.content.style.transform=`translate(${this.currentPan.x}px, ${this.currentPan.y}px) scale(${this.scale})`}resetTransform(){let t=this.content.querySelector("svg").getBoundingClientRect(),n=t.width/this.scale,o=t.height/this.scale;this.scale=1,this.currentPan={x:(this.container.clientWidth-n)/2,y:(this.container.clientHeight-o)/2},this.updateTransform()}},T=["--secondary","--tertiary","--gray","--light","--lightgray","--highlight","--dark","--darkgray","--codeFont"],y;document.addEventListener("nav",async()=>{let e=document.querySelector(".center").querySelectorAll("code.mermaid");if(e.length===0)return;y||=await import("https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.4.0/mermaid.esm.min.mjs");let t=y.default,n=new WeakMap;for(let r of e)n.set(r,r.innerText);async function o(){for(let s of e){s.removeAttribute("data-processed");let c=n.get(s);c&&(s.innerHTML=c)}let r=T.reduce((s,c)=>(s[c]=window.getComputedStyle(document.documentElement).getPropertyValue(c),s),{}),i=document.documentElement.getAttribute("saved-theme")==="dark";t.initialize({startOnLoad:!1,securityLevel:"loose",theme:i?"dark":"base",themeVariables:{fontFamily:r["--codeFont"],primaryColor:r["--light"],primaryTextColor:r["--darkgray"],primaryBorderColor:r["--tertiary"],lineColor:r["--darkgray"],secondaryColor:r["--secondary"],tertiaryColor:r["--tertiary"],clusterBkg:r["--light"],edgeLabelBackground:r["--highlight"]}}),await t.run({nodes:e})}await o(),document.addEventListener("themechange",o),window.addCleanup(()=>document.removeEventListener("themechange",o));for(let r=0;r<e.length;r++){let v=function(){let g=l.querySelector("#mermaid-space"),h=l.querySelector(".mermaid-content");if(!h)return;f(h);let w=i.querySelector("svg").cloneNode(!0);h.appendChild(w),l.classList.add("active"),g.style.cursor="grab",u=new m(g,h)},M=function(){l.classList.remove("active"),u?.cleanup(),u=null},i=e[r],s=i.parentElement,c=s.querySelector(".clipboard-button"),d=s.querySelector(".expand-button"),p=window.getComputedStyle(c),L=c.offsetWidth+parseFloat(p.marginLeft||"0")+parseFloat(p.marginRight||"0");d.style.right=`calc(${L}px + 0.3rem)`,s.prepend(d);let l=s.querySelector("#mermaid-container");if(!l)return;let u=null;d.addEventListener("click",v),E(l,M),window.addCleanup(()=>{u?.cleanup(),d.removeEventListener("click",v)})}});
+</script><script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/copy-tex.min.js" type="application/javascript" data-persist="true"></script><script src="./postscript.js" type="module" data-persist="true"></script></html>

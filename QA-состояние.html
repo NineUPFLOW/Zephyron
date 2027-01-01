@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="ru" dir="ltr"><head><title>QA-состояние</title><meta charset="utf-8"/><link rel="preconnect" href="https://fonts.googleapis.com"/><link rel="preconnect" href="https://fonts.gstatic.com"/><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted Grotesk:wght@400;700&amp;family=Source Sans Pro:ital,wght@0,400;0,600;1,400;1,600&amp;family=IBM Plex Mono:wght@400;600&amp;display=swap"/><link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin="anonymous"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="og:site_name" content="Zephyron Wiki"/><meta property="og:title" content="QA-состояние"/><meta property="og:type" content="website"/><meta name="twitter:card" content="summary_large_image"/><meta name="twitter:title" content="QA-состояние"/><meta name="twitter:description" content="← Оглавление 🧪 Состояние QA: живое тестирование Обновляется по ходу проверки. Отметки: [x] проверено вживую и работает, [!] найден баг (см."/><meta property="og:description" content="← Оглавление 🧪 Состояние QA: живое тестирование Обновляется по ходу проверки. Отметки: [x] проверено вживую и работает, [!] найден баг (см."/><meta property="og:image:alt" content="← Оглавление 🧪 Состояние QA: живое тестирование Обновляется по ходу проверки. Отметки: [x] проверено вживую и работает, [!] найден баг (см."/><meta property="og:image" content="https://nineupflow.github.io/Zephyron/static/og-image.png"/><meta property="og:image:url" content="https://nineupflow.github.io/Zephyron/static/og-image.png"/><meta name="twitter:image" content="https://nineupflow.github.io/Zephyron/static/og-image.png"/><meta property="og:image:type" content="image/.png"/><meta property="twitter:domain" content="nineupflow.github.io/Zephyron"/><meta property="og:url" content="https://nineupflow.github.io/Zephyron/QA-состояние"/><meta property="twitter:url" content="https://nineupflow.github.io/Zephyron/QA-состояние"/><link rel="icon" href="./static/icon.png"/><meta name="description" content="← Оглавление 🧪 Состояние QA: живое тестирование Обновляется по ходу проверки. Отметки: [x] проверено вживую и работает, [!] найден баг (см."/><meta name="generator" content="Quartz"/><link href="./index.css" rel="stylesheet" type="text/css" data-persist="true"/><style>.expand-button {
+  position: absolute;
+  display: flex;
+  float: right;
+  padding: 0.4rem;
+  margin: 0.3rem;
+  right: 0;
+  color: var(--gray);
+  border-color: var(--dark);
+  background-color: var(--light);
+  border: 1px solid;
+  border-radius: 5px;
+  opacity: 0;
+  transition: 0.2s;
+}
+.expand-button > svg {
+  fill: var(--light);
+  filter: contrast(0.3);
+}
+.expand-button:hover {
+  cursor: pointer;
+  border-color: var(--secondary);
+}
+.expand-button:focus {
+  outline: 0;
+}
+
+pre:hover > .expand-button {
+  opacity: 1;
+  transition: 0.2s;
+}
+
+#mermaid-container {
+  position: fixed;
+  contain: layout;
+  z-index: 999;
+  left: 0;
+  top: 0;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  display: none;
+  backdrop-filter: blur(4px);
+  background: rgba(0, 0, 0, 0.5);
+}
+#mermaid-container.active {
+  display: inline-block;
+}
+#mermaid-container > #mermaid-space {
+  border: 1px solid var(--lightgray);
+  background-color: var(--light);
+  border-radius: 5px;
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  height: 80vh;
+  width: 80vw;
+  overflow: hidden;
+}
+#mermaid-container > #mermaid-space > .mermaid-content {
+  position: relative;
+  transform-origin: 0 0;
+  transition: transform 0.1s ease;
+  overflow: visible;
+  min-height: 200px;
+  min-width: 200px;
+}
+#mermaid-container > #mermaid-space > .mermaid-content pre {
+  margin: 0;
+  border: none;
+}
+#mermaid-container > #mermaid-space > .mermaid-content svg {
+  max-width: none;
+  height: auto;
+}
+#mermaid-container > #mermaid-space > .mermaid-controls {
+  position: absolute;
+  bottom: 20px;
+  right: 20px;
+  display: flex;
+  gap: 8px;
+  padding: 8px;
+  background: var(--light);
+  border: 1px solid var(--lightgray);
+  border-radius: 6px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  z-index: 2;
+}
+#mermaid-container > #mermaid-space > .mermaid-controls .mermaid-control-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--lightgray);
+  background: var(--light);
+  color: var(--dark);
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 16px;
+  font-family: var(--bodyFont);
+  transition: all 0.2s ease;
+}
+#mermaid-container > #mermaid-space > .mermaid-controls .mermaid-control-button:hover {
+  background: var(--lightgray);
+}
+#mermaid-container > #mermaid-space > .mermaid-controls .mermaid-control-button:active {
+  transform: translateY(1px);
+}
+#mermaid-container > #mermaid-space > .mermaid-controls .mermaid-control-button:nth-child(2) {
+  width: auto;
+  padding: 0 12px;
+  font-size: 14px;
+}
+/*# sourceMappingURL=data:application/json;charset=utf-8;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VSb290IjoiL3Jvb3Qvd29ya3NwYWNlL2FhYmUzODI0LTk4NDQtNDhjNC1iMDI4LTMyMmMxNDVkMmU4ZC9xdWFydHovcXVhcnR6L2NvbXBvbmVudHMvc3R5bGVzIiwic291cmNlcyI6WyJtZXJtYWlkLmlubGluZS5zY3NzIl0sIm5hbWVzIjpbXSwibWFwcGluZ3MiOiJBQUFBO0VBQ0U7RUFDQTtFQUNBO0VBQ0E7RUFDQTtFQUNBO0VBQ0E7RUFDQTtFQUNBO0VBQ0E7RUFDQTtFQUNBO0VBQ0E7O0FBRUE7RUFDRTtFQUNBOztBQUdGO0VBQ0U7RUFDQTs7QUFHRjtFQUNFOzs7QUFLRjtFQUNFO0VBQ0E7OztBQUlKO0VBQ0U7RUFDQTtFQUNBO0VBQ0E7RUFDQTtFQUNBO0VBQ0E7RUFDQTtFQUNBO0VBQ0E7RUFDQTs7QUFFQTtFQUNFOztBQUdGO0VBQ0U7RUFDQTtFQUNBO0VBQ0E7RUFDQTtFQUNBO0VBQ0E7RUFDQTtFQUNBO0VBQ0E7O0FBRUE7RUFDRTtFQUNBO0VBQ0E7RUFDQTtFQUNBO0VBQ0E7O0FBRUE7RUFDRTtFQUNBOztBQUdGO0VBQ0U7RUFDQTs7QUFJSjtFQUNFO0VBQ0E7RUFDQTtFQUNBO0VBQ0E7RUFDQTtFQUNBO0VBQ0E7RUFDQTtFQUNBO0VBQ0E7O0FBRUE7RUFDRTtFQUNBO0VBQ0E7RUFDQTtFQUNBO0VBQ0E7RUFDQTtFQUNBO0VBQ0E7RUFDQTtFQUNBO0VBQ0E7RUFDQTtFQUNBOztBQUVBO0VBQ0U7O0FBR0Y7RUFDRTs7QUFJRjtFQUNFO0VBQ0E7RUFDQSIsInNvdXJjZXNDb250ZW50IjpbIi5leHBhbmQtYnV0dG9uIHtcbiAgcG9zaXRpb246IGFic29sdXRlO1xuICBkaXNwbGF5OiBmbGV4O1xuICBmbG9hdDogcmlnaHQ7XG4gIHBhZGRpbmc6IDAuNHJlbTtcbiAgbWFyZ2luOiAwLjNyZW07XG4gIHJpZ2h0OiAwOyAvLyBOT1RFOiByaWdodCB3aWxsIGJlIHNldCBpbiBtZXJtYWlkLmlubGluZS50c1xuICBjb2xvcjogdmFyKC0tZ3JheSk7XG4gIGJvcmRlci1jb2xvcjogdmFyKC0tZGFyayk7XG4gIGJhY2tncm91bmQtY29sb3I6IHZhcigtLWxpZ2h0KTtcbiAgYm9yZGVyOiAxcHggc29saWQ7XG4gIGJvcmRlci1yYWRpdXM6IDVweDtcbiAgb3BhY2l0eTogMDtcbiAgdHJhbnNpdGlvbjogMC4ycztcblxuICAmID4gc3ZnIHtcbiAgICBmaWxsOiB2YXIoLS1saWdodCk7XG4gICAgZmlsdGVyOiBjb250cmFzdCgwLjMpO1xuICB9XG5cbiAgJjpob3ZlciB7XG4gICAgY3Vyc29yOiBwb2ludGVyO1xuICAgIGJvcmRlci1jb2xvcjogdmFyKC0tc2Vjb25kYXJ5KTtcbiAgfVxuXG4gICY6Zm9jdXMge1xuICAgIG91dGxpbmU6IDA7XG4gIH1cbn1cblxucHJlIHtcbiAgJjpob3ZlciA+IC5leHBhbmQtYnV0dG9uIHtcbiAgICBvcGFjaXR5OiAxO1xuICAgIHRyYW5zaXRpb246IDAuMnM7XG4gIH1cbn1cblxuI21lcm1haWQtY29udGFpbmVyIHtcbiAgcG9zaXRpb246IGZpeGVkO1xuICBjb250YWluOiBsYXlvdXQ7XG4gIHotaW5kZXg6IDk5OTtcbiAgbGVmdDogMDtcbiAgdG9wOiAwO1xuICB3aWR0aDogMTAwdnc7XG4gIGhlaWdodDogMTAwdmg7XG4gIG92ZXJmbG93OiBoaWRkZW47XG4gIGRpc3BsYXk6IG5vbmU7XG4gIGJhY2tkcm9wLWZpbHRlcjogYmx1cig0cHgpO1xuICBiYWNrZ3JvdW5kOiByZ2JhKDAsIDAsIDAsIDAuNSk7XG5cbiAgJi5hY3RpdmUge1xuICAgIGRpc3BsYXk6IGlubGluZS1ibG9jaztcbiAgfVxuXG4gICYgPiAjbWVybWFpZC1zcGFjZSB7XG4gICAgYm9yZGVyOiAxcHggc29saWQgdmFyKC0tbGlnaHRncmF5KTtcbiAgICBiYWNrZ3JvdW5kLWNvbG9yOiB2YXIoLS1saWdodCk7XG4gICAgYm9yZGVyLXJhZGl1czogNXB4O1xuICAgIHBvc2l0aW9uOiBmaXhlZDtcbiAgICB0b3A6IDUwJTtcbiAgICBsZWZ0OiA1MCU7XG4gICAgdHJhbnNmb3JtOiB0cmFuc2xhdGUoLTUwJSwgLTUwJSk7XG4gICAgaGVpZ2h0OiA4MHZoO1xuICAgIHdpZHRoOiA4MHZ3O1xuICAgIG92ZXJmbG93OiBoaWRkZW47XG5cbiAgICAmID4gLm1lcm1haWQtY29udGVudCB7XG4gICAgICBwb3NpdGlvbjogcmVsYXRpdmU7XG4gICAgICB0cmFuc2Zvcm0tb3JpZ2luOiAwIDA7XG4gICAgICB0cmFuc2l0aW9uOiB0cmFuc2Zvcm0gMC4xcyBlYXNlO1xuICAgICAgb3ZlcmZsb3c6IHZpc2libGU7XG4gICAgICBtaW4taGVpZ2h0OiAyMDBweDtcbiAgICAgIG1pbi13aWR0aDogMjAwcHg7XG5cbiAgICAgIHByZSB7XG4gICAgICAgIG1hcmdpbjogMDtcbiAgICAgICAgYm9yZGVyOiBub25lO1xuICAgICAgfVxuXG4gICAgICBzdmcge1xuICAgICAgICBtYXgtd2lkdGg6IG5vbmU7XG4gICAgICAgIGhlaWdodDogYXV0bztcbiAgICAgIH1cbiAgICB9XG5cbiAgICAmID4gLm1lcm1haWQtY29udHJvbHMge1xuICAgICAgcG9zaXRpb246IGFic29sdXRlO1xuICAgICAgYm90dG9tOiAyMHB4O1xuICAgICAgcmlnaHQ6IDIwcHg7XG4gICAgICBkaXNwbGF5OiBmbGV4O1xuICAgICAgZ2FwOiA4cHg7XG4gICAgICBwYWRkaW5nOiA4cHg7XG4gICAgICBiYWNrZ3JvdW5kOiB2YXIoLS1saWdodCk7XG4gICAgICBib3JkZXI6IDFweCBzb2xpZCB2YXIoLS1saWdodGdyYXkpO1xuICAgICAgYm9yZGVyLXJhZGl1czogNnB4O1xuICAgICAgYm94LXNoYWRvdzogMCAycHggNHB4IHJnYmEoMCwgMCwgMCwgMC4xKTtcbiAgICAgIHotaW5kZXg6IDI7XG5cbiAgICAgIC5tZXJtYWlkLWNvbnRyb2wtYnV0dG9uIHtcbiAgICAgICAgZGlzcGxheTogZmxleDtcbiAgICAgICAgYWxpZ24taXRlbXM6IGNlbnRlcjtcbiAgICAgICAganVzdGlmeS1jb250ZW50OiBjZW50ZXI7XG4gICAgICAgIHdpZHRoOiAzMnB4O1xuICAgICAgICBoZWlnaHQ6IDMycHg7XG4gICAgICAgIHBhZGRpbmc6IDA7XG4gICAgICAgIGJvcmRlcjogMXB4IHNvbGlkIHZhcigtLWxpZ2h0Z3JheSk7XG4gICAgICAgIGJhY2tncm91bmQ6IHZhcigtLWxpZ2h0KTtcbiAgICAgICAgY29sb3I6IHZhcigtLWRhcmspO1xuICAgICAgICBib3JkZXItcmFkaXVzOiA0cHg7XG4gICAgICAgIGN1cnNvcjogcG9pbnRlcjtcbiAgICAgICAgZm9udC1zaXplOiAxNnB4O1xuICAgICAgICBmb250LWZhbWlseTogdmFyKC0tYm9keUZvbnQpO1xuICAgICAgICB0cmFuc2l0aW9uOiBhbGwgMC4ycyBlYXNlO1xuXG4gICAgICAgICY6aG92ZXIge1xuICAgICAgICAgIGJhY2tncm91bmQ6IHZhcigtLWxpZ2h0Z3JheSk7XG4gICAgICAgIH1cblxuICAgICAgICAmOmFjdGl2ZSB7XG4gICAgICAgICAgdHJhbnNmb3JtOiB0cmFuc2xhdGVZKDFweCk7XG4gICAgICAgIH1cblxuICAgICAgICAvLyBTdHlsZSB0aGUgcmVzZXQgYnV0dG9uIGRpZmZlcmVudGx5XG4gICAgICAgICY6bnRoLWNoaWxkKDIpIHtcbiAgICAgICAgICB3aWR0aDogYXV0bztcbiAgICAgICAgICBwYWRkaW5nOiAwIDEycHg7XG4gICAgICAgICAgZm9udC1zaXplOiAxNHB4O1xuICAgICAgICB9XG4gICAgICB9XG4gICAgfVxuICB9XG59XG4iXX0= */</style><link href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" rel="stylesheet" type="text/css" data-persist="true"/><script src="./prescript.js" type="application/javascript" data-persist="true"></script><script type="application/javascript" data-persist="true">const fetchData = fetch("./static/contentIndex.json").then(data => data.json())</script><link rel="alternate" type="application/rss+xml" title="RSS Feed" href="https://nineupflow.github.io/Zephyron/index.xml"/></head><body data-slug="QA-состояние"><div id="quartz-root" class="page"><div id="quartz-body"><div class="left sidebar"><h2 class="page-title"><a href=".">Zephyron Wiki</a></h2><div class="spacer mobile-only"></div><div class="flex-component" style="flex-direction: row; flex-wrap: nowrap; gap: 1rem;"><div style="flex-grow: 1; flex-shrink: 1; flex-basis: auto; order: 0; align-self: center; justify-self: center;"><div class="search"><button class="search-button"><svg role="img" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 19.9 19.7"><title>Search</title><g class="search-path" fill="none"><path stroke-linecap="square" d="M18.5 18.3l-5.4-5.4"></path><circle cx="8" cy="8" r="7"></circle></g></svg><p>Поиск</p></button><div class="search-container"><div class="search-space"><input autocomplete="off" class="search-bar" name="search" type="text" aria-label="Найти что-нибудь" placeholder="Найти что-нибудь"/><div class="search-layout" data-preview="true"></div></div></div></div></div><div style="flex-grow: 0; flex-shrink: 1; flex-basis: auto; order: 0; align-self: center; justify-self: center;"><button class="darkmode"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" class="dayIcon" x="0px" y="0px" viewBox="0 0 35 35" style="enable-background:new 0 0 35 35" xml:space="preserve" aria-label="Тёмный режим"><title>Тёмный режим</title><path d="M6,17.5C6,16.672,5.328,16,4.5,16h-3C0.672,16,0,16.672,0,17.5    S0.672,19,1.5,19h3C5.328,19,6,18.328,6,17.5z M7.5,26c-0.414,0-0.789,0.168-1.061,0.439l-2,2C4.168,28.711,4,29.086,4,29.5    C4,30.328,4.671,31,5.5,31c0.414,0,0.789-0.168,1.06-0.44l2-2C8.832,28.289,9,27.914,9,27.5C9,26.672,8.329,26,7.5,26z M17.5,6    C18.329,6,19,5.328,19,4.5v-3C19,0.672,18.329,0,17.5,0S16,0.672,16,1.5v3C16,5.328,16.671,6,17.5,6z M27.5,9    c0.414,0,0.789-0.168,1.06-0.439l2-2C30.832,6.289,31,5.914,31,5.5C31,4.672,30.329,4,29.5,4c-0.414,0-0.789,0.168-1.061,0.44    l-2,2C26.168,6.711,26,7.086,26,7.5C26,8.328,26.671,9,27.5,9z M6.439,8.561C6.711,8.832,7.086,9,7.5,9C8.328,9,9,8.328,9,7.5    c0-0.414-0.168-0.789-0.439-1.061l-2-2C6.289,4.168,5.914,4,5.5,4C4.672,4,4,4.672,4,5.5c0,0.414,0.168,0.789,0.439,1.06    L6.439,8.561z M33.5,16h-3c-0.828,0-1.5,0.672-1.5,1.5s0.672,1.5,1.5,1.5h3c0.828,0,1.5-0.672,1.5-1.5S34.328,16,33.5,16z     M28.561,26.439C28.289,26.168,27.914,26,27.5,26c-0.828,0-1.5,0.672-1.5,1.5c0,0.414,0.168,0.789,0.439,1.06l2,2    C28.711,30.832,29.086,31,29.5,31c0.828,0,1.5-0.672,1.5-1.5c0-0.414-0.168-0.789-0.439-1.061L28.561,26.439z M17.5,29    c-0.829,0-1.5,0.672-1.5,1.5v3c0,0.828,0.671,1.5,1.5,1.5s1.5-0.672,1.5-1.5v-3C19,29.672,18.329,29,17.5,29z M17.5,7    C11.71,7,7,11.71,7,17.5S11.71,28,17.5,28S28,23.29,28,17.5S23.29,7,17.5,7z M17.5,25c-4.136,0-7.5-3.364-7.5-7.5    c0-4.136,3.364-7.5,7.5-7.5c4.136,0,7.5,3.364,7.5,7.5C25,21.636,21.636,25,17.5,25z"></path></svg><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" class="nightIcon" x="0px" y="0px" viewBox="0 0 100 100" style="enable-background:new 0 0 100 100" xml:space="preserve" aria-label="Светлый режим"><title>Светлый режим</title><path d="M96.76,66.458c-0.853-0.852-2.15-1.064-3.23-0.534c-6.063,2.991-12.858,4.571-19.655,4.571  C62.022,70.495,50.88,65.88,42.5,57.5C29.043,44.043,25.658,23.536,34.076,6.47c0.532-1.08,0.318-2.379-0.534-3.23  c-0.851-0.852-2.15-1.064-3.23-0.534c-4.918,2.427-9.375,5.619-13.246,9.491c-9.447,9.447-14.65,22.008-14.65,35.369  c0,13.36,5.203,25.921,14.65,35.368s22.008,14.65,35.368,14.65c13.361,0,25.921-5.203,35.369-14.65  c3.872-3.871,7.064-8.328,9.491-13.246C97.826,68.608,97.611,67.309,96.76,66.458z"></path></svg></button></div><div style="flex-grow: 0; flex-shrink: 1; flex-basis: auto; order: 0; align-self: center; justify-self: center;"><button class="readermode"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" class="readerIcon" fill="currentColor" stroke="currentColor" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round" width="64px" height="64px" viewBox="0 0 24 24" aria-label="Режим чтения"><title>Режим чтения</title><g transform="translate(-1.8, -1.8) scale(1.15, 1.2)"><path d="M8.9891247,2.5 C10.1384702,2.5 11.2209868,2.96705384 12.0049645,3.76669482 C12.7883914,2.96705384 13.8709081,2.5 15.0202536,2.5 L18.7549359,2.5 C19.1691495,2.5 19.5049359,2.83578644 19.5049359,3.25 L19.5046891,4.004 L21.2546891,4.00457396 C21.6343849,4.00457396 21.9481801,4.28672784 21.9978425,4.6528034 L22.0046891,4.75457396 L22.0046891,20.25 C22.0046891,20.6296958 21.7225353,20.943491 21.3564597,20.9931534 L21.2546891,21 L2.75468914,21 C2.37499337,21 2.06119817,20.7178461 2.01153575,20.3517706 L2.00468914,20.25 L2.00468914,4.75457396 C2.00468914,4.37487819 2.28684302,4.061083 2.65291858,4.01142057 L2.75468914,4.00457396 L4.50368914,4.004 L4.50444233,3.25 C4.50444233,2.87030423 4.78659621,2.55650904 5.15267177,2.50684662 L5.25444233,2.5 L8.9891247,2.5 Z M4.50368914,5.504 L3.50468914,5.504 L3.50468914,19.5 L10.9478955,19.4998273 C10.4513189,18.9207296 9.73864328,18.5588115 8.96709342,18.5065584 L8.77307039,18.5 L5.25444233,18.5 C4.87474657,18.5 4.56095137,18.2178461 4.51128895,17.8517706 L4.50444233,17.75 L4.50368914,5.504 Z M19.5049359,17.75 C19.5049359,18.1642136 19.1691495,18.5 18.7549359,18.5 L15.2363079,18.5 C14.3910149,18.5 13.5994408,18.8724714 13.0614828,19.4998273 L20.5046891,19.5 L20.5046891,5.504 L19.5046891,5.504 L19.5049359,17.75 Z M18.0059359,3.999 L15.0202536,4 L14.8259077,4.00692283 C13.9889509,4.06666544 13.2254227,4.50975805 12.7549359,5.212 L12.7549359,17.777 L12.7782651,17.7601316 C13.4923805,17.2719483 14.3447024,17 15.2363079,17 L18.0059359,16.999 L18.0056891,4.798 L18.0033792,4.75457396 L18.0056891,4.71 L18.0059359,3.999 Z M8.9891247,4 L6.00368914,3.999 L6.00599909,4.75457396 L6.00599909,4.75457396 L6.00368914,4.783 L6.00368914,16.999 L8.77307039,17 C9.57551536,17 10.3461406,17.2202781 11.0128313,17.6202194 L11.2536891,17.776 L11.2536891,5.211 C10.8200889,4.56369974 10.1361548,4.13636104 9.37521067,4.02745763 L9.18347055,4.00692283 L8.9891247,4 Z"></path></g></svg></button></div></div><div class="explorer" data-behavior="link" data-collapsed="collapsed" data-savestate="true" data-data-fns="{&quot;order&quot;:[&quot;filter&quot;,&quot;map&quot;,&quot;sort&quot;],&quot;sortFn&quot;:&quot;(a,b)=>!a.isFolder&amp;&amp;!b.isFolder||a.isFolder&amp;&amp;b.isFolder?a.displayName.localeCompare(b.displayName,void 0,{numeric:!0,sensitivity:\&quot;base\&quot;}):!a.isFolder&amp;&amp;b.isFolder?1:-1&quot;,&quot;filterFn&quot;:&quot;node=>node.slugSegment!==\&quot;tags\&quot;&quot;,&quot;mapFn&quot;:&quot;node=>node&quot;}"><button type="button" class="explorer-toggle mobile-explorer hide-until-loaded" data-mobile="true" aria-controls="explorer-2"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-menu"><line x1="4" x2="20" y1="12" y2="12"></line><line x1="4" x2="20" y1="6" y2="6"></line><line x1="4" x2="20" y1="18" y2="18"></line></svg></button><button type="button" class="title-button explorer-toggle desktop-explorer" data-mobile="false" aria-expanded="true"><h2>Проводник</h2><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="5 8 14 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="fold"><polyline points="6 9 12 15 18 9"></polyline></svg></button><div id="explorer-2" class="explorer-content" aria-expanded="false" role="group"><ul class="explorer-ul overflow" id="list-0"><li class="overflow-end"></li></ul></div><template id="template-file"><li><a href="#"></a></li></template><template id="template-folder"><li><div class="folder-container"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="5 8 14 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="folder-icon"><polyline points="6 9 12 15 18 9"></polyline></svg><div><button class="folder-button"><span class="folder-title"></span></button></div></div><div class="folder-outer"><ul class="content"></ul></div></li></template></div></div><div class="center"><div class="page-header"><div class="popover-hint"><nav class="breadcrumb-container" aria-label="breadcrumbs"><div class="breadcrumb-element"><a href="./">Home</a><p> ❯ </p></div><div class="breadcrumb-element"><a href>QA состояние</a></div></nav><h1 class="article-title">QA-состояние</h1><p show-comma="true" class="content-meta"><time datetime="2027-01-01T15:20:56.000Z">01 янв. 2027 г.</time><span>время чтения ~16 мин.</span></p><ul class="tags"><li><a href="./tags/6E6E6E" class="internal tag-link">6E6E6E</a></li></ul></div></div><article class="popover-hint"><p><a href="./Home" class="internal alias" data-slug="Home">← Оглавление</a></p>
+<h1 id="-состояние-qa-живое-тестирование">🧪 Состояние QA: живое тестирование<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#-состояние-qa-живое-тестирование" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h1>
+<p>Обновляется по ходу проверки. Отметки: [x] проверено вживую и работает, [!] найден баг (см. «Баги»), [~] проверено частично, [ ] не проверено.
+Живая установка — отдельная папка программы на машине владельца (окно — самый крупный процесс Zephyron; супервизор держит движки).</p>
+<h2 id="архитектура-кратко">Архитектура (кратко)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#архитектура-кратко" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2>
+<ul>
+<li>GUI <code>gui\Zephyron.Gui</code> — WPF, code-behind (ViewModel нет): Views*.xaml(.cs), MainWindow (меню, кнопка обхода, режим), TrayIcon/TrayMenu.</li>
+<li>Движки — <code>EngineControl</code> (запуск/стоп/перезапуск, смена выхода) → <code>SupervisorHost</code> → супервизор <code>src\Zephyron.Supervisor</code> (winws2, sing-box, tg-ws-proxy, dnscrypt; сторож туннеля, журнал <code>runtime\supervisor.log</code>, состояние <code>runtime\supervisor.state.json</code>).</li>
+<li>Настройки — <code>src\Zephyron.Core\AppSettings</code> (<code>config\zephyron.json</code>), подписки — <code>SubscriptionBook</code>, маршруты — <code>src\Zephyron.Core\Rules</code> (НЕ переписывать).</li>
+<li>Конфиг туннеля — <code>gui\TunnelConfig.cs</code> + <code>src\Zephyron.Proxy\SingBoxConfigCompiler.cs</code>; DNS — <code>DnsPath</code>, DNSCrypt.</li>
+</ul>
+<h2 id="проверено-3011">Проверено (30.11)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#проверено-3011" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2>
+<ul>
+<li>Память: 120 быстрых переключений страниц — утечки нет (WS 394 МБ, потоки возвращаются к 33).</li>
+<li>Сайты (curl, Гибрид): YouTube, Discord (+gateway), Telegram, Instagram, Facebook, rutracker, LinkedIn, ChatGPT, Claude, GitHub, Cloudflare, Speedtest, ya.ru, Госуслуги — открываются. x.com — открывается без VPN (рабочий адрес).</li>
+<li>VPN: серверы с маской фрагментации подключаются (10 из 24 через туннель); смена выхода на ходу; задержки в списке.</li>
+<li>Процессы: без дублей и сирот; state.json совпадает с процессами.</li>
+</ul>
+<h2 id="проверено-вживую-продолжение-3011-вечер">Проверено вживую (продолжение, 30.11 вечер)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#проверено-вживую-продолжение-3011-вечер" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2>
+<ul>
+<li>Кнопка обхода: выкл — все движки стоят, «Включить обход»; TG Proxy при «Держать включённым» поднимается сам через ~1 с; вкл — движки новые, YouTube/Discord 200.</li>
+<li>Меню режима: Гибрид → Десинк (winws2 + DNS-движок без выхода + dnscrypt + TG) → Гибрид; сайты 200.</li>
+<li>Сохранение настроек: «Проверять обновления при запуске» выкл → перезапуск окна → выкл; возвращено. «Записывать журнал» → предложение перезапуска; возвращено.</li>
+<li>Инструмент: свой скрипт UI Automation (texts/buttons/click/press/shot/size).</li>
+</ul>
+<h2 id="баги--найдено-и-исправлено">Баги — найдено и исправлено<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#баги--найдено-и-исправлено" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2>
+<ul>
+<li>
+<p>Крестик в шапке всех диалогов не закрывал (нет CommandBinding) — App.OnStartup.</p>
+</li>
+<li>
+<p>Нет размытия (blur 0 в теме) — themes\dark\theme.json.</p>
+</li>
+<li>
+<p>«direct» вместо «Мимо VPN»; «вне подбора» у серверов; служебные разделители подписки показывались серверами.</p>
+</li>
+<li>
+<p>Подписка: игнорировалась маска фрагментации, серверы выкидывались из конфига по неудачному замеру.</p>
+</li>
+<li>
+<p>«Куда пойдёт» врал про DNS (DnsPath.Match).</p>
+</li>
+<li>
+<p>«Проверка блокировок»: «туннель не пропускает ничего» по одной неудачной пробе — TunnelStatus.StateAsync (2 адреса).</p>
+</li>
+<li>
+<p>Обзор: строки «окно: поток окна был занят» в «Последних событиях» — RecentEvents.</p>
+</li>
+<li>
+<p>TG Proxy: выключатель (Обзор и вкладка TG) показывал «выключено», а прокси работал до ручного перезапуска — EngineControl.ApplyTelegramProxyAsync (перезапуск сам). Живую проверку повторить после установки.</p>
+</li>
+<li>
+<p>Карточки Обзора: питание VPN выкл/вкл — проверено, режим меняется правильно.</p>
+</li>
+<li>
+<p>VPN: смена сервера кнопкой «Выбрать» — движок переключается на ходу (clash selector, exit-pin), интернет идёт; возвращено на Польшу.</p>
+</li>
+<li>
+<p>Доступность: у всех серверов кнопки назывались одинаково «Выбрать» — скрытое имя «Выбрать &lt;сервер>» (видимый текст тот же); строки списков читались как «ServerRow { Tag = … }» — ToString у записей строк.</p>
+</li>
+<li>
+<p>Десинк: «Выбрать пресет Stable» → настройка записана, панель «Перезапустить сейчас» честно говорит про перезапуск → перезапуск поднял winws2 со Stable (597 арг.), YouTube/Discord 200 → возвращён Adaptive.</p>
+</li>
+<li>
+<p>Наблюдение: «Запустить» — соединения появляются с верным путём (t.me/telegram.org → туннель по правилам владельца, ya.ru → напрямую по ipset-ru, Google → десинк); «Остановить», «Стереть список» работают.</p>
+</li>
+<li>
+<p>DNS: у вариантов способа не было имён, «Использовать»×8 и «Включить»×2 неразличимы — имена добавлены (DnsView.xaml). Живое переключение способа — после установки.</p>
+</li>
+<li>
+<p>Адаптация окна (исполнитель): меню сворачивается в полосу значков &lt; 1280, ужимается по высоте, колонки/полосы прокрутки по ширине своей колонки, диалоги в пределах экрана; разворот после запуска (WindowPlacement) починен. Вживую: 1100×760 Маршруты — ок.</p>
+</li>
+<li>
+<p>TG-выключатель после установки: выкл — процесс и порт 1443 пропадают, вкл — возвращаются (перезапуск сам) — ок.</p>
+</li>
+<li>
+<p>DNS: «Автоматически» сохраняется и честно предлагает перезапуск; возврат на DNSCrypt — ок.</p>
+</li>
+<li>
+<p>Доступность: повторный обход — безымянных почти нет (остались стандартные PageUp/PageDown полос прокрутки), строки и кнопки строк названы по своим данным.</p>
+</li>
+<li>
+<p>Итоговая установка 30.11 ~22:55: движки работают, YouTube/Discord/x.com/t.me — 200.</p>
+</li>
+<li>
+<p>Узкое меню (полоса значков), по замечанию владельца: значки по центру, выбранный — заливка + короткая черта, точка статуса в углу значка, черты между группами и перед низом, низ столбиком; у «Диагностики» свой значок (не жук «Нашли баг?»). Найдено и исправлено: в простом режиме полоса прокручивалась и низ уезжал (MinHeight 670), в продвинутом 1100×700 «Нашли баг?» обрезался. Проверено снимками: простой 1100×820 и 1100×700, продвинутый 1100×820 и 1100×700, развёрнутое окно (полное меню). Тесты 341.</p>
+</li>
+<li>
+<p>Инструмент: переключать режим только настоящим щелчком (press) — UIA-выбор не вызывает обработчик.</p>
+</li>
+<li>
+<p>01.12: по слову владельца боковое меню больше не меняется при изменении окна (всегда полное 350 px, как в референсе); полоса значков и ужимание по высоте удалены вместе с кодом и стилями (Slots.Compact/Tight, токены WNavCompact/NavHeightTight/NavHeightCompactTight). У «Диагностики» оставлен свой значок. Проверено: 1000×700 продвинутый — полное меню, при низком окне меню прокручивается; тесты 341.</p>
+</li>
+</ul>
+<h2 id="0112--по-умолчанию-всё-открывается">01.12 — по умолчанию всё открывается<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#0112--по-умолчанию-всё-открывается" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2>
+<ul>
+<li>X/Twitter: включено закрепление адресов (без VPN); в каталог добавлены twitter.com, <a href="http://www.twitter.com" class="external">www.twitter.com<svg aria-hidden="true" class="external-icon" style="max-width:0.8em;max-height:0.8em;" viewBox="0 0 512 512"><path d="M320 0H288V64h32 82.7L201.4 265.4 178.7 288 224 333.3l22.6-22.6L448 109.3V192v32h64V192 32 0H480 320zM32 32H0V64 480v32H32 456h32V480 352 320H424v32 96H64V96h96 32V32H160 32z"></path></svg></a>. x.com 200, twitter.com 301.</li>
+<li>Notion (DPI по TLS), Patreon (отказ по стране), WhatsApp (DPI по TLS, закреплению нужен IPv6): маршрут «через VPN» — крайний случай, проверено zy fix.</li>
+<li>Бледный текст <a href="./tags/6E6E6E" class="tag-link internal alias" data-slug="tags/6E6E6E">6E6E6E</a> → #868686: 4,5:1 на фоне и карточках.</li>
+<li>Принятый риск: автозапуск с правами из папки пользователя (запрет записи сломал бы правку списков и переносной запуск).</li>
+</ul>
+<h2 id="0612--выпуск-201-проверено-вживую">06.12 — выпуск 2.0.1, проверено вживую<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#0612--выпуск-201-проверено-вживую" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2>
+<ul>
+<li>Запуск: «Обход работает» через ~5 с после супервизора (было ~30 с — состояние писалось после всех движков).</li>
+<li>Правила программ: добавление из запущенных, автопополнение доменов, «Через VPN» (домены программы — выход PL, остальное — RU), удаление с откатом файлов байт в байт. Правила по процессу проверены отдельной копией sing-box на localhost: имя, путь, три параллельных процесса, дочерний процесс.</li>
+<li>Свои маршруты: выключение обхода снимает маршруты TUN, включение возвращает; падение sing-box — перезапуск без дублей маршрутов.</li>
+<li>Обновление на отдельной копии: стабильный канал не предлагает пре-релиз; бета 1.9.9 → 2.0.0 (скачано, сверено, установлено, перезапуск, настройки и правила на месте); откат 2.0.0 → 1.8.4.</li>
+<li>Каждый флажок «Настроек» и «Маршруты → Параметры»: записывается и возвращается; автозапуск создаёт и удаляет задачу планировщика; пины X выкл/вкл — hosts как был.</li>
+<li>«Обзор»: питание VPN и TG Proxy выкл/вкл; «Десинк»: Adaptive → Stable → Adaptive; DNS «Проверить все»; тема и возврат; обновление подписки.</li>
+<li>WARP: регистрация и туннель (<code>warp=on</code>, выход Москва); сайты Telegram через WARP не открываются (выход в РФ) — ожидаемо; возвращено «VPN по подписке».</li>
+<li>Сервисы (curl, Гибрид): Discord (сайт, API, CDN), YouTube (сайт, картинки, static), Telegram (клиент через TG Proxy), Steam, Twitch, GitHub, Google — отвечают. Instagram — без VPN через пин «Instagram».</li>
+<li>Исправлено: вердикты проверки блокировок (пин раньше VPN, голый 403, TLS закрыт по адресу), код 1058 не урезает перехват, TG Proxy судит по части «Приложение», ссылка «только для Happ» объясняется, пустой список программы не «не нашёлся».</li>
+<li>Не проверено: голос Discord (нет клиента), сон/пробуждение и смена Wi-Fi/Ethernet (оборвут связь), чистая Windows (нет виртуальной машины), кнопки записи в «Файл hosts» (пины claude.ai владельца не трогать).</li>
+</ul>
+<h2 id="баги--открыты">Баги — открыты<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#баги--открыты" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2>
+<ul>
+<li>Переключение страницы держит окно 300–670 мс (журнал окна) — после адаптации окна → оптимизация.</li>
+</ul>
+<h2 id="баги--закрыты-после-0112">Баги — закрыты после 01.12<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#баги--закрыты-после-0112" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2>
+<ul>
+<li>Первое знакомство в узком окне обрезалось — исправлено в 2.0.0.</li>
+<li>Меню трея на маленьком экране выходило за край — исправлено в 2.0.1.</li>
+</ul>
+<h2 id="осталось-проверить-вживую">Осталось проверить вживую<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#осталось-проверить-вживую" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2>
+<ul>
+<li>Голос Discord и стримы (нужен клиент и звонок).</li>
+<li>Сон и пробуждение, смена Wi-Fi/Ethernet, запуск на чистой Windows — на отдельной машине.</li>
+<li>Быстрые повторные нажатия кнопки обхода и меню режима.</li>
+</ul>
+<h2 id="карта-элементов-из-разметки-обработчик--элемент-подпись">Карта элементов (из разметки: обработчик — элемент «подпись»)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#карта-элементов-из-разметки-обработчик--элемент-подпись" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2>
+<h3 id="mainwindowxaml-31">MainWindow.xaml (31)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#mainwindowxaml-31" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" checked disabled/> OnBug — Button «Нашли баг?»</li>
+<li class="task-list-item"><input type="checkbox" checked disabled/> OnCloseWindow — Button «Закрыть в трей»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnDonate — Button «Поддержать»</li>
+<li class="task-list-item"><input type="checkbox" checked disabled/> OnMaximize — Button «Развернуть»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnMinimize — Button «Свернуть»</li>
+<li class="task-list-item"><input type="checkbox" checked disabled/> OnMode — RadioButton «Гибрид»</li>
+<li class="task-list-item"><input type="checkbox" checked disabled/> OnMode — RadioButton «Десинк»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnMode — RadioButton «Туннель»</li>
+<li class="task-list-item"><input type="checkbox" checked disabled/> OnPower — ToggleButton «Включить обход»</li>
+<li class="task-list-item"><input type="checkbox" checked disabled/> OnPowerMore — Button «Режим работы»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnQuit — Button «Выйти из программы»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnRestart — Button «Перезапустить обход»</li>
+<li class="task-list-item"><input type="checkbox" checked disabled/> OnSection — RadioButton «DNS»</li>
+<li class="task-list-item"><input type="checkbox" checked disabled/> OnSection — RadioButton «TG Proxy»</li>
+<li class="task-list-item"><input type="checkbox" checked disabled/> OnSection — RadioButton «VPN»</li>
+<li class="task-list-item"><input type="checkbox" checked disabled/> OnSection — RadioButton «Десинк»</li>
+<li class="task-list-item"><input type="checkbox" checked disabled/> OnSection — RadioButton «Диагностика»</li>
+<li class="task-list-item"><input type="checkbox" checked disabled/> OnSection — RadioButton «Маршруты»</li>
+<li class="task-list-item"><input type="checkbox" checked disabled/> OnSection — RadioButton «Наблюдение»</li>
+<li class="task-list-item"><input type="checkbox" checked disabled/> OnSection — RadioButton «Настройки»</li>
+<li class="task-list-item"><input type="checkbox" checked disabled/> OnSection — RadioButton «Обзор»</li>
+<li class="task-list-item"><input type="checkbox" checked disabled/> OnSection — RadioButton «Оформление»</li>
+<li class="task-list-item"><input type="checkbox" checked disabled/> OnSection — RadioButton «Проверка блокировок»</li>
+<li class="task-list-item"><input type="checkbox" checked disabled/> OnSection — RadioButton «Файл hosts»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnTelegram — Button «Telegram»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnToastLater — Button «Не сейчас»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnToastRestart — Button «Перезапустить сейчас»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnUiMode — RadioButton «Продвинутый»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnUiMode — RadioButton «Простой»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnUpdateBar — Button «Доступно обновление»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnUpdateBar — Button «Загрузить обновление»</li>
+</ul>
+<h3 id="traymenuxaml-13">TrayMenu.xaml (13)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#traymenuxaml-13" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnCheck — Button «Что заблокировано?»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnExit — Button «Сервер: открыть VPN»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnKeyDown — Window «WidthAndHeight»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnMode — Button «Гибрид — по маршрутам»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnMode — Button «Десинк — без VPN»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnMode — Button «Туннель — всё через VPN»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnModeDrop — Button «Режим работы»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnMore — Button «Выход»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnQuitKeep — Button «Закрыть окно, обход продолжит работу»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnQuitStop — Button «Выйти и выключить обход»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnRestart — Button «Перезапустить обход»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnShowWindow — Button «Открыть Zephyron»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnToggle — Button</li>
+</ul>
+<h3 id="appearanceviewxaml-24">AppearanceView.xaml (24)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#appearanceviewxaml-24" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnAnimations — ToggleButton «Анимация окон»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnArt — ToggleButton «Картинка на фоне»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnBlur — ToggleButton «Размытие под карточками и меню»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnClearArt — Button «Как в теме»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnCreateTheme — Button «Новая тема»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnDeleteTheme — Button «Удалить»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnDim — RadioButton «Значительно темнее»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnDim — RadioButton «Как задумал автор»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnDim — RadioButton «Чуть темнее»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnEditTheme — Button «Править»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnEffects — RadioButton</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnExportTheme — Button «Сохранить в файл…»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnFit — RadioButton «Мозаикой»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnFit — RadioButton «На всё окно»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnFit — RadioButton «Целиком»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnFontMenu — Button «Шрифт»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnImportTheme — Button «Взять из файла…»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnPickArt — Button «Своя картинка…»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnScaleMenu — Button «Масштаб»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnTheme — Button</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnThemesFolder — Button «Каталог тем»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnTrayAlpha — Slider «Прозрачность подложки меню в трее»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnTrayBlur — ToggleButton «Размытие за меню»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnWide — ToggleButton «Карточки на всю ширину окна»</li>
+</ul>
+<h3 id="autopickwindowxaml-19">AutoPickWindow.xaml (19)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#autopickwindowxaml-19" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnAllowExit — ToggleButton «Если иначе никак — пускать через VPN»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnCheck — Button «Проверка после»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnClose — Button «Закрыть окно»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnEngines — Button «Запустить движки»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnFilter — RadioButton «Будет изменено»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnFilter — RadioButton «Все»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnFilter — RadioButton «Не помогло»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnFilter — RadioButton «Пропущено»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnPickSite — Button «Подобрать для сайта»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnRestore — Button «Вернуть»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnSavePreset — Button «Сохранить как пресет»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnShowAll — Button «Раскрыть все»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnShowLast — Button «Показать результаты»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnSiteKey — TextBox «Свой сайт: вставьте ссылку или домен, например htt»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnStart — Button «Запустить»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnStop — Button «Стоп»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnUndo — Button «Вернуть всё»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnUndoLast — Button «Вернуть всё»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnWrite — Button «Записать и применить»</li>
+</ul>
+<h3 id="bugwindowxaml-2">BugWindow.xaml (2)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#bugwindowxaml-2" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnSave — Button «Только сохранить отчёт»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnSend — Button «Отправить»</li>
+</ul>
+<h3 id="checkviewxaml-9">CheckView.xaml (9)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#checkviewxaml-9" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnAddress — TextBox «Сайт или адрес»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnFixRow — Button</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnPickService — Button «Сервис для проверки»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnPill — ToggleButton</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnRun — Button «Проверить»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnScope — RadioButton «Быстрая»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnScope — RadioButton «Один сервис»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnScope — RadioButton «Полная»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnStop — Button «Остановить»</li>
+</ul>
+<h3 id="colorpickerwindowxaml-9">ColorPickerWindow.xaml (9)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#colorpickerwindowxaml-9" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnCancel — Button «Не менять»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnFieldKey — TextBox «Зелёный»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnFieldKey — TextBox «Красный»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnFieldKey — TextBox «Насыщенность»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnFieldKey — TextBox «Оттенок»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnFieldKey — TextBox «Светлота»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnFieldKey — TextBox «Синий»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnFieldKey — TextBox «Цвет в формате HEX»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnSave — Button «Принять»</li>
+</ul>
+<h3 id="confirmdialogxaml-2">ConfirmDialog.xaml (2)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#confirmdialogxaml-2" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnNo — Button</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnYes — Button</li>
+</ul>
+<h3 id="desyncviewxaml-11">DesyncView.xaml (11)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#desyncviewxaml-11" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnAutoPick — Button «Подобрать под мою сеть»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnCapture — RadioButton «Всё»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnCapture — RadioButton «Как в пресете»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnCapture — RadioButton «Лишь сайты»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnChoose — Button «Выбрать»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnGameFilter — ToggleButton «Game Filter»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnOpenFolder — Button «Показать папку»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnOpenPreset — Button «Править в редакторе»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnPickFakes — Button «Подделки…»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnRowMore — Button «Ещё»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnSearch — TextBox «найти пресет…»</li>
+</ul>
+<h3 id="dnsviewxaml-17">DnsView.xaml (17)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#dnsviewxaml-17" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnAddOwn — Button «Проверить, затем добавить»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnChoose — Button</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnCryptChoose — Button</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnCryptMeasure — Button «Замерить»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnModeAuto — RadioButton</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnModeCrypt — RadioButton</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnModeRouter — RadioButton</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnMore — Button</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnRemoveOwn — Button «Убрать»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnRouterDnsIpKey — TextBox «Адрес роутера»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnRouterDnsTest — Button «Опросить роутер»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnServerFilter — RadioButton «Без рекламы»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnServerFilter — RadioButton «Все»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnServerFilter — RadioButton «Для семьи»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnServerFilter — RadioButton «Работают»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnSurvey — Button «Проверить все»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnVia — RadioButton</li>
+</ul>
+<h3 id="doctorviewxaml-7">DoctorView.xaml (7)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#doctorviewxaml-7" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnAsk — Button «Узнать»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnHostKey — TextBox «Сайт или домен»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnLineAction — Button</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnReport — Button «Создать отчёт»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnRun — Button «Проверить снова»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnTab — RadioButton «Журнал»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnTab — RadioButton «Проверки»</li>
+</ul>
+<h3 id="fakepickerwindowxaml-3">FakePickerWindow.xaml (3)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#fakepickerwindowxaml-3" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnCancel — Button «Не сохранять»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnSave — Button «Сохранить выбор»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnSearch — TextBox «Поиск секции»</li>
+</ul>
+<h3 id="foldernamewindowxaml-3">FolderNameWindow.xaml (3)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#foldernamewindowxaml-3" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnCancel — Button «Не создавать»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnCreate — Button «Сделать»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnKey — TextBox «Имя папки»</li>
+</ul>
+<h3 id="hostsviewxaml-19">HostsView.xaml (19)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#hostsviewxaml-19" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnAddPin — Button «Добавить»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnAutoRepin — ToggleButton «Заменять нерабочие адреса автоматически»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnCheck — Button «Проверить доступность»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnDeleteSelected — Button «Удалить»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnDisableSelected — Button «Выключить»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnEnableSelected — Button «Включить»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnListTab — RadioButton «Список строк»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnMore — Button «Показать все»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnNewKey — TextBox «IP-адрес»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnNewKey — TextBox «Сайт»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnOneTab — RadioButton «Одна строка»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnOpen — Button «Открыть в Блокноте»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnOpen — Button «Открыть файл»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnOpenFolder — Button «Показать папку»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnRemoveRepeats — Button</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnRowMenu — Button</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnRowTick — CheckBox</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnSearch — TextBox «найти запись по имени или адресу»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnToggle — ToggleButton</li>
+</ul>
+<h3 id="listnamewindowxaml-3">ListNameWindow.xaml (3)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#listnamewindowxaml-3" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnCancel — Button «Не создавать»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnCreate — Button «Сделать»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnKey — TextBox «Имя списка»</li>
+</ul>
+<h3 id="logviewxaml-7">LogView.xaml (7)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#logviewxaml-7" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnCopy — Button «Копировать»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnFilter — RadioButton «Всё»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnFilter — RadioButton «Только ошибки»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnSource — RadioButton «VPN»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnSource — RadioButton «Все»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnSource — RadioButton «Обход»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnSource — RadioButton «Программа»</li>
+</ul>
+<h3 id="moreviewxaml-26">MoreView.xaml (26)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#moreviewxaml-26" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnAutoUpdateCheck — CheckBox «Ставить обновления автоматически»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnAutostart — CheckBox «Запускать Zephyron при старте системы»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnBackupLoad — Button «Выбрать»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnBackupSave — Button «Сохранить»</li>
+<li class="task-list-item"><input type="checkbox" checked disabled/> OnBug — Button «Написать»</li>
+<li class="task-list-item"><input type="checkbox" checked disabled/> OnBug — Button «Нашли баг?»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnCheckUpdates — Button «Проверить»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnClean — Button «Удалить»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnDonate — Button «Поддержать»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnExclude — Button «Исключить»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnForgetRoutes — Button «Забыть»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnLink — Button «GitHub»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnLink — Button «Код»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnLink — Button «Открыть»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnLink — Button «Страница»</li>
+<li class="task-list-item"><input type="checkbox" checked disabled/> OnLogsCheck — CheckBox «Записывать журнал работы»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnOpen — Button «Открыть»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnOpenDoctor — Button «Диагностика»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnResetNetwork — Button «Сбросить»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnResetSettings — Button «Сбросить»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnRestartOnboarding — Button «Запустить»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnSearch — TextBox «Поиск по настройкам»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnUiMode — RadioButton «Продвинутый»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnUiMode — RadioButton «Простой»</li>
+<li class="task-list-item"><input type="checkbox" checked disabled/> OnUpdatesCheck — CheckBox «Проверять обновления при запуске»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnVersionAction — Button</li>
+</ul>
+<h3 id="onboardingviewxaml-7">OnboardingView.xaml (7)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#onboardingviewxaml-7" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnBack — Button «Назад»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnCheckAddress — Button «Проверить адрес»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnCheckKey — TextBox «discord.com»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnNext — Button «Приступим»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnSkip — Button «Пропустить настройку»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnTheme — Button</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnUiPicked — RadioButton</li>
+</ul>
+<h3 id="passworddialogxaml-1">PasswordDialog.xaml (1)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#passworddialogxaml-1" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnOk — Button «Продолжить»</li>
+</ul>
+<h3 id="pathwindowxaml-2">PathWindow.xaml (2)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#pathwindowxaml-2" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnCancel — Button «Отмена»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnDone — Button «Применить»</li>
+</ul>
+<h3 id="pinwindowxaml-8">PinWindow.xaml (8)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#pinwindowxaml-8" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnBack — Button «Вернуться»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnClose — Button «Закрыть окно»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnMode — Button</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnPickChanged — RadioButton</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnPin — Button</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnPinChosen — Button «Прибить выбранное»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnSource — Button</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnUnpin — Button</li>
+</ul>
+<h3 id="presetnamewindowxaml-3">PresetNameWindow.xaml (3)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#presetnamewindowxaml-3" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnCancel — Button «Не сохранять»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnConfirm — Button</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnKey — TextBox «Название пресета»</li>
+</ul>
+<h3 id="presetpickerwindowxaml-2">PresetPickerWindow.xaml (2)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#presetpickerwindowxaml-2" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnPick — Button</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnSearch — TextBox «найти пресет»</li>
+</ul>
+<h3 id="programpickerwindowxaml-3">ProgramPickerWindow.xaml (3)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#programpickerwindowxaml-3" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnCancel — Button «Не выбирать»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnPick — Button</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnSearch — TextBox «Поиск программы»</li>
+</ul>
+<h3 id="recipewindowxaml-5">RecipeWindow.xaml (5)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#recipewindowxaml-5" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnCancel — Button «Отменить»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnPick — Button «выбрать»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnPreset — Button «По пресету»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnStop — Button «Прекратить»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnTest — Button «Проверить каждый»</li>
+</ul>
+<h3 id="routelistwindowxaml-8">RouteListWindow.xaml (8)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#routelistwindowxaml-8" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnAdd — Button «Добавить»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnCancel — Button «Не добавлять»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnChanged — RadioButton «Десинк»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnChanged — RadioButton «Напрямую»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnChanged — RadioButton «Через VPN»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnChanged — TextBox «7tv.app
+7tv.io
+203.0.113.0/24»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnChanged — TextBox «по желанию, например Twitch»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnChanged — ToggleButton</li>
+</ul>
+<h3 id="routesfilterswindowxaml-9">RoutesFiltersWindow.xaml (9)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#routesfilterswindowxaml-9" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnDone — Button «Готово»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnOff — ToggleButton «Показывать выключенные»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnOrder — RadioButton «Как в каталоге»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnOrder — RadioButton «Мои сверху»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnOrder — RadioButton «По алфавиту»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnPath — RadioButton «Все»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnPath — RadioButton «Десинк»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnPath — RadioButton «Напрямую»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnPath — RadioButton «Через VPN»</li>
+</ul>
+<h3 id="routessettingswindowxaml-10">RoutesSettingsWindow.xaml (10)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#routessettingswindowxaml-10" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnClearDiscord — Button «Очистить»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnClose — Button «Готово»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnExport — Button «Выгрузить в файл»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnGuard — ToggleButton «Обходить узлы видео YouTube, которые не отвечают»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnImport — Button «Загрузить из файла…»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnLearn — ToggleButton «Запоминать адреса голосовых серверов»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnLearnArc — ToggleButton «ARC Raiders: запоминать адреса серверов»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnLearnRoblox — ToggleButton «Roblox: запоминать адреса игровых серверов»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnRestart — ToggleButton «Предлагать перезапустить Discord»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnSolution — ToggleButton</li>
+</ul>
+<h3 id="routesviewxaml-17">RoutesView.xaml (17)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#routesviewxaml-17" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnAddIntoFolder — Button «добавить маршрут в эту папку»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnAddOwn — Button «Добавить»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnAddProgram — Button «Новое правило»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnAutoFill — ToggleButton «Автодобавление»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnAutoPick — Button «Автоподбор»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnFilters — Button «Фильтры»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnFolder — Button</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnFolderMore — Button «Действия с папкой»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnFolderRoute — Button «Путь для всех частей»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnOpenList — Button «Список»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnOrderToggle — Button</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnRecipe — Button «Рецепт»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnRouteMenu — Button</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnRouteMore — Button «Ещё»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnSearch — TextBox «начните вводить сайт, программу или маршрут…»</li>
+<li class="task-list-item"><input type="checkbox" checked disabled/> OnSettings — Button «Параметры»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnWatch — Button «Наблюдение»</li>
+</ul>
+<h3 id="serverpickerwindowxaml-3">ServerPickerWindow.xaml (3)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#serverpickerwindowxaml-3" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnPick — Button</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnSearch — TextBox «найти сервер или страну»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnStar — Button «В быструю смену»</li>
+</ul>
+<h3 id="statusviewxaml-11">StatusView.xaml (11)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#statusviewxaml-11" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnCaptureMenu — Button «—»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnGameFilter — ToggleButton «Game Filter»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnPresetMenu — Button «—»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnServerMenu — Button «—»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnStar — Button «★ Звезда»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnSupport — Button «Поддержать»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnSupportHide — Button «Скрыть и больше не показывать»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnTelegram — Button «Новости»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnTgAddress — Button «Скопировать ссылку для Telegram»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnTgAlways — ToggleButton «Держать включенным»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnTgAuto — ToggleButton «Подбирать мосты автоматически»</li>
+</ul>
+<h3 id="subscriptionaddwindowxaml-6">SubscriptionAddWindow.xaml (6)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#subscriptionaddwindowxaml-6" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnAdd — Button «Добавить»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnCancel — Button «Отмена»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnFromClipboard — Button «Из буфера обмена»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnFromFile — Button «Из файла или QR-картинки…»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnKind — RadioButton «Ключи»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnKind — RadioButton «Подписка (ссылка)»</li>
+</ul>
+<h3 id="subscriptioneditwindowxaml-2">SubscriptionEditWindow.xaml (2)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#subscriptioneditwindowxaml-2" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnCancel — Button «Не менять»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnSave — Button «Сохранить»</li>
+</ul>
+<h3 id="targetpickerxaml-3">TargetPicker.xaml (3)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#targetpickerxaml-3" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnAccept — Button «Выбрать»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnCancel — Button «Не проверять»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnServiceChosen — ListBox «Сервисы»</li>
+</ul>
+<h3 id="tgproxyviewxaml-11">TgProxyView.xaml (11)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#tgproxyviewxaml-11" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnAlways — ToggleButton «Держать прокси включённым»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnAutoTune — ToggleButton «Подбирать мосты автоматически»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnCfWait — Button «Сколько ждать Cloudflare»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnConnect — Button «Подключить в Telegram»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnCopy — Button «Скопировать ссылку»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnDirectMain — ToggleButton «Напрямую к DC2 и DC4»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnDirectOther — ToggleButton «Напрямую к DC1, DC3 и DC5»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnTune — Button «Проверить сейчас»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnWorker — Button «Запомнить»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnWorkerClear — Button «Удалить свой мост»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnWorkerCode — Button «Скопировать код моста»</li>
+</ul>
+<h3 id="themeeditorwindowxaml-9">ThemeEditorWindow.xaml (9)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#themeeditorwindowxaml-9" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnAlpha — Slider «Прозрачность блоков»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnCancel — Button «Отмена»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnFix — Button «Исправить плохо читаемое»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnLight — ToggleButton «Светлая тема»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnName — TextBox «Название темы»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnPick — Button «Цвет акцента»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnPick — Button «Цвет текста»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnPick — Button «Цвет фона»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnSave — Button «Сохранить»</li>
+</ul>
+<h3 id="tunnelsettingswindowxaml-19">TunnelSettingsWindow.xaml (19)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#tunnelsettingswindowxaml-19" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnCheckSetting — ComboBox</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnClearMemory — Button «Стереть»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnClose — Button «Готово»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnDeadPool — ToggleButton «Если в группе никто не отвечает — идти через общий»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnFakeIpMemory — ToggleButton «Помнить подставные адреса после перезапуска»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnFragment — ComboBox</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnHideVpn — ToggleButton «Скрывать VPN от российских приложений»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnKillDirect — RadioButton «Пускать напрямую»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnKillStop — RadioButton «Не пускать сайты напрямую»</li>
+<li class="task-list-item"><input type="checkbox" checked disabled/> OnMeasureOnStart — ToggleButton «Замерять серверы при запуске»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnPingChoice — ComboBox</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnPingOwn — Button «Запомнить»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnPingOwnKey — TextBox «<a href="http://%D0%B0%D0%B4%D1%80%D0%B5%D1%81/generate_204%C2%BB" class="external">http://адрес/generate_204»<svg aria-hidden="true" class="external-icon" style="max-width:0.8em;max-height:0.8em;" viewBox="0 0 512 512"><path d="M320 0H288V64h32 82.7L201.4 265.4 178.7 288 224 333.3l22.6-22.6L448 109.3V192v32h64V192 32 0H480 320zM32 32H0V64 480v32H32 456h32V480 352 320H424v32 96H64V96h96 32V32H160 32z"></path></svg></a></li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnRefreshNoLive — ToggleButton «Перечитывать подписку, если живых серверов не оста»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnReplace — ToggleButton «Если сервер замолчал — сменить на другой сам»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnRussian — ToggleButton «Всё через VPN, без исключений»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnSelective — ToggleButton «Группы серверов»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnStable — ToggleButton «Стабильные серверы выше в списке»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnVerify — ToggleButton «Проверять, что VPN пропускает трафик»</li>
+</ul>
+<h3 id="updateapplywindowxaml-5">UpdateApplyWindow.xaml (5)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#updateapplywindowxaml-5" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnAsIs — Button «Запустить в таком виде»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnJournal — Button «Открыть журнал»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnOpenNow — Button «Открыть сейчас»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnRetry — Button «Попробовать снова»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnRollBack — Button «Вернуть старую версию»</li>
+</ul>
+<h3 id="updatepanelxaml-3">UpdatePanel.xaml (3)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#updatepanelxaml-3" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnInstall — Button «Установить»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnLater — Button «Не сейчас»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnNotes — Button «Что изменилось»</li>
+</ul>
+<h3 id="updateprogresswindowxaml-1">UpdateProgressWindow.xaml (1)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#updateprogresswindowxaml-1" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnCancel — Button «Отменить»</li>
+</ul>
+<h3 id="updatewindowxaml-3">UpdateWindow.xaml (3)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#updatewindowxaml-3" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnInstall — Button «Обновить сейчас»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnLater — Button «Позже»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnSkip — Button «Пропустить эту версию»</li>
+</ul>
+<h3 id="vpnviewxaml-23">VpnView.xaml (23)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#vpnviewxaml-23" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnAddToggle — Button «Добавить»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnCheckWarp — Button «Замерить WARP»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnChoose — Button «Выбрать»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnFolder — Button «Раскрыть или свернуть подписку»</li>
+<li class="task-list-item"><input type="checkbox" checked disabled/> OnMeasure — Button «Замерить все»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnMore — Button «Ещё»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnMoreServers — Button</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnNewPool — Button «Создать группу»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnPickPath — RadioButton «VPN по подписке»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnPickPath — RadioButton «WARP — если VPN нет»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnPoolFolder — Button «Раскрыть или свернуть группу»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnPoolMore — Button «Ещё»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnPoolServerRemove — Button «убрать»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnQuick — Button</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnRefreshOne — Button «Обновить»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnServerMenu — Button «Ещё»</li>
+<li class="task-list-item"><input type="checkbox" checked disabled/> OnSettings — Button «Параметры»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnShowAll — Button «Раскрыть все»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnStar — Button «В быструю смену»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnSubSearch — TextBox «найти сервер или страну»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnWarpCountryMenu — Button «Страна выхода WARP»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnWarpFile — Button «Свой файл WARP…»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnWarpFileRemove — Button «Вернуть встроенный»</li>
+</ul>
+<h3 id="watchviewxaml-10">WatchView.xaml (10)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#watchviewxaml-10" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnClear — Button «Стереть список»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnDetailsClose — Button «Свернуть»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnPower — Button «Запустить»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnProcessClear — Button «Показать все программы»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnRoute — RadioButton «Все»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnRoute — RadioButton «Десинк»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnRoute — RadioButton «Напрямую»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnRoute — RadioButton «Через VPN»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnRowMenu — Button</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnSearch — TextBox «поиск по сайту или программе»</li>
+</ul>
+<h3 id="whatsnewwindowxaml-2">WhatsNewWindow.xaml (2)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#whatsnewwindowxaml-2" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled/> OnAll — Button «Все изменения»</li>
+<li class="task-list-item"><input type="checkbox" disabled/> OnOk — Button «Понятно»</li>
+</ul></article><hr/><div class="page-footer"></div></div><div class="right sidebar"><div class="graph"><h3>Вид графа</h3><div class="graph-outer"><div class="graph-container" data-cfg="{&quot;drag&quot;:true,&quot;zoom&quot;:true,&quot;depth&quot;:1,&quot;scale&quot;:1.4,&quot;repelForce&quot;:12,&quot;centerForce&quot;:0.6,&quot;linkDistance&quot;:90,&quot;fontSize&quot;:0.6,&quot;opacityScale&quot;:1,&quot;showTags&quot;:true,&quot;removeTags&quot;:[],&quot;focusOnHover&quot;:false,&quot;enableRadial&quot;:false,&quot;showNeighbours&quot;:true,&quot;enableDrag&quot;:true,&quot;enableZoom&quot;:true}"></div><button class="global-graph-icon" aria-label="Global Graph"><svg version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px" viewBox="0 0 55 55" fill="currentColor" xml:space="preserve"><path d="M49,0c-3.309,0-6,2.691-6,6c0,1.035,0.263,2.009,0.726,2.86l-9.829,9.829C32.542,17.634,30.846,17,29,17
+                s-3.542,0.634-4.898,1.688l-7.669-7.669C16.785,10.424,17,9.74,17,9c0-2.206-1.794-4-4-4S9,6.794,9,9s1.794,4,4,4
+                c0.74,0,1.424-0.215,2.019-0.567l7.669,7.669C21.634,21.458,21,23.154,21,25s0.634,3.542,1.688,4.897L10.024,42.562
+                C8.958,41.595,7.549,41,6,41c-3.309,0-6,2.691-6,6s2.691,6,6,6s6-2.691,6-6c0-1.035-0.263-2.009-0.726-2.86l12.829-12.829
+                c1.106,0.86,2.44,1.436,3.898,1.619v10.16c-2.833,0.478-5,2.942-5,5.91c0,3.309,2.691,6,6,6s6-2.691,6-6c0-2.967-2.167-5.431-5-5.91
+                v-10.16c1.458-0.183,2.792-0.759,3.898-1.619l7.669,7.669C41.215,39.576,41,40.26,41,41c0,2.206,1.794,4,4,4s4-1.794,4-4
+                s-1.794-4-4-4c-0.74,0-1.424,0.215-2.019,0.567l-7.669-7.669C36.366,28.542,37,26.846,37,25s-0.634-3.542-1.688-4.897l9.665-9.665
+                C46.042,11.405,47.451,12,49,12c3.309,0,6-2.691,6-6S52.309,0,49,0z M11,9c0-1.103,0.897-2,2-2s2,0.897,2,2s-0.897,2-2,2
+                S11,10.103,11,9z M6,51c-2.206,0-4-1.794-4-4s1.794-4,4-4s4,1.794,4,4S8.206,51,6,51z M33,49c0,2.206-1.794,4-4,4s-4-1.794-4-4
+                s1.794-4,4-4S33,46.794,33,49z M29,31c-3.309,0-6-2.691-6-6s2.691-6,6-6s6,2.691,6,6S32.309,31,29,31z M47,41c0,1.103-0.897,2-2,2
+                s-2-0.897-2-2s0.897-2,2-2S47,39.897,47,41z M49,10c-2.206,0-4-1.794-4-4s1.794-4,4-4s4,1.794,4,4S51.206,10,49,10z"></path></svg></button></div><div class="global-graph-outer"><div class="global-graph-container" data-cfg="{&quot;drag&quot;:true,&quot;zoom&quot;:true,&quot;depth&quot;:-1,&quot;scale&quot;:0.9,&quot;repelForce&quot;:8,&quot;centerForce&quot;:0.4,&quot;linkDistance&quot;:140,&quot;fontSize&quot;:0.6,&quot;opacityScale&quot;:1,&quot;showTags&quot;:true,&quot;removeTags&quot;:[],&quot;focusOnHover&quot;:true,&quot;enableRadial&quot;:true,&quot;enableDrag&quot;:true,&quot;enableZoom&quot;:true}"></div></div></div><div class="toc desktop-only"><button type="button" class="toc-header" aria-controls="toc-1" aria-expanded="true"><h3>Оглавление</h3><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="fold"><polyline points="6 9 12 15 18 9"></polyline></svg></button><ul id="list-1" class="toc-content overflow"><li class="depth-0"><a href="#-состояние-qa-живое-тестирование" data-for="-состояние-qa-живое-тестирование">🧪 Состояние QA: живое тестирование</a></li><li class="depth-1"><a href="#архитектура-кратко" data-for="архитектура-кратко">Архитектура (кратко)</a></li><li class="depth-1"><a href="#проверено-3011" data-for="проверено-3011">Проверено (30.11)</a></li><li class="depth-1"><a href="#проверено-вживую-продолжение-3011-вечер" data-for="проверено-вживую-продолжение-3011-вечер">Проверено вживую (продолжение, 30.11 вечер)</a></li><li class="depth-1"><a href="#баги--найдено-и-исправлено" data-for="баги--найдено-и-исправлено">Баги — найдено и исправлено</a></li><li class="depth-1"><a href="#0112--по-умолчанию-всё-открывается" data-for="0112--по-умолчанию-всё-открывается">01.12 — по умолчанию всё открывается</a></li><li class="depth-1"><a href="#0612--выпуск-201-проверено-вживую" data-for="0612--выпуск-201-проверено-вживую">06.12 — выпуск 2.0.1, проверено вживую</a></li><li class="depth-1"><a href="#баги--открыты" data-for="баги--открыты">Баги — открыты</a></li><li class="depth-1"><a href="#баги--закрыты-после-0112" data-for="баги--закрыты-после-0112">Баги — закрыты после 01.12</a></li><li class="depth-1"><a href="#осталось-проверить-вживую" data-for="осталось-проверить-вживую">Осталось проверить вживую</a></li><li class="depth-1"><a href="#карта-элементов-из-разметки-обработчик--элемент-подпись" data-for="карта-элементов-из-разметки-обработчик--элемент-подпись">Карта элементов (из разметки: обработчик — элемент «подпись»)</a></li><li class="depth-2"><a href="#mainwindowxaml-31" data-for="mainwindowxaml-31">MainWindow.xaml (31)</a></li><li class="depth-2"><a href="#traymenuxaml-13" data-for="traymenuxaml-13">TrayMenu.xaml (13)</a></li><li class="depth-2"><a href="#appearanceviewxaml-24" data-for="appearanceviewxaml-24">AppearanceView.xaml (24)</a></li><li class="depth-2"><a href="#autopickwindowxaml-19" data-for="autopickwindowxaml-19">AutoPickWindow.xaml (19)</a></li><li class="depth-2"><a href="#bugwindowxaml-2" data-for="bugwindowxaml-2">BugWindow.xaml (2)</a></li><li class="depth-2"><a href="#checkviewxaml-9" data-for="checkviewxaml-9">CheckView.xaml (9)</a></li><li class="depth-2"><a href="#colorpickerwindowxaml-9" data-for="colorpickerwindowxaml-9">ColorPickerWindow.xaml (9)</a></li><li class="depth-2"><a href="#confirmdialogxaml-2" data-for="confirmdialogxaml-2">ConfirmDialog.xaml (2)</a></li><li class="depth-2"><a href="#desyncviewxaml-11" data-for="desyncviewxaml-11">DesyncView.xaml (11)</a></li><li class="depth-2"><a href="#dnsviewxaml-17" data-for="dnsviewxaml-17">DnsView.xaml (17)</a></li><li class="depth-2"><a href="#doctorviewxaml-7" data-for="doctorviewxaml-7">DoctorView.xaml (7)</a></li><li class="depth-2"><a href="#fakepickerwindowxaml-3" data-for="fakepickerwindowxaml-3">FakePickerWindow.xaml (3)</a></li><li class="depth-2"><a href="#foldernamewindowxaml-3" data-for="foldernamewindowxaml-3">FolderNameWindow.xaml (3)</a></li><li class="depth-2"><a href="#hostsviewxaml-19" data-for="hostsviewxaml-19">HostsView.xaml (19)</a></li><li class="depth-2"><a href="#listnamewindowxaml-3" data-for="listnamewindowxaml-3">ListNameWindow.xaml (3)</a></li><li class="depth-2"><a href="#logviewxaml-7" data-for="logviewxaml-7">LogView.xaml (7)</a></li><li class="depth-2"><a href="#moreviewxaml-26" data-for="moreviewxaml-26">MoreView.xaml (26)</a></li><li class="depth-2"><a href="#onboardingviewxaml-7" data-for="onboardingviewxaml-7">OnboardingView.xaml (7)</a></li><li class="depth-2"><a href="#passworddialogxaml-1" data-for="passworddialogxaml-1">PasswordDialog.xaml (1)</a></li><li class="depth-2"><a href="#pathwindowxaml-2" data-for="pathwindowxaml-2">PathWindow.xaml (2)</a></li><li class="depth-2"><a href="#pinwindowxaml-8" data-for="pinwindowxaml-8">PinWindow.xaml (8)</a></li><li class="depth-2"><a href="#presetnamewindowxaml-3" data-for="presetnamewindowxaml-3">PresetNameWindow.xaml (3)</a></li><li class="depth-2"><a href="#presetpickerwindowxaml-2" data-for="presetpickerwindowxaml-2">PresetPickerWindow.xaml (2)</a></li><li class="depth-2"><a href="#programpickerwindowxaml-3" data-for="programpickerwindowxaml-3">ProgramPickerWindow.xaml (3)</a></li><li class="depth-2"><a href="#recipewindowxaml-5" data-for="recipewindowxaml-5">RecipeWindow.xaml (5)</a></li><li class="depth-2"><a href="#routelistwindowxaml-8" data-for="routelistwindowxaml-8">RouteListWindow.xaml (8)</a></li><li class="depth-2"><a href="#routesfilterswindowxaml-9" data-for="routesfilterswindowxaml-9">RoutesFiltersWindow.xaml (9)</a></li><li class="depth-2"><a href="#routessettingswindowxaml-10" data-for="routessettingswindowxaml-10">RoutesSettingsWindow.xaml (10)</a></li><li class="depth-2"><a href="#routesviewxaml-17" data-for="routesviewxaml-17">RoutesView.xaml (17)</a></li><li class="depth-2"><a href="#serverpickerwindowxaml-3" data-for="serverpickerwindowxaml-3">ServerPickerWindow.xaml (3)</a></li><li class="depth-2"><a href="#statusviewxaml-11" data-for="statusviewxaml-11">StatusView.xaml (11)</a></li><li class="depth-2"><a href="#subscriptionaddwindowxaml-6" data-for="subscriptionaddwindowxaml-6">SubscriptionAddWindow.xaml (6)</a></li><li class="depth-2"><a href="#subscriptioneditwindowxaml-2" data-for="subscriptioneditwindowxaml-2">SubscriptionEditWindow.xaml (2)</a></li><li class="depth-2"><a href="#targetpickerxaml-3" data-for="targetpickerxaml-3">TargetPicker.xaml (3)</a></li><li class="depth-2"><a href="#tgproxyviewxaml-11" data-for="tgproxyviewxaml-11">TgProxyView.xaml (11)</a></li><li class="depth-2"><a href="#themeeditorwindowxaml-9" data-for="themeeditorwindowxaml-9">ThemeEditorWindow.xaml (9)</a></li><li class="depth-2"><a href="#tunnelsettingswindowxaml-19" data-for="tunnelsettingswindowxaml-19">TunnelSettingsWindow.xaml (19)</a></li><li class="depth-2"><a href="#updateapplywindowxaml-5" data-for="updateapplywindowxaml-5">UpdateApplyWindow.xaml (5)</a></li><li class="depth-2"><a href="#updatepanelxaml-3" data-for="updatepanelxaml-3">UpdatePanel.xaml (3)</a></li><li class="depth-2"><a href="#updateprogresswindowxaml-1" data-for="updateprogresswindowxaml-1">UpdateProgressWindow.xaml (1)</a></li><li class="depth-2"><a href="#updatewindowxaml-3" data-for="updatewindowxaml-3">UpdateWindow.xaml (3)</a></li><li class="depth-2"><a href="#vpnviewxaml-23" data-for="vpnviewxaml-23">VpnView.xaml (23)</a></li><li class="depth-2"><a href="#watchviewxaml-10" data-for="watchviewxaml-10">WatchView.xaml (10)</a></li><li class="depth-2"><a href="#whatsnewwindowxaml-2" data-for="whatsnewwindowxaml-2">WhatsNewWindow.xaml (2)</a></li><li class="overflow-end"></li></ul></div><div class="backlinks"><h3>Обратные ссылки</h3><ul id="list-2" class="overflow"><li><a href="./" class="internal">index</a></li><li class="overflow-end"></li></ul></div></div><footer class><p>Создано с помощью <a href="https://quartz.jzhao.xyz/">Quartz v4.5.2</a> © 2027</p><ul><li><a href="https://github.com/NineUPFLOW/Zephyron">GitHub</a></li><li><a href="https://github.com/NineUPFLOW/Zephyron/releases">Релизы</a></li><li><a href="https://github.com/NineUPFLOW/Zephyron/issues">Issues</a></li><li><a href="https://t.me/zephyron0">Телеграм-канал</a></li><li><a href="https://web.tribute.tg/d/TBY">Поддержать ❤</a></li><li><a href="https://tips.tips/ru/000487908">tips.tips ❤</a></li></ul></footer></div></div></body><script type="application/javascript" data-persist="true">function n(){let t=this.parentElement;t.classList.toggle("is-collapsed");let e=t.getElementsByClassName("callout-content")[0];if(!e)return;let l=t.classList.contains("is-collapsed");e.style.gridTemplateRows=l?"0fr":"1fr"}function c(){let t=document.getElementsByClassName("callout is-collapsible");for(let e of t){let l=e.getElementsByClassName("callout-title")[0],s=e.getElementsByClassName("callout-content")[0];if(!l||!s)continue;l.addEventListener("click",n),window.addCleanup(()=>l.removeEventListener("click",n));let o=e.classList.contains("is-collapsed");s.style.gridTemplateRows=o?"0fr":"1fr"}}document.addEventListener("nav",c);
+</script><script type="module" data-persist="true">function E(a,e){if(!a)return;function t(o){o.target===this&&(o.preventDefault(),o.stopPropagation(),e())}function n(o){o.key.startsWith("Esc")&&(o.preventDefault(),e())}a?.addEventListener("click",t),window.addCleanup(()=>a?.removeEventListener("click",t)),document.addEventListener("keydown",n),window.addCleanup(()=>document.removeEventListener("keydown",n))}function f(a){for(;a.firstChild;)a.removeChild(a.firstChild)}var m=class{constructor(e,t){this.container=e;this.content=t;this.setupEventListeners(),this.setupNavigationControls(),this.resetTransform()}isDragging=!1;startPan={x:0,y:0};currentPan={x:0,y:0};scale=1;MIN_SCALE=.5;MAX_SCALE=3;cleanups=[];setupEventListeners(){let e=this.onMouseDown.bind(this),t=this.onMouseMove.bind(this),n=this.onMouseUp.bind(this),o=this.onTouchStart.bind(this),r=this.onTouchMove.bind(this),i=this.onTouchEnd.bind(this),s=this.resetTransform.bind(this);this.container.addEventListener("mousedown",e),document.addEventListener("mousemove",t),document.addEventListener("mouseup",n),this.container.addEventListener("touchstart",o,{passive:!1}),document.addEventListener("touchmove",r,{passive:!1}),document.addEventListener("touchend",i),window.addEventListener("resize",s),this.cleanups.push(()=>this.container.removeEventListener("mousedown",e),()=>document.removeEventListener("mousemove",t),()=>document.removeEventListener("mouseup",n),()=>this.container.removeEventListener("touchstart",o),()=>document.removeEventListener("touchmove",r),()=>document.removeEventListener("touchend",i),()=>window.removeEventListener("resize",s))}cleanup(){for(let e of this.cleanups)e()}setupNavigationControls(){let e=document.createElement("div");e.className="mermaid-controls";let t=this.createButton("+",()=>this.zoom(.1)),n=this.createButton("-",()=>this.zoom(-.1)),o=this.createButton("Reset",()=>this.resetTransform());e.appendChild(n),e.appendChild(o),e.appendChild(t),this.container.appendChild(e)}createButton(e,t){let n=document.createElement("button");return n.textContent=e,n.className="mermaid-control-button",n.addEventListener("click",t),window.addCleanup(()=>n.removeEventListener("click",t)),n}onMouseDown(e){e.button===0&&(this.isDragging=!0,this.startPan={x:e.clientX-this.currentPan.x,y:e.clientY-this.currentPan.y},this.container.style.cursor="grabbing")}onMouseMove(e){this.isDragging&&(e.preventDefault(),this.currentPan={x:e.clientX-this.startPan.x,y:e.clientY-this.startPan.y},this.updateTransform())}onMouseUp(){this.isDragging=!1,this.container.style.cursor="grab"}onTouchStart(e){if(e.touches.length!==1)return;this.isDragging=!0;let t=e.touches[0];this.startPan={x:t.clientX-this.currentPan.x,y:t.clientY-this.currentPan.y}}onTouchMove(e){if(!this.isDragging||e.touches.length!==1)return;e.preventDefault();let t=e.touches[0];this.currentPan={x:t.clientX-this.startPan.x,y:t.clientY-this.startPan.y},this.updateTransform()}onTouchEnd(){this.isDragging=!1}zoom(e){let t=Math.min(Math.max(this.scale+e,this.MIN_SCALE),this.MAX_SCALE),n=this.content.getBoundingClientRect(),o=n.width/2,r=n.height/2,i=t-this.scale;this.currentPan.x-=o*i,this.currentPan.y-=r*i,this.scale=t,this.updateTransform()}updateTransform(){this.content.style.transform=`translate(${this.currentPan.x}px, ${this.currentPan.y}px) scale(${this.scale})`}resetTransform(){let t=this.content.querySelector("svg").getBoundingClientRect(),n=t.width/this.scale,o=t.height/this.scale;this.scale=1,this.currentPan={x:(this.container.clientWidth-n)/2,y:(this.container.clientHeight-o)/2},this.updateTransform()}},T=["--secondary","--tertiary","--gray","--light","--lightgray","--highlight","--dark","--darkgray","--codeFont"],y;document.addEventListener("nav",async()=>{let e=document.querySelector(".center").querySelectorAll("code.mermaid");if(e.length===0)return;y||=await import("https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.4.0/mermaid.esm.min.mjs");let t=y.default,n=new WeakMap;for(let r of e)n.set(r,r.innerText);async function o(){for(let s of e){s.removeAttribute("data-processed");let c=n.get(s);c&&(s.innerHTML=c)}let r=T.reduce((s,c)=>(s[c]=window.getComputedStyle(document.documentElement).getPropertyValue(c),s),{}),i=document.documentElement.getAttribute("saved-theme")==="dark";t.initialize({startOnLoad:!1,securityLevel:"loose",theme:i?"dark":"base",themeVariables:{fontFamily:r["--codeFont"],primaryColor:r["--light"],primaryTextColor:r["--darkgray"],primaryBorderColor:r["--tertiary"],lineColor:r["--darkgray"],secondaryColor:r["--secondary"],tertiaryColor:r["--tertiary"],clusterBkg:r["--light"],edgeLabelBackground:r["--highlight"]}}),await t.run({nodes:e})}await o(),document.addEventListener("themechange",o),window.addCleanup(()=>document.removeEventListener("themechange",o));for(let r=0;r<e.length;r++){let v=function(){let g=l.querySelector("#mermaid-space"),h=l.querySelector(".mermaid-content");if(!h)return;f(h);let w=i.querySelector("svg").cloneNode(!0);h.appendChild(w),l.classList.add("active"),g.style.cursor="grab",u=new m(g,h)},M=function(){l.classList.remove("active"),u?.cleanup(),u=null},i=e[r],s=i.parentElement,c=s.querySelector(".clipboard-button"),d=s.querySelector(".expand-button"),p=window.getComputedStyle(c),L=c.offsetWidth+parseFloat(p.marginLeft||"0")+parseFloat(p.marginRight||"0");d.style.right=`calc(${L}px + 0.3rem)`,s.prepend(d);let l=s.querySelector("#mermaid-container");if(!l)return;let u=null;d.addEventListener("click",v),E(l,M),window.addCleanup(()=>{u?.cleanup(),d.removeEventListener("click",v)})}});
+</script><script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/copy-tex.min.js" type="application/javascript" data-persist="true"></script><script src="./postscript.js" type="module" data-persist="true"></script></html>

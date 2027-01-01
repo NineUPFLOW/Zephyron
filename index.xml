@@ -6,65 +6,65 @@
       <description>Последние 10 заметок on Zephyron Wiki</description>
       <generator>Quartz -- quartz.jzhao.xyz</generator>
       <item>
-    <title>Установка</title>
-    <link>https://nineupflow.github.io/Zephyron/%D0%A3%D1%81%D1%82%D0%B0%D0%BD%D0%BE%D0%B2%D0%BA%D0%B0</link>
-    <guid>https://nineupflow.github.io/Zephyron/%D0%A3%D1%81%D1%82%D0%B0%D0%BD%D0%BE%D0%B2%D0%BA%D0%B0</guid>
-    <description><![CDATA[ ← Оглавление ⬇ Установка Скачайте архив со страницы релизов GitHub. ]]></description>
-    <pubDate>Fri, 01 Jan 2027 14:45:55 GMT</pubDate>
+    <title>Участие-и-безопасность</title>
+    <link>https://nineupflow.github.io/Zephyron/%D0%A3%D1%87%D0%B0%D1%81%D1%82%D0%B8%D0%B5-%D0%B8-%D0%B1%D0%B5%D0%B7%D0%BE%D0%BF%D0%B0%D1%81%D0%BD%D0%BE%D1%81%D1%82%D1%8C</link>
+    <guid>https://nineupflow.github.io/Zephyron/%D0%A3%D1%87%D0%B0%D1%81%D1%82%D0%B8%D0%B5-%D0%B8-%D0%B1%D0%B5%D0%B7%D0%BE%D0%BF%D0%B0%D1%81%D0%BD%D0%BE%D1%81%D1%82%D1%8C</guid>
+    <description><![CDATA[ ← Оглавление 🤝 Как помочь проекту Код здесь не главное. Полезно и другое. Сообщить о поломке Самое полезное. ]]></description>
+    <pubDate>Fri, 01 Jan 2027 15:21:39 GMT</pubDate>
   </item><item>
-    <title>Туннель</title>
-    <link>https://nineupflow.github.io/Zephyron/%D0%A2%D1%83%D0%BD%D0%BD%D0%B5%D0%BB%D1%8C</link>
-    <guid>https://nineupflow.github.io/Zephyron/%D0%A2%D1%83%D0%BD%D0%BD%D0%B5%D0%BB%D1%8C</guid>
-    <description><![CDATA[ ← Оглавление 🚇 Туннель (sing-box) Туннель — sing-box extended: серверы подписок и бесплатный WARP. ]]></description>
-    <pubDate>Fri, 01 Jan 2027 14:45:55 GMT</pubDate>
+    <title>DNS</title>
+    <link>https://nineupflow.github.io/Zephyron/DNS</link>
+    <guid>https://nineupflow.github.io/Zephyron/DNS</guid>
+    <description><![CDATA[ ← Оглавление 🛡 DNS и hosts Куда пойдет имя — решает DNS, и три вещи незаметно обходят маршрутизацию по домену: DNS over HTTPS, файл hosts и IPv6 Путь DNS: напрямую, через туннель или авто Резолвер движка спрашивает имена по DoH. ]]></description>
+    <pubDate>Fri, 01 Jan 2027 15:20:56 GMT</pubDate>
   </item><item>
-    <title>Режимы-и-маршруты</title>
-    <link>https://nineupflow.github.io/Zephyron/%D0%A0%D0%B5%D0%B6%D0%B8%D0%BC%D1%8B-%D0%B8-%D0%BC%D0%B0%D1%80%D1%88%D1%80%D1%83%D1%82%D1%8B</link>
-    <guid>https://nineupflow.github.io/Zephyron/%D0%A0%D0%B5%D0%B6%D0%B8%D0%BC%D1%8B-%D0%B8-%D0%BC%D0%B0%D1%80%D1%88%D1%80%D1%83%D1%82%D1%8B</guid>
-    <description><![CDATA[ ← Оглавление 🧭 Режимы и маршруты Книга маршрутов говорит, куда пойдет каждый сервис, а режим определяет, что из этого получится. ]]></description>
-    <pubDate>Fri, 01 Jan 2027 14:45:55 GMT</pubDate>
-  </item><item>
-    <title>Первый-запуск</title>
-    <link>https://nineupflow.github.io/Zephyron/%D0%9F%D0%B5%D1%80%D0%B2%D1%8B%D0%B9-%D0%B7%D0%B0%D0%BF%D1%83%D1%81%D0%BA</link>
-    <guid>https://nineupflow.github.io/Zephyron/%D0%9F%D0%B5%D1%80%D0%B2%D1%8B%D0%B9-%D0%B7%D0%B0%D0%BF%D1%83%D1%81%D0%BA</guid>
-    <description><![CDATA[ ← Оглавление 🚦 Первый запуск Разделы — в меню слева: «Обзор», «VPN», «Десинк», «Маршруты» и «TG Proxy», под ними инструменты и «Настройки». ]]></description>
-    <pubDate>Fri, 01 Jan 2027 14:45:55 GMT</pubDate>
-  </item><item>
-    <title>О-проекте</title>
-    <link>https://nineupflow.github.io/Zephyron/%D0%9E-%D0%BF%D1%80%D0%BE%D0%B5%D0%BA%D1%82%D0%B5</link>
-    <guid>https://nineupflow.github.io/Zephyron/%D0%9E-%D0%BF%D1%80%D0%BE%D0%B5%D0%BA%D1%82%D0%B5</guid>
-    <description><![CDATA[ ← Оглавление 🏠 О проекте Zephyron — обход блокировок YouTube, Discord и Telegram для Windows. ]]></description>
-    <pubDate>Fri, 01 Jan 2027 14:45:55 GMT</pubDate>
-  </item><item>
-    <title>Дорожная-карта-и-релизы</title>
-    <link>https://nineupflow.github.io/Zephyron/%D0%94%D0%BE%D1%80%D0%BE%D0%B6%D0%BD%D0%B0%D1%8F-%D0%BA%D0%B0%D1%80%D1%82%D0%B0-%D0%B8-%D1%80%D0%B5%D0%BB%D0%B8%D0%B7%D1%8B</link>
-    <guid>https://nineupflow.github.io/Zephyron/%D0%94%D0%BE%D1%80%D0%BE%D0%B6%D0%BD%D0%B0%D1%8F-%D0%BA%D0%B0%D1%80%D1%82%D0%B0-%D0%B8-%D1%80%D0%B5%D0%BB%D0%B8%D0%B7%D1%8B</guid>
-    <description><![CDATA[ ← Оглавление 🗺 Дорожная карта и релизы Как программа обновляется, что уже выпущено и что в планах Обновление при запуске программа спрашивает GitHub, вышла ли новая версия; отключается в «Настройках», раздел «Обновления» окно «Доступно обновление» показывает, что изменилось во всех версиях между ва... ]]></description>
-    <pubDate>Fri, 01 Jan 2027 14:45:55 GMT</pubDate>
-  </item><item>
-    <title>Диагностика</title>
-    <link>https://nineupflow.github.io/Zephyron/%D0%94%D0%B8%D0%B0%D0%B3%D0%BD%D0%BE%D1%81%D1%82%D0%B8%D0%BA%D0%B0</link>
-    <guid>https://nineupflow.github.io/Zephyron/%D0%94%D0%B8%D0%B0%D0%B3%D0%BD%D0%BE%D1%81%D1%82%D0%B8%D0%BA%D0%B0</guid>
-    <description><![CDATA[ ← Оглавление 🩺 Диагностика Раздел «Диагностика» проверяет все, от чего зависит работа: права, движки, правила, конфиг, резолвер, супервизор, другие VPN-клиенты рядом, папку программы (не лежит ли она в облаке), прокси Telegram и DNS Radmin VPN или Hamachi. ]]></description>
-    <pubDate>Fri, 01 Jan 2027 14:45:55 GMT</pubDate>
-  </item><item>
-    <title>Десинк</title>
-    <link>https://nineupflow.github.io/Zephyron/%D0%94%D0%B5%D1%81%D0%B8%D0%BD%D0%BA</link>
-    <guid>https://nineupflow.github.io/Zephyron/%D0%94%D0%B5%D1%81%D0%B8%D0%BD%D0%BA</guid>
-    <description><![CDATA[ ← Оглавление 🔀 Десинк (Zapret 2 / winws2) Десинк чинит соединения без VPN: winws2 перехватывает пакеты через WinDivert и вмешивается в рукопожатие так, чтобы DPI не понял, что за трафик идет Пресеты Zephyron Zephyron Adaptive — по умолчанию: открывает все то же, что Universal V12 Lite, а если прова... ]]></description>
-    <pubDate>Fri, 01 Jan 2027 14:45:55 GMT</pubDate>
+    <title>QA-состояние</title>
+    <link>https://nineupflow.github.io/Zephyron/QA-%D1%81%D0%BE%D1%81%D1%82%D0%BE%D1%8F%D0%BD%D0%B8%D0%B5</link>
+    <guid>https://nineupflow.github.io/Zephyron/QA-%D1%81%D0%BE%D1%81%D1%82%D0%BE%D1%8F%D0%BD%D0%B8%D0%B5</guid>
+    <description><![CDATA[ ← Оглавление 🧪 Состояние QA: живое тестирование Обновляется по ходу проверки. Отметки: [x] проверено вживую и работает, [!] найден баг (см. ]]></description>
+    <pubDate>Fri, 01 Jan 2027 15:20:56 GMT</pubDate>
   </item><item>
     <title>Telegram-без-VPN</title>
     <link>https://nineupflow.github.io/Zephyron/Telegram-%D0%B1%D0%B5%D0%B7-VPN</link>
     <guid>https://nineupflow.github.io/Zephyron/Telegram-%D0%B1%D0%B5%D0%B7-VPN</guid>
     <description><![CDATA[ ← Оглавление ✈️ Telegram без VPN Вкладка «TG Proxy» — локальный прокси для Telegram Desktop. ]]></description>
-    <pubDate>Fri, 01 Jan 2027 14:45:55 GMT</pubDate>
+    <pubDate>Fri, 01 Jan 2027 15:20:56 GMT</pubDate>
+  </item><item>
+    <title>WARP</title>
+    <link>https://nineupflow.github.io/Zephyron/WARP</link>
+    <guid>https://nineupflow.github.io/Zephyron/WARP</guid>
+    <description><![CDATA[ ← Оглавление 🛰 WARP: история и устройство Написано для того, кто возьмётся чинить. ]]></description>
+    <pubDate>Fri, 01 Jan 2027 15:20:56 GMT</pubDate>
   </item><item>
     <title>index</title>
     <link>https://nineupflow.github.io/Zephyron/</link>
     <guid>https://nineupflow.github.io/Zephyron/</guid>
     <description><![CDATA[ Zephyron Wiki Вики об обходе блокировок YouTube, Discord и Telegram средствами Zephyron — сортировщика трафика для Windows. ]]></description>
-    <pubDate>Fri, 01 Jan 2027 14:45:55 GMT</pubDate>
+    <pubDate>Fri, 01 Jan 2027 15:20:56 GMT</pubDate>
+  </item><item>
+    <title>sing-box-движок</title>
+    <link>https://nineupflow.github.io/Zephyron/sing-box-%D0%B4%D0%B2%D0%B8%D0%B6%D0%BE%D0%BA</link>
+    <guid>https://nineupflow.github.io/Zephyron/sing-box-%D0%B4%D0%B2%D0%B8%D0%B6%D0%BE%D0%BA</guid>
+    <description><![CDATA[ ← Оглавление 🧱 Движок sing-box: выбор и особенности Проверено на sing-box 1.13.19 (windows-amd64), лежит в tools/. ]]></description>
+    <pubDate>Fri, 01 Jan 2027 15:20:56 GMT</pubDate>
+  </item><item>
+    <title>Десинк</title>
+    <link>https://nineupflow.github.io/Zephyron/%D0%94%D0%B5%D1%81%D0%B8%D0%BD%D0%BA</link>
+    <guid>https://nineupflow.github.io/Zephyron/%D0%94%D0%B5%D1%81%D0%B8%D0%BD%D0%BA</guid>
+    <description><![CDATA[ ← Оглавление 🔀 Десинк (Zapret 2 / winws2) Десинк чинит соединения без VPN: winws2 перехватывает пакеты через WinDivert и вмешивается в рукопожатие так, чтобы DPI не понял, что за трафик идет Пресеты Zephyron Zephyron Adaptive — по умолчанию: открывает все то же, что Universal V12 Lite, а если прова... ]]></description>
+    <pubDate>Fri, 01 Jan 2027 15:20:56 GMT</pubDate>
+  </item><item>
+    <title>Диагностика</title>
+    <link>https://nineupflow.github.io/Zephyron/%D0%94%D0%B8%D0%B0%D0%B3%D0%BD%D0%BE%D1%81%D1%82%D0%B8%D0%BA%D0%B0</link>
+    <guid>https://nineupflow.github.io/Zephyron/%D0%94%D0%B8%D0%B0%D0%B3%D0%BD%D0%BE%D1%81%D1%82%D0%B8%D0%BA%D0%B0</guid>
+    <description><![CDATA[ ← Оглавление 🩺 Диагностика Раздел «Диагностика» проверяет все, от чего зависит работа: права, движки, правила, конфиг, резолвер, супервизор, другие VPN-клиенты рядом, папку программы (не лежит ли она в облаке), прокси Telegram и DNS Radmin VPN или Hamachi. ]]></description>
+    <pubDate>Fri, 01 Jan 2027 15:20:56 GMT</pubDate>
+  </item><item>
+    <title>Дизайн-система</title>
+    <link>https://nineupflow.github.io/Zephyron/%D0%94%D0%B8%D0%B7%D0%B0%D0%B9%D0%BD-%D1%81%D0%B8%D1%81%D1%82%D0%B5%D0%BC%D0%B0</link>
+    <guid>https://nineupflow.github.io/Zephyron/%D0%94%D0%B8%D0%B7%D0%B0%D0%B9%D0%BD-%D1%81%D0%B8%D1%81%D1%82%D0%B5%D0%BC%D0%B0</guid>
+    <description><![CDATA[ ← Оглавление 🎨 Система дизайна Документ описывает оформление программы: из чего оно собрано, по каким правилам меняется и что можно трогать, не сломав чужую тему. ]]></description>
+    <pubDate>Fri, 01 Jan 2027 15:20:56 GMT</pubDate>
   </item>
     </channel>
   </rss>
