@@ -77,3 +77,58 @@ try{new MutationObserver(function(){set(d.dataset.colorTheme)}).observe(d,{attri
     true
   );
 })();
+/* wiki patch: theme wallpapers ("фон темы") + toggle in the picker */
+(function () {
+  var d = document.documentElement;
+  var WALLS = { dark: 1, aurora: 1, neon: 1, peach: 1, nyaview: 1 };
+
+  function pref() {
+    try {
+      return localStorage.getItem("wallpaper");
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function apply() {
+    var theme = d.dataset.colorTheme || "dark";
+    var saved = pref();
+    var on = !!WALLS[theme] && saved !== "off";
+    d.dataset.wallpaper = on ? "on" : "off";
+    var cb = document.getElementById("tp-wall-toggle");
+    if (cb) cb.checked = on;
+    var row = cb && cb.closest(".tp-wall");
+    if (row) row.style.display = WALLS[theme] ? "" : "none";
+  }
+
+  function mount() {
+    var menu = document.getElementById("theme-picker-menu");
+    if (!menu || menu.querySelector(".tp-wall")) return;
+    var row = document.createElement("label");
+    row.className = "tp-wall";
+    var cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.id = "tp-wall-toggle";
+    cb.addEventListener("change", function () {
+      try {
+        localStorage.setItem("wallpaper", cb.checked ? "on" : "off");
+      } catch (e) {}
+      apply();
+    });
+    var text = document.createElement("span");
+    text.textContent = "Фон темы";
+    row.appendChild(cb);
+    row.appendChild(text);
+    menu.appendChild(row);
+    apply();
+  }
+
+  apply();
+  document.addEventListener("themechange", apply);
+  try {
+    new MutationObserver(apply).observe(d, { attributes: true, attributeFilter: ["data-color-theme"] });
+  } catch (e) {}
+  document.addEventListener("nav", mount);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount);
+  else mount();
+})();
