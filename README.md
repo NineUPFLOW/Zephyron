@@ -6,6 +6,7 @@
 [![Звёзды](https://img.shields.io/github/stars/NineUPFLOW/Zephyron?label=%D0%B7%D0%B2%D1%91%D0%B7%D0%B4&style=for-the-badge)](https://github.com/NineUPFLOW/Zephyron/stargazers)
 [![Поддержать](https://img.shields.io/badge/%D0%BF%D0%BE%D0%B4%D0%B4%D0%B5%D1%80%D0%B6%D0%B0%D1%82%D1%8C-%E2%9D%A4-ff69b4?style=for-the-badge)](https://web.tribute.tg/d/TBY) [![tips.tips](https://img.shields.io/badge/tips.tips-%E2%9D%A4-ff69b4?style=for-the-badge)](https://tips.tips/ru/000487908)
 [![Телеграм-канал](https://img.shields.io/badge/%D1%82%D0%B5%D0%BB%D0%B5%D0%B3%D1%80%D0%B0%D0%BC-%D0%BA%D0%B0%D0%BD%D0%B0%D0%BB-26A5E4?logo=telegram&logoColor=white&style=for-the-badge)](https://t.me/zephyron0)
+[![Вики](https://img.shields.io/badge/%D0%B2%D0%B8%D0%BA%D0%B8-%D0%BE%D0%BD%D0%BB%D0%B0%D0%B9%D0%BD-8A2BE2?logo=readme&logoColor=white&style=for-the-badge)](https://nineupflow.github.io/Zephyron/)
 
 **Обход блокировок YouTube, Discord и Telegram для Windows.** Zephyron — сортировщик трафика: для каждого сайта, сервиса или программы он
 выбирает путь: отправить через десинк (Zapret / winws2), через VPN (sing-box)
@@ -17,6 +18,14 @@
 
 Архив подходит для Windows 10 и 11. Распакуйте его и запустите `Zephyron.exe`;
 дополнительно ничего ставить не нужно.
+
+## 📚 Вики
+
+Документация проекта живёт на отдельном сайте — **[nineupflow.github.io/Zephyron](https://nineupflow.github.io/Zephyron/)**:
+установка, первый запуск, десинк (Zapret 2 / winws2), туннель (sing-box, WARP),
+Telegram без VPN, DNS, диагностика и дорожная карта. Каждая страница доступна
+и как Markdown: добавь `.md` к адресу страницы, полный корпус —
+[llms-full.txt](https://nineupflow.github.io/Zephyron/llms-full.txt).
 
 ## Что это за проект
 
