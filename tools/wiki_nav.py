@@ -110,16 +110,13 @@ def render_nav(sections: list[dict], current: str, pages: dict[str, dict]) -> st
         parts.append("</ul></details>")
     parts.append("</nav>")
     parts.append(
-        "<script>(function(){"
-        "var box=document.currentScript.closest('.explorer-content');"
-        "if(!box)return;"
-        "box.querySelectorAll('.wgrp').forEach(function(d){"
-        "d.addEventListener('toggle',function(){"
-        "if(!d.open)return;"
+        "<script>if(!window.__wgrpScroll){window.__wgrpScroll=1;"
+        "document.addEventListener('toggle',function(e){"
+        "var d=e.target;"
+        "if(!d||!d.classList||!d.classList.contains('wgrp')||!d.open)return;"
         "var s=d.querySelector('summary');"
         "if(s)s.scrollIntoView({block:'nearest'});"
-        "});});"
-        "})();</script>"
+        "},true);}</script>"
     )
     parts.append('<a class="wrand" href="./index">Случайная статья</a>')
     parts.append(END)
