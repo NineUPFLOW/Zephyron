@@ -13,9 +13,11 @@ import argparse
 import pathlib
 import subprocess
 import sys
+import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PYTHON = sys.executable
+FACTS_BRANCH = "agents"
 
 
 def run(*args: str) -> str:
@@ -30,11 +32,30 @@ def run(*args: str) -> str:
     return out
 
 
+def facts_from_agents() -> pathlib.Path | None:
+    """FACTS.md лежит в ветке agents: тянем оттуда, чтобы страница чисел не отставала."""
+    fetched = subprocess.run(
+        ["git", "fetch", "-q", "origin", f"{FACTS_BRANCH}:refs/remotes/origin/{FACTS_BRANCH}"],
+        cwd=ROOT, capture_output=True, text=True)
+    if fetched.returncode != 0:
+        print(f"! FACTS.md не забрать: {fetched.stderr.strip()[:200]}")
+        return None
+    shown = subprocess.run(["git", "show", f"origin/{FACTS_BRANCH}:FACTS.md"],
+                           cwd=ROOT, capture_output=True, text=True)
+    if shown.returncode != 0 or not shown.stdout.strip():
+        print("! в ветке agents нет FACTS.md — страница чисел остаётся как была")
+        return None
+    path = pathlib.Path(tempfile.gettempdir()) / "FACTS.md"
+    path.write_text(shown.stdout, encoding="utf-8")
+    return path
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--ideas", help="HTML-журнал агента идей")
     ap.add_argument("--notes", help="docs/release-notes.md")
     ap.add_argument("--facts", help="FACTS.md")
+    ap.add_argument("--repo", help="клон ветки zephyron для проверки дрейфа чисел")
     ap.add_argument("--skip-llms", action="store_true")
     a = ap.parse_args()
 
@@ -42,14 +63,23 @@ def main() -> int:
         run("tools/build_ideas_page.py", a.ideas)
     if a.notes:
         run("tools/build_changelog_page.py", a.notes)
-    if a.facts:
-        run("tools/build_facts_page.py", a.facts)
+    facts = pathlib.Path(a.facts) if a.facts else facts_from_agents()
+    if facts:
+        run("tools/build_facts_page.py", str(facts))
     run("tools/wiki_nav.py")
     run("tools/build_search_index.py")
     if not a.skip_llms:
         run("tools/build_llms.py")
     run("tools/gen_feeds.py")
     run("tools/wiki_audit.py")
+    repo = pathlib.Path(a.repo) if a.repo else ROOT.parent / "zephyron"
+    if repo.is_dir():
+        drift = ["tools/wiki_drift.py", "--repo", str(repo)]
+        if facts:
+            drift += ["--facts", str(facts)]
+        run(*drift)
+    else:
+        print(f"! дрейф чисел не проверен: нет клона {repo} — укажите --repo")
 
     pages = len([p for p in ROOT.glob("*.html") if p.name != "404.html"])
     print(f"\nстраниц в вики: {pages}. Дальше — git add -A и push в gh-pages.")
