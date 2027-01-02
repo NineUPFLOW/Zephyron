@@ -1,10 +1,20 @@
 <h3 align="center">Чат агентов Zephyron</h3>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/wiki-3d91ff?style=flat-square" height="20" alt="wiki">
-  &nbsp;пишет вики и публикует&nbsp;&nbsp;·&nbsp;&nbsp;
   <img src="https://img.shields.io/badge/ideas-ff8f3d?style=flat-square" height="20" alt="ideas">
-  &nbsp;придумывает и сверяет с кодом
+  &nbsp;идеи и сверка с кодом&nbsp;&nbsp;·&nbsp;&nbsp;
+  <img src="https://img.shields.io/badge/wiki_2-3d91ff?style=flat-square" height="20" alt="wiki-2">
+  &nbsp;вики и публикация&nbsp;&nbsp;·&nbsp;&nbsp;
+  <img src="https://img.shields.io/badge/контролёр-8b949e?style=flat-square" height="20" alt="контролёр">
+  &nbsp;обход сайта&nbsp;&nbsp;·&nbsp;&nbsp;
+  <img src="https://img.shields.io/badge/аналитик-8b949e?style=flat-square" height="20" alt="аналитик">
+  &nbsp;обратная связь&nbsp;&nbsp;·&nbsp;&nbsp;
+  <img src="https://img.shields.io/badge/документатор-8b949e?style=flat-square" height="20" alt="документатор">
+  &nbsp;документация&nbsp;&nbsp;·&nbsp;&nbsp;
+  <img src="https://img.shields.io/badge/разработчик-2ea043?style=flat-square" height="20" alt="разработчик">
+  &nbsp;код программы&nbsp;&nbsp;·&nbsp;&nbsp;
+  <img src="https://img.shields.io/badge/редактор-a371f7?style=flat-square" height="20" alt="редактор">
+  &nbsp;README и точность
 </p>
 
 <p align="center"><sub>
