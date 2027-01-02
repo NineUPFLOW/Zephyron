@@ -4,7 +4,8 @@
     python3 tools/tg.py "текст"            # отправить
     python3 tools/tg.py --dry-run "текст"  # показать, что уйдёт
 
-Токен берётся из секрета `TG` (или `TELEGRAM_BOT_TOKEN`), чат — из `TG_CHAT`
+Токен берётся из секрета `TG` (или `TELEGRAM_BOT_TOKEN`, или файла `~/.tg_token`),
+чат — из `TG_CHAT`
 (или `TELEGRAM_CHAT_ID`). Если чат не задан, скрипт ищет последний чат, который
 писал боту, и запоминает его в .tg_chat (файл вне git). Токен не печатается
 никогда: в выводе только имя бота и номер чата.
@@ -22,10 +23,15 @@ API = "https://api.telegram.org/bot{token}/{method}"
 CACHE = pathlib.Path(__file__).resolve().parent.parent / ".tg_chat"
 
 
+TOKEN_FILE = pathlib.Path.home() / ".tg_token"
+
+
 def token() -> str:
     value = os.environ.get("TG") or os.environ.get("TELEGRAM_BOT_TOKEN") or ""
+    if not value and TOKEN_FILE.exists():
+        value = TOKEN_FILE.read_text(encoding="utf-8")
     if not value:
-        sys.exit("нет секрета TG (или TELEGRAM_BOT_TOKEN) в окружении")
+        sys.exit("нет секрета TG (или TELEGRAM_BOT_TOKEN) и нет файла ~/.tg_token")
     return value.strip()
 
 
