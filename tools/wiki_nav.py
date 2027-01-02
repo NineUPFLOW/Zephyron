@@ -136,7 +136,12 @@ def rewrite(path: Path, nav: str, recent: str, crumb: str = "") -> bool:
     text = re.sub(r'<section class="wrecent".*?</section>\n?', "", text, flags=re.S)
     text = text.replace('<a href="./">Home</a>', '<a href="./">Главная</a>')
     if crumb:
-        text = re.sub(r'<div class="breadcrumb-element"><a href>', crumb + '<div class="breadcrumb-element"><a href>', text, count=1)
+        # повторный прогон не должен плодить крошки: старые такие же убираем
+        while text.count(crumb) > 1:
+            text = text.replace(crumb, "", 1)
+        if crumb not in text:
+            text = re.sub(r'<div class="breadcrumb-element"><a href>',
+                          crumb + '<div class="breadcrumb-element"><a href>', text, count=1)
 
     content = re.search(r'(<div[^>]*class="explorer-content"[^>]*>)', text)
     if not content:

@@ -7,14 +7,14 @@
 кнопки Markdown и стили Quartz остаются родными.
 """
 
-import datetime
 import html
 import pathlib
 import re
 import sys
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
-TEMPLATE = ROOT / "Идеи.html"
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import page_shell  # noqa: E402
+
 SLUG = "Идеи-агента"
 
 
@@ -50,13 +50,6 @@ def parse(source: str) -> list[dict]:
             "plain": [text(x) for x in plain if text(x)],
         })
     return portions
-
-
-MONTHS = ["янв.", "февр.", "мар.", "апр.", "мая", "июн.", "июл.", "авг.", "сент.", "окт.", "нояб.", "дек."]
-
-
-def ru_date(dt: datetime.datetime) -> str:
-    return f"{dt.day:02d} {MONTHS[dt.month - 1]} {dt.year} г."
 
 
 def render(portions: list[dict]) -> tuple[str, int, list[tuple[str, str]]]:
@@ -97,32 +90,6 @@ def render(portions: list[dict]) -> tuple[str, int, list[tuple[str, str]]]:
     return "\n".join(out), total, toc
 
 
-def build(shell: str, article: str, total: int, toc: list[tuple[str, str]]) -> str:
-    head, rest = shell.split('<article class="popover-hint">', 1)
-    _, tail = rest.split("</article>", 1)
-    today = datetime.datetime.now()
-    minutes = max(1, round(total * 0.35))
-    head = head.replace("<title>Идеи · Вики Zephyron</title>", "<title>Идеи агента · Вики Zephyron</title>")
-    head = head.replace('content="Идеи · Вики Zephyron"', 'content="Идеи агента · Вики Zephyron"')
-    head = head.replace("<a href>Идеи</a>", "<a href>Идеи агента</a>")
-    crumb = '<div class="breadcrumb-element"><a href="./index#-о-проекте">О проекте</a><p> ❯ </p></div>'
-    if head.count(crumb) > 1:
-        head = head.replace(crumb * 2, crumb, 1)
-    head = head.replace('<h1 class="article-title">Идеи</h1>', '<h1 class="article-title">Идеи агента</h1>')
-    head = re.sub(r'<time datetime="[^"]*">[^<]*</time>',
-                  f'<time datetime="{today.strftime("%Y-%m-%dT%H:%M:%S.000Z")}">'
-                  f'{ru_date(today)}</time>', head, count=1)
-    head = re.sub(r"время чтения ~\d+ мин", f"время чтения ~{minutes} мин", head)
-    head = head.replace("markdown/Идеи.md", f"markdown/{SLUG}.md")
-    items = "".join(
-        f'<li class="depth-0"><a href="#{a}" data-for="{a}">{html.escape(label)}</a></li>'
-        for a, label in toc
-    )
-    head = re.sub(r'(<ul id="list-1" class="toc-content overflow">).*?(</ul>)',
-                  lambda m: m.group(1) + items + m.group(2), head, count=1, flags=re.S)
-    return head + '<article class="popover-hint">\n' + article + "\n</article>" + tail
-
-
 def markdown(portions: list[dict]) -> str:
     lines = ["# Идеи агента", ""]
     for p in portions:
@@ -141,11 +108,9 @@ def main() -> int:
     src = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "/tmp/hub/INBOX/ideas.html")
     portions = parse(src.read_text(encoding="utf-8"))
     article, total, toc = render(portions)
-    page = build(TEMPLATE.read_text(encoding="utf-8"), article, total, toc)
-    (ROOT / f"{SLUG}.html").write_text(page, encoding="utf-8")
-    md = ROOT / "markdown" / f"{SLUG}.md"
-    md.write_text(markdown(portions), encoding="utf-8")
-    print(f"порций: {len(portions)}, идей: {total}, страница {len(page)} байт, md {len(md.read_bytes())} байт")
+    size = page_shell.write("Идеи агента", SLUG, article, toc, minutes=max(1, round(total * 0.35)),
+                            markdown=markdown(portions))
+    print(f"порций: {len(portions)}, идей: {total}, страница {size} байт")
     return 0
 
 
