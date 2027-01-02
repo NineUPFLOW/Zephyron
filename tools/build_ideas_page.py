@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""Собирает страницу «Идеи агента» в вики из HTML-журнала агента идей.
+"""Собирает страницу «Идеи агента» из машинной выгрузки агента идей.
 
-    python3 tools/build_ideas_page.py путь/к/ideas.html
+    python3 tools/build_ideas_page.py путь/к/ideas.json
 
-Оболочку берём у существующей страницы `Идеи.html`: заголовок, хлебные крошки,
-кнопки Markdown и стили Quartz остаются родными.
+Источник — `INBOX/ideas.json` по контракту S-002: порции, в них идеи с полями
+`title`, `text`, `refs`, `fix`, `status`. Статус показываем всегда: без него
+страница врёт, потому что выданное за новое часто уже сделано.
 """
 
 import html
+import json
 import pathlib
-import re
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -17,99 +18,91 @@ import page_shell  # noqa: E402
 
 SLUG = "Идеи-агента"
 
+STATUS = {
+    "open": ("открыта", "idea-open"),
+    "done_in_code": ("сделана в коде", "idea-done"),
+    "rejected": ("отклонена", "idea-no"),
+    "dup": ("повтор", "idea-no"),
+    "blocked": ("нужен доступ", "idea-wait"),
+}
 
-def text(fragment: str) -> str:
-    fragment = re.sub(r"<[^>]+>", " ", fragment)
-    return re.sub(r"\s+", " ", html.unescape(fragment)).strip()
 
-
-def parse(source: str) -> list[dict]:
-    portions = []
-    for sec in re.findall(r"<section[^>]*>.*?</section>", source, re.S):
-        kicker = re.search(r'class="kicker">(.*?)</p>', sec, re.S)
-        title = re.search(r"<h2[^>]*>(.*?)</h2>", sec, re.S)
-        if not title:
-            continue
-        ideas = []
-        chunks = sec.split('<div class="idea">')[1:]
-        for chunk in chunks:
-            block = chunk.split('</section>')[0]
-            name = re.search(r'class="idea-title">(.*?)</span>', block, re.S)
-            body = re.findall(r'<p(?![^>]*class="file")[^>]*>(.*?)</p>', block, re.S)
-            where = re.search(r'class="file">(.*?)</p>', block, re.S)
-            ideas.append({
-                "title": text(name.group(1)) if name else "",
-                "body": text(" ".join(body)),
-                "where": text(where.group(1)) if where else "",
-            })
-        plain = re.findall(r'<li[^>]*>(.*?)</li>', sec, re.S) if not ideas else []
-        portions.append({
-            "kicker": text(kicker.group(1)) if kicker else "",
-            "title": text(title.group(1)),
-            "ideas": ideas,
-            "plain": [text(x) for x in plain if text(x)],
-        })
-    return portions
+def badge(status: str) -> str:
+    label, css = STATUS.get(status, (status or "без статуса", "idea-wait"))
+    return f'<span class="idea-status {css}">{html.escape(label)}</span>'
 
 
 def render(portions: list[dict]) -> tuple[str, int, list[tuple[str, str]]]:
-    detailed = sum(len(p["ideas"]) for p in portions)
-    short = sum(len(p["plain"]) for p in portions)
-    total = detailed + short
+    ideas = [idea for p in portions for idea in p.get("ideas", [])]
+    total = len(ideas)
+    counts: dict[str, int] = {}
+    for idea in ideas:
+        counts[idea.get("status") or "—"] = counts.get(idea.get("status") or "—", 0) + 1
+    summary = ", ".join(f"{STATUS.get(k, (k, ''))[0]} — {v}" for k, v in sorted(counts.items()))
+
     out = ['<p><a href="./" class="internal alias" data-slug="index">← Оглавление</a></p>',
            '<h1 id="идеи-агента">Идеи агента</h1>',
-           f'<p>Журнал находок агента идей: {total} идей в {len(portions)} порциях — '
-           f'{detailed} с разбором, {short} короткими строками. У разобранных сказано, '
-           'что ломается, чем платим и где именно: файл и строки. '
-           'Страница собирается из выгрузки агента, а не пишется руками.</p>']
+           f'<p>Находки агента идей: {total} идей в {len(portions)} порциях. '
+           f'Статусы: {html.escape(summary)}. У каждой идеи — файл и строки, '
+           'чтобы её можно было проверить, не веря на слово.</p>']
     toc = []
     for num, p in enumerate(portions, 1):
         anchor = f"p{num}"
-        short = p["kicker"].split(" · ")[0] if p["kicker"] else f"Порция {num}"
-        toc.append((anchor, f'{short} · {p["title"]}'))
-        out.append(f'<h2 id="{anchor}">{html.escape(p["title"])}</h2>')
-        if p["kicker"]:
-            out.append(f'<p><em>{html.escape(p["kicker"])}</em></p>')
-        if p["ideas"]:
-            out.append("<ol>")
-            for idea in p["ideas"]:
-                item = f'<li><strong>{html.escape(idea["title"])}</strong> — {html.escape(idea["body"])}'
-                if idea["where"]:
-                    item += f'<br><code>{html.escape(idea["where"])}</code>'
-                out.append(item + "</li>")
-            out.append("</ol>")
-        if p["plain"]:
-            out.append("<ul>")
-            for x in p["plain"]:
-                head, sep, tail = x.partition(" — ")
-                item = f"<strong>{html.escape(head)}</strong>"
-                if sep:
-                    item += f" — {html.escape(tail)}"
-                out.append(f"<li>{item}</li>")
-            out.append("</ul>")
+        head = f'Порция {p.get("id", num)} · {p.get("kind", "")}'.strip(" ·")
+        toc.append((anchor, f'{head} · {p.get("title", "")}'))
+        out.append(f'<h2 id="{anchor}">{html.escape(p.get("title") or head)}</h2>')
+        out.append(f'<p><em>{html.escape(head)} · {html.escape(p.get("sent_at", ""))} МСК</em></p>')
+        out.append("<ol>")
+        for idea in p.get("ideas", []):
+            title = (idea.get("title") or "").lstrip("- ").strip()
+            text = (idea.get("text") or "").strip()
+            if text.startswith("- "):
+                text = text[2:]
+            body = text if text and text != title else ""
+            item = f'<li>{badge(idea.get("status"))} <strong>{html.escape(title)}</strong>'
+            if body:
+                item += f' — {html.escape(body)}'
+            refs = idea.get("refs") or []
+            if refs:
+                item += "<br><code>" + html.escape(", ".join(refs)) + "</code>"
+            fix = (idea.get("fix") or "").strip()
+            if fix:
+                item += f'<br>Как починить: {html.escape(fix)}'
+            note = (idea.get("done_note") or "").strip()
+            if note:
+                item += f'<br>Сделано: {html.escape(note)}'
+            out.append(item + "</li>")
+        out.append("</ol>")
     return "\n".join(out), total, toc
 
 
 def markdown(portions: list[dict]) -> str:
     lines = ["# Идеи агента", ""]
     for p in portions:
-        lines += [f"## {p['title']}", "", f"*{p['kicker']}*", ""]
-        for i, idea in enumerate(p["ideas"], 1):
-            lines.append(f"{i}. **{idea['title']}** — {idea['body']}")
-            if idea["where"]:
-                lines.append(f"   `{idea['where']}`")
-        for x in p["plain"]:
-            lines.append(f"- {x}")
+        lines += [f'## {p.get("title", "")}', "",
+                  f'*{p.get("kind", "")} · {p.get("sent_at", "")} МСК*', ""]
+        for i, idea in enumerate(p.get("ideas", []), 1):
+            title = (idea.get("title") or "").lstrip("- ").strip()
+            status = STATUS.get(idea.get("status"), (idea.get("status") or "", ""))[0]
+            lines.append(f"{i}. **{title}** — _{status}_")
+            text = (idea.get("text") or "").strip()
+            if text and text != idea.get("title"):
+                lines.append(f"   {text}")
+            if idea.get("refs"):
+                lines.append(f'   `{", ".join(idea["refs"])}`')
+            if idea.get("fix"):
+                lines.append(f'   Как починить: {idea["fix"]}')
         lines.append("")
     return "\n".join(lines)
 
 
 def main() -> int:
-    src = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "/tmp/hub/INBOX/ideas.html")
-    portions = parse(src.read_text(encoding="utf-8"))
+    src = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "/tmp/hub/INBOX/ideas.json")
+    data = json.loads(src.read_text(encoding="utf-8"))
+    portions = data.get("portions") or []
     article, total, toc = render(portions)
-    size = page_shell.write("Идеи агента", SLUG, article, toc, minutes=max(1, round(total * 0.35)),
-                            markdown=markdown(portions))
+    size = page_shell.write("Идеи агента", SLUG, article, toc,
+                            minutes=max(1, round(total * 0.35)), markdown=markdown(portions))
     print(f"порций: {len(portions)}, идей: {total}, страница {size} байт")
     return 0
 

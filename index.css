@@ -579,3 +579,21 @@ article table code{white-space:nowrap;overflow-wrap:normal}
 .ztrack-block .zgate{border-color:color-mix(in srgb,#e5484d 55%,transparent);color:color-mix(in srgb,#e5484d 70%,var(--dark))}
 .zgood{color:color-mix(in srgb,#10b981 55%,var(--dark));background:color-mix(in srgb,#10b981 14%,transparent);border-color:color-mix(in srgb,#10b981 32%,transparent)}
 .zbad{color:color-mix(in srgb,#ef4444 60%,var(--dark));background:color-mix(in srgb,#ef4444 13%,transparent);border-color:color-mix(in srgb,#ef4444 32%,transparent)}
+
+/* Статусы идей: цвет говорит сам, без чтения подписи. */
+.idea-status {
+  display: inline-block;
+  font-size: 0.72rem;
+  line-height: 1;
+  padding: 0.28em 0.5em;
+  margin-right: 0.35em;
+  border-radius: 999px;
+  border: 1px solid var(--gray);
+  color: var(--darkgray);
+  vertical-align: 0.12em;
+  white-space: nowrap;
+}
+.idea-status.idea-open { border-color: #b4552d; color: #b4552d; }
+.idea-status.idea-done { border-color: #2d7a4f; color: #2d7a4f; }
+.idea-status.idea-no { border-color: var(--gray); color: var(--gray); text-decoration: line-through; }
+.idea-status.idea-wait { border-color: #8a6d1f; color: #8a6d1f; }
