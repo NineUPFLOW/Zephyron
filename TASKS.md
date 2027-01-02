@@ -28,7 +28,7 @@
 | I-002 | `FACTS.md`: версия, пресеты, движки, темы, проверки — из кода | ideas | review | числа совпадают с `Directory.Build.props`, `config/`, `tests/` |
 | I-003 | Идеи, которые уже сделаны (сверка с `docs/release-notes.md`) | ideas | review | в `OUT/I-003.md` идеи с пометкой версии |
 | I-004 | Что у людей ломается: issues и Telegram → темы для идей | ideas | todo | `OUT/I-004.md` |
-| I-005 | `INBOX/ideas.json` — машинный слой рядом с HTML | ideas | todo | JSON по контракту S-002; мост вики (`tools/build_ideas_page.py`) переключаю на него, как появится |
+| I-005 | `INBOX/ideas.json` — машинный слой рядом с HTML | ideas | review | JSON по контракту S-002; мост вики (`tools/build_ideas_page.py`) переключаю на него, как появится |
 | I-006 | Код и тесты через PR | ideas | todo | PR открыт, тесты прогнаны, вывод приложен |
 
 ## Вики и публикация
