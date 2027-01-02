@@ -312,3 +312,26 @@ article table code{white-space:nowrap;overflow-wrap:normal}
   article table{width:max-content;min-width:100%}
   .table-container{background:linear-gradient(to right,transparent,color-mix(in srgb,var(--secondary) 8%,transparent)) no-repeat right/1.5rem 100%}
 }
+
+/* ---------- окно поиска: та же геометрия, что у остальных панелей ---------- */
+.search-container{background:rgba(6,6,10,.55);backdrop-filter:none}
+.search-container .search-space{
+  background:color-mix(in srgb,var(--light) 97%,transparent);
+  border:1px solid color-mix(in srgb,var(--gray) 32%,transparent);
+  border-radius:16px;box-shadow:0 26px 60px -28px rgba(0,0,0,.8);overflow:hidden;
+}
+.search-container .search-space>input{
+  font-family:var(--bodyFont);font-size:1rem;color:var(--dark);
+  border-bottom:1px solid color-mix(in srgb,var(--gray) 25%,transparent);padding:.8rem 1rem;
+}
+.search-container .search-layout{border-radius:0}
+.search-container .results-container .result-card{border-color:transparent;border-radius:10px;margin:.1rem .35rem;padding:.5rem .65rem}
+.search-container .results-container .result-card:hover,
+.search-container .results-container .result-card.focus{border-color:var(--secondary);background:color-mix(in srgb,var(--secondary) 12%,transparent)}
+.search-container .preview-container{padding:0 1.1rem;border-left:1px solid color-mix(in srgb,var(--gray) 22%,transparent)}
+.search-container .preview-container .preview{color:var(--darkgray);font-size:.9rem}
+@media (max-width:800px){
+  .search-container .search-space{width:min(94vw,32rem);border-radius:14px}
+  .search-container .search-space>input{font-size:.95rem;padding:.7rem .85rem}
+  .search-container .preview-container{display:none}
+}
