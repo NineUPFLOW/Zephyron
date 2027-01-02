@@ -1,0 +1,57 @@
+name: tg-report
+
+# Отправка одного сообщения в Telegram. Токен живёт только в секрете
+# TG_REPORT_BOT и в окружение агентов не попадает: они дёргают этот workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      text:
+        description: Текст сообщения
+        required: true
+        type: string
+      thread:
+        description: Номер темы форума (пусто — из секрета TELEGRAM_THREAD_ID)
+        required: false
+        type: string
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Отправить в Telegram
+        env:
+          TOKEN: ${{ secrets.TG_REPORT_BOT }}
+          CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
+          THREAD_SECRET: ${{ secrets.TELEGRAM_THREAD_ID }}
+          TEXT: ${{ inputs.text }}
+          THREAD_INPUT: ${{ inputs.thread }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::нет секрета TG_REPORT_BOT"
+            exit 1
+          fi
+          if [ -z "$CHAT" ]; then
+            echo "::error::нет секрета TELEGRAM_CHAT_ID"
+            exit 1
+          fi
+          THREAD="${THREAD_INPUT:-$THREAD_SECRET}"
+          echo "чат задан, тема: ${THREAD:-общая}"
+          code=$(curl -sS -o answer.json -w '%{http_code}' \
+            -X POST "https://api.telegram.org/bot${TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${CHAT}" \
+            ${THREAD:+--data-urlencode "message_thread_id=${THREAD}"} \
+            --data-urlencode "disable_web_page_preview=true" \
+            --data-urlencode "text=${TEXT}")
+          # Тело ответа Telegram без адреса запроса: в адресе токен.
+          if [ "$code" != "200" ] || ! grep -q '"ok":true' answer.json; then
+            echo "::error::Telegram ответил $code"
+            python3 - <<'PY'
+          import json
+          try:
+              print(json.load(open('answer.json')).get('description', 'без описания'))
+          except Exception:
+              print('ответ не разобрать')
+          PY
+            exit 1
+          fi
+          echo "отправлено"
