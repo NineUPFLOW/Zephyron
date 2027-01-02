@@ -487,7 +487,7 @@ title: QA состояние
 - [ ] OnPick — Button «Цвет фона»
 - [ ] OnSave — Button «Сохранить»
 
-### TunnelSettingsWindow.xaml (19)
+### TunnelSettingsWindow.xaml (17)
 - [ ] OnCheckSetting — ComboBox
 - [ ] OnClearMemory — Button «Стереть»
 - [ ] OnClose — Button «Готово»
@@ -500,12 +500,10 @@ title: QA состояние
 - [x] OnMeasureOnStart — ToggleButton «Замерять серверы при запуске»
 - [ ] OnPingChoice — ComboBox
 - [ ] OnPingOwn — Button «Запомнить»
-- [ ] OnPingOwnKey — TextBox «http://адрес/generate_204»
+- [ ] OnPingOwnKey — TextBox с подсказкой `http://адрес/generate_204`
 - [ ] OnRefreshNoLive — ToggleButton «Перечитывать подписку, если живых серверов не оста»
-- [ ] OnReplace — ToggleButton «Если сервер замолчал — сменить на другой сам»
 - [ ] OnRussian — ToggleButton «Всё через VPN, без исключений»
 - [ ] OnSelective — ToggleButton «Группы серверов»
-- [ ] OnStable — ToggleButton «Стабильные серверы выше в списке»
 - [ ] OnVerify — ToggleButton «Проверять, что VPN пропускает трафик»
 
 ### UpdateApplyWindow.xaml (5)

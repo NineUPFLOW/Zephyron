@@ -110,6 +110,36 @@ def audit(root: Path) -> list[str]:
                 if not (md_dir / (target + ".md")).exists() and not (root / target).exists():
                     problems.append(f"markdown/{md.name}: битая ссылка {href}")
 
+    # «Обратные ссылки» в готовом HTML статичны: блок обязан совпадать с ссылками из статей.
+    titles: dict[str, str] = {}
+    for page in pages:
+        stem = "index" if page.name == "index.html" else page.stem
+        head = re.search(r'<h1 class="article-title">([^<]*)</h1>', page.read_text(encoding="utf-8"))
+        titles[stem] = head.group(1).strip() if head else stem
+
+    incoming: dict[str, set[str]] = defaultdict(set)
+    for page in pages:
+        stem = "index" if page.name == "index.html" else page.stem
+        art = re.search(r"<article[^>]*>(.*?)</article>", page.read_text(encoding="utf-8"), re.S)
+        for href in re.findall(r'href="\./([^"#]*)"', art.group(1) if art else ""):
+            incoming[href or "index"].add(stem)
+
+    for page in pages:
+        stem = "index" if page.name == "index.html" else page.stem
+        html = page.read_text(encoding="utf-8")
+        block = re.search(r'<div class="backlinks">.*?<ul id="list-2" class="overflow">(.*?)</ul>', html, re.S)
+        if not block:
+            problems.append(f"{page.name}: нет блока «Обратные ссылки»")
+            continue
+        got = [g or "index" for g in re.findall(r'<li><a href="\./([^"]*)" class="internal">', block.group(1))]
+        want = sorted((s for s in incoming.get(stem, ()) if s != stem), key=lambda s: titles.get(s, s))
+        if got != want:
+            missing = [s for s in want if s not in got]
+            extra = [s for s in got if s not in want]
+            problems.append(
+                f"{page.name}: обратные ссылки расходятся со статьями — не хватает {missing}, лишние {extra}"
+            )
+
     css = (root / "index.css")
     if css.exists():
         text = css.read_text(encoding="utf-8")
