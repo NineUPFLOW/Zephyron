@@ -109,6 +109,18 @@ def render_nav(sections: list[dict], current: str, pages: dict[str, dict]) -> st
             parts.append(f'<li><a href="./{item["slug"]}"{cls}>{html.escape(title)}</a></li>')
         parts.append("</ul></details>")
     parts.append("</nav>")
+    parts.append(
+        "<script>(function(){"
+        "var box=document.currentScript.closest('.explorer-content');"
+        "if(!box)return;"
+        "box.querySelectorAll('.wgrp').forEach(function(d){"
+        "d.addEventListener('toggle',function(){"
+        "if(!d.open)return;"
+        "var s=d.querySelector('summary');"
+        "if(s)s.scrollIntoView({block:'nearest'});"
+        "});});"
+        "})();</script>"
+    )
     parts.append('<a class="wrand" href="./index">Случайная статья</a>')
     parts.append(END)
     return "".join(parts)
