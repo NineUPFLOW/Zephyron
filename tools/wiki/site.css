@@ -67,3 +67,203 @@ html[data-wallpaper="on"] .right.sidebar button{text-shadow:0 1px 2px rgba(0,0,0
 .zd-note a{color:var(--secondary)}
 @media (max-width:480px){.zd-card{padding:1.2rem 1.1rem .9rem}.zd-opt{padding:.7rem .8rem}}
 html.zd-locked{overflow:hidden}
+
+/* ---------- главная: заставка, карточки действий, разделы ---------- */
+.zhero{
+  position:relative;margin:1.2rem 0 1.6rem;padding:1.6rem 1.6rem 1.4rem;
+  border-radius:20px;border:1px solid color-mix(in srgb,var(--secondary) 30%,var(--lightgray));
+  background:
+    radial-gradient(120% 140% at 100% 0%,color-mix(in srgb,var(--secondary) 16%,transparent),transparent 60%),
+    linear-gradient(165deg,color-mix(in srgb,var(--lightgray) 55%,transparent),color-mix(in srgb,var(--light) 85%,transparent));
+  box-shadow:0 18px 44px -26px rgba(0,0,0,.75);
+  overflow:hidden;
+}
+.zhero:before{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(to right,color-mix(in srgb,var(--gray) 12%,transparent) 1px,transparent 1px),
+                   linear-gradient(to bottom,color-mix(in srgb,var(--gray) 12%,transparent) 1px,transparent 1px);
+  background-size:34px 34px;opacity:.35;
+  mask-image:radial-gradient(120% 100% at 100% 0%,#000 0%,transparent 70%);
+  -webkit-mask-image:radial-gradient(120% 100% at 100% 0%,#000 0%,transparent 70%);
+}
+.zhero>*{position:relative}
+.zhero-kicker{
+  display:inline-flex;align-items:center;gap:.45rem;margin-bottom:.9rem;
+  padding:.28rem .7rem;border-radius:999px;font-size:.75rem;letter-spacing:.02em;
+  color:var(--secondary);border:1px solid color-mix(in srgb,var(--secondary) 40%,transparent);
+  background:color-mix(in srgb,var(--secondary) 10%,transparent);
+}
+.zhero-kicker b{width:.42rem;height:.42rem;border-radius:50%;background:var(--secondary);display:inline-block}
+.zhero-title{
+  margin:0 0 .7rem;font-family:var(--titleFont);font-weight:800;
+  font-size:clamp(1.75rem,4.4vw,2.8rem);line-height:1.06;letter-spacing:-.02em;color:var(--dark);
+  text-wrap:balance;
+}
+.zhero-title .zacc{
+  background:linear-gradient(100deg,var(--secondary),color-mix(in srgb,var(--secondary) 45%,var(--tertiary)));
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.zhero-lead{margin:0 0 1.1rem;max-width:56ch;font-size:1rem;line-height:1.6;color:var(--darkgray)}
+.zcards{display:grid;grid-template-columns:1fr 1fr;gap:.65rem;margin:0 0 1rem}
+.zcard{
+  display:flex;align-items:center;gap:.7rem;padding:.75rem .85rem;border-radius:14px;text-decoration:none;
+  border:1px solid color-mix(in srgb,var(--gray) 26%,transparent);
+  background:color-mix(in srgb,var(--light) 70%,transparent);
+  transition:border-color .2s,transform .2s,background .2s;
+}
+.zcard:hover{border-color:var(--secondary);transform:translateY(-2px);background:color-mix(in srgb,var(--light) 50%,transparent)}
+.zcard .zi{
+  flex:0 0 auto;width:2.1rem;height:2.1rem;border-radius:11px;display:grid;place-items:center;
+  background:color-mix(in srgb,var(--secondary) 16%,transparent);color:var(--secondary);font-size:1.05rem;
+}
+.zcard .zt{display:block;font-family:var(--headerFont);font-size:.95rem;color:var(--dark);line-height:1.25}
+.zcard .zs{display:block;font-size:.76rem;color:var(--gray);margin-top:.1rem}
+.zroutes{
+  margin:1.4rem 0 .4rem;padding:1rem 1.1rem;border-radius:16px;
+  border:1px solid color-mix(in srgb,var(--gray) 22%,transparent);
+  background:color-mix(in srgb,var(--light) 55%,transparent);
+}
+.zroutes h3{margin:0 0 .7rem;font-size:.78rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gray);font-family:var(--bodyFont)}
+.zrow{display:flex;align-items:center;gap:.6rem;padding:.34rem 0;text-decoration:none;border-bottom:1px solid color-mix(in srgb,var(--gray) 12%,transparent)}
+.zrow:last-child{border-bottom:0}
+.zrow .zd{flex:0 0 auto;width:.62rem;height:.62rem;border-radius:50%;box-shadow:0 0 0 3px color-mix(in srgb,var(--secondary) 14%,transparent)}
+.zrow .zn{color:var(--dark);font-size:.92rem;font-family:var(--headerFont)}
+.zrow .zc{margin-left:auto;font-family:var(--codeFont);font-size:.86rem;color:var(--secondary)}
+.zrow:hover .zn{color:var(--secondary)}
+.znote{margin:.9rem 0 0;font-size:.8rem;color:var(--gray)}
+
+/* ---------- телефон: воздух, крупнее строки, без шума ---------- */
+article a{overflow-wrap:anywhere}
+@media (max-width:800px){
+  .page>#quartz-body{padding:0 .9rem}
+  .page>#quartz-body .page-header{margin:0 0 .4rem}
+  .page article>h1,.page .article-title{font-size:1.55rem;line-height:1.15;margin:.6rem 0 .35rem}
+  article p,article li{line-height:1.62;font-size:.97rem}
+  article h2{font-size:1.22rem;margin-top:1.7rem}
+  article h3{font-size:1.02rem}
+  .content-meta{font-size:.78rem}
+  .content-meta time{display:none}
+  .copy-markdown{justify-content:flex-start;margin:.1rem 0 .9rem}
+  .copy-markdown .cm-btn{padding:.3rem .6rem;font-size:.74rem}
+  .zhero{margin:.9rem 0 1.3rem;padding:1.15rem 1.1rem 1.1rem;border-radius:16px}
+  .zhero-title{font-size:1.62rem}
+  .zhero-lead{font-size:.94rem}
+  .zcards{grid-template-columns:1fr;gap:.5rem}
+  .zcard{padding:.7rem .75rem}
+  .zroutes{padding:.9rem .9rem}
+  .zrow{padding:.5rem 0}
+  .left.sidebar a,.left.sidebar button,.right.sidebar a{min-height:2.35rem;display:flex;align-items:center}
+  .left.sidebar .page-title{font-size:1.12rem;line-height:1.2}
+  pre{font-size:.8rem}
+}
+@media (max-width:520px){
+  .zhero-title{font-size:1.45rem}
+  .page>#quartz-body{padding:0 .75rem}
+}
+
+/* ---------- заголовок страницы не дублируется, ссылка «Оглавление» — чипом ---------- */
+.page:has(article h1) .article-title{display:none}
+.page:has(article h1) .content-meta{display:none}
+.page-header .copy-markdown{margin:.2rem 0 .6rem}
+article>p:first-child:has(>a:only-child){margin:.2rem 0 .8rem}
+article>p:first-child:has(>a:only-child)>a{
+  display:inline-flex;align-items:center;gap:.35rem;padding:.28rem .7rem;border-radius:999px;
+  font-size:.8rem;text-decoration:none;color:var(--darkgray);
+  border:1px solid color-mix(in srgb,var(--gray) 30%,transparent);
+  background:color-mix(in srgb,var(--lightgray) 40%,transparent);
+}
+article>p:first-child:has(>a:only-child)>a:hover{color:var(--secondary);border-color:var(--secondary)}
+
+/* ---------- шапка на телефоне: одна строка, без наездов ---------- */
+@media (max-width:800px){
+  .page>#quartz-body .sidebar.left{
+    flex-wrap:wrap;align-items:center;gap:.3rem .45rem;
+    padding:.55rem .1rem .5rem;
+    background-color:color-mix(in srgb,var(--light) 92%,transparent);
+    border-bottom:1px solid color-mix(in srgb,var(--gray) 20%,transparent);
+  }
+  .page>#quartz-body .sidebar.left .explorer{order:-2;flex:0 0 auto;min-height:0;overflow:visible}
+  .page>#quartz-body .sidebar.left .page-title{
+    order:-1;font-size:1.02rem;line-height:1.1;margin:0;flex:0 1 auto;min-width:0;white-space:nowrap;
+  }
+  .page>#quartz-body .sidebar.left .page-title a{display:block;overflow:hidden;text-overflow:ellipsis}
+  .page>#quartz-body .sidebar.left .spacer.mobile-only{display:none}
+  .page>#quartz-body .sidebar.left .flex-component{gap:.25rem!important;flex:0 0 auto;margin-left:auto}
+  .page>#quartz-body .sidebar.left .search{max-width:none;min-width:0;flex:0 0 auto}
+  .page>#quartz-body .sidebar.left .search>.search-button{padding:0;width:2.2rem;height:2.2rem;justify-content:center;border:0;background:transparent}
+  .page>#quartz-body .sidebar.left .search>.search-button>p{display:none}
+  .page>#quartz-body .sidebar.left .search>.search-button svg{margin:0}
+  .page>#quartz-body .sidebar.left .theme-picker .tp-btn,
+  .page>#quartz-body .sidebar.left .readermode{width:2.2rem;height:2.2rem;justify-content:center}
+  .page>#quartz-body .sidebar.left .theme-picker .tp-menu{min-width:13rem;right:-.5rem}
+  .page>#quartz-body .explorer button.mobile-explorer{width:2.2rem;height:2.2rem;justify-content:center}
+  article>h1,article .h1{scroll-margin-top:3.6rem}
+}
+
+/* Quartz shows both explorer buttons on phones (later rule wins); keep the icon only */
+@media (max-width:800px){
+  .page>#quartz-body .explorer button.desktop-explorer{display:none!important}
+  .page>#quartz-body .explorer{flex:0 0 auto;min-height:0;max-height:none;overflow:visible}
+  .page>#quartz-body .explorer button.mobile-explorer{display:flex!important;width:2.2rem;height:2.2rem;justify-content:center;padding:0}
+}
+
+/* ---------- читаемость навигации и мелкая полировка ---------- */
+.toc-content a,.toc a{color:var(--darkgray);text-decoration:none}
+.toc-content li>a:hover,.toc a:hover{color:var(--secondary)}
+.toc-content li.in-view>a,.toc li.in-view>a{color:var(--secondary);font-weight:600}
+.backlinks a,.backlinks ul li a{color:var(--darkgray);text-decoration:none}
+.backlinks a:hover{color:var(--secondary);text-decoration:underline;text-underline-offset:.18em}
+.left.sidebar .explorer-content ul li>a:hover,.left.sidebar .explorer-content a:hover{color:var(--secondary)}
+article a.internal,article a.alias{text-decoration-color:color-mix(in srgb,var(--secondary) 45%,transparent);text-underline-offset:.18em}
+article a.internal:hover,article a.alias:hover{text-decoration-color:var(--secondary)}
+article>h1{margin-top:.2rem}
+article>h1:after{
+  content:"";display:block;width:3.2rem;height:3px;margin:.6rem 0 .2rem;border-radius:3px;
+  background:linear-gradient(90deg,var(--secondary),color-mix(in srgb,var(--secondary) 10%,transparent));
+}
+
+/* на телефоне хлебные крошки и копирование делят одну строку */
+@media (max-width:800px){
+  .page-header>.popover-hint{display:flex;align-items:center;gap:.5rem;margin:.15rem 0 .2rem}
+  .page-header .breadcrumb-container{margin:0;flex:1 1 auto;min-width:0;overflow:hidden}
+  .page-header .breadcrumb-container a,.page-header .breadcrumb-element p{white-space:nowrap}
+  .page-header .copy-markdown{margin:0 0 0 auto;flex:0 0 auto;gap:.35rem}
+  .page-header .copy-markdown .cm-label{display:none}
+  .page-header .copy-markdown .cm-btn{padding:0 .45rem;height:2rem;font-size:.72rem;gap:.25rem}
+  .page-header .copy-markdown .cm-btn svg{width:14px;height:14px}
+}
+
+/* ---------- подвал: одна заметная кнопка поддержки ---------- */
+footer{display:flex;flex-wrap:wrap;gap:.7rem 1.2rem;align-items:center;justify-content:space-between;padding:1.1rem 0 .4rem}
+footer>p{margin:0;font-size:.8rem;color:var(--gray)}
+footer ul{display:flex;flex-wrap:wrap;gap:.4rem .95rem;list-style:none;margin:0;padding:0;align-items:center}
+footer ul li{margin:0;min-width:0}
+footer a{font-size:.86rem;text-decoration:none;color:var(--darkgray)}
+footer a:hover{color:var(--secondary)}
+footer a[data-donate]{
+  display:inline-flex;align-items:center;gap:.35rem;padding:.34rem .85rem;border-radius:999px;font-weight:600;
+  color:#fff;background:linear-gradient(120deg,var(--secondary),color-mix(in srgb,var(--secondary) 55%,var(--tertiary)));
+  box-shadow:0 8px 20px -10px color-mix(in srgb,var(--secondary) 80%,transparent);
+  transition:filter .2s,transform .2s;
+}
+footer a[data-donate]:hover{color:#fff;filter:brightness(1.08);transform:translateY(-1px)}
+@media (max-width:800px){
+  footer{flex-direction:column;align-items:flex-start;gap:.55rem;padding:.9rem 0 .3rem}
+  footer a{min-height:2rem;display:inline-flex;align-items:center}
+}
+
+/* мягкое кольцо фокуса в окне поддержки вместо системного белого */
+.zd-opt:focus{outline:none}
+.zd-opt:focus-visible,.zd-close:focus-visible{outline:2px solid var(--secondary);outline-offset:2px}
+/* на телефоне граф прячем, обратные ссылки — чипами */
+@media (max-width:800px){
+  .right.sidebar .graph,#graph-container,.graph-outer{display:none!important}
+  .backlinks{margin-top:.4rem}
+  .backlinks ul{display:flex;flex-wrap:wrap;gap:.4rem;padding:0;margin:0;list-style:none}
+  .backlinks ul li{
+    margin:0;padding:.22rem .6rem;border-radius:999px;font-size:.82rem;
+    border:1px solid color-mix(in srgb,var(--gray) 28%,transparent);
+    background:color-mix(in srgb,var(--lightgray) 40%,transparent);
+  }
+  .backlinks ul li a{min-height:0!important;display:inline!important}
+}

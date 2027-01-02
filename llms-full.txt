@@ -10,11 +10,31 @@
 
 <!-- file: index.md -->
 
+# Каждый сайт — своим путём
+
+вики проекта · 38 статей в 8 разделах
+
 Zephyron — сортировщик трафика для Windows: для каждого сайта, сервиса или программы он выбирает путь — десинк (Zapret / winws2), VPN (sing-box) или напрямую. Вики объясняет, как это устроено и что делать, если что-то не работает
 
-[Скачать Zephyron](https://github.com/NineUPFLOW/Zephyron/releases/latest) · [GitHub](https://github.com/NineUPFLOW/Zephyron) · [Telegram @zephyron0](https://t.me/zephyron0)
+- **Скачать Zephyron** — последний выпуск на GitHub: <https://github.com/NineUPFLOW/Zephyron/releases/latest>
+- **Поддержать проект** — Tribute (<https://web.tribute.tg/d/TBY>) или tips.tips (<https://tips.tips/ru/000487908>)
+- **Что это такое** — [О проекте](О-проекте)
+- **Первый запуск** — [Первый запуск](Первый-запуск)
+- **Код и новости** — [GitHub](https://github.com/NineUPFLOW/Zephyron), [Telegram @zephyron0](https://t.me/zephyron0)
 
-Каждая статья сверена с кодом. Полный корпус одним файлом: [llms-full.txt](/llms-full.txt) · вся вики архивом: [zephyron-wiki-md.zip](/zephyron-wiki-md.zip)
+| Раздел | Статей |
+| --- | --- |
+| О проекте | 6 |
+| Начало работы | 6 |
+| Движки и режимы | 8 |
+| Правила и маршруты | 5 |
+| DNS и адреса | 5 |
+| Диагностика и разбор | 4 |
+| Оформление и сборка | 3 |
+| Проекту | 1 |
+
+
+Названия кнопок и разделов сверяются с разметкой программы, числа — с репозиторием. Весь корпус одним файлом: [llms-full.txt](/llms-full.txt) · вся вики архивом: [zephyron-wiki-md.zip](/zephyron-wiki-md.zip)
 
 ## 🏠 О проекте
 
