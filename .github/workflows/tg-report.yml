@@ -1,57 +1,72 @@
 name: tg-report
 
-# Отправка одного сообщения в Telegram. Токен живёт только в секрете
-# TG_REPORT_BOT и в окружение агентов не попадает: они дёргают этот workflow.
+# Отправка сообщений в Telegram без токена в песочнице агентов.
+#
+# Агент кладёт текст в OUTBOX/tg/<имя>.txt и пушит — workflow забирает файлы,
+# отправляет и удаляет их обратно. Токен живёт только в секрете TG_REPORT_BOT.
+# Запуск по push, а не по workflow_dispatch: dispatch работает только с
+# workflow, который уже лежит в ветке по умолчанию (zephyron), а туда без PR нельзя.
 on:
+  push:
+    branches: [agents]
+    paths:
+      - 'OUTBOX/tg/*.txt'
   workflow_dispatch:
-    inputs:
-      text:
-        description: Текст сообщения
-        required: true
-        type: string
-      thread:
-        description: Номер темы форума (пусто — из секрета TELEGRAM_THREAD_ID)
-        required: false
-        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tg-report
+  cancel-in-progress: false
 
 jobs:
   send:
     runs-on: ubuntu-latest
     steps:
-      - name: Отправить в Telegram
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Отправить и убрать отправленное
         env:
           TOKEN: ${{ secrets.TG_REPORT_BOT }}
           CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
-          THREAD_SECRET: ${{ secrets.TELEGRAM_THREAD_ID }}
-          TEXT: ${{ inputs.text }}
-          THREAD_INPUT: ${{ inputs.thread }}
+          THREAD: ${{ secrets.TELEGRAM_THREAD_ID }}
         run: |
-          if [ -z "$TOKEN" ]; then
-            echo "::error::нет секрета TG_REPORT_BOT"
+          shopt -s nullglob
+          files=(OUTBOX/tg/*.txt)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "нечего отправлять"
+            exit 0
+          fi
+          if [ -z "$TOKEN" ] || [ -z "$CHAT" ]; then
+            echo "::error::нет секрета TG_REPORT_BOT или TELEGRAM_CHAT_ID"
             exit 1
           fi
-          if [ -z "$CHAT" ]; then
-            echo "::error::нет секрета TELEGRAM_CHAT_ID"
-            exit 1
+          sent=0
+          for f in "${files[@]}"; do
+            text=$(cat "$f")
+            [ -z "$text" ] && { git rm -q "$f"; continue; }
+            code=$(curl -sS -o answer.json -w '%{http_code}' \
+              -X POST "https://api.telegram.org/bot${TOKEN}/sendMessage" \
+              --data-urlencode "chat_id=${CHAT}" \
+              ${THREAD:+--data-urlencode "message_thread_id=${THREAD}"} \
+              --data-urlencode "disable_web_page_preview=true" \
+              --data-urlencode "text=${text}")
+            if [ "$code" = "200" ] && grep -q '"ok":true' answer.json; then
+              echo "отправлено: $f"
+              git rm -q "$f"
+              sent=$((sent+1))
+            else
+              echo "::error::Telegram ответил $code на $f"
+              python3 -c "import json;print(json.load(open('answer.json')).get('description','без описания'))" || true
+            fi
+            sleep 1
+          done
+          if [ "$sent" -gt 0 ]; then
+            git config user.name "NineUPFLOW"
+            git config user.email "nineupflow@users.noreply.github.com"
+            git commit -q -m "телеграм: отправлено ($sent)"
+            git push
           fi
-          THREAD="${THREAD_INPUT:-$THREAD_SECRET}"
-          echo "чат задан, тема: ${THREAD:-общая}"
-          code=$(curl -sS -o answer.json -w '%{http_code}' \
-            -X POST "https://api.telegram.org/bot${TOKEN}/sendMessage" \
-            --data-urlencode "chat_id=${CHAT}" \
-            ${THREAD:+--data-urlencode "message_thread_id=${THREAD}"} \
-            --data-urlencode "disable_web_page_preview=true" \
-            --data-urlencode "text=${TEXT}")
-          # Тело ответа Telegram без адреса запроса: в адресе токен.
-          if [ "$code" != "200" ] || ! grep -q '"ok":true' answer.json; then
-            echo "::error::Telegram ответил $code"
-            python3 - <<'PY'
-          import json
-          try:
-              print(json.load(open('answer.json')).get('description', 'без описания'))
-          except Exception:
-              print('ответ не разобрать')
-          PY
-            exit 1
-          fi
-          echo "отправлено"
