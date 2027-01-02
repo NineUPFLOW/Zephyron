@@ -50,11 +50,30 @@ def facts_from_agents() -> pathlib.Path | None:
     return path
 
 
+def issues_from_agents() -> pathlib.Path | None:
+    """INBOX/ideas.json лежит в ветке agents: страница «Известные проблемы» строится из него."""
+    fetched = subprocess.run(
+        ["git", "fetch", "-q", "origin", f"{FACTS_BRANCH}:refs/remotes/origin/{FACTS_BRANCH}"],
+        cwd=ROOT, capture_output=True, text=True)
+    if fetched.returncode != 0:
+        print(f"! ideas.json не забрать: {fetched.stderr.strip()[:200]}")
+        return None
+    shown = subprocess.run(["git", "show", f"origin/{FACTS_BRANCH}:INBOX/ideas.json"],
+                           cwd=ROOT, capture_output=True, text=True)
+    if shown.returncode != 0 or not shown.stdout.strip():
+        print("! в ветке agents нет INBOX/ideas.json — страница проблем остаётся как была")
+        return None
+    path = pathlib.Path(tempfile.gettempdir()) / "ideas.json"
+    path.write_text(shown.stdout, encoding="utf-8")
+    return path
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--ideas", help="HTML-журнал агента идей")
     ap.add_argument("--notes", help="docs/release-notes.md")
     ap.add_argument("--facts", help="FACTS.md")
+    ap.add_argument("--issues", help="INBOX/ideas.json для страницы «Известные проблемы»")
     ap.add_argument("--repo", help="клон ветки zephyron для проверки дрейфа чисел")
     ap.add_argument("--skip-llms", action="store_true")
     a = ap.parse_args()
@@ -66,6 +85,9 @@ def main() -> int:
     facts = pathlib.Path(a.facts) if a.facts else facts_from_agents()
     if facts:
         run("tools/build_facts_page.py", str(facts))
+    issues = pathlib.Path(a.issues) if a.issues else issues_from_agents()
+    if issues:
+        run("tools/build_known_issues.py", str(issues))
     run("tools/wiki_nav.py")
     run("tools/build_search_index.py")
     if not a.skip_llms:
