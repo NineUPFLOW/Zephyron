@@ -8,7 +8,7 @@
 | Версия | 2.0.10 | `Directory.Build.props` |
 | Ветка кода | `zephyron` | репозиторий |
 | Сайт | `gh-pages` | репозиторий |
-| Статей в вики | 38 | сборка `gh-pages`, `tools/wiki_nav.py` |
+| Статей в вики | 39 | сборка `gh-pages`, `tools/wiki_nav.py` |
 | Разделов в вики | 8 | там же |
 | Идей в `docs/ideas.md` | 12 | файл репозитория |
 | Пунктов в `docs/roadmap.md` | 8 | файл репозитория |
