@@ -19,8 +19,10 @@
           "fix": "повторять открытие по образцу TryLoad, а совсем пропавший файл исключать из набора и манифеста.",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "src/Zephyron.Core/SettingsBackup.cs:71,95"
+          ]
         },
         {
           "n": 2,
@@ -33,8 +35,10 @@
           "fix": "после успешного Apply оставлять последние три папки, по образцу обновлений.",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "src/Zephyron.Core/SettingsBackup.cs:146"
+          ]
         },
         {
           "n": 3,
@@ -47,8 +51,10 @@
           "fix": "если папка уже есть, добавлять хвост -2 (или миллисекунды в stamp).",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "src/Zephyron.Core/SettingsBackup.cs:146,158,184"
+          ]
         },
         {
           "n": 4,
@@ -61,8 +67,10 @@
           "fix": "добавить сети Telegram IPv6 в список и разобрать dst с квадратными скобками.",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "src/Zephyron.Core/TgWsProxy.cs:241-246"
+          ]
         }
       ]
     },
@@ -83,8 +91,10 @@
           "fix": "парсить путь до конца и удалять только вложенное поле или элемент, на котором споткнулись.",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "src/Zephyron.Core/AppSettings.cs:1464-1473"
+          ]
         },
         {
           "n": 2,
@@ -97,8 +107,10 @@
           "fix": "при полном провале чтения тоже пробовать target + LastGood.",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "src/Zephyron.Core/AppSettings.cs:1332-1352"
+          ]
         },
         {
           "n": 3,
@@ -111,8 +123,10 @@
           "fix": "после записи новой копии удалять самые старые сверх лимита.",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "src/Zephyron.Core/AppSettings.cs:1411-1422"
+          ]
         },
         {
           "n": 4,
@@ -125,8 +139,10 @@
           "fix": "именованный мьютекс вокруг «прочитал-поменял-записал» или хотя бы проверка времени файла перед записью.",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "src/Zephyron.Core/AppSettings.cs:1485-1533"
+          ]
         }
       ]
     },
@@ -147,8 +163,10 @@
           "fix": "ловить JsonException отдельно и переводить в человеческое «тело vmess — не JSON» (или маппить частые случаи).",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "src/Zephyron.Subscriptions/ProxyUriParser.cs:65-69"
+          ]
         },
         {
           "n": 2,
@@ -186,8 +204,10 @@
           "fix": "применить к `sent` тот же StalledBelow — молчащий канал не должен прикидываться просто медленным.",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "src/Zephyron.Proxy/SpeedTest.cs:128,340-348"
+          ]
         },
         {
           "n": 2,
@@ -276,8 +296,10 @@
           "fix": "развернуть в цикл с общим дедлайном на все попытки — суммарный старт ограничен, поведение починки то же.",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "src/Zephyron.Supervisor/SupervisedService.cs:273"
+          ]
         }
       ]
     },
@@ -298,8 +320,10 @@
           "fix": "обернуть перезапуск и запуск такой же per-service защитой — сбой логируется, цикл продолжает следить за остальными.",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "src/Zephyron.Supervisor/ProcessSupervisor.cs:313,320"
+          ]
         },
         {
           "n": 2,
@@ -312,8 +336,10 @@
           "fix": "флаг «изменилось» — писать только после фактической смены здоровья, счётчика или списка служб.",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "src/Zephyron.Supervisor/ProcessSupervisor.cs:215"
+          ]
         },
         {
           "n": 3,
@@ -326,8 +352,10 @@
           "fix": "миллисекунды в имени или ближайший свободный суффикс при занятом имени.",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "src/Zephyron.Supervisor/SupportReport.cs:214-216"
+          ]
         }
       ]
     },
@@ -348,8 +376,10 @@
           "fix": "StopAsync возвращает структурный итог (флаг «драйвер выгружен», флаг «остановлено»), человекочитаемую строку держать рядом отдельным полем.",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "gui/Zephyron.Gui/EngineControl.cs:442"
+          ]
         },
         {
           "n": 2,
@@ -362,8 +392,10 @@
           "fix": "как уже сделано в ChosenDns.SystemAsync — CancellationTokenSource с лимитом 4 с на имя и Task.WhenAll параллельно.",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "src/Zephyron.Supervisor/Doctor.cs:749-753"
+          ]
         },
         {
           "n": 3,
@@ -376,8 +408,10 @@
           "fix": "вместо константы — опрос исчезновения адаптера «sing-tun» с дедлайном 10–15 с: продолжать сразу, как только Windows отпустила.",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "gui/Zephyron.Gui/EngineControl.cs:497"
+          ]
         }
       ]
     },
@@ -399,8 +433,11 @@
           "fix": "обернуть вызовы в Task.Run (как сделано в FlushDnsAsync) или звать фоновый вариант уже внутри RestoreMany.",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "gui/Zephyron.Gui/Views/AutoPickWindow.xaml.cs:702",
+            "src/Zephyron.Supervisor/AutoPickJournal.cs"
+          ]
         },
         {
           "n": 2,
@@ -438,8 +475,10 @@
           "fix": "кэшировать только положительный ответ, а при отрицательном дать пробе один повтор, прежде чем верить ей.",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "src/Zephyron.Supervisor/AutoPick.cs:788-796"
+          ]
         },
         {
           "n": 2,
@@ -452,8 +491,10 @@
           "fix": "одна строка Say(«Идёт запись — сейчас закрою») или неактивная кнопка закрытия на время записи.",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "gui/Zephyron.Gui/Views/AutoPickWindow.xaml.cs:1772-1774"
+          ]
         },
         {
           "n": 3,
@@ -466,8 +507,10 @@
           "fix": "вместо null возвращать нейтральную строку «не удалось проверить прибитые имена: …» — предупреждение пропадает только вместе с причиной.",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "gui/Zephyron.Gui/Views/PinConflict.cs:33-38"
+          ]
         },
         {
           "n": 4,
@@ -476,10 +519,11 @@
           "text": "# Отправленные идеи по Zephyron",
           "refs": [],
           "fix": "",
-          "status": "open",
+          "status": "not_in_code",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [],
+          "note": "артефакт разбора: в идеи попал заголовок файла sent_ideas.md"
         }
       ]
     },
@@ -500,8 +544,10 @@
           "fix": "на переход 150–250 мс подменять кисти анимируемыми (или кроссфейд двух снимков окна) — смена темы выглядит как дыхание, а не как сбой.",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "gui/Zephyron.Gui/Theme/Themes.cs:183"
+          ]
         },
         {
           "n": 2,
@@ -528,8 +574,10 @@
           "fix": "",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "gui/Zephyron.Gui/MainWindow.xaml.cs:872,888"
+          ]
         },
         {
           "n": 4,
@@ -540,8 +588,10 @@
           "fix": "",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "gui/Zephyron.Gui/Motion.cs"
+          ]
         },
         {
           "n": 5,
@@ -552,8 +602,10 @@
           "fix": "",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "gui/Zephyron.Gui/TrayIcon.cs"
+          ]
         }
       ]
     },
@@ -574,8 +626,10 @@
           "fix": "опрос унести в Task.Run и ждать готовности по состоянию, а не по фиксированной паузе.",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "gui/Zephyron.Gui/Views/AutoPickWindow.xaml.cs:1571-1585"
+          ]
         },
         {
           "n": 2,
@@ -603,8 +657,10 @@
           "fix": "сверяться с upstream, показывать diff списков и применять по кнопке — свежие адреса без ожидания релиза.",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "vendor/zapret-gui"
+          ]
         }
       ]
     },
@@ -647,8 +703,10 @@
           "fix": "route_exclude_address с диапазонами из ipset-списков пресета; но 14 из 20 fake-секций у них матчатся только по доменам, и адресов заранее не хватает. Для Zephyron: проверить, что происходит с десинк-пресетами, когда поднят WARP-туннель, и исключить десинк-адреса из перехвата TUN.",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "docs/coexistence.md"
+          ]
         },
         {
           "n": 2,
@@ -676,8 +734,10 @@
           "fix": "",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "docs/ideas.md"
+          ]
         },
         {
           "n": 4,
@@ -688,8 +748,10 @@
           "fix": "",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "docs/ideas.md"
+          ]
         }
       ]
     },
@@ -710,8 +772,10 @@
           "fix": "считать `Encoding.UTF8.GetByteCount(line)` (дёшево на фоне записи) или умножать на запасной коэффициент.",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "src/Zephyron.Supervisor/RollingLog.cs:65"
+          ]
         },
         {
           "n": 2,
@@ -724,8 +788,10 @@
           "fix": "при Save выкидывать записи Restored старше N прогонов (путь назад для них уже закрыт), хвост держать компактным.",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "src/Zephyron.Supervisor/AutoPickJournal.cs:108-122"
+          ]
         },
         {
           "n": 3,
@@ -738,8 +804,10 @@
           "fix": "отличать «движки подняты, но контекст не прочитан» от «движки опущены» и писать причину в журнал сессией.",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "src/Zephyron.Supervisor/ConnectionWatch.cs:101,158"
+          ]
         }
       ]
     },
@@ -760,8 +828,10 @@
           "fix": "дословная строка @«runtime\\tg-ws-proxy.log». Заодно в UpdateInstaller.cs в комментарии к BackUpSettings осталось «backupsefore-ВЕРСИЯ-дата» — съеденное \\b от «backups\\before».",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "src/Zephyron.Supervisor/Doctor.cs:270"
+          ]
         },
         {
           "n": 2,
@@ -772,10 +842,12 @@
             "src/Zephyron.Core/Updates/UpdateInstaller.cs"
           ],
           "fix": "потолок считать от размера (ArchiveSize / SlowBytesPerSecond с запасом) или двигать срок дальше на каждом прогрессе, оставив жёсткий предел как страховку от зависшего чтения.",
-          "status": "open",
-          "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "status": "done_in_code",
+          "done_note": "исправлено коммитом 7edc68f: срок закачки от прогресса, сторож простоя 60 с",
+          "verified_at": "2027-01-02",
+          "sources": [
+            "src/Zephyron.Core/Updates/UpdateInstaller.cs:436,516,561"
+          ]
         },
         {
           "n": 3,
@@ -788,8 +860,10 @@
           "fix": "в запасном пути разбирать ленту выпусков (страница releases или atom-фид), либо держать последний известный список выпусков в кэше runtime.",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "src/Zephyron.Core/Updates/UpdateCheck.cs:102,108,116"
+          ]
         }
       ]
     },
@@ -810,8 +884,10 @@
           "fix": "копить события 300–500 мс и пересобирать один раз, плюс сравнить набор PhysicalAdapters() с прошлым — не изменился, значит фильтры трогать нечего.",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "src/Zephyron.Supervisor/KillSwitch.cs:47,53"
+          ]
         },
         {
           "n": 2,
@@ -824,8 +900,10 @@
           "fix": "перевести Save на AtomicFile, а повтор при «Access denied» (там уже есть, и он нужен) вынести в общий helper.",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "src/Zephyron.Supervisor/SupervisorState.cs:46-47"
+          ]
         },
         {
           "n": 3,
@@ -838,8 +916,10 @@
           "fix": "читать в фоне (Task.Run) и раз в 3 секунды забирать готовый результат.",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "gui/Zephyron.Gui/MainWindow.xaml.cs:872,888"
+          ]
         }
       ]
     },
@@ -858,8 +938,10 @@
           "fix": "",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "config/lua/video-window.lua"
+          ]
         },
         {
           "n": 2,
@@ -870,8 +952,10 @@
           "fix": "",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "src/Zephyron.Proxy/VideoNodeHang.cs"
+          ]
         },
         {
           "n": 3,
@@ -882,8 +966,10 @@
           "fix": "",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "src/Zephyron.Core/AppSettings.cs"
+          ]
         },
         {
           "n": 4,
@@ -894,8 +980,10 @@
           "fix": "",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "src/Zephyron.Proxy/BlockCheck.cs:1"
+          ]
         },
         {
           "n": 5,
@@ -906,8 +994,10 @@
           "fix": "",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "gui/Zephyron.Gui/Views/RoutesFiltersWindow.xaml.cs"
+          ]
         },
         {
           "n": 6,
@@ -918,7 +1008,7 @@
           "fix": "",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
+          "verified_at": "2027-01-02",
           "sources": []
         },
         {
@@ -930,8 +1020,10 @@
           "fix": "",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "gui/Zephyron.Gui/MainWindow.xaml.cs"
+          ]
         },
         {
           "n": 8,
@@ -942,8 +1034,10 @@
           "fix": "",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "README.md"
+          ]
         }
       ]
     }
