@@ -24,6 +24,17 @@ CACHE = pathlib.Path(__file__).resolve().parent.parent / ".tg_chat"
 
 
 TOKEN_FILE = pathlib.Path.home() / ".tg_token"
+CONF = pathlib.Path(__file__).resolve().parent / "tg.conf"
+
+
+def conf(key: str) -> str:
+    """Значения из tools/tg.conf: чат и тема форума, без секретов."""
+    if not CONF.exists():
+        return ""
+    try:
+        return str(json.loads(CONF.read_text(encoding="utf-8")).get(key) or "")
+    except (ValueError, OSError):
+        return ""
 
 
 def token() -> str:
@@ -50,7 +61,7 @@ def call(tok: str, method: str, fields: dict | None = None) -> dict:
 
 
 def chat_id(tok: str) -> str:
-    known = os.environ.get("TG_CHAT") or os.environ.get("TELEGRAM_CHAT_ID")
+    known = os.environ.get("TG_CHAT") or os.environ.get("TELEGRAM_CHAT_ID") or conf("chat")
     if known:
         return known
     if CACHE.exists():
@@ -70,7 +81,7 @@ def main() -> int:
     ap.add_argument("text")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--thread", default=os.environ.get("TG_THREAD")
-                    or os.environ.get("TELEGRAM_THREAD_ID"),
+                    or os.environ.get("TELEGRAM_THREAD_ID") or conf("thread"),
                     help="номер темы в форуме; без него общая тема часто закрыта")
     a = ap.parse_args()
 
