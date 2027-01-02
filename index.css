@@ -268,3 +268,47 @@ footer a[data-donate]:hover{color:#fff;filter:brightness(1.08);transform:transla
   }
   .backlinks ul li a{min-height:0!important;display:inline!important}
 }
+
+/* ---------- блоки кода: палитра для тёмной темы и читаемая подложка ---------- */
+/* Quartz ждёт html[saved-theme=dark], а сайт ставит data-color-theme — правило не срабатывало */
+html[data-color-theme="dark"] code[data-theme*=" "],
+html[data-color-theme="dark"] code[data-theme*=" "] span{color:var(--shiki-dark)}
+html[data-color-theme="light"] code[data-theme*=" "],
+html[data-color-theme="light"] code[data-theme*=" "] span{color:var(--shiki-light)}
+figure[data-rehype-pretty-code-figure] pre,
+pre[data-language]{
+  background:color-mix(in srgb,var(--lightgray) 45%,var(--light));
+  border:1px solid color-mix(in srgb,var(--gray) 32%,transparent);
+  border-radius:14px;
+  padding:.9rem 1.05rem;
+  overflow-x:auto;
+}
+figure[data-rehype-pretty-code-figure] pre>code,
+pre[data-language]>code{background:transparent!important;border:0;padding:0;font-size:.88rem}
+figure[data-rehype-pretty-code-figure]{margin:1.1rem 0}
+pre>.clipboard-button{
+  top:.45rem;right:.45rem;background:color-mix(in srgb,var(--light) 80%,transparent);
+  border:1px solid color-mix(in srgb,var(--gray) 30%,transparent);border-radius:8px;color:var(--darkgray);
+}
+pre>.clipboard-button:hover{color:var(--secondary);border-color:var(--secondary)}
+article code:not([data-theme]):not(pre code){
+  background:color-mix(in srgb,var(--lightgray) 55%,transparent);
+  border:1px solid color-mix(in srgb,var(--gray) 22%,transparent);
+  border-radius:6px;padding:.08em .34em;font-size:.9em;
+}
+
+/* таблицы на телефоне: мельче и с переносом, чтобы влезали без прокрутки */
+@media (max-width:800px){
+  .table-container{border-radius:12px}
+  article table{font-size:.8rem;min-width:0}
+  article thead th{font-size:.72rem;letter-spacing:.02em;padding:.45rem .4rem}
+  article tbody td{padding:.42rem .4rem;white-space:normal;overflow-wrap:anywhere}
+  article table code{font-size:.78rem;padding:.05em .25em}
+}
+
+/* имя хоста в таблице не рвём по буквам: пусть таблица прокручивается вбок */
+article table code{white-space:nowrap;overflow-wrap:normal}
+@media (max-width:800px){
+  article table{width:max-content;min-width:100%}
+  .table-container{background:linear-gradient(to right,transparent,color-mix(in srgb,var(--secondary) 8%,transparent)) no-repeat right/1.5rem 100%}
+}
