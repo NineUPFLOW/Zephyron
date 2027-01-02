@@ -301,6 +301,9 @@ try{new MutationObserver(function(){set(d.dataset.colorTheme)}).observe(d,{attri
   function onDocumentClick(e) {
     var a = e.target.closest ? e.target.closest("a") : null;
     if (!isDonateLink(a)) return;
+    // внутри самого окна ссылки должны просто открываться, иначе клик гасится
+    // и окно открывается заново — со стороны это «ничего не происходит».
+    if (a.closest && a.closest(".zd-card")) return;
     e.preventDefault();
     openDialog(a);
   }
