@@ -871,32 +871,59 @@ public partial class MainWindow : Window
 
     private readonly DispatcherTimer _topDot = new() { Interval = TimeSpan.FromSeconds(3) };
 
+    /// <summary>Номер текущего чтения состояния: ответ старшего чтения не перебивает свежий.</summary>
+    private int _topDotStamp;
+
     /// <summary>
     /// Состояние обхода для кнопки и значений меню — по файлу состояния супервизора, как на «Обзоре»:
     /// своего мнения о движках у меню нет. Раз в три секунды, и только у окна на виду.
     /// </summary>
+    /// <remarks>
+    /// Сам файл читает фоновый поток: <see cref="SupervisorState.Load"/> умеет ждать в повторах,
+    /// и раньше такой спящий цикл подвешивал поток интерфейса (идея «Чтение state.json на потоке
+    /// интерфейса», сверка I-007 02.01). Логика значка не поменялась — уехал с потока только ввод-вывод.
+    /// </remarks>
     private void ShowTopDot()
     {
         // Скрытому в трей и свёрнутому окну читать файл состояния каждые три секунды незачем.
         if (!IsVisible || WindowState == WindowState.Minimized)
             return;
 
-        string key;
+        var stamp = ++_topDotStamp;
 
+        Task.Run(() => ReadStateKey())
+            .ContinueWith(t =>
+            {
+                // Тиканье каждые три секунды чтения друг друга не ждёт: устаревший ответ — мимо.
+                if (t.IsFaulted || stamp != _topDotStamp)
+                    return;
+
+                ApplyTopState(t.Result);
+            },
+            TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>Ключ цвета состояния из файла супервизора — для фонового потока (ShowTopDot).</summary>
+    private static string ReadStateKey()
+    {
         try
         {
             var state = SupervisorState.Load(SupervisorState.DefaultPath);
 
-            key = state is null || !state.IsSupervisorAlive() || state.Services.Count == 0 ? "Faint"
+            return state is null || !state.IsSupervisorAlive() || state.Services.Count == 0 ? "Faint"
                 : state.Services.All(s => s.Health == ServiceHealth.Healthy) ? "Success"
                 : state.Services.Any(s => s.Health is ServiceHealth.Dead or ServiceHealth.Faulted) ? "Danger"
                 : "Warn";
         }
         catch (Exception)
         {
-            key = "Faint";
+            return "Faint";
         }
+    }
 
+    /// <summary>Применяет прочитанный ключ состояния к значку и меню — только в потоке интерфейса.</summary>
+    private void ApplyTopState(string key)
+    {
         _dotMode = ModeOf(key);
 
         // Состояния ещё нет, а запуск идёт (трей, автозапуск, Ctrl+Enter с другой страницы): кнопка
