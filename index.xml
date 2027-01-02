@@ -1,70 +1,29 @@
-<?xml version="1.0" encoding="UTF-8" ?>
+<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0">
-    <channel>
-      <title>Zephyron Wiki</title>
-      <link>https://nineupflow.github.io/Zephyron</link>
-      <description>Последние 10 заметок on Zephyron Wiki</description>
-      <generator>Quartz -- quartz.jzhao.xyz</generator>
-      <item>
-    <title>Темы</title>
-    <link>https://nineupflow.github.io/Zephyron/%D0%A2%D0%B5%D0%BC%D1%8B</link>
-    <guid>https://nineupflow.github.io/Zephyron/%D0%A2%D0%B5%D0%BC%D1%8B</guid>
-    <description><![CDATA[ ← Оглавление 🎨 Темы и оформление Раздел «Оформление». ]]></description>
-    <pubDate>Fri, 01 Jan 2027 17:35:26 GMT</pubDate>
-  </item><item>
-    <title>Что мешает перехвату</title>
-    <link>https://nineupflow.github.io/Zephyron/%D0%A7%D1%82%D0%BE-%D0%BC%D0%B5%D1%88%D0%B0%D0%B5%D1%82-%D0%BF%D0%B5%D1%80%D0%B5%D1%85%D0%B2%D0%B0%D1%82%D1%83</link>
-    <guid>https://nineupflow.github.io/Zephyron/%D0%A7%D1%82%D0%BE-%D0%BC%D0%B5%D1%88%D0%B0%D0%B5%D1%82-%D0%BF%D0%B5%D1%80%D0%B5%D1%85%D0%B2%D0%B0%D1%82%D1%83</guid>
-    <description><![CDATA[ ← Оглавление 🚧 Что мешает перехвату Три вещи незаметно обходят маршрутизацию по домену, и все три уже встречались DNS over HTTPS Windows 11 сама поднимает запрос до DoH, и он уходит по TCP/443 в обход перехвата: домен разрешается по-настоящему, fakeip не выдается, трафик идет напрямую под блокировк... ]]></description>
-    <pubDate>Fri, 01 Jan 2027 17:26:43 GMT</pubDate>
-  </item><item>
-    <title>Устройство программы</title>
-    <link>https://nineupflow.github.io/Zephyron/%D0%A3%D1%81%D1%82%D1%80%D0%BE%D0%B9%D1%81%D1%82%D0%B2%D0%BE-%D0%BF%D1%80%D0%BE%D0%B3%D1%80%D0%B0%D0%BC%D0%BC%D1%8B</link>
-    <guid>https://nineupflow.github.io/Zephyron/%D0%A3%D1%81%D1%82%D1%80%D0%BE%D0%B9%D1%81%D1%82%D0%B2%D0%BE-%D0%BF%D1%80%D0%BE%D0%B3%D1%80%D0%B0%D0%BC%D0%BC%D1%8B</guid>
-    <description><![CDATA[ ← Оглавление ⚙️ Устройство программы МодульЧто делаетZephyron.CoreМодель правил, режимы, движок сопоставления, настройки, обновлениеZephyron.SubscriptionsРазбор ссылок и подписок, квота и срок из заголовковZephyron.ProxyГенерация конфига sing-box, DNS, hosts, проверка серверовZephyron.ZapretРазбор п... ]]></description>
-    <pubDate>Fri, 01 Jan 2027 17:26:43 GMT</pubDate>
-  </item><item>
-    <title>Серверы и пинг</title>
-    <link>https://nineupflow.github.io/Zephyron/%D0%A1%D0%B5%D1%80%D0%B2%D0%B5%D1%80%D1%8B-%D0%B8-%D0%BF%D0%B8%D0%BD%D0%B3</link>
-    <guid>https://nineupflow.github.io/Zephyron/%D0%A1%D0%B5%D1%80%D0%B2%D0%B5%D1%80%D1%8B-%D0%B8-%D0%BF%D0%B8%D0%BD%D0%B3</guid>
-    <description><![CDATA[ ← Оглавление 📶 Серверы и замер пинга Сервер выбираете вы: программа сама сервер не меняет. «Замерить все» проверяет серверы подписок. ]]></description>
-    <pubDate>Fri, 01 Jan 2027 17:26:43 GMT</pubDate>
-  </item><item>
-    <title>Свои адреса и списки</title>
-    <link>https://nineupflow.github.io/Zephyron/%D0%A1%D0%B2%D0%BE%D0%B8-%D0%B0%D0%B4%D1%80%D0%B5%D1%81%D0%B0-%D0%B8-%D1%81%D0%BF%D0%B8%D1%81%D0%BA%D0%B8</link>
-    <guid>https://nineupflow.github.io/Zephyron/%D0%A1%D0%B2%D0%BE%D0%B8-%D0%B0%D0%B4%D1%80%D0%B5%D1%81%D0%B0-%D0%B8-%D1%81%D0%BF%D0%B8%D1%81%D0%BA%D0%B8</guid>
-    <description><![CDATA[ ← Оглавление 🗂 Свои адреса и списки «Напрямую» по адресам значит «Zephyron не трогает вовсе»: сети и адреса, поставленные «напрямую» (в том числе адреса программы в Программах), выводятся из всех секций winws2, работающих по адресам, — game filter и запасного пути Discord. ]]></description>
-    <pubDate>Fri, 01 Jan 2027 17:26:43 GMT</pubDate>
-  </item><item>
-    <title>Сборка из исходников</title>
-    <link>https://nineupflow.github.io/Zephyron/%D0%A1%D0%B1%D0%BE%D1%80%D0%BA%D0%B0-%D0%B8%D0%B7-%D0%B8%D1%81%D1%85%D0%BE%D0%B4%D0%BD%D0%B8%D0%BA%D0%BE%D0%B2</link>
-    <guid>https://nineupflow.github.io/Zephyron/%D0%A1%D0%B1%D0%BE%D1%80%D0%BA%D0%B0-%D0%B8%D0%B7-%D0%B8%D1%81%D1%85%D0%BE%D0%B4%D0%BD%D0%B8%D0%BA%D0%BE%D0%B2</guid>
-    <description><![CDATA[ ← Оглавление 🧱 Сборка из исходников Нужна, только если вы собираетесь менять код. Для работы достаточно архива из релизов Что понадобится 1. ]]></description>
-    <pubDate>Fri, 01 Jan 2027 17:26:43 GMT</pubDate>
-  </item><item>
-    <title>Программы</title>
-    <link>https://nineupflow.github.io/Zephyron/%D0%9F%D1%80%D0%BE%D0%B3%D1%80%D0%B0%D0%BC%D0%BC%D1%8B</link>
-    <guid>https://nineupflow.github.io/Zephyron/%D0%9F%D1%80%D0%BE%D0%B3%D1%80%D0%B0%D0%BC%D0%BC%D1%8B</guid>
-    <description><![CDATA[ ← Оглавление 🖥 Программы Программу можно направить целиком: «Маршруты» → «Новое правило» → «Программа среди запущенных…» или «Программа из файла…». ]]></description>
-    <pubDate>Fri, 01 Jan 2027 17:26:43 GMT</pubDate>
-  </item><item>
-    <title>Проверка блокировок</title>
-    <link>https://nineupflow.github.io/Zephyron/%D0%9F%D1%80%D0%BE%D0%B2%D0%B5%D1%80%D0%BA%D0%B0-%D0%B1%D0%BB%D0%BE%D0%BA%D0%B8%D1%80%D0%BE%D0%B2%D0%BE%D0%BA</link>
-    <guid>https://nineupflow.github.io/Zephyron/%D0%9F%D1%80%D0%BE%D0%B2%D0%B5%D1%80%D0%BA%D0%B0-%D0%B1%D0%BB%D0%BE%D0%BA%D0%B8%D1%80%D0%BE%D0%B2%D0%BE%D0%BA</guid>
-    <description><![CDATA[ ← Оглавление 🔍 Проверка блокировок Раздел Проверка блокировок отвечает на вопрос, ради которого программу и открывают: почему не работает и что с этим делать. ]]></description>
-    <pubDate>Fri, 01 Jan 2027 17:26:43 GMT</pubDate>
-  </item><item>
-    <title>Правила и сервисы</title>
-    <link>https://nineupflow.github.io/Zephyron/%D0%9F%D1%80%D0%B0%D0%B2%D0%B8%D0%BB%D0%B0-%D0%B8-%D1%81%D0%B5%D1%80%D0%B2%D0%B8%D1%81%D1%8B</link>
-    <guid>https://nineupflow.github.io/Zephyron/%D0%9F%D1%80%D0%B0%D0%B2%D0%B8%D0%BB%D0%B0-%D0%B8-%D1%81%D0%B5%D1%80%D0%B2%D0%B8%D1%81%D1%8B</guid>
-    <description><![CDATA[ ← Оглавление 📋 Правила и сервисы Правила состоят из двух слоев. ]]></description>
-    <pubDate>Fri, 01 Jan 2027 17:26:43 GMT</pubDate>
-  </item><item>
-    <title>Подписки и ключи</title>
-    <link>https://nineupflow.github.io/Zephyron/%D0%9F%D0%BE%D0%B4%D0%BF%D0%B8%D1%81%D0%BA%D0%B8-%D0%B8-%D0%BA%D0%BB%D1%8E%D1%87%D0%B8</link>
-    <guid>https://nineupflow.github.io/Zephyron/%D0%9F%D0%BE%D0%B4%D0%BF%D0%B8%D1%81%D0%BA%D0%B8-%D0%B8-%D0%BA%D0%BB%D1%8E%D1%87%D0%B8</guid>
-    <description><![CDATA[ ← Оглавление 🔑 Подписки и ключи Для VPN нужна подписка или ключи от любого провайдера. ]]></description>
-    <pubDate>Fri, 01 Jan 2027 17:26:43 GMT</pubDate>
-  </item>
-    </channel>
-  </rss>
+<channel>
+<title>Zephyron Wiki</title>
+<link>https://nineupflow.github.io/Zephyron/</link>
+<description>Статьи вики Zephyron: обход блокировок, движки, правила.</description>
+<language>ru</language>
+<item><title>Идеи агента</title><link>https://nineupflow.github.io/Zephyron/Идеи-агента</link><guid isPermaLink="true">https://nineupflow.github.io/Zephyron/Идеи-агента</guid><pubDate>Sat, 02 Jan 2027 11:51:56 GMT</pubDate></item>
+<item><title>История версий</title><link>https://nineupflow.github.io/Zephyron/История-версий</link><guid isPermaLink="true">https://nineupflow.github.io/Zephyron/История-версий</guid><pubDate>Sat, 02 Jan 2027 11:14:49 GMT</pubDate></item>
+<item><title>Числа проекта</title><link>https://nineupflow.github.io/Zephyron/Числа-проекта</link><guid isPermaLink="true">https://nineupflow.github.io/Zephyron/Числа-проекта</guid><pubDate>Sat, 02 Jan 2027 11:14:49 GMT</pubDate></item>
+<item><title>Темы</title><link>https://nineupflow.github.io/Zephyron/Темы</link><guid isPermaLink="true">https://nineupflow.github.io/Zephyron/Темы</guid><pubDate>Fri, 01 Jan 2027 17:35:26 GMT</pubDate></item>
+<item><title>Что мешает перехвату</title><link>https://nineupflow.github.io/Zephyron/Что-мешает-перехвату</link><guid isPermaLink="true">https://nineupflow.github.io/Zephyron/Что-мешает-перехвату</guid><pubDate>Fri, 01 Jan 2027 17:26:43 GMT</pubDate></item>
+<item><title>Устройство программы</title><link>https://nineupflow.github.io/Zephyron/Устройство-программы</link><guid isPermaLink="true">https://nineupflow.github.io/Zephyron/Устройство-программы</guid><pubDate>Fri, 01 Jan 2027 17:26:43 GMT</pubDate></item>
+<item><title>Серверы и пинг</title><link>https://nineupflow.github.io/Zephyron/Серверы-и-пинг</link><guid isPermaLink="true">https://nineupflow.github.io/Zephyron/Серверы-и-пинг</guid><pubDate>Fri, 01 Jan 2027 17:26:43 GMT</pubDate></item>
+<item><title>Свои адреса и списки</title><link>https://nineupflow.github.io/Zephyron/Свои-адреса-и-списки</link><guid isPermaLink="true">https://nineupflow.github.io/Zephyron/Свои-адреса-и-списки</guid><pubDate>Fri, 01 Jan 2027 17:26:43 GMT</pubDate></item>
+<item><title>Сборка из исходников</title><link>https://nineupflow.github.io/Zephyron/Сборка-из-исходников</link><guid isPermaLink="true">https://nineupflow.github.io/Zephyron/Сборка-из-исходников</guid><pubDate>Fri, 01 Jan 2027 17:26:43 GMT</pubDate></item>
+<item><title>Программы</title><link>https://nineupflow.github.io/Zephyron/Программы</link><guid isPermaLink="true">https://nineupflow.github.io/Zephyron/Программы</guid><pubDate>Fri, 01 Jan 2027 17:26:43 GMT</pubDate></item>
+<item><title>Проверка блокировок</title><link>https://nineupflow.github.io/Zephyron/Проверка-блокировок</link><guid isPermaLink="true">https://nineupflow.github.io/Zephyron/Проверка-блокировок</guid><pubDate>Fri, 01 Jan 2027 17:26:43 GMT</pubDate></item>
+<item><title>Правила и сервисы</title><link>https://nineupflow.github.io/Zephyron/Правила-и-сервисы</link><guid isPermaLink="true">https://nineupflow.github.io/Zephyron/Правила-и-сервисы</guid><pubDate>Fri, 01 Jan 2027 17:26:43 GMT</pubDate></item>
+<item><title>Подписки и ключи</title><link>https://nineupflow.github.io/Zephyron/Подписки-и-ключи</link><guid isPermaLink="true">https://nineupflow.github.io/Zephyron/Подписки-и-ключи</guid><pubDate>Fri, 01 Jan 2027 17:26:43 GMT</pubDate></item>
+<item><title>Пин в hosts</title><link>https://nineupflow.github.io/Zephyron/Пин-в-hosts</link><guid isPermaLink="true">https://nineupflow.github.io/Zephyron/Пин-в-hosts</guid><pubDate>Fri, 01 Jan 2027 17:26:43 GMT</pubDate></item>
+<item><title>Обновление программы</title><link>https://nineupflow.github.io/Zephyron/Обновление-программы</link><guid isPermaLink="true">https://nineupflow.github.io/Zephyron/Обновление-программы</guid><pubDate>Fri, 01 Jan 2027 17:26:43 GMT</pubDate></item>
+<item><title>Настройка браузера</title><link>https://nineupflow.github.io/Zephyron/Настройка-браузера</link><guid isPermaLink="true">https://nineupflow.github.io/Zephyron/Настройка-браузера</guid><pubDate>Fri, 01 Jan 2027 17:26:43 GMT</pubDate></item>
+<item><title>Наблюдение</title><link>https://nineupflow.github.io/Zephyron/Наблюдение</link><guid isPermaLink="true">https://nineupflow.github.io/Zephyron/Наблюдение</guid><pubDate>Fri, 01 Jan 2027 17:26:43 GMT</pubDate></item>
+<item><title>Инструмент разбора zy</title><link>https://nineupflow.github.io/Zephyron/Инструмент-разбора-zy</link><guid isPermaLink="true">https://nineupflow.github.io/Zephyron/Инструмент-разбора-zy</guid><pubDate>Fri, 01 Jan 2027 17:26:43 GMT</pubDate></item>
+<item><title>Антивирусы и SmartScreen</title><link>https://nineupflow.github.io/Zephyron/Антивирусы-и-SmartScreen</link><guid isPermaLink="true">https://nineupflow.github.io/Zephyron/Антивирусы-и-SmartScreen</guid><pubDate>Fri, 01 Jan 2027 17:26:43 GMT</pubDate></item>
+<item><title>YouTube узлы видео</title><link>https://nineupflow.github.io/Zephyron/YouTube-узлы-видео</link><guid isPermaLink="true">https://nineupflow.github.io/Zephyron/YouTube-узлы-видео</guid><pubDate>Fri, 01 Jan 2027 17:26:43 GMT</pubDate></item>
+</channel>
+</rss>

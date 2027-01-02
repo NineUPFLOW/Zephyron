@@ -348,13 +348,21 @@ article table code{white-space:nowrap;overflow-wrap:normal}
 .explorer-ul{display:none!important}
 .explorer-content{overscroll-behavior:contain}
 @media (min-width:801px){
-  /* Как в референсе: колонка липкая и высотой в экран, сама не прокручивается —
-     прокручиваются её блоки, у каждого своя полоса. */
-  .page>#quartz-body .sidebar{position:sticky;top:0;height:100vh;max-height:100vh;overflow:visible}
-  .page>#quartz-body .sidebar.left .explorer{flex:0 0 auto;min-height:0;overflow:visible}
-  .explorer-content{max-height:min(60vh,44rem);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
-  .wrecent{max-height:20vh;overflow-y:auto;overscroll-behavior:contain}
-  .page>#quartz-body .sidebar.right>*{overflow-y:auto}
+  /* Колонка липкая и ровно в экран: содержимое не вылезает ни при какой высоте,
+     прокручивается каждый блок отдельно — у него своя полоса. */
+  .page>#quartz-body .sidebar{
+    position:sticky;top:0;height:100vh;max-height:100vh;overflow:hidden;
+  }
+  .page>#quartz-body .sidebar.left>*{flex-shrink:0}
+  .page>#quartz-body .sidebar.left .explorer{
+    flex:1 1 auto;min-height:0;margin:0;display:flex;flex-direction:column;overflow:hidden;
+  }
+  .explorer-content{
+    flex:1 1 auto;min-height:0;max-height:none;
+    overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
+  }
+  .wrecent{flex:0 0 auto;max-height:34vh;overflow-y:auto;overscroll-behavior:contain}
+  .page>#quartz-body .sidebar.right{overflow-y:auto}
 }
 .wnav{padding:.1rem 0 .3rem}
 .wgrp{margin:0}
@@ -623,5 +631,36 @@ html::-webkit-scrollbar-thumb,.sidebar::-webkit-scrollbar-thumb,.explorer-conten
 
 /* меню тем не должно упираться в край экрана */
 @media (min-width:801px){
-  .theme-picker .tp-menu{max-height:calc(100vh - 7rem);overflow-y:auto}
+  .theme-picker .tp-menu{max-height:calc(100vh - 15rem);overflow-y:auto;overscroll-behavior:contain}
+}
+
+/* Граф: контейнер d3 выше рамки на 4px — прижимаем к рамке, чтобы не резался низ */
+.graph-outer{overflow:hidden}
+.graph-outer .graph-container{height:100%!important;overflow:hidden}
+.graph-outer canvas{display:block;max-height:100%}
+
+/* Телефон: колонка — это верхняя панель, она не должна прокручиваться внутри себя */
+@media (max-width:800px){
+  .page>#quartz-body .sidebar,
+  .page>#quartz-body .sidebar.left,
+  .page>#quartz-body .sidebar.right{height:auto;max-height:none;overflow:visible}
+  .explorer-content,.wrecent{max-height:none;overflow:visible}
+}
+
+/* Проводник и оглавление: правила Quartz ставят overflow:hidden с max-height,
+   из-за этого список режется и не прокручивается. Возвращаем прокрутку. */
+@media (min-width:801px){
+  .explorer .explorer-content{
+    position:static;visibility:visible;transform:none;
+    width:auto;max-width:100%;height:auto;max-height:none;
+    margin-top:.5rem;padding:0;background:transparent;
+    overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
+  }
+  ul.explorer-ul.overflow{max-height:none;margin:0}
+  /* div:has(>.overflow) из Quartz глушит прокрутку самого блока — перебиваем
+     по специфичности и прокручиваем блок, а не внутренний список. */
+  .page>#quartz-body .sidebar .toc,
+  .page>#quartz-body .sidebar .backlinks{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
+  ul.toc-content.overflow{max-height:none}
+  ul.backlinks-list.overflow,ul.backlinks.overflow{max-height:none}
 }

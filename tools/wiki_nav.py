@@ -118,7 +118,20 @@ def render_nav(sections: list[dict], current: str, pages: dict[str, dict]) -> st
         "if(s)s.scrollIntoView({block:'nearest'});"
         "},true);}</script>"
     )
-    parts.append('<a class="wrand" href="./index">Случайная статья</a>')
+    parts.append(
+        '<a class="wrand" href="./index" data-wrand="1">Случайная статья</a>'
+        "<script>if(!window.__wrand){window.__wrand=1;"
+        "document.addEventListener('click',function(e){"
+        "var a=e.target.closest&&e.target.closest('a[data-wrand]');"
+        "if(!a)return;"
+        "var here=location.pathname.split('/').pop();"
+        "var pool=[].slice.call(document.querySelectorAll('.wgrp-list a[href]'))"
+        ".filter(function(l){return l.getAttribute('href').replace('./','')!==here;});"
+        "if(!pool.length)return;"
+        "e.preventDefault();"
+        "location.href=pool[Math.floor(Math.random()*pool.length)].getAttribute('href');"
+        "},true);}</script>"
+    )
     parts.append(END)
     return "".join(parts)
 

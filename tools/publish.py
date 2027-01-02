@@ -48,6 +48,7 @@ def main() -> int:
     run("tools/build_search_index.py")
     if not a.skip_llms:
         run("tools/build_llms.py")
+    run("tools/gen_feeds.py")
     run("tools/wiki_audit.py")
 
     pages = len([p for p in ROOT.glob("*.html") if p.name != "404.html"])
