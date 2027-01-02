@@ -770,8 +770,8 @@
             "src/Zephyron.Supervisor/RollingLog.cs"
           ],
           "fix": "считать `Encoding.UTF8.GetByteCount(line)` (дёшево на фоне записи) или умножать на запасной коэффициент.",
-          "status": "open",
-          "done_note": null,
+          "status": "done_in_code",
+          "done_note": "Исправлено коммитом 0fd6c9e: порог ротации считает байты UTF-8 (Encoding.UTF8.GetByteCount), а не символы",
           "verified_at": "2027-01-02",
           "sources": [
             "src/Zephyron.Supervisor/RollingLog.cs:65"
