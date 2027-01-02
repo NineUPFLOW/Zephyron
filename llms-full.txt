@@ -799,7 +799,9 @@ Zephyron Adaptive (с 15.11) — Universal V12 Lite, где рецепт сек�
 
 # 🧱 Движок sing-box: выбор и особенности
 
-Проверено на sing-box 1.13.19 (`windows-amd64`), лежит в `tools/`.
+Особенности ниже проверены на обычном sing-box 1.13.19 (`windows-amd64`); в
+выпуске едет изменённая сборка `1.14.3-extended-2.7.3`. При сборке из исходников
+движок кладётся в `tools/`.
 
 ## Один движок, не два
 
@@ -807,18 +809,20 @@ Zephyron Adaptive (с 15.11) — Universal V12 Lite, где рецепт сек�
 показывала транспорт XHTTP, а его sing-box не поддерживает — это транспорт Xray.
 Разбор реальной подписки показал, что вывод был поспешным:
 
-| Протокол / транспорт | Серверов | sing-box | Xray |
+| Протокол / транспорт | Серверов | sing-box 1.13.19 | Xray |
 | --- | --- | --- | --- |
 | `hysteria2` | 7 | да | **нет** |
 | `trojan` / tcp / reality | 4 | да | да |
 | `vless` / tcp / reality | 3 | да | да |
 | `vless` / **xhttp** / reality | 4 | **нет** | да |
 
-sing-box покрывает 14 серверов из 18, Xray — 11, потому что не умеет Hysteria2.
-Поэтому движок один — sing-box, а четыре XHTTP-сервера просто недоступны.
-Если они когда-нибудь понадобятся, Xray добавляется вторым процессом с
-SOCKS-инбаундом, к которому sing-box подключается через `socks`-outbound;
-такой конфиг тоже проверен и работает.
+Обычный sing-box 1.13.19 покрывает 14 серверов из 18, Xray — 11, потому что
+не умеет Hysteria2. Поэтому движок один — sing-box. В выпуске едет сборка
+extended, и она разбирает xhttp: замер 11.09.2026 показал, что extended такой
+конфиг принимает, а обычный 1.13.19 отказывается. Так что четыре XHTTP-сервера
+из этой подписки тоже доступны. Xray при необходимости добавляется вторым
+процессом с SOCKS-инбаундом, к которому sing-box подключается через
+`socks`-outbound; такой конфиг тоже проверен и работает.
 
 ## Особенности, на которые уходит время
 
@@ -834,7 +838,7 @@ looking for beginning of value`. Генератор обязан писать к
 **Проверка без запуска и без прав администратора:**
 
 ```
-tools\sing-box-1.13.19-windows-amd64\sing-box.exe check -c config.json
+tools\sing-box-1.14.3-extended-2.7.3-windows-amd64\sing-box.exe check -c config.json
 ```
 
 Возвращает 0 при успехе. Это позволяет отлаживать генератор конфига полностью
@@ -930,6 +934,10 @@ vless://<uuid>@<хост>:<порт>?security=reality&encryption=none&type=xhttp
 Заголовки ответа несут данные для интерфейса: `subscription-userinfo`
 (`upload`, `download`, `total`, `expire` — квота и срок), `profile-title`
 (base64 с названием подписки), `profile-update-interval`.
+
+Как этот движок поднимает туннель и что видно снаружи, — в статье
+[Туннель](Туннель). Откуда берутся серверы и как читается подписка — в статье
+[Подписки и ключи](Подписки-и-ключи).
 
 ---
 
@@ -2846,7 +2854,7 @@ Flowseal** — обе строки стоят в его
 [github.com/valnesfjord/tg-ws-proxy-rs](https://github.com/valnesfjord/tg-ws-proxy-rs),
 порт на Rust программы **tg-ws-proxy** того же **Flowseal**:
 [github.com/Flowseal/tg-ws-proxy](https://github.com/Flowseal/tg-ws-proxy).
-Едет как есть, исполняемым файлом выпуска 2.7.2, с ключом `--no-h2` (`engines/tg-ws-proxy/tg-ws-proxy.exe`,
+Едет как есть, исполняемым файлом выпуска 2.8.2, с ключом `--no-h2` (`engines/tg-ws-proxy/tg-ws-proxy.exe`,
 архив сверен с их `SHA256SUMS`); запускает его наш надзор. Список доменов
 за Cloudflare, через которые прокси ведёт Telegram, ведёт проект Flowseal:
 прокси берёт его из `.github/cfproxy-domains.txt` репозитория tg-ws-proxy,
