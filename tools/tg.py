@@ -69,6 +69,9 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("text")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--thread", default=os.environ.get("TG_THREAD")
+                    or os.environ.get("TELEGRAM_THREAD_ID"),
+                    help="номер темы в форуме; без него общая тема часто закрыта")
     a = ap.parse_args()
 
     tok = token()
@@ -77,13 +80,18 @@ def main() -> int:
         sys.exit(f"Telegram не принял токен: {me.get('description')}")
     bot = me["result"].get("username")
     chat = chat_id(tok)
+    fields = {"chat_id": chat, "text": a.text, "disable_web_page_preview": "true"}
+    if a.thread:
+        fields["message_thread_id"] = a.thread
     if a.dry_run:
-        print(f"бот @{bot} → чат {chat}: {a.text[:120]}")
+        print(f"бот @{bot} → чат {chat}, тема {a.thread or '—'}: {a.text[:120]}")
         return 0
-    answer = call(tok, "sendMessage", {"chat_id": chat, "text": a.text,
-                                       "disable_web_page_preview": "true"})
+    answer = call(tok, "sendMessage", fields)
     if not answer.get("ok"):
-        sys.exit(f"не отправилось: {answer.get('description')}")
+        hint = ""
+        if answer.get("description", "").startswith("Bad Request: TOPIC_CLOSED"):
+            hint = " — общая тема форума закрыта, нужен номер темы (--thread)"
+        sys.exit(f"не отправилось: {answer.get('description')}{hint}")
     print(f"отправлено @{bot} в чат {chat}")
     return 0
 
