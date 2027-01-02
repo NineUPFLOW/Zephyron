@@ -334,3 +334,9 @@ article table code{white-space:nowrap;overflow-wrap:normal}
   .search-container .search-space>input{font-size:.95rem;padding:.7rem .85rem}
   .search-container .preview-container{display:none}
 }
+
+/* логотип в шапке — тот же значок, что у программы */
+.page-title a:before{
+  content:"";display:inline-block;width:1.12em;height:1.12em;margin-right:.42em;vertical-align:-.16em;
+  border-radius:.28em;background:url(./static/icon.png) center/contain no-repeat;
+}
