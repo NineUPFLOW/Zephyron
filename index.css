@@ -344,6 +344,13 @@ article table code{white-space:nowrap;overflow-wrap:normal}
   border-radius:.28em;background:url(./static/icon.png) center/contain no-repeat;
 }
 
+
+/* Свёрнутость ловим по обоим сигналам Quartz: класс и aria-expanded.
+   Раньше работал только flex-трюк, и клик по «Проводнику» визуально ничего не давал. */
+.explorer:has(>button[aria-expanded="false"])>.explorer-content{display:none!important}
+.explorer:has(>button[aria-expanded="false"])>button .fold{transform:rotate(-90deg)}
+.explorer:has(>button[aria-expanded="true"])>button .fold{transform:none}
+
 /* ---------- проводник по разделам (вместо плоского списка) ---------- */
 .explorer-ul{display:none!important}
 .explorer-content{overscroll-behavior:contain}
