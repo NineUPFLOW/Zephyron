@@ -76,6 +76,33 @@ def chat_id(tok: str) -> str:
     sys.exit("не знаю, куда писать: напишите боту любое сообщение или задайте TG_CHAT")
 
 
+def via_actions(text: str) -> int:
+    """Отправка через GitHub Actions, когда токена в песочнице нет.
+
+    Кладём текст в OUTBOX/tg и пушим: workflow `tg-report.yml` заберёт файл,
+    отправит его в Telegram и удалит. Токен остаётся только в секретах GitHub.
+    """
+    import subprocess
+    import time
+
+    root = pathlib.Path(__file__).resolve().parent.parent
+    outbox = root / "OUTBOX" / "tg"
+    outbox.mkdir(parents=True, exist_ok=True)
+    name = time.strftime("%Y-%m-%d-%H%M%S") + ".txt"
+    (outbox / name).write_text(text, encoding="utf-8")
+    subprocess.run(["git", "-C", str(root), "add", str(outbox / name)], check=True)
+    subprocess.run(["git", "-C", str(root), "commit", "-q", "-m",
+                    f"телеграм: в отправку {name}\n\nCo-authored-by: openhands <openhands@all-hands.dev>"],
+                   check=True)
+    # Ветка общая: workflow дописывает свои коммиты, поэтому сначала подтягиваем.
+    subprocess.run(["git", "-C", str(root), "pull", "-q", "--rebase", "origin", "agents"],
+                   check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(root), "push", "origin", "HEAD"], check=True,
+                   capture_output=True)
+    print(f"положено в OUTBOX/tg/{name} и запушено — отправит workflow tg-report")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("text")
@@ -85,10 +112,19 @@ def main() -> int:
                     help="номер темы в форуме; без него общая тема часто закрыта")
     a = ap.parse_args()
 
+    have_token = bool(os.environ.get("TG") or os.environ.get("TELEGRAM_BOT_TOKEN")
+                      or TOKEN_FILE.exists())
+    if not have_token:
+        if a.dry_run:
+            print(f"через Actions в чат {conf('chat')}, тема {a.thread or '—'}: {a.text[:120]}")
+            return 0
+        return via_actions(a.text)
+
     tok = token()
     me = call(tok, "getMe")
     if not me.get("ok"):
-        sys.exit(f"Telegram не принял токен: {me.get('description')}")
+        print(f"Telegram не принял токен ({me.get('description')}) — отправляю через Actions")
+        return via_actions(a.text)
     bot = me["result"].get("username")
     chat = chat_id(tok)
     fields = {"chat_id": chat, "text": a.text, "disable_web_page_preview": "true"}

@@ -31,8 +31,6 @@ jobs:
       - name: Отправить и убрать отправленное
         env:
           TOKEN: ${{ secrets.TG_REPORT_BOT }}
-          CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
-          THREAD: ${{ secrets.TELEGRAM_THREAD_ID }}
         run: |
           shopt -s nullglob
           files=(OUTBOX/tg/*.txt)
@@ -40,10 +38,20 @@ jobs:
             echo "нечего отправлять"
             exit 0
           fi
-          if [ -z "$TOKEN" ] || [ -z "$CHAT" ]; then
-            echo "::error::нет секрета TG_REPORT_BOT или TELEGRAM_CHAT_ID"
+          if [ -z "$TOKEN" ]; then
+            echo "::error::нет секрета TG_REPORT_BOT"
             exit 1
           fi
+          # Куда писать — только из tools/tg.conf: группа и тема «Общение».
+          # Секреты TELEGRAM_CHAT_ID/TELEGRAM_THREAD_ID принадлежат релизному
+          # каналу, этому боту туда нельзя.
+          CHAT=$(python3 -c "import json;print(json.load(open('tools/tg.conf'))['chat'])")
+          THREAD=$(python3 -c "import json;print(json.load(open('tools/tg.conf')).get('thread',''))")
+          if [ -z "$CHAT" ] || [ -z "$THREAD" ]; then
+            echo "::error::в tools/tg.conf нет чата или темы"
+            exit 1
+          fi
+          echo "пишу в чат $CHAT, тема $THREAD"
           sent=0
           for f in "${files[@]}"; do
             text=$(cat "$f")
