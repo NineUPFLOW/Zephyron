@@ -348,13 +348,18 @@ article table code{white-space:nowrap;overflow-wrap:normal}
 .explorer-ul{display:none!important}
 .explorer-content{overscroll-behavior:contain}
 @media (min-width:801px){
-  /* Колонки идут в общем потоке: страница прокручивается целиком, одной полосой.
-     Фиксированная высота 100vh раньше обрезала низ колонки, а вложенные
-     прокрутки прятали меню тем за краем. */
-  .page>#quartz-body .sidebar{position:static;top:auto;height:auto;max-height:none;overflow:visible}
+  /* Колонки стоят на месте при прокрутке статьи и прокручиваются сами:
+     высота равна экрану, содержимое не обрезается, полоса видна всегда. */
+  .page>#quartz-body .sidebar{
+    position:sticky;top:0;height:100vh;max-height:100vh;
+    overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable;
+  }
   .page>#quartz-body .sidebar.left .explorer{flex:0 0 auto;min-height:0;overflow:visible}
   .explorer-content{max-height:none;overflow:visible}
   .wrecent{max-height:none;overflow:visible}
+  /* Меню тем вынесено из прокручиваемой колонки: иначе её край его режет.
+     Координаты ставит скрипт при открытии. */
+  .theme-picker .tp-menu{position:fixed;top:auto;right:auto;z-index:1200}
 }
 .wnav{padding:.1rem 0 .3rem}
 .wgrp{margin:0}

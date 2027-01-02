@@ -532,3 +532,37 @@ try{new MutationObserver(function(){set(d.dataset.colorTheme)}).observe(d,{attri
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mountFlow);
   else mountFlow();
 })();
+
+/* wiki patch: меню тем открывается поверх, а не внутри прокручиваемой колонки */
+(function () {
+  var MENU = "theme-picker-menu";
+
+  function place(menu) {
+    var btn = menu.parentElement && menu.parentElement.querySelector(".tp-btn");
+    if (!btn) return;
+    var r = btn.getBoundingClientRect();
+    var space = window.innerHeight - r.bottom - 12;
+    menu.style.position = "fixed";
+    menu.style.right = Math.max(8, window.innerWidth - r.right) + "px";
+    menu.style.left = "auto";
+    menu.style.top = r.bottom + 6 + "px";
+    menu.style.maxHeight = Math.max(180, space) + "px";
+    menu.style.overflowY = "auto";
+  }
+
+  function watch() {
+    var menu = document.getElementById(MENU);
+    if (!menu || menu.dataset.zephFixed === "1") return;
+    menu.dataset.zephFixed = "1";
+    new MutationObserver(function () {
+      if (menu.classList.contains("open")) place(menu);
+    }).observe(menu, { attributes: true, attributeFilter: ["class"] });
+    window.addEventListener("resize", function () {
+      if (menu.classList.contains("open")) place(menu);
+    });
+  }
+
+  document.addEventListener("nav", watch);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watch);
+  else watch();
+})();
