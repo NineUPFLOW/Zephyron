@@ -16,7 +16,7 @@
           "refs": [
             "src/Zephyron.Core/SettingsBackup.cs"
           ],
-          "fix": "",
+          "fix": "повторять открытие по образцу TryLoad, а совсем пропавший файл исключать из набора и манифеста.",
           "status": "open",
           "done_note": null,
           "verified_at": null,
@@ -30,7 +30,7 @@
           "refs": [
             "src/Zephyron.Core/SettingsBackup.cs"
           ],
-          "fix": "",
+          "fix": "после успешного Apply оставлять последние три папки, по образцу обновлений.",
           "status": "open",
           "done_note": null,
           "verified_at": null,
@@ -44,7 +44,7 @@
           "refs": [
             "src/Zephyron.Core/SettingsBackup.cs"
           ],
-          "fix": "",
+          "fix": "если папка уже есть, добавлять хвост -2 (или миллисекунды в stamp).",
           "status": "open",
           "done_note": null,
           "verified_at": null,
@@ -58,7 +58,7 @@
           "refs": [
             "src/Zephyron.Core/TgWsProxy.cs"
           ],
-          "fix": "",
+          "fix": "добавить сети Telegram IPv6 в список и разобрать dst с квадратными скобками.",
           "status": "open",
           "done_note": null,
           "verified_at": null,
@@ -80,7 +80,7 @@
           "refs": [
             "src/Zephyron.Core/AppSettings.cs"
           ],
-          "fix": "",
+          "fix": "парсить путь до конца и удалять только вложенное поле или элемент, на котором споткнулись.",
           "status": "open",
           "done_note": null,
           "verified_at": null,
@@ -94,7 +94,7 @@
           "refs": [
             "src/Zephyron.Core/AppSettings.cs"
           ],
-          "fix": "",
+          "fix": "при полном провале чтения тоже пробовать target + LastGood.",
           "status": "open",
           "done_note": null,
           "verified_at": null,
@@ -108,7 +108,7 @@
           "refs": [
             "src/Zephyron.Core/AppSettings.cs"
           ],
-          "fix": "",
+          "fix": "после записи новой копии удалять самые старые сверх лимита.",
           "status": "open",
           "done_note": null,
           "verified_at": null,
@@ -122,7 +122,7 @@
           "refs": [
             "src/Zephyron.Core/AppSettings.cs"
           ],
-          "fix": "",
+          "fix": "именованный мьютекс вокруг «прочитал-поменял-записал» или хотя бы проверка времени файла перед записью.",
           "status": "open",
           "done_note": null,
           "verified_at": null,
@@ -144,7 +144,7 @@
           "refs": [
             "src/Zephyron.Subscriptions/ProxyUriParser.cs"
           ],
-          "fix": "",
+          "fix": "ловить JsonException отдельно и переводить в человеческое «тело vmess — не JSON» (или маппить частые случаи).",
           "status": "open",
           "done_note": null,
           "verified_at": null,
@@ -156,13 +156,16 @@
           "short": false,
           "text": "Замер через движок игнорит потолок проверки из настроек — src/Zephyron.Proxy/ServerSweep.cs, строка 202: ThroughEngineAsync держит таймаут `TimeSpan.FromSeconds(15)` хардкодом, хотя принимает settings и уже берет оттуда `Ping.UrlOf` — а соседний RunAsync (строка 74) честно зовет `Ping.TimeoutOf(settings)`, тот самый потолок, который владелец просил вынести в настройки (07.10: «какой потолок проверки… давай в настройки»). Поставил человек короткий потолок — замер WARP на старте все равно ждет 15 секунд; поставил длинный — замер сдохнет через 15. Фикс: в ThroughEngineAsync брать `Ping.TimeoutOf(settings)`, как в RunAsync.",
           "refs": [
-            "src/Zephyron.Proxy/ServerSweep.cs"
+            "src/Zephyron.Proxy/ServerSweep.cs",
+            "src/Zephyron.Supervisor/Doctor.cs:749-753"
           ],
-          "fix": "",
+          "fix": "в ThroughEngineAsync брать `Ping.TimeoutOf(settings)`, как в RunAsync.",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "src/Zephyron.Supervisor/Doctor.cs:749-753"
+          ]
         }
       ]
     },
@@ -180,7 +183,7 @@
           "refs": [
             "src/Zephyron.Proxy/SpeedTest.cs"
           ],
-          "fix": "",
+          "fix": "применить к `sent` тот же StalledBelow — молчащий канал не должен прикидываться просто медленным.",
           "status": "open",
           "done_note": null,
           "verified_at": null,
@@ -192,13 +195,16 @@
           "short": false,
           "text": "Отдача делит байты на момент последнего куска — src/Zephyron.Proxy/SpeedTest.cs, строка 460: `seconds = lastAcceptedAt / Stopwatch.Frequency` — время от старта до последнего принятого сервером куска, а не полный срок замера. Сервер забрал буст в первые полсекунды и замолчал — мегабайт делится на полсекунды, и в отчёте 16 Мбит/с при канале, умершем сразу после старта. У скачивания симметрии нет: там время — полная длительность из WatchAsync (строки 322, 350). Фикс: делить на большее из двух — момент последнего куска или полную длительность; либо признавать канал молчащим, как в п.1.",
           "refs": [
+            "src/Zephyron.Core/Updates/UpdateInstaller.cs:467",
             "src/Zephyron.Proxy/SpeedTest.cs"
           ],
-          "fix": "",
+          "fix": "делить на большее из двух — момент последнего куска или полную длительность; либо признавать канал молчащим, как в п.1.",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "src/Zephyron.Core/Updates/UpdateInstaller.cs:467"
+          ]
         },
         {
           "n": 3,
@@ -206,13 +212,16 @@
           "short": false,
           "text": "Пул подписок копит замки и отказы без уборки — src/Zephyron.Subscriptions/SubscriptionPool.cs, строки 163–164, 233: ReadGates — по SemaphoreSlim на каждый cacheKey (путь + адрес подписки), и ни один не снимается никогда; FailedReads чистится, только когда тот же ключ снова прочитают удачно (243, 264). Сменил человек адрес подписки или папку резерва — старый ключ с его замком висит в статике вечно, а процесс живёт сутками. Объемы копеечные, но это редкие в проекте коллекции, которые только растут. Фикс: периодический проход по устаревшим отказам и снятие свободных замков — или держать в словарях лишь последние несколько ключей.",
           "refs": [
+            "src/Zephyron.Core/Updates/UpdateCheck.cs:102,108,116",
             "src/Zephyron.Subscriptions/SubscriptionPool.cs"
           ],
-          "fix": "",
+          "fix": "периодический проход по устаревшим отказам и снятие свободных замков — или держать в словарях лишь последние несколько ключей.",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "src/Zephyron.Core/Updates/UpdateCheck.cs:102,108,116"
+          ]
         }
       ]
     },
@@ -228,13 +237,16 @@
           "short": false,
           "text": "Проверка трафика плодит HttpClient — вопреки собственной памятке проекта — src/Zephyron.Supervisor/SupervisedService.cs, CheckTrafficAsync (строки 2296–2312): на каждую глубокую проверку создаётся и выбрасывается новый HttpClient с прокси-обработчиком. Рядом, у статического Talk (строка ~1042), проект сам пишет: «Своя HttpClient на каждый вызов — известная ловушка: закрытое соединение остаётся в TIME_WAIT на две минуты, и порты кончаются… цикл присмотра работает сутками». Глубокая проверка идёт раз в _trafficCheckEvery опросов — то есть сотни выброшенных клиентов в сутки, каждый с соединением через петлю. Фикс: кэшировать один HttpClient на порт проверки (словарь порт → клиент), как уже сделано с Talk.",
           "refs": [
+            "src/Zephyron.Supervisor/RollingLog.cs:65",
             "src/Zephyron.Supervisor/SupervisedService.cs"
           ],
-          "fix": "",
+          "fix": "кэшировать один HttpClient на порт проверки (словарь порт → клиент), как уже сделано с Talk.",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "src/Zephyron.Supervisor/RollingLog.cs:65"
+          ]
         },
         {
           "n": 2,
@@ -242,13 +254,16 @@
           "short": false,
           "text": "Сброс DNS-кэша тормозит цикл готовности и остановки — src/Zephyron.Supervisor/SupervisedService.cs, ForgetFakeAddresses (1094–1099), зовётся синхронно из OnReadyAsync (921) и OnStopped (1052): внутри — ipconfig /flushdns с WaitForExit до 10 с (HostsEditor.cs:1766). Это не поток окна (порция 11 была про окно), но StartAsync ждёт готовности, пока ipconfig выходит, а StopAsync — пока он же выходит при остановке: старт и остановка каждой службы до 10 секунд дольше. FlushDnsAsync уже существует ровно для этого. Фикс: await FlushDnsAsync() или фоновый запуск — итог сброса циклу старта не нужен.",
           "refs": [
+            "src/Zephyron.Supervisor/AutoPickJournal.cs:36,119-122",
             "src/Zephyron.Supervisor/SupervisedService.cs"
           ],
-          "fix": "",
+          "fix": "await FlushDnsAsync() или фоновый запуск — итог сброса циклу старта не нужен.",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "src/Zephyron.Supervisor/AutoPickJournal.cs:36,119-122"
+          ]
         },
         {
           "n": 3,
@@ -258,7 +273,7 @@
           "refs": [
             "src/Zephyron.Supervisor/SupervisedService.cs"
           ],
-          "fix": "",
+          "fix": "развернуть в цикл с общим дедлайном на все попытки — суммарный старт ограничен, поведение починки то же.",
           "status": "open",
           "done_note": null,
           "verified_at": null,
@@ -280,7 +295,7 @@
           "refs": [
             "src/Zephyron.Supervisor/ProcessSupervisor.cs"
           ],
-          "fix": "",
+          "fix": "обернуть перезапуск и запуск такой же per-service защитой — сбой логируется, цикл продолжает следить за остальными.",
           "status": "open",
           "done_note": null,
           "verified_at": null,
@@ -294,7 +309,7 @@
           "refs": [
             "src/Zephyron.Supervisor/ProcessSupervisor.cs"
           ],
-          "fix": "",
+          "fix": "флаг «изменилось» — писать только после фактической смены здоровья, счётчика или списка служб.",
           "status": "open",
           "done_note": null,
           "verified_at": null,
@@ -308,7 +323,7 @@
           "refs": [
             "src/Zephyron.Supervisor/SupportReport.cs"
           ],
-          "fix": "",
+          "fix": "миллисекунды в имени или ближайший свободный суффикс при занятом имени.",
           "status": "open",
           "done_note": null,
           "verified_at": null,
@@ -330,7 +345,7 @@
           "refs": [
             "gui/Zephyron.Gui/EngineControl.cs"
           ],
-          "fix": "",
+          "fix": "StopAsync возвращает структурный итог (флаг «драйвер выгружен», флаг «остановлено»), человекочитаемую строку держать рядом отдельным полем.",
           "status": "open",
           "done_note": null,
           "verified_at": null,
@@ -344,7 +359,7 @@
           "refs": [
             "src/Zephyron.Supervisor/Doctor.cs"
           ],
-          "fix": "",
+          "fix": "как уже сделано в ChosenDns.SystemAsync — CancellationTokenSource с лимитом 4 с на имя и Task.WhenAll параллельно.",
           "status": "open",
           "done_note": null,
           "verified_at": null,
@@ -358,7 +373,7 @@
           "refs": [
             "gui/Zephyron.Gui/EngineControl.cs"
           ],
-          "fix": "",
+          "fix": "вместо константы — опрос исчезновения адаптера «sing-tun» с дедлайном 10–15 с: продолжать сразу, как только Windows отпустила.",
           "status": "open",
           "done_note": null,
           "verified_at": null,
@@ -381,7 +396,7 @@
             "gui/Zephyron.Gui/Views/AutoPickWindow.xaml.cs",
             "src/Zephyron.Supervisor/AutoPickJournal.cs"
           ],
-          "fix": "",
+          "fix": "обернуть вызовы в Task.Run (как сделано в FlushDnsAsync) или звать фоновый вариант уже внутри RestoreMany.",
           "status": "open",
           "done_note": null,
           "verified_at": null,
@@ -393,13 +408,16 @@
           "short": false,
           "text": "Пин берётся «первый рабочий», а не «самый быстрый из рабочих» — src/Zephyron.Supervisor/AutoPick.cs, строка 1380: best = первый прошедший PinWorks из списка кандидатов, порядок списка — порядок проб, а не скорость. При этом у каждой пробы уже замерено время соединения (Elapsed) и лежит рядом без дела. У XIU2/CloudflareSpeedTest (из sources.md, ★30k) подход другой: кандидаты ранжируются по задержке, и закрепляется лучший. Фикс: среди прошедших PinWorks выбирать минимум Elapsed — закреплённый адрес не просто открывается, а открывается шустрее.",
           "refs": [
-            "src/Zephyron.Supervisor/AutoPick.cs"
+            "src/Zephyron.Supervisor/AutoPick.cs",
+            "src/Zephyron.Supervisor/ConnectionLifecycle.cs:75"
           ],
-          "fix": "",
+          "fix": "среди прошедших PinWorks выбирать минимум Elapsed — закреплённый адрес не просто открывается, а открывается шустрее.",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "src/Zephyron.Supervisor/ConnectionLifecycle.cs:75"
+          ]
         }
       ]
     },
@@ -417,7 +435,7 @@
           "refs": [
             "src/Zephyron.Supervisor/AutoPick.cs"
           ],
-          "fix": "",
+          "fix": "кэшировать только положительный ответ, а при отрицательном дать пробе один повтор, прежде чем верить ей.",
           "status": "open",
           "done_note": null,
           "verified_at": null,
@@ -431,7 +449,7 @@
           "refs": [
             "gui/Zephyron.Gui/Views/AutoPickWindow.xaml.cs"
           ],
-          "fix": "",
+          "fix": "одна строка Say(«Идёт запись — сейчас закрою») или неактивная кнопка закрытия на время записи.",
           "status": "open",
           "done_note": null,
           "verified_at": null,
@@ -445,7 +463,7 @@
           "refs": [
             "gui/Zephyron.Gui/Views/PinConflict.cs"
           ],
-          "fix": "",
+          "fix": "вместо null возвращать нейтральную строку «не удалось проверить прибитые имена: …» — предупреждение пропадает только вместе с причиной.",
           "status": "open",
           "done_note": null,
           "verified_at": null,
@@ -479,7 +497,7 @@
           "refs": [
             "gui/Zephyron.Gui/Theme/Themes.cs"
           ],
-          "fix": "",
+          "fix": "на переход 150–250 мс подменять кисти анимируемыми (или кроссфейд двух снимков окна) — смена темы выглядит как дыхание, а не как сбой.",
           "status": "open",
           "done_note": null,
           "verified_at": null,
@@ -490,12 +508,16 @@
           "title": "Тема по времени суток",
           "short": false,
           "text": "Тема по времени суток — в AppearanceView тема выбирается вручную, автоматизма нет. Идея: переключение «днём светлая, вечером тёмная» по расписанию или по закату, с переключателем в карточке «Тема». RandomTheme уже умеет гармоничные палитры — пара заготовок на день/ночь ложится туда же.",
-          "refs": [],
+          "refs": [
+            "gui/Zephyron.Gui/Views/AutoPickWindow.xaml.cs:1767,1773,1785"
+          ],
           "fix": "",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "gui/Zephyron.Gui/Views/AutoPickWindow.xaml.cs:1767,1773,1785"
+          ]
         },
         {
           "n": 3,
@@ -549,7 +571,7 @@
           "refs": [
             "gui/Zephyron.Gui/Views/AutoPickWindow.xaml.cs"
           ],
-          "fix": "",
+          "fix": "опрос унести в Task.Run и ждать готовности по состоянию, а не по фиксированной паузе.",
           "status": "open",
           "done_note": null,
           "verified_at": null,
@@ -561,14 +583,15 @@
           "short": false,
           "text": "Неизвестная сеть записывается как смена сети — src/Zephyron.Supervisor/ConnectionLifecycle.cs, Changed (строки 72–78): при network == null (сбой запроса) поле _lastNetwork всё равно перезаписывается на null, и возврат в реальную сеть выглядит как «сеть изменилась» — ProcessSupervisor.cs (строки 185, 201) зря перезапускает и пересобирает движки. Фикс: null считать «неизвестно» и хранить последний известный сет.",
           "refs": [
+            "src/Zephyron.Supervisor/AutoPick.cs:1380",
             "src/Zephyron.Supervisor/ConnectionLifecycle.cs"
           ],
-          "fix": "",
+          "fix": "null считать «неизвестно» и хранить последний известный сет.",
           "status": "done_in_code",
           "done_note": "в релизах не значится",
           "verified_at": "2027-01-02",
           "sources": [
-            "src/Zephyron.Supervisor/ConnectionLifecycle.cs:75"
+            "src/Zephyron.Supervisor/AutoPick.cs:1380"
           ]
         },
         {
@@ -577,7 +600,7 @@
           "short": false,
           "text": "Снапшоты Flowseal живут без связи с upstream — vendor\\zapret-gui и config\\lists — снимки Flowseal/zapret-discord-youtube (пуш 2026-12-31, MIT); игровые адреса и списки меняются часто, а обновление сейчас только руками, вместе с релизом Zephyron. Фикс: сверяться с upstream, показывать diff списков и применять по кнопке — свежие адреса без ожидания релиза.",
           "refs": [],
-          "fix": "",
+          "fix": "сверяться с upstream, показывать diff списков и применять по кнопке — свежие адреса без ожидания релиза.",
           "status": "open",
           "done_note": null,
           "verified_at": null,
@@ -596,12 +619,16 @@
           "title": "Карточка релиза в Telegram",
           "short": false,
           "text": "Карточка релиза в Telegram — при выпуске обновления картинка (карточка с версией и главными изменениями) уходит в Telegram-канал автоматически. Реализация: модуль Updates уже знает версию и список изменений; генерировать PNG-карточку (WPF RenderTarget или SkiaSharp), отправлять через Bot API в канал проекта. Заодно закрывает вопрос «что нового» для тех, кто не читает releases. (Идея про кнопку «предложить идею» снята пользователем 2027-01-01 23:10 — не развиваем.)",
-          "refs": [],
+          "refs": [
+            "gui/Zephyron.Gui/EngineControl.cs:442"
+          ],
           "fix": "",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "gui/Zephyron.Gui/EngineControl.cs:442"
+          ]
         }
       ]
     },
@@ -617,7 +644,7 @@
           "short": false,
           "text": "Десинк под поднятым TUN: fake-рецепты ломаются — docs/coexistence.md NetZapret замерил: под TUN sing-box переживают только рецепты, которые режут и переставляют реальный поток; рецепты с поддельным пакетом (fake с подменёнными TTL/ACK) отваливаются, потому что direct-выход туннеля переоткрывает соединение своим сокетом, и подделка, рассчитанная на относительные номера и TTL исходного потока, попадает мимо. Решение — route_exclude_address с диапазонами из ipset-списков пресета; но 14 из 20 fake-секций у них матчатся только по доменам, и адресов заранее не хватает. Для Zephyron: проверить, что происходит с десинк-пресетами, когда поднят WARP-туннель, и исключить десинк-адреса из перехвата TUN.",
           "refs": [],
-          "fix": "",
+          "fix": "route_exclude_address с диапазонами из ipset-списков пресета; но 14 из 20 fake-секций у них матчатся только по доменам, и адресов заранее не хватает. Для Zephyron: проверить, что происходит с десинк-пресетами, когда поднят WARP-туннель, и исключить десинк-адреса из перехвата TUN.",
           "status": "open",
           "done_note": null,
           "verified_at": null,
@@ -629,13 +656,16 @@
           "short": false,
           "text": "Проба одним соединением с браузерным ClientHello — src/NetZapret.Proxy/BrowserHello.cs и WalkAsync: приветствие собирается байтами по образцу Chrome (GREASE среди шифров, расширений, групп и версий, три шифра TLS 1.3, compress_certificate, ALPS, добивка до 512 байт) и живёт в одном соединении целиком — TCP, рукопожатие, первая запись ответа. Прежде было четыре подряд соединения к одному адресу, и часть площадок отшивала очередь: отказ доставался четвёртому при живых первых трёх. Вердикт по ответу: ServerHello — отвергнуто наше приветствие; alert — сторона разборчива; молчание или обрыв — дело не в приветствии. Для Zephyron: PresetSurvey/BlockCheck может взять тот же приём — меньше ложных «проверка не пройдена».",
           "refs": [
-            "src/NetZapret.Proxy/BrowserHello.cs"
+            "src/NetZapret.Proxy/BrowserHello.cs",
+            "src/Zephyron.Supervisor/ProcessSupervisor.cs:215"
           ],
           "fix": "",
           "status": "open",
           "done_note": null,
-          "verified_at": null,
-          "sources": []
+          "verified_at": "2027-01-02",
+          "sources": [
+            "src/Zephyron.Supervisor/ProcessSupervisor.cs:215"
+          ]
         },
         {
           "n": 3,
@@ -677,7 +707,7 @@
           "refs": [
             "src/Zephyron.Supervisor/RollingLog.cs"
           ],
-          "fix": "",
+          "fix": "считать `Encoding.UTF8.GetByteCount(line)` (дёшево на фоне записи) или умножать на запасной коэффициент.",
           "status": "open",
           "done_note": null,
           "verified_at": null,
@@ -691,7 +721,7 @@
           "refs": [
             "src/Zephyron.Supervisor/AutoPickJournal.cs"
           ],
-          "fix": "",
+          "fix": "при Save выкидывать записи Restored старше N прогонов (путь назад для них уже закрыт), хвост держать компактным.",
           "status": "open",
           "done_note": null,
           "verified_at": null,
@@ -705,7 +735,7 @@
           "refs": [
             "src/Zephyron.Supervisor/ConnectionWatch.cs"
           ],
-          "fix": "",
+          "fix": "отличать «движки подняты, но контекст не прочитан» от «движки опущены» и писать причину в журнал сессией.",
           "status": "open",
           "done_note": null,
           "verified_at": null,
@@ -727,7 +757,7 @@
           "refs": [
             "src/Zephyron.Supervisor/Doctor.cs"
           ],
-          "fix": "",
+          "fix": "дословная строка @«runtime\\tg-ws-proxy.log». Заодно в UpdateInstaller.cs в комментарии к BackUpSettings осталось «backupsefore-ВЕРСИЯ-дата» — съеденное \\b от «backups\\before».",
           "status": "open",
           "done_note": null,
           "verified_at": null,
@@ -741,7 +771,7 @@
           "refs": [
             "src/Zephyron.Core/Updates/UpdateInstaller.cs"
           ],
-          "fix": "",
+          "fix": "потолок считать от размера (ArchiveSize / SlowBytesPerSecond с запасом) или двигать срок дальше на каждом прогрессе, оставив жёсткий предел как страховку от зависшего чтения.",
           "status": "open",
           "done_note": null,
           "verified_at": null,
@@ -755,7 +785,7 @@
           "refs": [
             "src/Zephyron.Core/Updates/UpdateCheck.cs"
           ],
-          "fix": "",
+          "fix": "в запасном пути разбирать ленту выпусков (страница releases или atom-фид), либо держать последний известный список выпусков в кэше runtime.",
           "status": "open",
           "done_note": null,
           "verified_at": null,
@@ -777,7 +807,7 @@
           "refs": [
             "src/Zephyron.Supervisor/KillSwitch.cs"
           ],
-          "fix": "",
+          "fix": "копить события 300–500 мс и пересобирать один раз, плюс сравнить набор PhysicalAdapters() с прошлым — не изменился, значит фильтры трогать нечего.",
           "status": "open",
           "done_note": null,
           "verified_at": null,
@@ -791,7 +821,7 @@
           "refs": [
             "src/Zephyron.Supervisor/SupervisorState.cs"
           ],
-          "fix": "",
+          "fix": "перевести Save на AtomicFile, а повтор при «Access denied» (там уже есть, и он нужен) вынести в общий helper.",
           "status": "open",
           "done_note": null,
           "verified_at": null,
@@ -805,7 +835,7 @@
           "refs": [
             "gui/Zephyron.Gui/MainWindow.xaml.cs"
           ],
-          "fix": "",
+          "fix": "читать в фоне (Task.Run) и раз в 3 секунды забирать готовый результат.",
           "status": "open",
           "done_note": null,
           "verified_at": null,

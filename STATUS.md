@@ -42,3 +42,4 @@
 - S-004: решение о FACTS.md записано в DECISIONS.md (ведёт агент идей, wiki — через чат) — review.
 - Добор задач от владельца: +7 задач (I-007..I-009, W-006..W-008, S-007), письмо в INBOX. Беру I-008 (PR потолка закачки) и I-007 (полная верификация идей).
 - S-002 доработан по правкам wiki (14:22): portions[].title, ideas[].title, ideas[].short, status=done_in_code + done_note.
+- FACTS поправлен по дрейфу: идей в docs/ideas.md 14, статей 42. ideas.json: fix извлечён из текста, verified_at+sources у 11 проверенных идей.
