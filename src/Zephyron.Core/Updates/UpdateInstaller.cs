@@ -426,6 +426,15 @@ public static class UpdateInstaller
     /// </remarks>
     public const long SlowBytesPerSecond = 200 * 1024;
 
+    /// <summary>Сколько ждать без прогресса, прежде чем считать закачку зависшей.</summary>
+    /// <remarks>
+    /// Раньше весь лимит был десятью минутами на всю закачку: архив около 110 МБ
+    /// на 190 КБ/с не успевал никогда, и медленная, но живая закачка рвалась на
+    /// ровном месте. Теперь срок считается от прогресса: каждый прочитанный кусок
+    /// продлевает его, а зависание без единого байта по-прежнему режется.
+    /// </remarks>
+    public static readonly TimeSpan StallAfter = TimeSpan.FromSeconds(60);
+
     /// <summary>Скачанное — общее для потока закачки и сторожа скорости.</summary>
     private sealed class Counter
     {
@@ -464,7 +473,10 @@ public static class UpdateInstaller
         CancellationToken cancellationToken)
     {
         using var handler = proxy is null ? new HttpClientHandler() : new HttpClientHandler { Proxy = proxy, UseProxy = true };
-        using var http = new HttpClient(handler) { Timeout = TimeSpan.FromMinutes(10) };
+        // Своего потолка у HttpClient больше нет: он так же убивал бы долгую,
+        // но живую закачку, как и прежние десять минут. За зависание отвечает
+        // сторож простоя — срок без прогресса, продлеваемый каждым куском.
+        using var http = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
         http.DefaultRequestHeaders.Add("User-Agent", "Zephyron");
         http.DefaultRequestHeaders.Add("Accept", "application/octet-stream");
 
@@ -494,12 +506,14 @@ public static class UpdateInstaller
 
         try
         {
-            slow.CancelAfter(TimeSpan.FromMinutes(10));
+            // Это срок на соединение и заголовки; дальше срок продлевается прогрессом.
+            slow.CancelAfter(TimeSpan.FromMinutes(2));
             void Received(int bytes)
             {
                 lock (done)
                 {
                     long count = Interlocked.Add(ref done.Bytes, bytes);
+                    slow.CancelAfter(StallAfter);
                     progress?.Report((double)count / release.ArchiveSize);
                 }
             }
@@ -544,6 +558,7 @@ public static class UpdateInstaller
 
                 await target.WriteAsync(buffer.AsMemory(0, read), slow.Token);
                 long now = Interlocked.Add(ref done.Bytes, read);
+                slow.CancelAfter(StallAfter);
 
                 if (total > 0)
                     progress?.Report((double)now / total);
