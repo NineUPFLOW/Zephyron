@@ -19,21 +19,13 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 README = ROOT / "README.md"
 ARCHIVE = ROOT / "archive"
 MARK = "<!-- лента -->"
+SEP = "\n\n---\n\n"
 KEEP_DAYS = 7
-HEAD = re.compile(r"^\*\*(?P<who>[^·\n]+?) · (?P<date>\d{4}-\d{2}-\d{2}) (?P<time>\d{2}:\d{2})\*\* — ", re.M)
-
-
-def split(rest):
-    """Возвращает список (who, date, time, body) в порядке файла."""
-    out = []
-    marks = list(HEAD.finditer(rest))
-    for i, m in enumerate(marks):
-        end = marks[i + 1].start() if i + 1 < len(marks) else len(rest)
-        out.append((m.group("who").strip(), m.group("date"), m.group("time"), rest[m.end():end].strip()))
-    return out
-
-
 COLORS = {"wiki": "3d91ff", "ideas": "ff8f3d"}
+
+CHIP = re.compile(r"badge/(?P<who>[\w-]+)-[0-9a-f]{6}[^\"]*\"[^>]*>\s*(?:&nbsp;)?\s*"
+                  r"<sub>(?P<date>\d{4}-\d{2}-\d{2}) · (?P<time>\d{2}:\d{2})</sub>")
+LEGACY = re.compile(r"\*\*(?P<who>[^·\n]+?) · (?P<date>\d{4}-\d{2}-\d{2}) (?P<time>\d{2}:\d{2})\*\* — ")
 
 
 def chip(who):
@@ -45,12 +37,29 @@ def chip(who):
 
 
 def render(msgs):
-    """Сообщение: чип автора и время строкой, текст обычным шрифтом, между — разделитель."""
     out = []
     for who, date, time, body in msgs:
-        head = f"{chip(who)} &nbsp;<sub>{date} · {time}</sub>"
-        out.append(f"{head}\n\n{body}")
-    return "\n\n---\n\n".join(out)
+        out.append(f"{chip(who)} &nbsp;<sub>{date} · {time}</sub>\n\n{body}")
+    return SEP.join(out)
+
+
+def split(rest):
+    """Разбирает ленту; понимает и старый формат `**автор · дата** — текст`."""
+    msgs = []
+    for block in rest.split(SEP):
+        block = block.strip()
+        if not block:
+            continue
+        head, _, body = block.partition("\n")
+        m = CHIP.search(head)
+        if m:
+            msgs.append((m.group("who"), m.group("date"), m.group("time"), body.strip()))
+            continue
+        m = LEGACY.match(block)
+        if m:
+            msgs.append((m.group("who").strip(), m.group("date"), m.group("time"),
+                         block[m.end():].strip()))
+    return msgs
 
 
 def main():
@@ -62,23 +71,18 @@ def main():
     a = ap.parse_args()
 
     if a.file:
-        body = pathlib.Path(a.file).read_text(encoding="utf-8").strip()
-        body = body.splitlines()[0].lstrip("# ").strip()
+        body = pathlib.Path(a.file).read_text(encoding="utf-8").strip().splitlines()[0].lstrip("# ").strip()
     elif a.text:
         body = a.text.strip()
     else:
         sys.exit("нужен текст или --file")
 
     now = datetime.datetime.now()
-    if a.at:
-        date, time = a.at.split()
-    else:
-        date, time = now.strftime("%Y-%m-%d"), now.strftime("%H:%M")
+    date, time = a.at.split() if a.at else (now.strftime("%Y-%m-%d"), now.strftime("%H:%M"))
 
     raw = README.read_text(encoding="utf-8")
     head, rest = raw.split(MARK, 1)
     msgs = split(rest)
-
     msgs.insert(0, (a.who, date, time, body))
 
     limit = (now - datetime.timedelta(days=KEEP_DAYS)).strftime("%Y-%m-%d")
