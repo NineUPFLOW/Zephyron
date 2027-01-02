@@ -79,6 +79,29 @@ public static class SettingsBackup
 
         using (var archive = new ZipArchive(zip, ZipArchiveMode.Create, leaveOpen: true))
         {
+            // Файл мог исчезнуть или заняться после проверки File.Exists (облачная синхронизация,
+            // антивирус, рука человека): копия важнее полноты — пропавший просто не попадает
+            // в набор и манифест, а занятому даётся время, как в TryLoad настроек.
+            for (int i = names.Count - 1; i >= 0; i--)
+            {
+                FileStream source;
+
+                try
+                {
+                    source = OpenPatiently(Locate(root, names[i]));
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    names.RemoveAt(i);
+                    continue;
+                }
+
+                using (source)
+                using (var entry = archive.CreateEntry(names[i]).Open())
+                    source.CopyTo(entry);
+            }
+
+            // Манифест после чтения файлов: в нём только то, что действительно попало в копию.
             var manifest = JsonSerializer.Serialize(new
             {
                 format = 1,
@@ -89,13 +112,6 @@ public static class SettingsBackup
 
             using (var writer = archive.CreateEntry(Manifest).Open())
                 writer.Write(Encoding.UTF8.GetBytes(manifest));
-
-            foreach (var name in names)
-            {
-                using var source = new FileStream(Locate(root, name), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                using var entry = archive.CreateEntry(name).Open();
-                source.CopyTo(entry);
-            }
         }
 
         var directory = Path.GetDirectoryName(Path.GetFullPath(targetPath));
@@ -366,4 +382,23 @@ public static class SettingsBackup
 
     private static string Locate(string root, string name) =>
         Path.Combine(root, name.Replace('/', Path.DirectorySeparatorChar));
+
+    // Открытие с терпением TryLoad настроек: краткий сбой (файл ещё занят) — повтор через 60 мс,
+    // пропавший файл — сразу наружу, повторять его нечего.
+    private static FileStream OpenPatiently(string path)
+    {
+        for (int attempt = 0; ; attempt++)
+        {
+            try
+            {
+                return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
+                && attempt < 4
+                && ex is not (FileNotFoundException or DirectoryNotFoundException))
+            {
+                Thread.Sleep(60);
+            }
+        }
+    }
 }
