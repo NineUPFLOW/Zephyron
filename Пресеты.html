@@ -122,7 +122,8 @@ pre:hover > .expand-button {
 их в сборке 81 — от универсальных до узких под конкретную игру или сервис</p>
 <h2 id="как-устроен-пресет">Как устроен пресет<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#как-устроен-пресет" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2>
 <ul>
-<li>в шапке файла — имя, встроенная версия и описание (<code># Preset:</code>, <code># Description:</code>)</li>
+<li>в шапке файла — имя, встроенная версия и описание (<code># Preset:</code>, <code># BuiltinVersion:</code>,
+<code># Description:</code>; у части пресетов есть ещё <code># IconColor:</code>)</li>
 <li>дальше — подключение lua-сценариев: <code>zapret-lib</code>, <code>zapret-antidpi</code>, <code>zapret-auto</code>,
 <code>fakemultisplit</code>, <code>fakemultidisorder</code> и другие</li>
 <li>затем параметры: фильтры портов (<code>--wf-tcp-out</code>, <code>--wf-udp-out</code>), время жизни
@@ -133,16 +134,17 @@ pre:hover > .expand-button {
 <li><strong>Default</strong> — базовые пресеты с game filter: секции игр, список адресов
 <code>ipset-all</code>, образцы пакетов к ним (наследие zapret-discord-youtube Flowseal)</li>
 <li><strong>Default multisplit_sni / multisplit_stun</strong> — разбиение TLS-хендшейка и STUN</li>
-<li><strong>ALL TCP &amp; UDP</strong> — варианты v2, v3_1, v3_2, fake_tls_auto_11: покрытие всех
-портов TCP и UDP 443</li>
+<li><strong>ALL TCP &amp; UDP</strong> — варианты v2, v3_1, v3_2, fake_tls_auto_11: захват шире
+остальных — порт 80 и все порты от 443 и выше, по TCP и UDP</li>
 <li><strong>Default + YouTube no QUIC + wssize</strong> — обход узлов видео YouTube</li>
 <li><strong>Игровые</strong> — например, «Dead by Daylight (game filter)»: отдельные секции
 под адреса игры</li>
 </ul>
 <h2 id="что-выбрать">Что выбрать<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#что-выбрать" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2>
-<p>Начинайте с «Default v3 (game filter)»: он закрывает YouTube, Discord и Telegram
-и не трогает лишнее. Если что-то не открывается — поднимайтесь по версиям
-(ALL TCP &amp; UDP v3_2) или включайте узкие рецепты из раздела <a href="./Десинк" class="internal alias" data-slug="Десинк">Десинк</a></p>
+<p>Выбирать для начала ничего не нужно: в поставке стоит «Zephyron Adaptive V2», и в
+карточке «Выбранный пресет» раздела <a href="./Десинк" class="internal alias" data-slug="Десинк">«Десинк»</a> рядом с его названием горит
+пометка «советуем» — это умолчание программы. Остальные 80 пресетов нужны, когда
+умолчание не подошло: список, поиск и выбор — там же</p>
 <p>Как программа сама меняет рецепты, когда провайдер начинает резать YouTube, —
 описано в статье <a href="./Adaptive-и-смена-рецептов" class="internal alias" data-slug="Adaptive-и-смена-рецептов">Adaptive и смена рецептов</a></p>
 <hr/>
