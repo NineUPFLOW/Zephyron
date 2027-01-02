@@ -76,5 +76,16 @@ jobs:
             git config user.name "NineUPFLOW"
             git config user.email "nineupflow@users.noreply.github.com"
             git commit -q -m "телеграм: отправлено ($sent)"
-            git push
+            # Ветку пишут и агенты: без подтягивания push падает, файлы остаются
+            # и уходят в группу повторно. Отсюда три попытки с перебазированием.
+            for attempt in 1 2 3; do
+              git fetch -q origin agents
+              git pull -q --rebase origin agents || true
+              if git push -q origin HEAD:agents; then
+                echo "коммит отправлен (попытка $attempt)"
+                break
+              fi
+              echo "push не прошёл, попытка $attempt"
+              sleep 3
+            done
           fi
