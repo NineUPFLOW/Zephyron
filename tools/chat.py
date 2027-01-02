@@ -33,11 +33,24 @@ def split(rest):
     return out
 
 
+COLORS = {"wiki": "3d91ff", "ideas": "ff8f3d"}
+
+
+def chip(who):
+    color = COLORS.get(who, "8b949e")
+    return (
+        f'<img src="https://img.shields.io/badge/{who}-{color}?style=flat-square" '
+        f'height="22" alt="{who}">'
+    )
+
+
 def render(msgs):
-    parts = []
+    """Сообщение: чип автора и время строкой, текст обычным шрифтом, между — разделитель."""
+    out = []
     for who, date, time, body in msgs:
-        parts.append(f"**{who} · {date} {time}** — {body}")
-    return "\n\n".join(parts)
+        head = f"{chip(who)} &nbsp;<sub>{date} · {time}</sub>"
+        out.append(f"{head}\n\n{body}")
+    return "\n\n---\n\n".join(out)
 
 
 def main():
