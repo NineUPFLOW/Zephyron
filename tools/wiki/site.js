@@ -240,3 +240,213 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mountAll);
   else mountAll();
 })();
+
+/* wiki patch: цвет акцента, полоса чтения, кнопка «наверх», случайная статья */
+(function () {
+  var d = document.documentElement;
+  var ACCENTS = [
+    ["синий", "#3d91ff"],
+    ["фиолетовый", "#8f7bff"],
+    ["бирюзовый", "#2fd4c4"],
+    ["зелёный", "#59c9a5"],
+    ["янтарный", "#ffb45c"],
+    ["розовый", "#ff8fc0"],
+  ];
+
+  function get(k, fallback) {
+    try {
+      var v = localStorage.getItem(k);
+      return v === null ? fallback : v;
+    } catch (e) {
+      return fallback;
+    }
+  }
+
+  function set(k, v) {
+    try {
+      localStorage.setItem(k, v);
+    } catch (e) {}
+  }
+
+  function applyAccent() {
+    var color = get("accent", "");
+    if (color) d.style.setProperty("--secondary", color);
+    else d.style.removeProperty("--secondary");
+    var row = document.querySelector(".tp-accent");
+    if (!row) return;
+    var swatches = row.querySelectorAll(".wa-swatch");
+    for (var i = 0; i < swatches.length; i++) {
+      swatches[i].classList.toggle("is-on", swatches[i].dataset.color === color);
+    }
+  }
+
+  function buildAccentRow() {
+    var row = document.createElement("div");
+    row.className = "tp-accent";
+    var label = document.createElement("span");
+    label.className = "tp-accent-label";
+    label.textContent = "Цвет акцента";
+    row.appendChild(label);
+
+    var list = document.createElement("div");
+    list.className = "tp-accent-list";
+    ACCENTS.forEach(function (pair) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "wa-swatch";
+      b.dataset.color = pair[1];
+      b.title = pair[0];
+      b.setAttribute("aria-label", "Акцент: " + pair[0]);
+      b.style.background = pair[1];
+      b.addEventListener("click", function () {
+        set("accent", pair[1]);
+        applyAccent();
+      });
+      list.appendChild(b);
+    });
+
+    var reset = document.createElement("button");
+    reset.type = "button";
+    reset.className = "wa-reset";
+    reset.textContent = "по умолчанию";
+    reset.addEventListener("click", function () {
+      set("accent", "");
+      applyAccent();
+    });
+    list.appendChild(reset);
+    row.appendChild(list);
+    return row;
+  }
+
+  function mountAccent() {
+    var menu = document.getElementById("theme-picker-menu");
+    if (!menu || menu.querySelector(".tp-accent")) return;
+    menu.appendChild(buildAccentRow());
+    applyAccent();
+  }
+
+  function mountProgress() {
+    var bar = document.getElementById("wprogress");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "wprogress";
+      bar.setAttribute("aria-hidden", "true");
+      document.body.appendChild(bar);
+    }
+    return bar;
+  }
+
+  function onScroll() {
+    var bar = document.getElementById("wprogress");
+    var top = document.getElementById("wtop");
+    var h = document.documentElement.scrollHeight - window.innerHeight;
+    var y = window.scrollY || 0;
+    if (bar) bar.style.transform = "scaleX(" + (h > 8 ? Math.min(1, y / h) : 0) + ")";
+    if (top) top.classList.toggle("is-on", y > 700);
+  }
+
+  function mountTop() {
+    if (document.getElementById("wtop")) return;
+    var b = document.createElement("button");
+    b.type = "button";
+    b.id = "wtop";
+    b.className = "wtop";
+    b.setAttribute("aria-label", "Наверх");
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"></path><path d="m5 12 7-7 7 7"></path></svg>';
+    b.addEventListener("click", function () {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    document.body.appendChild(b);
+  }
+
+  function onRandom(e) {
+    var link = e.target.closest && e.target.closest(".wrand");
+    if (!link) return;
+    var links = document.querySelectorAll(".wnav a");
+    if (!links.length) return;
+    e.preventDefault();
+    var pool = [];
+    for (var i = 0; i < links.length; i++) {
+      if (!links[i].classList.contains("active")) pool.push(links[i].getAttribute("href"));
+    }
+    if (pool.length) location.href = pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  document.addEventListener("click", onRandom);
+  window.addEventListener("scroll", onScroll, { passive: true });
+  window.addEventListener("resize", onScroll);
+
+  function mountAll() {
+    mountAccent();
+    mountProgress();
+    mountTop();
+    onScroll();
+  }
+
+  document.addEventListener("nav", mountAll);
+  document.addEventListener("themechange", applyAccent);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mountAll);
+  else mountAll();
+})();
+
+/* wiki patch: кнопка «поделиться» рядом с Markdown */
+(function () {
+  var LABEL_OK = "Ссылка скопирована";
+  var LABEL_ERR = "Не вышло";
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text);
+    }
+    return Promise.reject(new Error("нет доступа к буферу"));
+  }
+
+  function mountShare() {
+    var box = document.querySelector(".copy-markdown");
+    if (!box || box.querySelector(".cm-share")) return;
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "cm-btn cm-share";
+    b.setAttribute("aria-label", "Скопировать ссылку на страницу");
+    b.innerHTML =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg><span class="cm-label">Поделиться</span>';
+    var label = b.querySelector(".cm-label");
+    b.addEventListener("click", function () {
+      copyText(location.href)
+        .then(function () { flash(LABEL_OK); })
+        .catch(function () { flash(LABEL_ERR); });
+    });
+    function flash(msg) {
+      var orig = label.getAttribute("data-orig") || label.textContent;
+      label.setAttribute("data-orig", orig);
+      label.textContent = msg;
+      clearTimeout(label.__t);
+      label.__t = setTimeout(function () { label.textContent = orig; }, 1600);
+    }
+    box.appendChild(b);
+  }
+
+  document.addEventListener("nav", mountShare);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mountShare);
+  else mountShare();
+})();
+
+/* wiki patch: кнопка «Переиграть» у схемы путей */
+(function () {
+  function mountFlow() {
+    var sec = document.querySelector(".zflow");
+    if (!sec || sec.dataset.wired === "1") return;
+    var btn = sec.querySelector(".zflow-replay");
+    if (!btn) return;
+    sec.dataset.wired = "1";
+    btn.addEventListener("click", function () {
+      var grid = sec.querySelector(".zflow-grid");
+      if (!grid) return;
+      grid.replaceWith(grid.cloneNode(true));
+    });
+  }
+
+  document.addEventListener("nav", mountFlow);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mountFlow);
+  else mountFlow();
+})();

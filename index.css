@@ -341,3 +341,241 @@ article table code{white-space:nowrap;overflow-wrap:normal}
   content:"";display:inline-block;width:1.12em;height:1.12em;margin-right:.42em;vertical-align:-.16em;
   border-radius:.28em;background:url(./static/icon.png) center/contain no-repeat;
 }
+
+/* ---------- проводник по разделам (вместо плоского списка) ---------- */
+.explorer-ul{display:none!important}
+.explorer-content{overscroll-behavior:contain}
+@media (min-width:801px){
+  .explorer-content{max-height:min(46vh,26rem);overflow-y:auto}
+}
+.wnav{padding:.1rem 0 .3rem}
+.wgrp{margin:0}
+.wgrp-sum{
+  display:flex;align-items:center;gap:.45rem;padding:.3rem .35rem;border-radius:8px;
+  list-style:none;cursor:pointer;font-size:.85rem;font-weight:600;line-height:1.2;
+  color:var(--dark);transition:background .15s,color .15s;
+}
+.wgrp-sum::-webkit-details-marker{display:none}
+.wgrp-sum:hover{background:color-mix(in srgb,var(--secondary) 10%,transparent);color:var(--secondary)}
+.wdot{width:.5rem;height:.5rem;border-radius:50%;flex:0 0 auto;box-shadow:0 0 8px -2px currentColor}
+.wgrp-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wgrp-count{margin-left:auto;font-size:.7rem;font-weight:500;color:var(--gray);font-variant-numeric:tabular-nums}
+.wgrp-sum:after{
+  content:"";flex:0 0 auto;width:.4rem;height:.4rem;margin-left:.45rem;
+  border-right:1.5px solid var(--gray);border-bottom:1.5px solid var(--gray);
+  transform:rotate(45deg) translateY(-1px);transition:transform .2s,border-color .2s;
+}
+.wgrp[open]>.wgrp-sum:after{transform:rotate(-135deg) translateY(-.5px);border-color:var(--secondary)}
+.wgrp-list{
+  list-style:none;margin:.05rem 0 .5rem;padding:0 0 0 .6rem;
+  border-left:1px solid color-mix(in srgb,var(--gray) 22%,transparent);
+}
+.wgrp-list li{margin:0}
+.wgrp-list a{
+  display:block;padding:.24rem .5rem;border-radius:7px;text-decoration:none;
+  font-size:.83rem;line-height:1.25;color:var(--darkgray);transition:background .15s,color .15s;
+}
+.wgrp-list a:hover{background:color-mix(in srgb,var(--secondary) 12%,transparent);color:var(--secondary)}
+.wgrp-list a.active{background:color-mix(in srgb,var(--secondary) 18%,transparent);color:var(--secondary);font-weight:600}
+
+/* ---------- «Недавно обновлено» ---------- */
+.wrecent{margin-top:.8rem;padding-top:.7rem;border-top:1px solid color-mix(in srgb,var(--gray) 20%,transparent)}
+.wrecent-h{margin:.05rem 0 .4rem;font-size:.85rem;font-weight:700;letter-spacing:.01em}
+.wrecent-ul{list-style:none;margin:0;padding:0}
+.wrecent-ul a{display:block;padding:.25rem .35rem;border-radius:8px;text-decoration:none;transition:background .15s}
+.wrecent-t{display:block;font-size:.82rem;line-height:1.25;color:var(--darkgray)}
+.wrecent-d{display:block;margin-top:.1rem;font-size:.72rem;color:var(--gray)}
+.wrecent-ul a:hover{background:color-mix(in srgb,var(--secondary) 10%,transparent)}
+.wrecent-ul a:hover .wrecent-t,.wrecent-ul a.active .wrecent-t{color:var(--secondary)}
+@media (max-width:800px){.wrecent{display:none}}
+
+/* ---------- главная: схема «четыре пути одного запроса» ---------- */
+.zflow{
+  margin:1.9rem 0 2.1rem;padding:1.4rem 1.5rem 1.2rem;border-radius:20px;
+  border:1px solid color-mix(in srgb,var(--secondary) 22%,var(--lightgray));
+  background:linear-gradient(180deg,color-mix(in srgb,var(--light) 90%,transparent),color-mix(in srgb,var(--lightgray) 26%,transparent));
+  box-shadow:0 20px 48px -32px rgba(0,0,0,.9);
+}
+.zflow-title{margin:0 0 .4rem;font-size:1.15rem;font-family:var(--headerFont)}
+.zflow-sub{margin:0 0 1.15rem;font-size:.9rem;line-height:1.5;color:var(--darkgray);max-width:46rem}
+.zflow-grid{display:grid;grid-template-columns:minmax(6.5rem,8.5rem) minmax(0,1fr) minmax(5.5rem,7.5rem);gap:.5rem .9rem;align-items:center}
+.zflow-label{display:flex;flex-direction:column;gap:.1rem;font-size:.86rem;font-weight:600;line-height:1.2}
+.zflow-label small{font-size:.7rem;font-weight:400;color:var(--gray)}
+.zflow-track{position:relative;height:2.2rem;border-radius:999px;background:color-mix(in srgb,var(--lightgray) 32%,transparent);overflow:hidden}
+.zgate{
+  position:absolute;top:50%;left:62%;transform:translate(-50%,-50%);z-index:2;
+  padding:.06rem .34rem;border-radius:6px;font-size:.62rem;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--gray);background:color-mix(in srgb,var(--light) 82%,transparent);
+  border:1px dashed color-mix(in srgb,var(--gray) 55%,transparent);
+}
+.zgate-dim{opacity:.45}
+.zdot{
+  position:absolute;top:50%;left:.4rem;width:.62rem;height:.62rem;margin-top:-.31rem;border-radius:50%;
+  background:var(--secondary);box-shadow:0 0 12px color-mix(in srgb,var(--secondary) 80%,transparent);
+  animation:zgo 3.4s cubic-bezier(.5,.05,.35,1) infinite;
+}
+@keyframes zgo{
+  0%{left:.4rem;opacity:0}
+  6%{opacity:1}
+  46%{left:56%}
+  62%{left:62%}
+  92%{left:calc(100% - 1.1rem);opacity:1}
+  100%{left:calc(100% - 1.1rem);opacity:0}
+}
+.ztrack-block .zdot-bad{background:#ff7b7b;box-shadow:0 0 12px #ff7b7b88;animation:zblock 3.4s cubic-bezier(.5,.05,.35,1) infinite}
+@keyframes zblock{
+  0%{left:.4rem;opacity:0}6%{opacity:1}44%{left:56%;opacity:1}52%{left:59%;opacity:.35;transform:scale(.7)}70%{opacity:0}100%{left:59%;opacity:0}
+}
+.ztrack-block .zgate{border-style:solid;border-color:#ff7b7b88;color:#ff9b9b}
+.zdot-desync{animation-delay:.15s}
+.zdot-frag{
+  width:.34rem;height:.34rem;margin-top:-.17rem;opacity:0;background:color-mix(in srgb,var(--secondary) 70%,#fff);
+  animation:zfrag 3.4s cubic-bezier(.5,.05,.35,1) infinite;
+}
+@keyframes zfrag{
+  0%,40%{opacity:0;left:56%}
+  50%{opacity:1;left:56%}
+  56%{opacity:1;left:58%;transform:translateY(-.45rem)}
+  72%{opacity:1;left:calc(100% - 1.4rem);transform:translateY(-.45rem)}
+  84%,100%{opacity:0;left:calc(100% - 1.4rem);transform:translateY(-.45rem)}
+}
+.zdot-frag-b{animation-delay:.1s}
+@keyframes zfragb{
+  0%,40%{opacity:0;left:56%}
+  50%{opacity:1;left:56%}
+  56%{opacity:1;left:58%;transform:translateY(.45rem)}
+  72%{opacity:1;left:calc(100% - 1.4rem);transform:translateY(.45rem)}
+  84%,100%{opacity:0;left:calc(100% - 1.4rem);transform:translateY(.45rem)}
+}
+.zdot-frag-b{animation-name:zfragb}
+.zdot-vpn{background:color-mix(in srgb,var(--tertiary) 85%,#fff)}
+.ztunnel{
+  position:absolute;inset:-.34rem -.5rem;border-radius:999px;
+  border:1px solid color-mix(in srgb,var(--tertiary) 70%,transparent);
+  background:color-mix(in srgb,var(--tertiary) 14%,transparent);
+}
+.zdot-direct{background:color-mix(in srgb,var(--gray) 70%,#fff)}
+.zflow-badge{
+  justify-self:start;padding:.16rem .5rem;border-radius:999px;font-size:.7rem;font-weight:600;
+  white-space:nowrap;border:1px solid transparent;
+}
+.zgood{color:#6ee7b7;background:rgba(110,231,183,.1);border-color:rgba(110,231,183,.28)}
+.zbad{color:#ff9b9b;background:rgba(255,123,123,.1);border-color:rgba(255,123,123,.28)}
+.zflow-foot{display:flex;align-items:flex-start;gap:1rem;margin-top:1rem}
+.zflow-note{margin:0;font-size:.78rem;line-height:1.5;color:var(--gray)}
+.zflow-note a{color:var(--secondary)}
+.zflow-replay{
+  flex:0 0 auto;margin-left:auto;padding:.35rem .75rem;border-radius:999px;cursor:pointer;
+  font-size:.78rem;font-weight:600;color:var(--secondary);
+  background:color-mix(in srgb,var(--secondary) 12%,transparent);
+  border:1px solid color-mix(in srgb,var(--secondary) 35%,transparent);
+  transition:background .2s,transform .2s;
+}
+.zflow-replay:hover{background:color-mix(in srgb,var(--secondary) 20%,transparent);transform:translateY(-1px)}
+@media (max-width:800px){
+  .zflow{padding:1.1rem 1rem 1rem;border-radius:16px}
+  .zflow-grid{grid-template-columns:minmax(4.6rem,5.6rem) minmax(0,1fr);gap:.45rem .6rem}
+  .zflow-badge{display:none}
+  .zflow-label{font-size:.78rem}
+  .zflow-label small{font-size:.64rem}
+  .zflow-foot{flex-direction:column;gap:.6rem}
+  .zflow-replay{margin-left:0}
+}
+@media (prefers-reduced-motion:reduce){
+  .zdot,.zdot-frag{animation:none;left:calc(100% - 1.1rem);opacity:1}
+  .zdot-frag{display:none}
+}
+
+/* схема: дорожки идут по очереди, а не все сразу */
+.zflow-track:before{
+  content:"";position:absolute;top:0;bottom:0;left:62%;width:0;
+  border-left:1px dashed color-mix(in srgb,var(--gray) 40%,transparent);
+}
+.zdot{animation-delay:var(--zd,0s)}
+.zdot-frag{animation-delay:calc(var(--zd,0s) + .1s)}
+.ztrack-desync{--zd:.45s}
+.ztrack-vpn{--zd:.9s}
+.ztrack-direct{--zd:1.35s}
+.ztrack-desync .zgate,.ztrack-vpn .zgate,.ztrack-direct .zgate{background:color-mix(in srgb,var(--light) 90%,transparent)}
+
+/* ---------- акцент, полоса чтения, кнопка «наверх», случайная статья ---------- */
+.tp-accent{display:flex;flex-direction:column;gap:.4rem;padding:.45rem .6rem}
+.tp-accent-label{font-size:.78rem;color:var(--gray)}
+.tp-accent-list{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap}
+.wa-swatch{
+  width:1.1rem;height:1.1rem;padding:0;border-radius:50%;cursor:pointer;
+  border:2px solid transparent;box-shadow:0 0 0 1px color-mix(in srgb,var(--gray) 35%,transparent);
+  transition:transform .15s,border-color .15s;
+}
+.wa-swatch:hover{transform:scale(1.12)}
+.wa-swatch.is-on{border-color:var(--dark);box-shadow:0 0 0 1px var(--dark)}
+.wa-reset{
+  padding:.12rem .45rem;border-radius:999px;cursor:pointer;font-size:.7rem;
+  color:var(--gray);background:transparent;border:1px solid color-mix(in srgb,var(--gray) 35%,transparent);
+}
+.wa-reset:hover{color:var(--secondary);border-color:var(--secondary)}
+
+#wprogress{
+  position:fixed;top:0;left:0;right:0;height:2px;z-index:60;transform:scaleX(0);transform-origin:0 50%;
+  background:linear-gradient(90deg,var(--secondary),color-mix(in srgb,var(--secondary) 40%,transparent));
+  transition:transform .12s linear;pointer-events:none;
+}
+.wtop{
+  position:fixed;right:1.1rem;bottom:1.1rem;z-index:55;width:2.4rem;height:2.4rem;
+  display:grid;place-items:center;border-radius:50%;cursor:pointer;color:var(--secondary);
+  background:color-mix(in srgb,var(--light) 88%,transparent);
+  border:1px solid color-mix(in srgb,var(--secondary) 30%,var(--lightgray));
+  box-shadow:0 10px 26px -14px #000;backdrop-filter:blur(6px);
+  opacity:0;transform:translateY(.6rem);pointer-events:none;transition:opacity .2s,transform .2s;
+}
+.wtop.is-on{opacity:1;transform:none;pointer-events:auto}
+.wtop:hover{background:color-mix(in srgb,var(--secondary) 18%,var(--light))}
+.wrand{
+  display:block;margin:.5rem .35rem .2rem;padding:.34rem .55rem;border-radius:8px;
+  font-size:.8rem;font-weight:600;color:var(--gray);text-decoration:none;
+  border:1px dashed color-mix(in srgb,var(--gray) 35%,transparent);
+}
+.wrand:hover{color:var(--secondary);border-color:color-mix(in srgb,var(--secondary) 45%,transparent)}
+@media (max-width:800px){.wtop{right:.8rem;bottom:.8rem}}
+
+/* схема: дорожки чуть заметнее */
+.zflow-track{background:color-mix(in srgb,var(--lightgray) 55%,transparent)}
+
+/* навигация в мобильной шторке: свои отступы и плотные строки */
+.wnav{padding-left:.5rem;padding-right:.5rem}
+.wgrp-list a{min-height:0}
+@media (max-width:800px){
+  .wnav{padding:.2rem .85rem .5rem}
+  .wgrp-sum{min-height:38px;padding:.35rem .4rem}
+  .wgrp-list{padding-left:.55rem}
+  .wgrp-list a{display:flex;align-items:center;min-height:34px;padding:.3rem .5rem}
+  .wrand{margin:.6rem 0 .2rem}
+}
+
+/* шторка проводника: панель по ширине экрана, а не со сдвигом на отступ страницы */
+@media (max-width:800px){
+  .explorer .explorer-content{
+    position:fixed;top:0;left:0;width:100vw;max-width:100vw;
+    height:100dvh;max-height:100dvh;padding:4rem 0 2rem;overflow-y:auto;
+  }
+}
+
+/* шторка: строки плотнее, чтобы список не растягивался на три экрана */
+@media (max-width:800px){
+  .left.sidebar .wgrp-sum{min-height:2.5rem}
+  .left.sidebar .wgrp-list a{min-height:2.3rem}
+}
+
+@media (max-width:800px){
+  .breadcrumb-container{font-size:.75rem;flex-wrap:wrap;row-gap:.15rem}
+}
+
+/* схема: точки и метки читаются и в светлой теме */
+.zdot{background:var(--secondary);box-shadow:0 0 0 3px color-mix(in srgb,var(--secondary) 22%,transparent)}
+.zdot-vpn{background:color-mix(in srgb,var(--tertiary) 72%,var(--secondary))}
+.zdot-direct{background:color-mix(in srgb,var(--gray) 90%,var(--dark))}
+.ztrack-block .zdot-bad{background:#e5484d;box-shadow:0 0 0 3px rgba(229,72,77,.22)}
+.zgate{background:var(--light);border-color:color-mix(in srgb,var(--gray) 65%,transparent);color:color-mix(in srgb,var(--gray) 85%,var(--dark))}
+.ztrack-block .zgate{border-color:color-mix(in srgb,#e5484d 55%,transparent);color:color-mix(in srgb,#e5484d 70%,var(--dark))}
+.zgood{color:color-mix(in srgb,#10b981 55%,var(--dark));background:color-mix(in srgb,#10b981 14%,transparent);border-color:color-mix(in srgb,#10b981 32%,transparent)}
+.zbad{color:color-mix(in srgb,#ef4444 60%,var(--dark));background:color-mix(in srgb,#ef4444 13%,transparent);border-color:color-mix(in srgb,#ef4444 32%,transparent)}
