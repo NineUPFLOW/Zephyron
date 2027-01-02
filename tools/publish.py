@@ -24,7 +24,9 @@ def run(*args: str) -> str:
         print(f"✗ {' '.join(args)}\n{result.stdout}{result.stderr}")
         sys.exit(1)
     out = (result.stdout or "").strip()
-    print(f"✓ {' '.join(pathlib.Path(a).name for a in args if a.endswith('.py'))}: {out.splitlines()[-1] if out else 'готово'}")
+    print(f"✓ {' '.join(pathlib.Path(a).name for a in args if a.endswith('.py'))}:")
+    for line in out.splitlines() or ["готово"]:
+        print("   " + line)
     return out
 
 
@@ -32,6 +34,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--ideas", help="HTML-журнал агента идей")
     ap.add_argument("--notes", help="docs/release-notes.md")
+    ap.add_argument("--facts", help="FACTS.md")
     ap.add_argument("--skip-llms", action="store_true")
     a = ap.parse_args()
 
@@ -39,6 +42,8 @@ def main() -> int:
         run("tools/build_ideas_page.py", a.ideas)
     if a.notes:
         run("tools/build_changelog_page.py", a.notes)
+    if a.facts:
+        run("tools/build_facts_page.py", a.facts)
     run("tools/wiki_nav.py")
     run("tools/build_search_index.py")
     if not a.skip_llms:
