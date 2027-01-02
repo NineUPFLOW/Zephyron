@@ -17,8 +17,8 @@
             "src/Zephyron.Core/SettingsBackup.cs"
           ],
           "fix": "повторять открытие по образцу TryLoad, а совсем пропавший файл исключать из набора и манифеста.",
-          "status": "open",
-          "done_note": null,
+          "status": "done_in_code",
+          "done_note": "исправлено коммитом 865a256: открытие с терпением TryLoad (5×60 мс), пропавший файл исключается из набора и манифеста",
           "verified_at": "2027-01-02",
           "sources": [
             "src/Zephyron.Core/SettingsBackup.cs:71,95"
