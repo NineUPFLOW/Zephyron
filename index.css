@@ -9,13 +9,15 @@ html[data-color-theme="aurora"]{--tp-wall:url("img/themes/aurora.jpg")}
 html[data-color-theme="neon"]{--tp-wall:url("img/themes/neon.jpg")}
 html[data-color-theme="peach"]{--tp-wall:url("img/themes/peach.jpg")}
 html[data-color-theme="nyaview"]{--tp-wall:radial-gradient(120% 120% at 20% 10%,#2a1b3d 0%,#161022 45%,#0d0a14 100%)}
-html{--tp-dim:.3}
-html[data-wallpaper="on"] body{
+html{--tp-dim:.3;--tp-wall:radial-gradient(130% 120% at 18% 8%,color-mix(in srgb,var(--secondary) 26%,#0c0b12) 0%,#0c0b12 55%,#08070d 100%)}
+html[data-wallpaper="on"] body{background-color:transparent;background-image:none}
+html[data-wallpaper="on"] body:before{
+  content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
   background-image:
     linear-gradient(to bottom,rgba(7,7,11,var(--tp-dim)),rgba(7,7,11,calc(var(--tp-dim) + .18))),
     var(--tp-wall);
-  background-size:cover,cover;background-position:center,center;
-  background-attachment:fixed,fixed;background-repeat:no-repeat,no-repeat;
+  background-size:cover,cover;background-position:center center,center center;
+  background-repeat:no-repeat,no-repeat;
 }
 /* solid-ish panels instead of blurred glass: the wallpaper stays visible, text stays readable */
 html[data-wallpaper="on"] .page{
@@ -346,7 +348,12 @@ article table code{white-space:nowrap;overflow-wrap:normal}
 .explorer-ul{display:none!important}
 .explorer-content{overscroll-behavior:contain}
 @media (min-width:801px){
-  .explorer-content{max-height:min(46vh,26rem);overflow-y:auto}
+  /* колонка не обрезает содержимое: у каждого блока своя прокрутка,
+     иначе всплывающее меню тем режется краем колонки */
+  .page>#quartz-body .sidebar{overflow:visible}
+  .page>#quartz-body .sidebar.left .explorer{flex:1 1 auto;min-height:0;overflow:visible}
+  .explorer-content{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable}
+  .wrecent{flex:0 0 auto;max-height:34vh;overflow-y:auto;scrollbar-gutter:stable}
 }
 .wnav{padding:.1rem 0 .3rem}
 .wgrp{margin:0}
@@ -579,3 +586,41 @@ article table code{white-space:nowrap;overflow-wrap:normal}
 .ztrack-block .zgate{border-color:color-mix(in srgb,#e5484d 55%,transparent);color:color-mix(in srgb,#e5484d 70%,var(--dark))}
 .zgood{color:color-mix(in srgb,#10b981 55%,var(--dark));background:color-mix(in srgb,#10b981 14%,transparent);border-color:color-mix(in srgb,#10b981 32%,transparent)}
 .zbad{color:color-mix(in srgb,#ef4444 60%,var(--dark));background:color-mix(in srgb,#ef4444 13%,transparent);border-color:color-mix(in srgb,#ef4444 32%,transparent)}
+
+/* ---------- свёртывание проводника: как у «Оглавления» ---------- */
+.explorer.collapsed{flex:0 0 auto!important}
+.explorer.collapsed>.explorer-content{display:none!important}
+.explorer:has(>button[aria-expanded="false"])>.explorer-content{display:none!important}
+.explorer>button .fold{transition:transform .3s}
+.explorer.collapsed>button .fold,
+.explorer:has(>button[aria-expanded="false"])>button .fold{transform:rotate(-90deg)}
+
+/* ---------- полосы прокрутки видны всегда ----------
+   В Chrome на Windows они по умолчанию всплывающие и прячутся — кажется,
+   что прокрутки нет. Свои полосы не исчезают. */
+html{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--gray) 60%,transparent) transparent}
+.sidebar,.explorer-content,.wrecent,.tp-menu,.search-container,.table-container,.toc-content{
+  scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--gray) 60%,transparent) transparent;
+}
+.sidebar::-webkit-scrollbar,.explorer-content::-webkit-scrollbar,.wrecent::-webkit-scrollbar,
+.tp-menu::-webkit-scrollbar,.search-container::-webkit-scrollbar,
+.table-container::-webkit-scrollbar,.toc-content::-webkit-scrollbar{width:10px;height:10px}
+.sidebar::-webkit-scrollbar-track,.explorer-content::-webkit-scrollbar-track,.wrecent::-webkit-scrollbar-track,
+.tp-menu::-webkit-scrollbar-track,.search-container::-webkit-scrollbar-track,
+.table-container::-webkit-scrollbar-track,.toc-content::-webkit-scrollbar-track{background:transparent}
+.sidebar::-webkit-scrollbar-thumb,.explorer-content::-webkit-scrollbar-thumb,.wrecent::-webkit-scrollbar-thumb,
+.tp-menu::-webkit-scrollbar-thumb,.search-container::-webkit-scrollbar-thumb,
+.table-container::-webkit-scrollbar-thumb,.toc-content::-webkit-scrollbar-thumb{
+  background:color-mix(in srgb,var(--gray) 55%,transparent);
+  border-radius:10px;border:2px solid transparent;background-clip:padding-box;
+}
+.sidebar::-webkit-scrollbar-thumb:hover,.explorer-content::-webkit-scrollbar-thumb:hover,
+.wrecent::-webkit-scrollbar-thumb:hover,.tp-menu::-webkit-scrollbar-thumb:hover,
+.table-container::-webkit-scrollbar-thumb:hover,.toc-content::-webkit-scrollbar-thumb:hover{
+  background:color-mix(in srgb,var(--secondary) 70%,transparent);
+}
+
+/* меню тем не должно упираться в край экрана */
+@media (min-width:801px){
+  .theme-picker .tp-menu{max-height:calc(100vh - 7rem);overflow-y:auto}
+}
