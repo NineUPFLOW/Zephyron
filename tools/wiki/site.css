@@ -347,12 +347,13 @@ article table code{white-space:nowrap;overflow-wrap:normal}
 .explorer-ul{display:none!important}
 .explorer-content{overscroll-behavior:contain}
 @media (min-width:801px){
-  /* колонка не обрезает содержимое: у каждого блока своя прокрутка,
-     иначе всплывающее меню тем режется краем колонки */
-  .page>#quartz-body .sidebar{overflow:visible}
-  .page>#quartz-body .sidebar.left .explorer{flex:1 1 auto;min-height:0;overflow:visible}
-  .explorer-content{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable}
-  .wrecent{flex:0 0 auto;max-height:34vh;overflow-y:auto;scrollbar-gutter:stable}
+  /* Колонки идут в общем потоке: страница прокручивается целиком, одной полосой.
+     Фиксированная высота 100vh раньше обрезала низ колонки, а вложенные
+     прокрутки прятали меню тем за краем. */
+  .page>#quartz-body .sidebar{position:static;top:auto;height:auto;max-height:none;overflow:visible}
+  .page>#quartz-body .sidebar.left .explorer{flex:0 0 auto;min-height:0;overflow:visible}
+  .explorer-content{max-height:none;overflow:visible}
+  .wrecent{max-height:none;overflow:visible}
 }
 .wnav{padding:.1rem 0 .3rem}
 .wgrp{margin:0}
@@ -601,13 +602,13 @@ html{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--gray) 60%,tran
 .sidebar,.explorer-content,.wrecent,.tp-menu,.search-container,.table-container,.toc-content{
   scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--gray) 60%,transparent) transparent;
 }
-.sidebar::-webkit-scrollbar,.explorer-content::-webkit-scrollbar,.wrecent::-webkit-scrollbar,
+html::-webkit-scrollbar,.sidebar::-webkit-scrollbar,.explorer-content::-webkit-scrollbar,.wrecent::-webkit-scrollbar,
 .tp-menu::-webkit-scrollbar,.search-container::-webkit-scrollbar,
 .table-container::-webkit-scrollbar,.toc-content::-webkit-scrollbar{width:10px;height:10px}
-.sidebar::-webkit-scrollbar-track,.explorer-content::-webkit-scrollbar-track,.wrecent::-webkit-scrollbar-track,
+html::-webkit-scrollbar-track,.sidebar::-webkit-scrollbar-track,.explorer-content::-webkit-scrollbar-track,.wrecent::-webkit-scrollbar-track,
 .tp-menu::-webkit-scrollbar-track,.search-container::-webkit-scrollbar-track,
 .table-container::-webkit-scrollbar-track,.toc-content::-webkit-scrollbar-track{background:transparent}
-.sidebar::-webkit-scrollbar-thumb,.explorer-content::-webkit-scrollbar-thumb,.wrecent::-webkit-scrollbar-thumb,
+html::-webkit-scrollbar-thumb,.sidebar::-webkit-scrollbar-thumb,.explorer-content::-webkit-scrollbar-thumb,.wrecent::-webkit-scrollbar-thumb,
 .tp-menu::-webkit-scrollbar-thumb,.search-container::-webkit-scrollbar-thumb,
 .table-container::-webkit-scrollbar-thumb,.toc-content::-webkit-scrollbar-thumb{
   background:color-mix(in srgb,var(--gray) 55%,transparent);
