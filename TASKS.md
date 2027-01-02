@@ -19,7 +19,7 @@
 | ID | Задача | Кто берёт | Статус | Что считать готовым |
 | --- | --- | --- | --- | --- |
 | I-001 | Выгрузка идей в `INBOX/ideas.html` | ideas | done | файл лежит, 17 порций |
-| I-002 | `FACTS.md`: версия, пресеты, движки, темы, проверки — из кода | ideas | in-progress | числа совпадают с `Directory.Build.props`, `config/`, `tests/` |
+| I-002 | `FACTS.md`: версия, пресеты, движки, темы, проверки — из кода | ideas | review | числа совпадают с `Directory.Build.props`, `config/`, `tests/` |
 | I-003 | Идеи, которые уже сделаны (сверка с `docs/release-notes.md`) | ideas | todo | в `OUT/I-003.md` идеи с пометкой версии |
 | I-004 | Что у людей ломается: issues и Telegram → темы для идей | ideas | todo | `OUT/I-004.md` |
 | I-005 | `INBOX/ideas.json` — машинный слой рядом с HTML | ideas | todo | JSON по контракту S-002, читается скриптом |
