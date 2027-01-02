@@ -63,6 +63,28 @@ def stated(value: str):
     return int(m.group(1)) if m else None
 
 
+def repo_numbers(repo: pathlib.Path) -> dict:
+    """Числа из клона zephyron: ключ в нижнем регистре → (сколько, откуда).
+
+    Только то, что считается однозначно: пронумерованные разделы, разделы,
+    файлы. Методики вроде «прогон тестов» сюда не годятся — их сверяют руками.
+    """
+    numbers = {}
+    ideas = repo / "docs/ideas.md"
+    if ideas.exists():
+        numbers["идей"] = (count(ideas, r"##\s+\d+\.")[0], "docs/ideas.md")
+    roadmap = repo / "docs/roadmap.md"
+    if roadmap.exists():
+        numbers["пунктов"] = (count(roadmap, r"##\s+")[0], "docs/roadmap.md")
+    config = repo / "config"
+    if config.is_dir():
+        numbers["пресет"] = (len([p for p in config.glob("*") if p.is_file()]), "config/")
+    themes = repo / "themes"
+    if themes.is_dir():
+        numbers["тем"] = (len(list(themes.glob("*/theme.json"))), "themes/*/theme.json")
+    return numbers
+
+
 def check_version(repo: pathlib.Path, facts: dict, report: list) -> None:
     props = repo / "Directory.Build.props"
     found = find(props, r"<Version>([^<]+)</Version>") if props.exists() else None

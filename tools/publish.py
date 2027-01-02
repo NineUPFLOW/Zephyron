@@ -56,7 +56,10 @@ def main() -> int:
     if a.notes:
         run("tools/build_changelog_page.py", a.notes)
     if a.facts:
-        run("tools/build_facts_page.py", a.facts)
+        facts = ["tools/build_facts_page.py", a.facts]
+        if a.repo:
+            facts.append(a.repo)
+        run(*facts)
     run("tools/wiki_nav.py")
     run("tools/build_search_index.py")
     if not a.skip_llms:

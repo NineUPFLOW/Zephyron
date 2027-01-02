@@ -14,6 +14,7 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import page_shell  # noqa: E402
+import wiki_drift  # noqa: E402
 
 SLUG = "Числа-проекта"
 
@@ -77,26 +78,39 @@ def actual_counts() -> dict[str, int]:
     return {"статей": pages, "разделов": sections}
 
 
-def check(rows: list[list[str]]) -> list[str]:
+def check(rows: list[list[str]], repo: pathlib.Path | None = None) -> list[str]:
+    """Сверяет числа FACTS с тем, что реально есть в сборке и в репозитории.
+
+    Метка строки сравнивается с началом названия: «Темы окна» — это темы,
+    «Проверок в тестах» — не темы. Совпало — число в таблице уточняется.
+    """
     real, warns = actual_counts(), []
+    if repo:
+        real.update(wiki_drift.repo_numbers(repo))
     for row in rows[1:]:
         what = row[0].lower()
+        stated = stated_number(row[1])
         for key, value in real.items():
-            if key[:-2] in what or key in what:
-                try:
-                    stated = int(re.sub(r"\D", "", row[1]) or 0)
-                except ValueError:
-                    continue
-                if stated and stated != value:
-                    warns.append(f"FACTS: {row[0]} — {stated}, а на сайте {value}")
-                    row[1] = f"{row[1]} (на сайте сейчас {value})"
+            if not what.startswith(key) or not stated:
+                continue
+            total, source = value if isinstance(value, tuple) else (value, "сборке gh-pages")
+            if stated != total:
+                warns.append(f"FACTS: {row[0]} — {stated}, а в {source} — {total}")
+                row[1] = f"{row[1]} (в {source} сейчас {total})"
+            break
     return warns
+
+
+def stated_number(value: str) -> int:
+    m = re.match(r"\s*(\d+)", value)
+    return int(m.group(1)) if m else 0
 
 
 def main() -> int:
     src = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "/tmp/FACTS.md")
+    repo = pathlib.Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else None
     rows, notes = parse(src.read_text(encoding="utf-8"))
-    for warn in check(rows):
+    for warn in check(rows, repo):
         print("! " + warn)
     if not rows:
         sys.exit("в FACTS.md не нашлось таблицы")
