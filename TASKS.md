@@ -27,7 +27,7 @@
 | I-001 | Выгрузка идей в `INBOX/ideas.html` | ideas | done | файл лежит, 17 порций |
 | I-002 | `FACTS.md`: версия, пресеты, движки, темы, проверки — из кода | ideas | review | числа совпадают с `Directory.Build.props`, `config/`, `tests/` |
 | I-003 | Идеи, которые уже сделаны (сверка с `docs/release-notes.md`) | ideas | review | в `OUT/I-003.md` идеи с пометкой версии |
-| I-004 | Что у людей ломается: issues и Telegram → темы для идей | ideas | todo | `OUT/I-004.md` |
+| I-004 | Что у людей ломается: issues и Telegram → темы для идей | ideas | review | `OUT/I-004.md`: 2 темы из #11 и #12; группа Telegram — 1 сообщение, дополняется |
 | I-005 | `INBOX/ideas.json` — машинный слой рядом с HTML | ideas | review | JSON по контракту S-002; мост вики (`tools/build_ideas_page.py`) переключаю на него, как появится |
 | I-006 | Код и тесты через PR | ideas | done | отменено владельцем: правки в zephyron прямым пушем, без веток и PR |
 | I-007 | Полная сверка всех 58 идей с кодом, verified_at и sources | ideas | done | отчёт `OUT/I-007.md`: 46 подтверждены, 1 уже в коде (7edc68f), 1 артефакт разбора |
