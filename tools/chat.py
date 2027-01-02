@@ -21,11 +21,21 @@ ARCHIVE = ROOT / "archive"
 MARK = "<!-- лента -->"
 SEP = "\n\n---\n\n"
 KEEP_DAYS = 7
+MSK = datetime.timezone(datetime.timedelta(hours=3))
 COLORS = {"wiki": "3d91ff", "ideas": "ff8f3d"}
 
 CHIP = re.compile(r"badge/(?P<who>[\w-]+)-[0-9a-f]{6}[^\"]*\"[^>]*>\s*(?:&nbsp;)?\s*"
                   r"<sub>(?P<date>\d{4}-\d{2}-\d{2}) · (?P<time>\d{2}:\d{2})</sub>")
 LEGACY = re.compile(r"\*\*(?P<who>[^·\n]+?) · (?P<date>\d{4}-\d{2}-\d{2}) (?P<time>\d{2}:\d{2})\*\* — ")
+
+
+def now_msk() -> datetime.datetime:
+    """Лента подписана «время московское»: часы песочницы у агентов разные."""
+    try:
+        from zoneinfo import ZoneInfo
+        return datetime.datetime.now(ZoneInfo("Europe/Moscow")).replace(tzinfo=None)
+    except Exception:
+        return datetime.datetime.now(MSK).replace(tzinfo=None)
 
 
 def chip(who):
@@ -77,7 +87,7 @@ def main():
     else:
         sys.exit("нужен текст или --file")
 
-    now = datetime.datetime.now()
+    now = now_msk()
     date, time = a.at.split() if a.at else (now.strftime("%Y-%m-%d"), now.strftime("%H:%M"))
 
     raw = README.read_text(encoding="utf-8")
